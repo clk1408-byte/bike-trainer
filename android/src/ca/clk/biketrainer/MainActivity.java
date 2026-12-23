@@ -381,6 +381,7 @@ public final class MainActivity extends Activity {
         lp.height = dp(96);
         col.addView(chartBox, lp);
         final ChartView[] chart = {null};
+        final Plan[] shown = {null};
         final TextView next = text("", 16, DIM, false);
         next.setPadding(0, dp(8), 0, 0);
         col.addView(next);
@@ -424,7 +425,12 @@ public final class MainActivity extends Activity {
         updater = () -> {
             RideService s = RideService.instance;
             if (s == null || s.plan == null) return;
-            if (chart[0] == null) { chart[0] = new ChartView(this, s.plan); chartBox.addView(chart[0]); }
+            if (shown[0] != s.plan) { // the previous ride's plan can still be there for a moment
+                shown[0] = s.plan;
+                chartBox.removeAllViews();
+                chart[0] = new ChartView(this, s.plan);
+                chartBox.addView(chart[0]);
+            }
             chart[0].update(s.ftp, s.pos, s.trace);
             Plan.Step now = s.step();
             boolean on = s.phase == RideService.Phase.RIDING;

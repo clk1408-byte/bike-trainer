@@ -33,6 +33,7 @@ public final class CoreTest {
         bad(""); bad("10:00@"); bad("hello"); bad("10:00@85 x"); bad("10:00@500"); bad("2x(2x(1:00@50))"); bad("0:02@50");
         Plan t = Plan.ftpTest();
         check("test length", t.total == 71 * 60);
+        check("hard effort", t.steps.get(8).label.equals("Hard effort") && Plan.freeRide().steps.get(0).label.equals("Free ride"));
         int tests = 0;
         for (Plan.Step s : t.steps) if (s.kind == Plan.TEST) { tests++; check("20 min", s.seconds == 1200 && t.percentAt(s.start) == 0); }
         check("one test", tests == 1);

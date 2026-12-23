@@ -72,7 +72,7 @@ public final class Plan {
 
     private static String label(Step s, boolean first, boolean last) {
         if (s.kind == TEST) return "FTP test";
-        if (s.kind == FREE) return "Free ride";
+        if (s.kind == FREE) return first && last ? "Free ride" : "Hard effort";
         double p = Math.max(s.from, s.to);
         if (first && !last && p < 76) return "Warm-up";
         if (last && !first && p <= 60) return "Cool-down";
