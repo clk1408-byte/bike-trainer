@@ -86,7 +86,17 @@ public final class MainActivity extends Activity {
         showHome();
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleStrava(i); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handleStrava(i);
+        // The automatic screen check presses the live buttons this way; ignored outside the simulation.
+        String press = i.getStringExtra("press");
+        RideService s = RideService.instance;
+        if (press == null || s == null || !RideService.demo) return;
+        if (press.equals("skip")) s.skip();
+        else if (press.equals("harder")) s.change(1);
+        else RideService.send(this, press);
+    }
 
     @Override protected void onStart() {
         super.onStart();
