@@ -17,6 +17,7 @@ Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` builds the page from the "GPX Ride World" prototype; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
+- `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
 - `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.

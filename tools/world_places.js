@@ -77,18 +77,18 @@ const PLACES=(()=>{
     rail=new T.Group();const g=new Geo(),pr=new Geo(),l=line(MAP.rail,2.5),snow=P===S.winter,stone=C(snow?'#d9dde1':'#8b857d'),tie=C('#4d4038'),steel=C('#9a8f86'),top=C('#c9ced2'),plank=C('#3c3a3b');
     const e=(q,s,h)=>{const x=q[0]+q[2]*s,z=q[1]+q[3]*s,L=land(q[0],q[1]);return[x,mix(L.b,ground(q[0],q[1])+.55,sm(9,34,L.d))+h,z]};let ci=0,cm=1e9;
     l.forEach((q,i)=>{const d=land(q[0],q[1]).d;if(d<cm){cm=d;ci=i}});rail.userData={x:l[ci][0],z:l[ci][1]};
-    for(let i=0;i+1<l.length;i++){const a=l[i],b=l[i+1],near=Math.abs(i-ci)*2.5,on=land(a[0],a[1]).d<4.4&&land(b[0],b[1]).d<5;if(near>700)continue;
+    for(let i=0;i+1<l.length;i++){const a=l[i],b=l[i+1],near=Math.abs(i-ci)*2.5,on=land(a[0],a[1]).d<(R.road?7.2:4.4)&&land(b[0],b[1]).d<(R.road?7.8:5);if(near>700)continue;
       if(!on){g.quad(e(a,-1.7,-.06),e(a,1.7,-.06),e(b,1.7,-.06),e(b,-1.7,-.06),stone,.94+.12*h2(i,3));for(const s of[-1,1])g.quad(e(a,1.7*s,-.06),e(a,3.3*s,-.85),e(b,3.3*s,-.85),e(b,1.7*s,-.06),stone,.82);
         if(near<240)for(const f of[.12,.37,.62,.87]){const q=[mix(a[0],b[0],f),mix(a[1],b[1],f),a[2],a[3]],q2=[q[0]+(b[0]-a[0])*.09,q[1]+(b[1]-a[1])*.09,a[2],a[3]];pr.quad(e(q,-1.28,.0),e(q,1.28,.0),e(q2,1.28,.0),e(q2,-1.28,.0),tie,.85+.3*h2(i,f*9))}}
       else pr.quad(e(a,-1.5,.035),e(a,1.5,.035),e(b,1.5,.035),e(b,-1.5,.035),plank);
       for(const s of[-.75,.75]){const h=on?.05:.17;pr.quad(e(a,s-.05,h),e(a,s+.05,h),e(b,s+.05,h),e(b,s-.05,h),top);if(!on)for(const k of[-.05,.05])pr.quad(e(a,s+k,0),e(a,s+k,h),e(b,s+k,h),e(b,s+k,0),steel)}}
     const X=paint(256,256,(x,w)=>{x.clearRect(0,0,w,w);x.translate(128,128);for(const a of[-.79,.79]){x.save();x.rotate(a);x.fillStyle='#c4161c';x.fillRect(-126,-23,252,46);x.fillStyle='#fff';x.fillRect(-119,-16,238,32);x.restore()}}),xm=new T.MeshLambertMaterial({map:X,alphaTest:.5,side:T.DoubleSide});
     // signs on the right of each direction, both passes
-    for(let i=2;i<R.n-2;i++){const a=RL,h=railD(R.x[i],R.z[i]);if(h>3||railD(R.x[i-1],R.z[i-1])<h||railD(R.x[i+1],R.z[i+1])<=h||i>R.n/2)continue;
+    for(let i=2;i<R.n-2&&!R.road;i++){const a=RL,h=railD(R.x[i],R.z[i]);if(h>3||railD(R.x[i-1],R.z[i-1])<h||railD(R.x[i+1],R.z[i+1])<=h||i>R.n/2)continue;
       for(const s of[1,-1]){const t=i*STEP-s*8,q=beside({side:1},t,5.6*s,0),ry=facing(t,s<0),f=[Math.sin(ry),Math.cos(ry)],r=[Math.cos(ry),-Math.sin(ry)];pr.stamp(shape([[cyl(.06,.08,4.2,0,2.1,0,8),0],[box(.5,.5,.5,0,.1,0),1],[box(1.3,.07,.07,0,2.65,0),0]]),q[0],q[1]-.3,q[2],1,1,ry,[C('#c8ccce'),C('#9b9a96')]);
         plate(rail,xm,1.25,1.25,[q[0]+f[0]*.12,q[1]+3.5,q[2]+f[1]*.12],ry);for(const k of[-.55,.55]){const o=[q[0]+r[0]*k,q[1]+2.35,q[2]+r[1]*k];pr.stamp(shape([[new T.CylinderGeometry(.3,.3,.05,16).rotateX(1.5708),0],[new T.CylinderGeometry(.12,.12,.07,12).rotateX(1.5708).translate(0,0,.02),1]]),...o,1,1,ry,[C('#17191b'),C('#8e1b1f')])}}}
     if(g.p.length){const o=g.mesh(false);rail.add(o)}rail.add(pr.mesh(true));scene.add(rail)}
-  const pole=i=>{if(!useMap||!MAP.poles)return 1;const d=i*STEP;for(const[a,b,s]of MAP.poles)if(d>=a-3&&d<=b+3)return s;return 1};
+  const pole=i=>{if(!useMap||!MAP.poles)return 1;const d=i*STEP;for(const[a,b,s]of MAP.poles)if(d>=a-3&&d<=b+3)return s;return R.road?0:1};
   const label=(t,x,z)=>{let m=1e9,k=0;for(let i=0;i<R.n;i+=3){const d=(R.x[i]-x)**2+(R.z[i]-z)**2;if(d<m){m=d;k=i}}return board(t,x,ground(x,z)+2,z,Math.atan2(R.x[k]-x,R.z[k]-z),.62,'#1f3b2d','#f3efdf')};
   const near=(x,z)=>{for(const g of[...(group?group.children:[]),rail])if(g)g.visible=Math.hypot(g.userData.x-x,g.userData.z-z)<(g===rail?900:750)};
   return{quiet,setup,flat,keep,norail,lake,build,pole,label,near,spot};
