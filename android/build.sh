@@ -14,7 +14,7 @@ echo "build-tools: $BT"; echo "platform: $JAR"; echo "version: $VERSION_CODE"
 rm -rf build && mkdir -p build/classes build/dex build/gen ../apk
 
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml build/res.zip \
+"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml -A assets build/res.zip \
   --java build/gen --auto-add-overlay \
   --min-sdk-version 33 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "1.$VERSION_CODE"

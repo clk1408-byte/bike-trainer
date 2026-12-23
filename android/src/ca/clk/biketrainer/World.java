@@ -1,0 +1,56 @@
+package ca.clk.biketrainer;
+
+/**
+ * Your position on a virtual route: watts and hills in, speed and distance out. Plain Java.
+ * It runs in the ride service, so the ride goes on when the 3D view is closed or the screen is off.
+ */
+final class World {
+    static final double STEP = 5; // metres between height points
+    private static final double CRR = .004, CDA = .32, RHO = 1.2, G = 9.81;
+
+    final String key, name;
+    private final float[] height, limit; // metres; comfortable speed in the bends, m/s
+    final double length;
+    double d, v;
+
+    World(String key, String name, float[] height, float[] limit, double start) {
+        if (height.length < 2 || limit.length != height.length) throw new IllegalArgumentException("Bad route");
+        this.key = key;
+        this.name = name;
+        this.height = height;
+        this.limit = limit;
+        length = (height.length - 1) * STEP;
+        seek(start);
+    }
+
+    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; }
+
+    private static double at(float[] a, double d) {
+        double f = Math.max(0, Math.min(a.length - 1.001, d / STEP));
+        int i = (int) f;
+        return a[i] + (a[i + 1] - a[i]) * (f - i);
+    }
+
+    double height() { return at(height, d); }
+
+    /** Gradient here, in %. */
+    double slope() {
+        double a = Math.max(0, d - 12), b = Math.min(length, d + 12);
+        return 100 * (at(height, b) - at(height, a)) / (b - a);
+    }
+
+    boolean finished() { return d >= length; }
+
+    void ride(double seconds, int watts, double kg) {
+        double dt = 0.1;
+        for (int i = 0, n = (int) Math.round(seconds / dt); i < n && !finished(); i++) {
+            double push = Math.max(0, watts) * .975 / Math.max(v, 1.2);
+            double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * RHO * CDA * v * v;
+            v = Math.max(0, Math.min(25, v + (push - drag) / kg * dt));
+            double m = at(limit, d + v * 1.6);
+            if (v > m) v = Math.max(m, v - 3 * dt);
+            d = Math.min(length, d + v * dt);
+        }
+        if (finished()) v = 0;
+    }
+}

@@ -15,6 +15,7 @@ import android.bluetooth.le.ScanSettings;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -30,6 +31,8 @@ import android.provider.MediaStore;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -60,7 +63,7 @@ public final class MainActivity extends Activity {
     private static final String[] NEEDED = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.POST_NOTIFICATIONS};
 
-    enum Screen { HOME, WORKOUT, LIVE, SUMMARY, HISTORY, SETTINGS }
+    enum Screen { HOME, WORKOUT, LIVE, WORLD, SUMMARY, HISTORY, SETTINGS }
 
     private Screen screen = Screen.HOME;
     private FrameLayout root;
@@ -69,6 +72,7 @@ public final class MainActivity extends Activity {
     private File summaryFile;
     private boolean summaryFresh, uploading;
     private volatile String uploadStatus = "";
+    private WorldView world;
 
     // ---- lifecycle ----
 
@@ -91,15 +95,19 @@ public final class MainActivity extends Activity {
         handleStrava(i);
         // The automatic screen check presses the live buttons this way; ignored outside the simulation.
         String press = i.getStringExtra("press");
+        if ("world".equals(press) && RideService.demo) showWorld();
+        if ("start".equals(press) && RideService.demo) { worldPress(press); return; }
+        if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
         if (press == null || s == null || !RideService.demo) return;
         if (press.equals("skip")) s.skip();
         else if (press.equals("harder")) s.change(1);
-        else RideService.send(this, press);
+        else if (!press.equals("world")) RideService.send(this, press);
     }
 
     @Override protected void onStart() {
         super.onStart();
+        if (world != null && screen == Screen.WORLD) world.onResume();
         checkUnfinished();
         ensureService();
         handler.post(refresh);
@@ -107,9 +115,20 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
+        if (world != null) world.onPause();
         handler.removeCallbacks(refresh);
         // Not riding: let the trainer go, because it accepts only one app at a time.
         if (RideService.instance != null && !riding() && !isChangingConfigurations()) RideService.send(this, RideService.SHUTDOWN);
+    }
+
+    @Override protected void onDestroy() {
+        if (world != null) world.destroy();
+        super.onDestroy();
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code == WorldView.PICK_FILE && world != null) world.filePicked(result == RESULT_OK && data != null ? data.getData() : null);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
@@ -118,7 +137,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-        if (screen == Screen.LIVE && riding()) moveTaskToBack(true);
+        if (screen == Screen.WORLD && riding()) showLive();
+        else if (screen == Screen.LIVE && riding()) moveTaskToBack(true);
         else if (screen != Screen.HOME) showHome();
         else super.onBackPressed();
     }
@@ -163,17 +183,18 @@ public final class MainActivity extends Activity {
                 if (s.justFinished != null) {
                     File f = s.justFinished;
                     s.justFinished = null;
+                    if (world != null) { world.destroy(); world = null; } // starts fresh next time
                     uploadStatus = "";
                     showSummary(f, true);
                 } else if (riding() && screen == Screen.HOME) {
                     showLive();
-                } else if (!riding() && screen == Screen.LIVE && s.plan != null) {
+                } else if (!riding() && screen == Screen.LIVE && s.plan != null && RideService.nextPlan == null) {
                     if (!s.message.isEmpty()) toast(s.message);
                     showHome();
                 }
             }
             if (updater != null) updater.run();
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
         }
     };
 
@@ -181,6 +202,9 @@ public final class MainActivity extends Activity {
         screen = s;
         updater = null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (world != null) world.onPause();
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        getWindow().getInsetsController().show(WindowInsets.Type.statusBars());
         root.removeAllViews();
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -208,6 +232,10 @@ public final class MainActivity extends Activity {
         TextView value = text(ftp > 0 ? ftp + " W" : "Not set", 16, TEXT, true);
         test.addView(deviceRow("Your FTP sets every target", value, ftp > 0 ? "Change" : "Set", v -> askFtp(null)));
         test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
+
+        LinearLayout virtual = card(col, "Virtual ride");
+        virtual.addView(text("Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
+        virtual.addView(button("Choose a route", GREEN, v -> showWorld()), matchWrap(dp(10)));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
@@ -352,6 +380,65 @@ public final class MainActivity extends Activity {
         return (a == b ? "" + a : a + "–" + b) + (ftp > 0 ? " W" : " %");
     }
 
+    // ---- WORLD ----
+
+    /** The 3D view: before a ride it's where you choose a route; during one it shows any workout. */
+    void showWorld() {
+        page(Screen.WORLD);
+        root.removeAllViews();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+        WindowInsetsController c = getWindow().getInsetsController();
+        c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsets.Type.statusBars());
+        if (world == null) world = new WorldView(this);
+        root.addView(world);
+        world.onResume();
+        updater = world::refresh;
+        updater.run();
+    }
+
+    /** Android closed the 3D view, usually to free memory. */
+    void worldLost() {
+        if (world != null) { root.removeView(world); world.destroy(); world = null; }
+        toast("The 3D view closed. Your ride is still recording.");
+        if (riding()) showLive(); else showHome();
+    }
+
+    /** A button pressed in the 3D view. */
+    void worldPress(String what) {
+        RideService s = RideService.instance;
+        if (what.equals("numbers")) { if (riding()) showLive(); else showHome(); return; }
+        if (what.equals("start")) {
+            if (riding()) return;
+            if (world.route == null) { toast("The route is still loading."); return; }
+            if (Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
+            if (s == null || !s.ready()) {
+                toast(Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
+                return;
+            }
+            RideService.nextWorld = world.route;
+            RideService.nextPlan = new Plan(world.route.name, "Virtual ride", "480:00@free");
+            RideService.send(this, RideService.START);
+            return;
+        }
+        if (s == null || !riding()) return;
+        switch (what) {
+            case "easier": s.change(-1); break;
+            case "harder": s.change(1); break;
+            case "skip": s.skip(); break;
+            case "pause": RideService.send(this, s.phase == RideService.Phase.PAUSED && s.manualPause ? RideService.RESUME : RideService.PAUSE); break;
+            case "finish": confirmFinish(); break;
+            default: break;
+        }
+    }
+
+    private void confirmFinish() {
+        new AlertDialog.Builder(this).setMessage("Finish and save this ride?")
+                .setPositiveButton("Finish", (d, x) -> RideService.send(this, RideService.FINISH))
+                .setNegativeButton("Keep riding", null).show();
+    }
+
     // ---- LIVE ----
 
     private void showLive() {
@@ -417,10 +504,9 @@ public final class MainActivity extends Activity {
         final Button skip = button("Skip step", GREY, v -> { if (RideService.instance != null) RideService.instance.skip(); });
         actions.addView(pause, weight(dp(4)));
         actions.addView(skip, weight(dp(4)));
-        actions.addView(button("Finish", RED, v -> new AlertDialog.Builder(this).setMessage("Finish and save this ride?")
-                .setPositiveButton("Finish", (d, x) -> RideService.send(this, RideService.FINISH))
-                .setNegativeButton("Keep riding", null).show()), weight(dp(4)));
+        actions.addView(button("Finish", RED, v -> confirmFinish()), weight(dp(4)));
         col.addView(actions);
+        col.addView(button("3D view", GREEN, v -> showWorld()), matchWrap(dp(8)));
 
         updater = () -> {
             RideService s = RideService.instance;
@@ -437,10 +523,11 @@ public final class MainActivity extends Activity {
             state.setText(on ? "● RECORDING" : s.phase == RideService.Phase.ARMED ? "START PEDALLING"
                     : s.manualPause ? "PAUSED" : "PAUSED · pedal to continue");
             state.setTextColor(on ? GREEN : ORANGE);
-            step.setText(now == null ? "Complete" : now.label);
+            step.setText(now == null ? "Complete" : s.hills() ? s.world.name : now.label);
             power.setText(s.watts < 0 ? "–" : String.valueOf(s.watts));
-            powerSub.setText(now != null && !now.erg() ? "watts · ERG off" : "target " + s.target() + " W");
-            left.setText(now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
+            powerSub.setText(s.hills() ? "watts · hill " + String.format(Locale.CANADA, "%.1f", s.world.slope()) + " %" : now != null && !now.erg() ? "watts · ERG off" : "target " + s.target() + " W");
+            left.setText(s.hills() ? Ride.km(s.world.length - s.world.d) : now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
+            leftSub.setText(s.hills() ? "km to go" : "left in step");
             int i = s.plan.indexAt(s.pos);
             Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
             next.setText(after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + targetText(after, s.ftp));
@@ -448,7 +535,7 @@ public final class MainActivity extends Activity {
             hr.setText(s.hr > 0 ? String.valueOf(s.hr) : "–");
             time.setText(Ride.hms(s.movingS));
             dist.setText(Ride.km(s.distM));
-            level.setText(now != null && !now.erg() ? "Slope " + String.format(Locale.CANADA, "%.1f", s.slope) + " %" : Math.round(s.scale * 100) + " %");
+            level.setText(s.hills() ? "Hills " + Math.round(s.feel * 100) + " %" : now != null && !now.erg() ? "Slope " + String.format(Locale.CANADA, "%.1f", s.slope) + " %" : Math.round(s.scale * 100) + " %");
             pause.setText(s.manualPause ? "Resume" : "Pause");
             pause.setEnabled(s.phase != RideService.Phase.ARMED);
             String m = s.message;
@@ -638,7 +725,7 @@ public final class MainActivity extends Activity {
         ride.addView(beeps);
         EditText kg = number(String.valueOf(Store.riderKg(this)));
         ride.addView(field("Weight (kg)", kg));
-        ride.addView(text("Only used when ERG is off, to make the road feel right.", 13, DIM, false));
+        ride.addView(text("Used for speed on virtual rides and for road feel when ERG is off.", 13, DIM, false));
         ride.addView(button("Save weight", GREY, v -> {
             int n = parseInt(kg.getText().toString(), 0);
             if (n < 30 || n > 200) { toast("Enter a weight between 30 and 200 kg."); return; }

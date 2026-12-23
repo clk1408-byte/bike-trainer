@@ -33,6 +33,17 @@ tap Start; for i in 1 2 3 4 5 6 7 8; do press skip; done; sleep 8; shot 8-free
 press finish; sleep 3
 tap Done; tap Settings; shot 9-settings
 tap Back; tap History; shot 10-history
+# Virtual ride. The emulator draws 3D in software, so give it time.
+tap Back
+press world; sleep 60; shot 11-world
+press start; sleep 45; shot 12-world-ride
+press numbers; sleep 3; shot 13-world-numbers
+press finish; sleep 4; shot 14-world-summary
+# A workout seen in the 3D view
+tap Done; tap "Tempo 4 x 8 min"; tap Start; sleep 5
+press world; sleep 50; shot 15-world-erg
+press finish; sleep 4; tap Done; tap Settings
+adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt
 if grep -q "$A" shots/crash.txt; then echo "CRASHED" | tee -a shots/result.txt; cat shots/crash.txt; exit 1; fi

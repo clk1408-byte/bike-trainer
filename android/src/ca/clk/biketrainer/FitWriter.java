@@ -20,13 +20,14 @@ public final class FitWriter {
     private static final int[][] EVENT = {{253, 4, UINT32}, {0, 1, ENUM}, {1, 1, ENUM}};
     // time, distance, speed, heart rate, cadence, power
     private static final int[][] RECORD = {{253, 4, UINT32}, {5, 4, UINT32}, {6, 2, UINT16}, {3, 1, UINT8}, {4, 1, UINT8}, {7, 2, UINT16}};
+    private static final int[][] RECORD_HILLS = {{253, 4, UINT32}, {5, 4, UINT32}, {6, 2, UINT16}, {3, 1, UINT8}, {4, 1, UINT8}, {7, 2, UINT16}, {2, 2, UINT16}};
     private static final int[][] LAP = {{254, 2, UINT16}, {253, 4, UINT32}, {2, 4, UINT32}, {7, 4, UINT32}, {8, 4, UINT32}, {9, 4, UINT32},
             {0, 1, ENUM}, {1, 1, ENUM}, {25, 1, ENUM}, {39, 1, ENUM}, {15, 1, UINT8}, {16, 1, UINT8},
             {17, 1, UINT8}, {18, 1, UINT8}, {19, 2, UINT16}, {20, 2, UINT16}, {13, 2, UINT16}, {14, 2, UINT16}};
     private static final int[][] SESSION = {{253, 4, UINT32}, {2, 4, UINT32}, {7, 4, UINT32}, {8, 4, UINT32}, {9, 4, UINT32},
             {0, 1, ENUM}, {1, 1, ENUM}, {5, 1, ENUM}, {6, 1, ENUM}, {16, 1, UINT8}, {17, 1, UINT8},
             {18, 1, UINT8}, {19, 1, UINT8}, {20, 2, UINT16}, {21, 2, UINT16}, {14, 2, UINT16}, {15, 2, UINT16},
-            {34, 2, UINT16}, {45, 2, UINT16}, {48, 4, UINT32}, {25, 2, UINT16}, {26, 2, UINT16}};
+            {34, 2, UINT16}, {45, 2, UINT16}, {48, 4, UINT32}, {22, 2, UINT16}, {25, 2, UINT16}, {26, 2, UINT16}};
     private static final int[][] ACTIVITY = {{253, 4, UINT32}, {0, 4, UINT32}, {1, 2, UINT16}, {2, 1, ENUM}, {3, 1, ENUM},
             {4, 1, ENUM}, {5, 4, UINT32}};
 
@@ -36,7 +37,7 @@ public final class FitWriter {
     private static final int FILE_ACTIVITY = 4, MANUFACTURER_DEVELOPMENT = 255;
     private static final int EVENT_TIMER = 0, EVENT_LAP = 9, EVENT_SESSION = 8, EVENT_ACTIVITY = 26;
     private static final int TYPE_START = 0, TYPE_STOP = 1, TYPE_STOP_ALL = 4;
-    private static final int SPORT_CYCLING = 2, SUB_SPORT_INDOOR = 6;
+    private static final int SPORT_CYCLING = 2, SUB_SPORT_INDOOR = 6, SUB_SPORT_VIRTUAL = 58;
 
     private final ByteArrayOutputStream data = new ByteArrayOutputStream();
 
@@ -56,7 +57,8 @@ public final class FitWriter {
         def(L_FILE_ID, 0, FILE_ID);
         rec(L_FILE_ID, FILE_ID, FILE_ACTIVITY, MANUFACTURER_DEVELOPMENT, 1, Math.max(1, (r.startMs / 1000) & 0xFFFFFFFFL), start);
         def(L_EVENT, 21, EVENT);
-        def(L_RECORD, 20, RECORD);
+        def(L_RECORD, 20, r.hills ? RECORD_HILLS : RECORD);
+        int sub = r.hills ? SUB_SPORT_VIRTUAL : SUB_SPORT_INDOOR;
         def(L_LAP, 19, LAP);
         rec(L_EVENT, EVENT, start, EVENT_TIMER, TYPE_START);
 
@@ -75,7 +77,10 @@ public final class FitWriter {
                 rec(L_EVENT, EVENT, ts(prev.t), EVENT_TIMER, TYPE_STOP_ALL);
                 rec(L_EVENT, EVENT, ts(s.t), EVENT_TIMER, TYPE_START);
             }
-            rec(L_RECORD, RECORD, ts(s.t), Math.round(s.distM * 100), speed(s.kmh), u8(s.hr), u8(s.cadence), clamp(s.watts, 0, 0xFFFE));
+            long time = ts(s.t), dist = Math.round(s.distM * 100), speed = speed(s.kmh), hr = u8(s.hr), cad = u8(s.cadence), power = clamp(s.watts, 0, 0xFFFE);
+            if (r.hills) rec(L_RECORD, RECORD_HILLS, time, dist, speed, hr, cad, power,
+                    Double.isNaN(s.alt) ? 0xFFFF : clamp(Math.round((s.alt + 500) * 5), 0, 0xFFFE));
+            else rec(L_RECORD, RECORD, time, dist, speed, hr, cad, power);
             prev = s;
         }
         lap(r, laps++, lapFrom, r.samples.size() - 1);
@@ -84,8 +89,9 @@ public final class FitWriter {
         long elapsedMs = r.elapsedS * 1000L, movingMs = r.movingS * 1000L;
         def(L_SESSION, 18, SESSION);
         rec(L_SESSION, SESSION, end, start, elapsedMs, movingMs, Math.round(r.distM * 100), EVENT_SESSION, TYPE_STOP,
-                SPORT_CYCLING, SUB_SPORT_INDOOR, u8(r.avgHr), u8(r.maxHr), u8(r.avgCadence), u8(r.maxCadence), r.avgWatts, r.maxWatts,
-                speed(r.avgKmh()), speed(r.maxKmh), r.normWatts, r.ftp > 0 ? r.ftp : 0xFFFF, r.kj * 1000L, 0, laps);
+                SPORT_CYCLING, sub, u8(r.avgHr), u8(r.maxHr), u8(r.avgCadence), u8(r.maxCadence), r.avgWatts, r.maxWatts,
+                speed(r.avgKmh()), speed(r.maxKmh), r.normWatts, r.ftp > 0 ? r.ftp : 0xFFFF, r.kj * 1000L,
+                r.hills ? Math.round(r.ascentM) : 0xFFFF, 0, laps);
 
         def(L_ACTIVITY, 34, ACTIVITY);
         rec(L_ACTIVITY, ACTIVITY, end, movingMs, 1, 0, EVENT_ACTIVITY, TYPE_STOP, end + tzOffsetS);
@@ -98,7 +104,7 @@ public final class FitWriter {
         double dist = b.distM - (from > 0 ? r.samples.get(from - 1).distM : 0);
         long timer = st.count * 1000L, elapsed = Math.max(timer, b.t - a.t + 1000);
         rec(L_LAP, LAP, number, ts(b.t), ts(a.t), elapsed, timer, Math.max(0, Math.round(dist * 100)), EVENT_LAP, TYPE_STOP,
-                SPORT_CYCLING, SUB_SPORT_INDOOR, u8(st.avgHr()), u8(st.maxHr), u8(st.avgCadence()), u8(st.maxCadence),
+                SPORT_CYCLING, r.hills ? SUB_SPORT_VIRTUAL : SUB_SPORT_INDOOR, u8(st.avgHr()), u8(st.maxHr), u8(st.avgCadence()), u8(st.maxCadence),
                 st.avgWatts(), st.maxWatts, speed(dist / st.count * 3.6), speed(st.maxKmh));
     }
 

@@ -14,14 +14,14 @@ import java.util.Locale;
  * A recorded ride, read from its journal. Plain Java.
  * Journal (one line per second, written as you ride, so a crash loses at most a second):
  *   H,startMs,ftp,name|note|workout text
- *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond    (-1 = no value)
+ *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond[,altitude]    (-1 = no value)
  *   E,timeMs
  */
 public final class Ride {
     public static final class Sample {
         public long t;
         public int watts, cadence, hr, target, pos;
-        public double kmh, distM;
+        public double kmh, distM, alt = Double.NaN; // altitude only on virtual routes with hills
     }
 
     /** A longer gap between samples than this (seconds) is a pause. */
@@ -35,14 +35,16 @@ public final class Ride {
 
     // Summary
     public int movingS, elapsedS, avgWatts, maxWatts, normWatts, kj, avgCadence = -1, maxCadence = -1, avgHr = -1, maxHr = -1;
-    public double distM, maxKmh;
+    public double distM, maxKmh, ascentM;
+    public boolean hills;
 
     public static String header(long startMs, int ftp, Plan p) {
         return "H," + startMs + "," + ftp + "," + (p.name.replace('|', ' ') + "|" + p.note.replace('|', ' ') + "|" + p.text).replace('\n', ' ');
     }
 
     public static String line(Sample s) {
-        return String.format(Locale.US, "S,%d,%d,%d,%.2f,%.1f,%d,%d,%d", s.t, s.watts, s.cadence, s.kmh, s.distM, s.hr, s.target, s.pos);
+        return String.format(Locale.US, "S,%d,%d,%d,%.2f,%.1f,%d,%d,%d", s.t, s.watts, s.cadence, s.kmh, s.distM, s.hr, s.target, s.pos)
+                + (Double.isNaN(s.alt) ? "" : String.format(Locale.US, ",%.2f", s.alt));
     }
 
     public static Ride parse(List<String> lines) {
@@ -57,7 +59,7 @@ public final class Ride {
                     r.plan = new Plan(w[0], w[1], w[2]);
                 } else if (line.startsWith("S,")) {
                     String[] p = line.split(",");
-                    if (p.length != 9) continue; // half-written line after a crash
+                    if (p.length != 9 && p.length != 10) continue; // half-written line after a crash
                     Sample s = new Sample();
                     s.t = Long.parseLong(p[1]);
                     s.watts = Integer.parseInt(p[2]);
@@ -67,6 +69,7 @@ public final class Ride {
                     s.hr = Integer.parseInt(p[6]);
                     s.target = Integer.parseInt(p[7]);
                     s.pos = Integer.parseInt(p[8].trim());
+                    if (p.length == 10) s.alt = Double.parseDouble(p[9]);
                     r.samples.add(s);
                 } else if (line.startsWith("E,")) {
                     r.endMs = Long.parseLong(line.substring(2).trim());
@@ -103,6 +106,13 @@ public final class Ride {
         long first = samples.get(0).t, last = samples.get(samples.size() - 1).t;
         elapsedS = (int) Math.max(movingS, (last - first) / 1000 + 1);
         if (endMs == 0) endMs = last;
+        for (int i = 0; i < samples.size(); i++) {
+            double h = samples.get(i).alt;
+            if (Double.isNaN(h)) continue;
+            hills = true;
+            double before = i == 0 ? h : samples.get(i - 1).alt;
+            if (h > before) ascentM += h - before;
+        }
         // Normalized power: 30 s rolling average, 4th-power mean
         double window = 0, sum = 0; int n = 0;
         for (int i = 0; i < samples.size(); i++) {

@@ -1,0 +1,184 @@
+package ca.clk.biketrainer;
+
+import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * The 3D world: a page stored in the app (assets/world), with no internet access.
+ * The page draws; RideService decides speed and position. They talk through the "App" object.
+ */
+@SuppressLint({"SetJavaScriptEnabled", "ViewConstructor"})
+final class WorldView extends WebView {
+    static final int PICK_FILE = 7;
+    private static final String HOST = "ride.invalid"; // never leaves the phone: every request is answered below
+
+    private final MainActivity activity;
+    World route;                          // the route shown, ready for Start
+    private volatile String state = "{}";
+    private ValueCallback<Uri[]> picking;
+    private boolean dead;
+
+    WorldView(MainActivity a) {
+        super(a);
+        activity = a;
+        setBackgroundColor(MainActivity.BG);
+        getSettings().setJavaScriptEnabled(true);
+        getSettings().setDomStorageEnabled(true);
+        getSettings().setAllowFileAccess(false);
+        getSettings().setAllowContentAccess(true); // for the .gpx you pick
+        getSettings().setTextZoom(100);
+        addJavascriptInterface(new Bridge(), "App");
+        setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme()) || "content".equals(u.getScheme())) return null;
+                String name = u.getLastPathSegment();
+                if (HOST.equals(u.getHost()) && name != null) {
+                    try {
+                        InputStream in = activity.getAssets().open("world/" + name);
+                        String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : "application/json";
+                        return new WebResourceResponse(type, "utf-8", in);
+                    } catch (IOException ignored) { }
+                }
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0]));
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (HOST.equals(r.getUrl().getHost())) return false;
+                try { // the OpenStreetMap credit opens in the browser
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
+                } catch (ActivityNotFoundException ignored) { }
+                return true;
+            }
+
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                DiagLog.add("3D view stopped, crashed: " + d.didCrash());
+                activity.worldLost();
+                return true; // the ride itself is in the service and carries on
+            }
+        });
+        setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onConsoleMessage(ConsoleMessage m) {
+                DiagLog.add("3D: " + m.message() + " (line " + m.lineNumber() + ")");
+                return super.onConsoleMessage(m);
+            }
+
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = cb;
+                try {
+                    activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_FILE);
+                } catch (ActivityNotFoundException e) {
+                    filePicked(null);
+                }
+                return true;
+            }
+        });
+        refresh();
+        loadUrl("https://" + HOST + "/index.html");
+    }
+
+    void filePicked(Uri u) {
+        if (picking != null) picking.onReceiveValue(u == null ? null : new Uri[]{u});
+        picking = null;
+    }
+
+    @Override public void destroy() {
+        dead = true;
+        filePicked(null);
+        super.destroy();
+    }
+
+    /** Four times a second: the numbers the page shows. */
+    void refresh() {
+        RideService s = RideService.instance;
+        JSONObject j = new JSONObject();
+        try {
+            boolean riding = s != null && s.phase != RideService.Phase.IDLE;
+            j.put("riding", riding).put("ready", s != null && s.ready());
+            if (s != null) j.put("watts", s.watts).put("cadence", s.cadence).put("hr", s.hr);
+            if (riding && s.plan != null) {
+                Plan.Step now = s.step();
+                boolean moving = s.phase == RideService.Phase.RIDING, hills = s.hills();
+                j.put("moving", moving).put("hills", hills).put("time", s.movingS).put("dist", s.distM);
+                j.put("target", now != null && !now.erg() ? 0 : s.target());
+                j.put("step", hills ? "" : now == null ? "Complete" : now.label);
+                j.put("left", hills || now == null || s.plan.steps.size() == 1 ? "" : Ride.hms(now.start + now.seconds - s.pos));
+                j.put("canSkip", s.plan.steps.size() > 1);
+                j.put("level", hills ? "Hills " + Math.round(s.feel * 100) + "%"
+                        : now != null && !now.erg() ? "Slope " + s.slope + "%" : Math.round(s.scale * 100) + "%");
+                j.put("paused", s.manualPause);
+                j.put("message", !s.ready() ? "Trainer disconnected. Reconnecting…"
+                        : s.phase == RideService.Phase.ARMED ? "Start pedalling"
+                        : s.phase == RideService.Phase.PAUSED ? (s.manualPause ? "Paused" : "Paused. Pedal to continue.")
+                        : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
+                if (s.world != null) j.put("key", s.world.key).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                        .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
+            }
+        } catch (Exception e) {
+            DiagLog.add("State: " + e);
+        }
+        state = j.toString();
+    }
+
+    /** Called by the page, on a background thread. */
+    private final class Bridge {
+        @JavascriptInterface public String state() { return state; }
+
+        @JavascriptInterface public void press(String what) { ui(() -> activity.worldPress(what)); }
+
+        @JavascriptInterface public void seek(double d) { ui(() -> {
+            RideService s = RideService.instance;
+            if (route != null && (s == null || s.phase == RideService.Phase.IDLE)) route.seek(d);
+        }); }
+
+        /** Where you were on this route last time. */
+        @JavascriptInterface public double saved(String key) { return Store.prefs(getContext()).getFloat("at_" + key, 0); }
+
+        @JavascriptInterface public void route(String json) {
+            World w;
+            try {
+                JSONObject j = new JSONObject(json);
+                w = new World(j.getString("key"), j.getString("name"), floats(j.getJSONArray("y")), floats(j.getJSONArray("vmax")), j.optDouble("d", 0));
+            } catch (Exception e) {
+                DiagLog.add("Route: " + e);
+                return;
+            }
+            ui(() -> {
+                route = w;
+                RideService s = RideService.instance;
+                // Opened during a ride that has no route yet: start moving through this one.
+                if (s != null && s.phase != RideService.Phase.IDLE && s.world == null) s.world = w;
+            });
+        }
+
+        private void ui(Runnable r) { post(() -> { if (!dead) r.run(); }); }
+    }
+
+    private static float[] floats(JSONArray a) throws Exception {
+        float[] f = new float[a.length()];
+        for (int i = 0; i < f.length; i++) {
+            f[i] = (float) a.getDouble(i);
+            if (Float.isNaN(f[i]) || Float.isInfinite(f[i])) throw new IllegalArgumentException("Bad number");
+        }
+        return f;
+    }
+}

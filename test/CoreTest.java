@@ -16,7 +16,7 @@ public final class CoreTest {
     }
 
     public static void main(String[] a) throws Exception {
-        plans(); erg(); heartRate(); ride(a[0]);
+        plans(); erg(); heartRate(); ride(a[0]); world(a[0].replace("sample", "hills"));
         System.out.println("App core: " + count + " checks passed");
     }
 
@@ -61,6 +61,53 @@ public final class CoreTest {
         check("slow riders aren't stuck", w == 100);
         e.restart(); e.next(9999, -1); for (int i = 0; i < 10; i++) w = e.next(9999, -1);
         check("limit", w == Fec.MAX_WATTS);
+    }
+
+    static World route(double percent, double limit) {
+        float[] h = new float[401], m = new float[401]; // 2 km
+        for (int i = 0; i < h.length; i++) { h[i] = (float) (100 + i * 5 * percent / 100); m[i] = (float) limit; }
+        return new World("k", "Hill", h, m, 0);
+    }
+
+    static double steady(double percent, int watts) {
+        World w = route(percent, 30);
+        for (int i = 0; i < 90; i++) w.ride(1, watts, 85);
+        return w.v * 3.6;
+    }
+
+    static void world(String out) throws Exception {
+        // Checked against P = v (m g (Crr + sin) + 0.5 rho CdA v^2) / 0.975
+        check("flat 200 W is about 34 km/h: " + steady(0, 200), Math.abs(steady(0, 200) - 34.2) < 1);
+        check("8% at 200 W is about 9.9 km/h: " + steady(8, 200), Math.abs(steady(8, 200) - 9.9) < 0.4);
+        check("downhill rolls without pedalling", steady(-5, 0) > 35);
+        check("uphill stops without pedalling", steady(5, 0) == 0);
+        World w = route(6, 30);
+        w.ride(5, 200, 85);
+        check("slope", Math.abs(w.slope() - 6) < 0.05);
+        w = route(-6, 5);
+        for (int i = 0; i < 60; i++) w.ride(1, 0, 85);
+        check("slows for bends", w.v <= 5.01);
+        for (int i = 0; i < 600; i++) w.ride(1, 100, 85);
+        check("stops at the end", w.finished() && w.v == 0 && w.d == 2000);
+        w.seek(500);
+        check("seek", w.d == 500 && Math.abs(w.height() - 70) < 0.01);
+
+        // A hilly ride keeps its altitude and climbing through the journal and the Strava file
+        List<String> lines = new ArrayList<>();
+        lines.add(Ride.header(1767225600000L, 250, new Plan("Hill", "Virtual ride", "480:00@free")));
+        w = route(5, 30);
+        double dist = 0;
+        for (int i = 0; !w.finished(); i++) {
+            double from = w.d;
+            w.ride(1, 250, 85);
+            dist += w.d - from;
+            Ride.Sample s = new Ride.Sample();
+            s.t = 1767225600000L + i * 1000L; s.watts = 250; s.cadence = 80; s.kmh = w.v * 3.6; s.distM = dist; s.hr = 140; s.pos = i; s.alt = w.height();
+            lines.add(Ride.line(s));
+        }
+        Ride r = Ride.parse(lines);
+        check("climb " + r.ascentM, r.hills && Math.abs(r.ascentM - 100) < 1 && Math.abs(r.distM - 2000) < 1);
+        Files.write(Paths.get(out), FitWriter.encode(r, 0));
     }
 
     static void heartRate() {

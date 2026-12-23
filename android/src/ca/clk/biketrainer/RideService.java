@@ -38,6 +38,7 @@ public final class RideService extends Service implements GattLink.Listener {
     static boolean demo;
     /** Set by the screen just before START. */
     static Plan nextPlan;
+    static World nextWorld;
 
     Phase phase = Phase.IDLE;
     boolean manualPause;
@@ -46,8 +47,12 @@ public final class RideService extends Service implements GattLink.Listener {
     double scale = 1, slope = 1;     // intensity in ERG, slope in % when ERG is off
     int watts = -1, cadence = -1, hr = -1, limit;
     double kmh, distM;
+    World world;                     // the virtual route, when one is in use
+    double feel = 1;                 // share of the route's gradient sent to the trainer
+    long tickAt;                     // when the position was last moved on
     int movingS;
     boolean controlFailed;
+    private double kmhShown;
     final Erg erg = new Erg();
     int[] trace = new int[0];        // power at each second of the workout, for the chart
     String message = "";
@@ -198,9 +203,11 @@ public final class RideService extends Service implements GattLink.Listener {
         if (phase != Phase.IDLE || nextPlan == null) return;
         plan = nextPlan;
         nextPlan = null;
+        world = nextWorld;
+        nextWorld = null;
         if (!ready()) { message = "The trainer isn't connected yet"; return; }
         ftp = Store.ftp(this);
-        pos = 0; scale = 1; slope = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
+        pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
         justFinished = null;
         message = "";
@@ -223,6 +230,7 @@ public final class RideService extends Service implements GattLink.Listener {
         manualPause = byHand;
         phase = Phase.PAUSED;
         pausedSince = System.currentTimeMillis();
+        if (world != null) world.v = 0;
         release();
         updateNotification();
     }
@@ -233,10 +241,16 @@ public final class RideService extends Service implements GattLink.Listener {
         updateNotification();
     }
 
-    /** Easier (-1) or harder (+1): 5% of the target in ERG, 0.5% slope otherwise. */
+    /** On a free ride with a route, the trainer follows its hills. */
+    boolean hills() {
+        return world != null && plan != null && plan.steps.size() == 1 && plan.steps.get(0).kind == Plan.FREE;
+    }
+
+    /** Easier (-1) or harder (+1): 5% of the target in ERG, 10% of the hills on a route, 0.5% slope otherwise. */
     void change(int direction) {
         Plan.Step s = step();
-        if (s != null && !s.erg()) slope = Math.max(-2, Math.min(8, slope + direction * 0.5));
+        if (hills()) feel = Math.max(0, Math.min(1, Math.round((feel + direction * 0.1) * 10) / 10.0));
+        else if (s != null && !s.erg()) slope = Math.max(-2, Math.min(8, slope + direction * 0.5));
         else scale = Math.max(0.5, Math.min(1.3, Math.round((scale + direction * 0.05) * 100) / 100.0));
     }
 
@@ -260,7 +274,10 @@ public final class RideService extends Service implements GattLink.Listener {
     private void control() {
         Plan.Step s = step();
         if (s != null && !s.erg()) {
-            command("slope " + slope, Fec.rider(Store.riderKg(this), 10), Fec.wind(), Fec.slope(slope));
+            double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.slope() * feel)) * 10) / 10.0 : slope;
+            // The rider and wind settings only need sending when simulation starts, or on the 10 s repeat.
+            if (sent.startsWith("slope") && !sent.equals("slope " + g)) command("slope " + g, Fec.slope(g));
+            else command("slope " + g, Fec.rider(Store.riderKg(this), 10), Fec.wind(), Fec.slope(g));
             erg.restart(); // ease back in when ERG returns
         } else {
             int w = erg.next(target(), cadence);
@@ -289,6 +306,7 @@ public final class RideService extends Service implements GattLink.Listener {
             Ride r = Ride.load(j);
             if (r.samples.isEmpty() || r.finished) { justFinished = Store.finishJournal(this); return; }
             plan = r.plan;
+            world = null; // the 3D view sets it again when it opens
             ftp = r.ftp;
             Ride.Sample last = r.samples.get(r.samples.size() - 1);
             pos = last.pos + 1;
@@ -351,7 +369,9 @@ public final class RideService extends Service implements GattLink.Listener {
         }
         if (phase == Phase.RIDING) {
             still = pedalling ? 0 : still + 1;
-            if (still >= 4) pause(false);
+            // On a route you can roll downhill without pedalling, as outside.
+            boolean rolling = hills() && watts >= 0 && world.v > 0.8;
+            if (still >= 4 && !rolling) pause(false);
             else ride(now, dt);
         }
         if (++ticks % 3 == 0) updateNotification();
@@ -365,10 +385,23 @@ public final class RideService extends Service implements GattLink.Listener {
             lastStep = i;
         }
         control();
-        distM += kmh / 3.6 * dt;
+        if (world != null) {
+            double from = world.d;
+            boolean done = world.finished();
+            world.ride(dt, watts, Store.riderKg(this) + 10);
+            distM += world.d - from;
+            kmhShown = world.v * 3.6;
+            if (!done && world.finished()) { message = "You rode the whole route. Tap Finish to save it."; beep(true); }
+            Store.prefs(this).edit().putFloat("at_" + world.key, world.finished() ? 0 : (float) world.d).apply();
+        } else {
+            distM += kmh / 3.6 * dt;
+            kmhShown = kmh;
+        }
+        tickAt = now;
         Ride.Sample s = new Ride.Sample();
-        s.t = now; s.watts = Math.max(0, watts); s.cadence = cadence; s.kmh = kmh; s.distM = distM; s.hr = hr;
+        s.t = now; s.watts = Math.max(0, watts); s.cadence = cadence; s.kmh = kmhShown; s.distM = distM; s.hr = hr;
         s.target = target(); s.pos = Math.min(pos, plan.total);
+        if (hills()) s.alt = world.height();
         write(Ride.line(s));
         if (pos < trace.length) trace[pos] = s.watts;
         movingS++;
@@ -412,7 +445,7 @@ public final class RideService extends Service implements GattLink.Listener {
         Plan.Step s = step();
         String text;
         if (phase == Phase.IDLE) text = ready() ? "Trainer connected" : "Looking for the trainer";
-        else if (phase == Phase.RIDING) text = (s == null ? "Complete" : s.label + ", " + Ride.hms(s.start + s.seconds - pos) + " left")
+        else if (phase == Phase.RIDING) text = (s == null ? "Complete" : hills() ? Ride.km(world.d) + " km" : s.label + ", " + Ride.hms(s.start + s.seconds - pos) + " left")
                 + " · " + Math.max(0, watts) + " W";
         else text = phase == Phase.ARMED ? "Start pedalling" : "Paused";
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notify)
