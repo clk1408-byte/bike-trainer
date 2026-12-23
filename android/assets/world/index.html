@@ -49,6 +49,8 @@ body.app{-webkit-user-select:none;user-select:none}
 #stepline{flex-basis:100%;font-size:16px!important}
 #nw small{font-weight:600}
 #note{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:14px 20px;font-size:20px;font-weight:800;text-align:center;max-width:88vw}
+#ask{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:14px;padding:20px 22px;font-size:19px;text-align:center;width:min(380px,90vw);display:grid;gap:8px;box-shadow:0 8px 40px rgba(0,0,0,.3)}
+#ask b{font-size:23px;font-weight:800}#ask div{display:flex;gap:10px;margin-top:8px}#ask button{flex:1;min-height:54px;background:#e9e6d8;font-weight:800}#ask .main{background:#0a5a3c;color:#fff}
 @media(max-width:760px){.riding #ctl{display:none}#nums div{font-size:13px}}
 @media(max-height:480px){#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px 14px 8px}#prof{height:34px;margin-top:4px}#nums b{font-size:22px}#nums{gap:4px 16px}#keys{margin-top:4px;gap:6px}#keys button{min-height:44px;padding:2px 10px}#stepline{flex-basis:auto}.riding #ctl{display:none}#top{top:8px;left:10px;right:10px}#map{width:92px;height:92px}#sign{padding:8px 12px 6px}#sign p{margin-bottom:4px}}
 </style></head><body class="app">
@@ -110,7 +112,7 @@ function buildRoute(src){
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;
     let s=carry;for(;s<d;s+=STEP){const t=s/d;x.push(mix(a[0],b[0],t));z.push(mix(a[1],b[1],t));e.push(mix(a[2],b[2],t))}carry=s-d}
   if(x.length<40)throw Error('That route is too short to ride.');
-  const r={name:src.name||'My route',flat:src.flat,n:x.length,x:gauss(x,2.4),z:gauss(z,2.4),e:gauss(e,12),hash:new Map(),forest:src.theme==='forest',edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site};LOOK.setSite(src.site);
+  const r={name:src.name||'My route',flat:src.flat,n:x.length,x:gauss(x,2.4),z:gauss(z,2.4),e:gauss(e,12),hash:new Map(),forest:src.theme==='forest',edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site,picnic:src.picnic};LOOK.setSite(src.site);
   for(let i=0;i<r.n;i++){const k=Math.floor(r.x[i]/60)+','+Math.floor(r.z[i]/60);(r.hash.get(k)||r.hash.set(k,[]).get(k)).push(i)}
   // coarse field: broad lie of the land away from the road
   let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
@@ -281,12 +283,12 @@ const LOOK=(()=>{
     .replace('#include <project_vertex>','vec3 o=instanceMatrix[3].xyz,f=cameraPosition-o,r=normalize(vec3(f.z,0.,-f.x));vec4 mvPosition=viewMatrix*vec4(o+r*position.x*length(instanceMatrix[0].xyz)+vec3(0.,position.y*length(instanceMatrix[1].xyz),0.),1.);gl_Position=projectionMatrix*mvPosition;')};
 
   const sphere=(x,y,z,r)=>new T.Sphere(new T.Vector3(x,y,z),r),mx=new T.Matrix4(),qt=new T.Quaternion(),eu=new T.Euler(),ps=new T.Vector3(),sc=new T.Vector3(),tint=new T.Color();
-  function inst(geo,m,list,ball,shadow){const g=new T.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);g.boundingSphere=ball;const o=new T.InstancedMesh(g,m,list.length);list.forEach((t,i)=>{eu.set(t.tx||0,t.r,t.tz||0);mx.compose(ps.set(t.x,t.y,t.z),qt.setFromEuler(eu),sc.set(t.w,t.h,t.w));o.setMatrixAt(i,mx);if(t.c)o.setColorAt(i,t.c)});o.castShadow=!!shadow;o.receiveShadow=true;if(m.shadow)o.customDepthMaterial=m.shadow;return o}
   const white=new T.Color(1,1,1);
-
+  function inst(geo,m,list,ball,shadow){const g=new T.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);g.boundingSphere=ball;const o=new T.InstancedMesh(g,m,list.length);list.forEach((t,i)=>{eu.set(t.tx||0,t.r,t.tz||0);mx.compose(ps.set(t.x,t.y,t.z),qt.setFromEuler(eu),sc.set(t.w,t.h,t.w));o.setMatrixAt(i,mx);o.setColorAt(i,t.c||white)});o.castShadow=!!shadow;o.receiveShadow=true;if(m.shadow)o.customDepthMaterial=m.shadow;return o}
+  
   /* everything stamped as a simple tree or bush becomes one of the kinds above */
   const stamp0=Geo.prototype.stamp;Geo.prototype.stamp=function(t,x,y,z,sx,sy,r,cols){if(this.TR){if(site&&x>site.bb[0]-5&&x<site.bb[1]+5&&z>site.bb[2]-5&&z<site.bb[3]+5&&(inSite(x,z)||segD(site.paved,x,z)<4.5))return;const c=cols[cols.length-1],q=h2(x*7|0,z*7|0);
-      if(t===PROP.bush){if(c===C('#8d8a86'))this.TR.push({rock:1,x,y:y+.1,z,w:sx*.95,h:sy*.8,r,c:white,q});else this.TR.push({k:5,x,y,z,w:1.5*sx,h:1.7*sy,r,c,q});return}
+      if(t===PROP.bush){if(useMap&&MAP.cls&&MAP.cls(x,z)===10)return;if(c===C('#8d8a86'))this.TR.push({rock:1,x,y:y+.1,z,w:sx*.95,h:sy*.8,r,c:white,q});else this.TR.push({k:5,x,y,z,w:1.5*sx,h:1.7*sy,r,c,q});return}
       const tree=t===PROP.oak||t===PROP.fir||t===PROP.bare;if(tree||t===BLOB){const f=t===PROP.fir||t===BLOB&&c===C(P.fir),k=f?3:P===S.winter?4:q<.45?0:q<.8?1:2,h=(R.forest?8.6:6.6)*(t===BLOB?1.05:1)*sy*(f?1.05:1);this.TR.push({k,far:t===BLOB,x,y:y-.1,z,w:h*(R.forest&&!f?.95:1.12),h,r,c,q});return}}
     stamp0.call(this,t,x,y,z,sx,sy,r,cols)};
   class Land extends Geo{constructor(){super();this.k=0;this.kk=[]}tri(...a){super.tri(...a);this.kk.push(this.k,this.k,this.k)}
@@ -310,7 +312,7 @@ const LOOK=(()=>{
   let far1=1.12;
   const drop=m=>{m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==signGeo&&o.geometry!==postGeo)o.geometry.dispose()})};
   let lx=1e9,lz=1e9;
-  function nearby(x,z){ex=x;ez=z;if(Math.hypot(x-lx,z-lz)<14)return;let n=0;for(const m of chunks.values())if(lod(m)&&++n>1)return;lx=x;lz=z}
+  function nearby(x,z){ex=x;ez=z;if(lots)for(const g of lots.children)g.visible=Math.hypot(g.userData.x-x,g.userData.z-z)<650;if(Math.hypot(x-lx,z-lz)<14)return;let n=0;for(const m of chunks.values())if(lod(m)&&++n>1)return;lx=x;lz=z}
 
   /* ---- the roadside ---- */
   const beam=new T.MeshPhongMaterial({color:C('#3f3b39'),shininess:40,specular:0x777777,side:T.DoubleSide}),postW=new T.MeshLambertMaterial({color:C('#6a4334')});
@@ -320,7 +322,7 @@ const LOOK=(()=>{
       const e=at(i,s*13,0),lie=ground(e[0],e[2])-R.y[i],curv=Math.abs(turn(i)),dropS=R.forest&&(lie<-1.7||lie<-.7&&curv>.16&&turn(i)*s<0);
       if(dropS){const p=at(i,s*5,0);if(land(p[0],p[2]).d>4.4&&!nearRoad(p[0],p[2],1.5)){rail[s>0?1:0].push(i);if(i%2===0){const n=nr(i);posts.push({x:p[0]+n[0]*s*.16,y:p[1]-.5,z:p[2]+n[1]*s*.16,w:1,h:1,r:Math.atan2(-n[1],n[0])})}}}
       const tc=C(P.verge);for(let k=0;k<(P===S.winter?0:R.forest?3:4);k++){const q=h2(i*3+k,s*11+k),o=s*(R.forest?4.1+3.8*q*q:4.7+4*q),p=at(i,o,0),j=h2(i+k*9,s)*4.4,l=land(p[0],p[2]);if(l.d<3.9||nearRoad(p[0],p[2],1))continue;const h=(R.forest?.16+.4*q*q:.25+.5*h2(k,i));tufts.push({x:p[0]+j*.4,y:R.y[i]-.06-(Math.abs(o)-3.7)*.11,z:p[2]+j*.4,w:.45+h*.6,h,r:q*20,c:tint.copy(tc).multiplyScalar(1.5+.8*h2(i,k)).clone()})}
-      if(R.forest)for(let k=0;k<2;k++){const q=h2(i*5+k,s*17+k*3);if(q>.72)continue;const o=s*(8.3+6*h2(i+k*31,s*3)),p=at(i,o,0),l=land(p[0],p[2]);if(l.d<7.4||nearRoad(p[0],p[2],2.5)||near0(p[0],p[2]))continue;const y=ground(p[0],p[2]);if(lie>1&&q<.4){const w=.6+1.5*h2(k+2,i);rocks.push({x:p[0],y:y+.05,z:p[2],w,h:w*rr(.6,1),r:q*60,tz:rr(-.2,.2),q})}else fern.push({x:p[0],y:y-.1,z:p[2],w:.9+1.5*q,h:.8+1.9*q,r:q*40,c:C(P.leaf[(i+k)%5])})}
+      if(R.forest)for(let k=0;k<2;k++){const q=h2(i*5+k,s*17+k*3);if(q>.72)continue;const o=s*(8.3+6*h2(i+k*31,s*3)),p=at(i,o,0),l=land(p[0],p[2]);if(l.d<7.4||nearRoad(p[0],p[2],2.5)||near0(p[0],p[2])||useMap&&MAP.cls(p[0],p[2])===10)continue;const y=ground(p[0],p[2]);if(lie>1&&q<.4){const w=.6+1.5*h2(k+2,i);rocks.push({x:p[0],y:y+.05,z:p[2],w,h:w*rr(.6,1),r:q*60,tz:rr(-.2,.2),q})}else fern.push({x:p[0],y:y-.1,z:p[2],w:.9+1.5*q,h:.8+1.9*q,r:q*40,c:C(P.leaf[(i+k)%5])})}
       if(curv>.3&&turn(i)*s<0&&i%4===0){const p=at(i,s*5.7,0),n=nr(i),o=new T.Mesh(chevG,s*turn(i)<0&&s>0?chevM:chevN);o.position.set(p[0],p[1]+1.55,p[2]);o.rotation.y=Math.atan2(-(R.x[i+1]-R.x[i-1]),-(R.z[i+1]-R.z[i-1]));o.castShadow=true;G.add(o);const f=new T.Mesh(postGeo,postMat);f.scale.y=.62;f.position.set(p[0]-Math.sin(o.rotation.y)*.06,p[1]+.6,p[2]-Math.cos(o.rotation.y)*.06);G.add(f)}}
     const own=o=>{o.userData.own=true;G.add(o)};
     if(tufts.length)own(inst(tuftG,M.tuft,tufts,ball));if(fern.length)own(inst(KIND[5].leaf,P===S.winter?M.twig:M.leaf,fern,ball,true));
@@ -376,6 +378,21 @@ const LOOK=(()=>{
     const ball=sphere((site.bb[0]+site.bb[1])/2,gy(...site.wall[0]),(site.bb[2]+site.bb[3])/2,90);if(sh.length)G.add(inst(KIND[5].leaf,snow?M.twig:M.leaf,sh,ball,true));
     const lm=ln.mesh(false);lm.material=lineMat;lm.renderOrder=1;G.add(lm,pr.mesh(true));const cm=cr.mesh(true);cm.material=glossM;G.add(cm);scene.add(G)}
 
+  /* ---- the other mapped parking lots near the route, with stalls and a few cars ---- */
+  let lots=null;
+  const table=()=>shape([[box(1.8,.07,.8,0,.76,0),0],[box(1.8,.06,.28,0,.45,.72),0],[box(1.8,.06,.28,0,.45,-.72),0],[box(.1,.78,1.5,-.6,.38,0),1],[box(.1,.78,1.5,.6,.38,0),1]]);
+  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const tar=C(P.road),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
+    for(const a of MAP.areas){if(a[0]!=='parking')continue;const q=a[1][0],p=[];for(let i=0;i<q.length;i+=2)p.push([q[i],q[i+1]]);const cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length;if(land(cx,cz).d>118||!inBox(cx,cz)||p.some(v=>inSite(v[0],v[1])))continue;
+      const pv=new Land(),ln=new Geo(),cr=new Geo(),x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
+      for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st)if(inPoly(p,x+st/2,z+st/2)&&land(x+st/2,z+st/2).d>3.2)pv.quad([x,yy(x,z),z],[x,yy(x,z+st),z+st],[x+st,yy(x+st,z+st),z+st],[x+st,yy(x+st,z),z],tar,1.02);
+      let n=0;const taken=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<9)continue;const u=[(B[0]-A[0])/l,(B[1]-A[1])/l];let v=[-u[1],u[0]];if(!inPoly(p,(A[0]+B[0])/2+v[0]*2,(A[1]+B[1])/2+v[1]*2))v=[-v[0],-v[1]];
+        const at=(s,o)=>[A[0]+u[0]*s+v[0]*o,A[1]+u[1]*s+v[1]*o],up=(q,h)=>[q[0],yy(...q)+h,q[1]];for(let s=1.5;s+2.8<l-1;s+=2.8,n++){const m=at(s+1.4,2.7),e=at(s+1.4,5.6);if(!inPoly(p,...m)||!inPoly(p,...e)||land(...m).d<8||nearRoad(m[0],m[1],1.4)||taken.some(t=>Math.hypot(t[0]-m[0],t[1]-m[1])<4.2&&t[2]!==i))continue;taken.push([...m,i]);
+          for(const k of[s,s+2.8])ln.quad(up(at(k,.3),.03),up(at(k,5),.03),up(at(k+.12,5),.03),up(at(k+.12,.3),.03),wh);const c=h2(n*3+i,cx|0);if(c<.42)car(cr,...up(m,0),Math.atan2(-v[0],-v[1])+(c<.05?Math.PI:0),cols[c*977%9|0],c*131%1<.45?1:c*131%1<.88?0:2)}}
+      const g=new T.Group();g.userData={x:cx,z:cz};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
+    // picnic tables where the park has them
+    for(const[X,Z,n]of R.picnic||[]){const g=new Geo();for(let i=0;i<n;i++){const a=h2(i,3)*6.3,r=4+i*3.1,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(land(x,z).d<6||nearRoad(x,z,2))continue;g.stamp(table(),x,ground(x,z)-.03,z,1,1,h2(i,9)*3,[C('#8a6a48'),C('#5d4733')])}if(g.p.length){const o=g.mesh(true);const q=new T.Group();q.userData={x:X,z:Z};q.add(o);lots.add(q)}}
+    scene.add(lots)}
+
   /* ---- the valley: fields, hedgerows, woods and river painted on one big sheet ---- */
   let farMat=null;
   function valley(m){const g=m.geometry,pos=g.attributes.position,x0=pos.getX(0),z0=pos.getZ(0),n=pos.count-1,x1=pos.getX(n),z1=pos.getZ(n),N=2048,sx=N/(x1-x0),sz=N/(z1-z0),e=R.edge,snow=P===S.winter;seed=5;
@@ -390,7 +407,7 @@ const LOOK=(()=>{
   const steps=[1,1.25,1.5,1.75,2];let q=2,sum=0,cnt=0,calm=0,told=0;
   const ratio=()=>Math.min(devicePixelRatio||1,steps[q]);
   function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;if(++cnt<75)return;const ms=sum/cnt*1000;sum=cnt=0;let n=q;if(ms>36&&q>0){n=q-1;calm=0}else if(ms>50&&sun.castShadow){sun.castShadow=false;console.log('Shadows off: '+ms.toFixed(0)+' ms')}else if(ms<21&&q<4&&++calm>3){n=q+1;calm=0}if(n!==q){q=n;ren.setPixelRatio(ratio());size()}if(!told++||told%40===0)console.log('Frame '+ms.toFixed(0)+' ms, sharpness '+steps[q])}
-  return{finish,drop,near:nearby,roadside,flat,setSite,buildSite,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
+  return{finish,drop,near:nearby,roadside,flat,setSite,buildSite,buildLots,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
 })();
 
 /* fields: an angled patchwork of farm lots */
@@ -552,13 +569,13 @@ function physics(dt){return APP.step(dt);const g=slope(st.d),v=Math.max(st.v,1.2
   if(st.w>0)st.crank+=dt*(62+Math.min(st.w,320)*.1)/60*6.2832;st.wheel+=st.v*dt/.34;if(st.d>=R.len){st.d=R.len;st.v=0;run(false);say('You rode the whole route. Drag the profile to go again.')}}
 const VIEWS=['behind','rider','drone'],eye=V(),look=V();
 function place(dt){
-  const x=samp(R.x,st.d),y=samp(R.y,st.d),z=samp(R.z,st.d),i=Math.round(st.d/STEP);
-  const a=clamp(st.d-3,0,R.len),b=clamp(st.d+9,0,R.len),yaw=Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));
+  let x=samp(R.x,st.d),y=samp(R.y,st.d),z=samp(R.z,st.d);const i=Math.round(st.d/STEP),U=APP.turning(dt);
+  const a=clamp(st.d-3,0,R.len),b=clamp(st.d+9,0,R.len),yaw=U?U[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(U){x=U[0];y=U[1];z=U[2]}
   if(st.yaw===null)st.yaw=yaw;let q=yaw-st.yaw;q-=Math.round(q/6.28319)*6.28319;const ds=q*Math.min(1,dt*4*Math.max(1,st.fast*.7));st.yaw+=ds;
   st.lean+=((clamp(-q*.55,-.32,.32))-st.lean)*Math.min(1,dt*4);
   // near the lookout the camera swings toward the valley
   let pan=0;for(const l of R.looks)if(st.view<2){const w=(1-sm(l[5]?25:10,l[5]?120:75,Math.abs(st.d-l[0]+12)))*(l[5]?1:.75);if(w>0){let t=Math.atan2(l[1],l[2])-st.yaw;t-=Math.round(t/6.28319)*6.28319;pan=clamp(t,-1.35,1.35)*w}}
-  const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=slope(st.d),ox=x-c*1.5,oz=z+s*1.5; // ride on the right-hand side
+  const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),ox=x-c*1.5,oz=z+s*1.5; // ride on the right-hand side
   bike.position.set(ox,y,oz);bike.rotation.set(-Math.atan(g),st.yaw,st.lean,'YXZ');wheels.forEach(w=>w.rotation.z=-st.wheel);pose(st.crank);
   torso.forEach(o=>o.visible=st.view!==1);bike.children.forEach(o=>{if(o.material===M.kit)o.visible=st.view!==1});
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
@@ -571,7 +588,7 @@ function place(dt){
 }
 const SUN=V(-.62,.5,.6).normalize();
 function dress(){P=S[$('season').value]||S.summer;const low=C(P.low);scene.fog.color.copy(low);sky.material.uniforms.a.value.copy(C(P.top));sky.material.uniforms.b.value.copy(low);sky.material.uniforms.s.value.copy(SUN);sky.material.uniforms.g.value.copy(C(P.sun));sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:0;hillMat.color.copy(C(P.hill)).lerp(low,.45);hemi.color.copy(C(P.sky));hemi.groundColor.copy(C(P.gnd));sun.color.copy(C(P.sun));sun.intensity=P.si;
-  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();LOOK.bake();if(R){buildFar();LOOK.buildSite()}st.k=null;roadAt=-1e9}
+  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();LOOK.bake();if(R){buildFar();LOOK.buildSite();LOOK.buildLots()}st.k=null;roadAt=-1e9}
 
 /* ---------- Dashboard ---------- */
 const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#6b8f78':'#3f83ad';
@@ -628,14 +645,29 @@ const APP=(()=>{
     +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">Numbers</button><button data-p="finish" class="go stop">Finish</button>';
   $('dash').append(keys);
   const note=document.createElement('div');note.id='note';note.hidden=true;note.setAttribute('role','status');document.body.append(note);
-  keys.onclick=e=>{const p=e.target.dataset.p;if(p){App.press(p);setTimeout(poll,120)}};
+  const ask=document.createElement('div');ask.id='ask';ask.hidden=true;ask.setAttribute('role','dialog');ask.setAttribute('aria-labelledby','askt');
+  ask.innerHTML='<b id="askt">You rode the whole route!</b><span>Ride it again?</span><div><button data-p="done">No, finish</button><button data-p="again" class="main">Yes, again</button></div>';document.body.append(ask);
+  keys.onclick=ask.onclick=e=>{const p=e.target.dataset.p;if(p){App.press(p);setTimeout(poll,120)}};
+  /* another lap: the bike swings round from the finish to the start instead of jumping */
+  let lap=0,U=null;
+  function turnStart(){const L=R.len,at=d=>[samp(R.x,clamp(d,0,L)),samp(R.z,clamp(d,0,L))],s0=at(0),e0=at(L);st.d=0;st.k=null;if(Math.hypot(e0[0]-s0[0],e0[1]-s0[1])>400){st.yaw=null;U=null;return}
+    // the last stretch of road that brings us back past the start
+    let near=L,m=1e9;for(let d=L;d>L-600&&d>0;d-=5){const p=at(d),q=Math.hypot(p[0]-s0[0],p[1]-s0[1]);if(q<m-.5){m=q;near=d}}
+    const b=at(L-8),l=Math.hypot(e0[0]-b[0],e0[1]-b[1])||1,f=[(e0[0]-b[0])/l,(e0[1]-b[1])/l],n=[f[1],-f[0]],P=[e0];
+    for(let a=.25;a<=3.2;a+=.42)P.push([0,1].map(i=>e0[i]+f[i]*4.2*Math.sin(a)+n[i]*2.1*(1-Math.cos(a)))); // a tight turn to the left
+    for(let d=L-9;d>near;d-=9){const p=at(d),q=at(d-4),r=Math.hypot(q[0]-p[0],q[1]-p[1])||1;P.push([p[0]-(q[1]-p[1])/r*1.2,p[1]+(q[0]-p[0])/r*1.2])}
+    P.push(at(3),at(14));const c=new T.CatmullRomCurve3(P.map(p=>new T.Vector3(p[0],0,p[1])),false,'centripetal'),len=c.getLength();U={t:0,c,T:clamp(len/8,3,14),y:samp(R.y,L),d0:st.d}}
+  function turning(dt){if(!U)return null;U.t+=dt/U.T;if(U.t>=1){U=null;return null}
+    const e=t=>t<.25?t*(.55+1.8*t)/1:t,t=clamp(e(U.t),0,1),k=sm(.72,1,U.t),a=U.c.getPointAt(t),b=U.c.getPointAt(Math.min(1,t+.03)),X=mix(a.x,samp(R.x,st.d),k),Z=mix(a.z,samp(R.z,st.d),k),l=land(X,Z);
+    let w=Math.atan2(b.x-a.x,b.z-a.z);if(t>.965)w=st.yaw;let h=hdg(st.d)-w;h-=Math.round(h/6.28319)*6.28319;
+    return[X,l.d<5?l.b+.02:ground(X,Z)+.08,Z,w+h*k]}
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();
     const on=!!A.riding;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
-    $('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
+    if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
     if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';$('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
       $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;$('stepline').textContent=A.step+(A.left?', '+A.left+' left':'')}
@@ -668,7 +700,7 @@ const APP=(()=>{
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
 window.rideWorld={st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);

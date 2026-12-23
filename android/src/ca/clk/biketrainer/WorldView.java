@@ -128,9 +128,9 @@ final class WorldView extends WebView {
                 j.put("paused", s.manualPause);
                 j.put("message", !s.ready() ? "Trainer disconnected. Reconnecting…"
                         : s.phase == RideService.Phase.ARMED ? "Start pedalling"
-                        : s.phase == RideService.Phase.PAUSED ? (s.manualPause ? "Paused" : "Paused. Pedal to continue.")
+                        : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : "Paused. Pedal to continue.")
                         : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
-                if (s.world != null) j.put("key", s.world.key).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
             }
         } catch (Exception e) {

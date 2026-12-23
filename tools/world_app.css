@@ -12,5 +12,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #stepline{flex-basis:100%;font-size:16px!important}
 #nw small{font-weight:600}
 #note{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:14px 20px;font-size:20px;font-weight:800;text-align:center;max-width:88vw}
+#ask{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:14px;padding:20px 22px;font-size:19px;text-align:center;width:min(380px,90vw);display:grid;gap:8px;box-shadow:0 8px 40px rgba(0,0,0,.3)}
+#ask b{font-size:23px;font-weight:800}#ask div{display:flex;gap:10px;margin-top:8px}#ask button{flex:1;min-height:54px;background:#e9e6d8;font-weight:800}#ask .main{background:#0a5a3c;color:#fff}
 @media(max-width:760px){.riding #ctl{display:none}#nums div{font-size:13px}}
 @media(max-height:480px){#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px 14px 8px}#prof{height:34px;margin-top:4px}#nums b{font-size:22px}#nums{gap:4px 16px}#keys{margin-top:4px;gap:6px}#keys button{min-height:44px;padding:2px 10px}#stepline{flex-basis:auto}.riding #ctl{display:none}#top{top:8px;left:10px;right:10px}#map{width:92px;height:92px}#sign{padding:8px 12px 6px}#sign p{margin-bottom:4px}}

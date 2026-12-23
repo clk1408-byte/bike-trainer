@@ -12,6 +12,7 @@ final class World {
     private final float[] height, limit; // metres; comfortable speed in the bends, m/s
     final double length;
     double d, v;
+    int laps;                           // times the route was started again
 
     World(String key, String name, float[] height, float[] limit, double start) {
         if (height.length < 2 || limit.length != height.length) throw new IllegalArgumentException("Bad route");
@@ -22,6 +23,9 @@ final class World {
         length = (height.length - 1) * STEP;
         seek(start);
     }
+
+    /** Back to the start for another lap, still rolling. */
+    void again() { d = 0; v = 4; laps++; }
 
     void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; }
 

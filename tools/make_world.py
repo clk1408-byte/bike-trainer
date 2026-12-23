@@ -57,6 +57,9 @@ sub("for(const[t,nm]of R.signs){", "for(const[t,nm]of R.signs){if(R.site&&Math.a
 # at a lookout the camera rises enough to see over the wall
 sub("look.y-=Math.abs(pan)*1.1}}", "look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}")
 sub("for(const s of[-1,1]){Z(3.5*s,-.13,4.6*s,-.2,sc);", "for(const s of[-1,1]){if(R.site&&LOOK.inSite(...LOOK.xz(E(i,6*s,0))))continue;Z(3.5*s,-.13,4.6*s,-.2,sc);")
+sub("const x=samp(R.x,st.d),y=samp(R.y,st.d),z=samp(R.z,st.d),i=Math.round(st.d/STEP);", "let x=samp(R.x,st.d),y=samp(R.y,st.d),z=samp(R.z,st.d);const i=Math.round(st.d/STEP),U=APP.turning(dt);")
+sub("yaw=Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));", "yaw=U?U[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(U){x=U[0];y=U[1];z=U[2]}")
+sub("const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=slope(st.d),", "const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),")
 # denser woods beside the road
 sub("if(dm>5&&!view&&!open)for(let n=0;n<(far?1:2);n++){if(h2(X+n,Z+n*3)>(far?.66:n?.62:.97))continue;", "if(dm>5&&!view&&!open)for(let n=0;n<(far?1:dm<42?5:3);n++){if(h2(X+n,Z+n*3)>(far?.8:n?.7:.97))continue;")
 # road: textured asphalt, grass to the edge, solid centre line in the park
@@ -69,10 +72,10 @@ sub("for(let k=0;k<4;k++){const s=k&1?1:-1,o=s*(5+4*h2(i,k+3))", "for(let k=0;k<
 sub("const m1=g.mesh(false),m2=d.mesh(false),m3=pr.mesh(true);", "const m1=g.mesh(LOOK.groundM),m2=d.mesh(false),m3=pr.mesh(true);{const r=RD.mesh(LOOK.roadM);r.userData.own=true;roadG.add(r)}LOOK.roadside(roadG,a,b,at,nr);")
 sub("for(const l of R.looks)if(l[5])for(let i=a;i<b;i++)", "if(!R.site)for(const l of R.looks)if(l[5])for(let i=a;i<b;i++)")
 # lookout, valley, light
-sub("names:src.names||[]};", "names:src.names||[],site:src.site};LOOK.setSite(src.site);")
+sub("names:src.names||[]};", "names:src.names||[],site:src.site,picnic:src.picnic};LOOK.setSite(src.site);")
 sub("  return{b:B,d,h:y};\n", "  if(R.site)y=LOOK.flat(x,z,B,y);\n  return{b:B,d,h:y};\n")
 sub("farMesh.frustumCulled=false;farMesh.userData.y=y;scene.add(farMesh)}", "farMesh.frustumCulled=false;farMesh.userData.y=y;LOOK.valley(farMesh);scene.add(farMesh)}")
-sub("if(R)buildFar();st.k=null;roadAt=-1e9}", "LOOK.bake();if(R){buildFar();LOOK.buildSite()}st.k=null;roadAt=-1e9}")
+sub("if(R)buildFar();st.k=null;roadAt=-1e9}", "LOOK.bake();if(R){buildFar();LOOK.buildSite();LOOK.buildLots()}st.k=null;roadAt=-1e9}")
 sub("const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}\n}", "LOOK.near(x,z);const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}\n}")
 sub("torso.forEach(o=>o.visible=st.view!==1);", "torso.forEach(o=>o.visible=st.view!==1);bike.children.forEach(o=>{if(o.material===M.kit)o.visible=st.view!==1});")
 sub("setPixelRatio(Math.min(devicePixelRatio||1,1.5))", "setPixelRatio(LOOK.ratio())")

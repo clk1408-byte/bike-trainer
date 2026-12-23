@@ -48,6 +48,7 @@ public final class RideService extends Service implements GattLink.Listener {
     int watts = -1, cadence = -1, hr = -1, limit;
     double kmh, distM;
     World world;                     // the virtual route, when one is in use
+    boolean askAgain;                // the route is done: ride it again?
     double feel = 1;                 // share of the route's gradient sent to the trainer
     long tickAt;                     // when the position was last moved on
     int movingS;
@@ -204,6 +205,7 @@ public final class RideService extends Service implements GattLink.Listener {
         plan = nextPlan;
         nextPlan = null;
         world = nextWorld;
+        askAgain = false;
         nextWorld = null;
         if (!ready()) { message = "The trainer isn't connected yet"; return; }
         ftp = Store.ftp(this);
@@ -237,6 +239,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     private void resume() {
         if (phase != Phase.PAUSED) return;
+        if (askAgain) return; // answered with again() or Finish
         manualPause = false; // riding continues as soon as you pedal
         updateNotification();
     }
@@ -244,6 +247,16 @@ public final class RideService extends Service implements GattLink.Listener {
     /** On a free ride with a route, the trainer follows its hills. */
     boolean hills() {
         return world != null && plan != null && plan.steps.size() == 1 && plan.steps.get(0).kind == Plan.FREE;
+    }
+
+    /** Another lap of the route. */
+    void again() {
+        if (!askAgain) return;
+        askAgain = false;
+        world.again();
+        tickAt = System.currentTimeMillis();
+        DiagLog.add("Lap " + (world.laps + 1));
+        resume();
     }
 
     /** Easier (-1) or harder (+1): 5% of the target in ERG, 10% of the hills on a route, 0.5% slope otherwise. */
@@ -291,6 +304,7 @@ public final class RideService extends Service implements GattLink.Listener {
         release();
         closeJournal();
         phase = Phase.IDLE;
+        askAgain = false;
         manualPause = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         justFinished = Store.finishJournal(this);
@@ -391,7 +405,11 @@ public final class RideService extends Service implements GattLink.Listener {
             world.ride(dt, watts, Store.riderKg(this) + 10);
             distM += world.d - from;
             kmhShown = world.v * 3.6;
-            if (!done && world.finished()) { message = "You rode the whole route. Tap Finish to save it."; beep(true); }
+            if (!done && world.finished()) {
+                beep(true);
+                if (hills()) { askAgain = true; pause(true); }
+                else world.again(); // the workout isn't over, so keep the scenery going
+            }
             Store.prefs(this).edit().putFloat("at_" + world.key, world.finished() ? 0 : (float) world.d).apply();
         } else {
             distM += kmh / 3.6 * dt;

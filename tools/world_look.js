@@ -64,12 +64,12 @@ const LOOK=(()=>{
     .replace('#include <project_vertex>','vec3 o=instanceMatrix[3].xyz,f=cameraPosition-o,r=normalize(vec3(f.z,0.,-f.x));vec4 mvPosition=viewMatrix*vec4(o+r*position.x*length(instanceMatrix[0].xyz)+vec3(0.,position.y*length(instanceMatrix[1].xyz),0.),1.);gl_Position=projectionMatrix*mvPosition;')};
 
   const sphere=(x,y,z,r)=>new T.Sphere(new T.Vector3(x,y,z),r),mx=new T.Matrix4(),qt=new T.Quaternion(),eu=new T.Euler(),ps=new T.Vector3(),sc=new T.Vector3(),tint=new T.Color();
-  function inst(geo,m,list,ball,shadow){const g=new T.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);g.boundingSphere=ball;const o=new T.InstancedMesh(g,m,list.length);list.forEach((t,i)=>{eu.set(t.tx||0,t.r,t.tz||0);mx.compose(ps.set(t.x,t.y,t.z),qt.setFromEuler(eu),sc.set(t.w,t.h,t.w));o.setMatrixAt(i,mx);if(t.c)o.setColorAt(i,t.c)});o.castShadow=!!shadow;o.receiveShadow=true;if(m.shadow)o.customDepthMaterial=m.shadow;return o}
   const white=new T.Color(1,1,1);
-
+  function inst(geo,m,list,ball,shadow){const g=new T.BufferGeometry();for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);if(geo.index)g.setIndex(geo.index);g.boundingSphere=ball;const o=new T.InstancedMesh(g,m,list.length);list.forEach((t,i)=>{eu.set(t.tx||0,t.r,t.tz||0);mx.compose(ps.set(t.x,t.y,t.z),qt.setFromEuler(eu),sc.set(t.w,t.h,t.w));o.setMatrixAt(i,mx);o.setColorAt(i,t.c||white)});o.castShadow=!!shadow;o.receiveShadow=true;if(m.shadow)o.customDepthMaterial=m.shadow;return o}
+  
   /* everything stamped as a simple tree or bush becomes one of the kinds above */
   const stamp0=Geo.prototype.stamp;Geo.prototype.stamp=function(t,x,y,z,sx,sy,r,cols){if(this.TR){if(site&&x>site.bb[0]-5&&x<site.bb[1]+5&&z>site.bb[2]-5&&z<site.bb[3]+5&&(inSite(x,z)||segD(site.paved,x,z)<4.5))return;const c=cols[cols.length-1],q=h2(x*7|0,z*7|0);
-      if(t===PROP.bush){if(c===C('#8d8a86'))this.TR.push({rock:1,x,y:y+.1,z,w:sx*.95,h:sy*.8,r,c:white,q});else this.TR.push({k:5,x,y,z,w:1.5*sx,h:1.7*sy,r,c,q});return}
+      if(t===PROP.bush){if(useMap&&MAP.cls&&MAP.cls(x,z)===10)return;if(c===C('#8d8a86'))this.TR.push({rock:1,x,y:y+.1,z,w:sx*.95,h:sy*.8,r,c:white,q});else this.TR.push({k:5,x,y,z,w:1.5*sx,h:1.7*sy,r,c,q});return}
       const tree=t===PROP.oak||t===PROP.fir||t===PROP.bare;if(tree||t===BLOB){const f=t===PROP.fir||t===BLOB&&c===C(P.fir),k=f?3:P===S.winter?4:q<.45?0:q<.8?1:2,h=(R.forest?8.6:6.6)*(t===BLOB?1.05:1)*sy*(f?1.05:1);this.TR.push({k,far:t===BLOB,x,y:y-.1,z,w:h*(R.forest&&!f?.95:1.12),h,r,c,q});return}}
     stamp0.call(this,t,x,y,z,sx,sy,r,cols)};
   class Land extends Geo{constructor(){super();this.k=0;this.kk=[]}tri(...a){super.tri(...a);this.kk.push(this.k,this.k,this.k)}
@@ -93,7 +93,7 @@ const LOOK=(()=>{
   let far1=1.12;
   const drop=m=>{m.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==signGeo&&o.geometry!==postGeo)o.geometry.dispose()})};
   let lx=1e9,lz=1e9;
-  function nearby(x,z){ex=x;ez=z;if(Math.hypot(x-lx,z-lz)<14)return;let n=0;for(const m of chunks.values())if(lod(m)&&++n>1)return;lx=x;lz=z}
+  function nearby(x,z){ex=x;ez=z;if(lots)for(const g of lots.children)g.visible=Math.hypot(g.userData.x-x,g.userData.z-z)<650;if(Math.hypot(x-lx,z-lz)<14)return;let n=0;for(const m of chunks.values())if(lod(m)&&++n>1)return;lx=x;lz=z}
 
   /* ---- the roadside ---- */
   const beam=new T.MeshPhongMaterial({color:C('#3f3b39'),shininess:40,specular:0x777777,side:T.DoubleSide}),postW=new T.MeshLambertMaterial({color:C('#6a4334')});
@@ -103,7 +103,7 @@ const LOOK=(()=>{
       const e=at(i,s*13,0),lie=ground(e[0],e[2])-R.y[i],curv=Math.abs(turn(i)),dropS=R.forest&&(lie<-1.7||lie<-.7&&curv>.16&&turn(i)*s<0);
       if(dropS){const p=at(i,s*5,0);if(land(p[0],p[2]).d>4.4&&!nearRoad(p[0],p[2],1.5)){rail[s>0?1:0].push(i);if(i%2===0){const n=nr(i);posts.push({x:p[0]+n[0]*s*.16,y:p[1]-.5,z:p[2]+n[1]*s*.16,w:1,h:1,r:Math.atan2(-n[1],n[0])})}}}
       const tc=C(P.verge);for(let k=0;k<(P===S.winter?0:R.forest?3:4);k++){const q=h2(i*3+k,s*11+k),o=s*(R.forest?4.1+3.8*q*q:4.7+4*q),p=at(i,o,0),j=h2(i+k*9,s)*4.4,l=land(p[0],p[2]);if(l.d<3.9||nearRoad(p[0],p[2],1))continue;const h=(R.forest?.16+.4*q*q:.25+.5*h2(k,i));tufts.push({x:p[0]+j*.4,y:R.y[i]-.06-(Math.abs(o)-3.7)*.11,z:p[2]+j*.4,w:.45+h*.6,h,r:q*20,c:tint.copy(tc).multiplyScalar(1.5+.8*h2(i,k)).clone()})}
-      if(R.forest)for(let k=0;k<2;k++){const q=h2(i*5+k,s*17+k*3);if(q>.72)continue;const o=s*(8.3+6*h2(i+k*31,s*3)),p=at(i,o,0),l=land(p[0],p[2]);if(l.d<7.4||nearRoad(p[0],p[2],2.5)||near0(p[0],p[2]))continue;const y=ground(p[0],p[2]);if(lie>1&&q<.4){const w=.6+1.5*h2(k+2,i);rocks.push({x:p[0],y:y+.05,z:p[2],w,h:w*rr(.6,1),r:q*60,tz:rr(-.2,.2),q})}else fern.push({x:p[0],y:y-.1,z:p[2],w:.9+1.5*q,h:.8+1.9*q,r:q*40,c:C(P.leaf[(i+k)%5])})}
+      if(R.forest)for(let k=0;k<2;k++){const q=h2(i*5+k,s*17+k*3);if(q>.72)continue;const o=s*(8.3+6*h2(i+k*31,s*3)),p=at(i,o,0),l=land(p[0],p[2]);if(l.d<7.4||nearRoad(p[0],p[2],2.5)||near0(p[0],p[2])||useMap&&MAP.cls(p[0],p[2])===10)continue;const y=ground(p[0],p[2]);if(lie>1&&q<.4){const w=.6+1.5*h2(k+2,i);rocks.push({x:p[0],y:y+.05,z:p[2],w,h:w*rr(.6,1),r:q*60,tz:rr(-.2,.2),q})}else fern.push({x:p[0],y:y-.1,z:p[2],w:.9+1.5*q,h:.8+1.9*q,r:q*40,c:C(P.leaf[(i+k)%5])})}
       if(curv>.3&&turn(i)*s<0&&i%4===0){const p=at(i,s*5.7,0),n=nr(i),o=new T.Mesh(chevG,s*turn(i)<0&&s>0?chevM:chevN);o.position.set(p[0],p[1]+1.55,p[2]);o.rotation.y=Math.atan2(-(R.x[i+1]-R.x[i-1]),-(R.z[i+1]-R.z[i-1]));o.castShadow=true;G.add(o);const f=new T.Mesh(postGeo,postMat);f.scale.y=.62;f.position.set(p[0]-Math.sin(o.rotation.y)*.06,p[1]+.6,p[2]-Math.cos(o.rotation.y)*.06);G.add(f)}}
     const own=o=>{o.userData.own=true;G.add(o)};
     if(tufts.length)own(inst(tuftG,M.tuft,tufts,ball));if(fern.length)own(inst(KIND[5].leaf,P===S.winter?M.twig:M.leaf,fern,ball,true));
@@ -159,6 +159,21 @@ const LOOK=(()=>{
     const ball=sphere((site.bb[0]+site.bb[1])/2,gy(...site.wall[0]),(site.bb[2]+site.bb[3])/2,90);if(sh.length)G.add(inst(KIND[5].leaf,snow?M.twig:M.leaf,sh,ball,true));
     const lm=ln.mesh(false);lm.material=lineMat;lm.renderOrder=1;G.add(lm,pr.mesh(true));const cm=cr.mesh(true);cm.material=glossM;G.add(cm);scene.add(G)}
 
+  /* ---- the other mapped parking lots near the route, with stalls and a few cars ---- */
+  let lots=null;
+  const table=()=>shape([[box(1.8,.07,.8,0,.76,0),0],[box(1.8,.06,.28,0,.45,.72),0],[box(1.8,.06,.28,0,.45,-.72),0],[box(.1,.78,1.5,-.6,.38,0),1],[box(.1,.78,1.5,.6,.38,0),1]]);
+  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const tar=C(P.road),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
+    for(const a of MAP.areas){if(a[0]!=='parking')continue;const q=a[1][0],p=[];for(let i=0;i<q.length;i+=2)p.push([q[i],q[i+1]]);const cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length;if(land(cx,cz).d>118||!inBox(cx,cz)||p.some(v=>inSite(v[0],v[1])))continue;
+      const pv=new Land(),ln=new Geo(),cr=new Geo(),x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
+      for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st)if(inPoly(p,x+st/2,z+st/2)&&land(x+st/2,z+st/2).d>3.2)pv.quad([x,yy(x,z),z],[x,yy(x,z+st),z+st],[x+st,yy(x+st,z+st),z+st],[x+st,yy(x+st,z),z],tar,1.02);
+      let n=0;const taken=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<9)continue;const u=[(B[0]-A[0])/l,(B[1]-A[1])/l];let v=[-u[1],u[0]];if(!inPoly(p,(A[0]+B[0])/2+v[0]*2,(A[1]+B[1])/2+v[1]*2))v=[-v[0],-v[1]];
+        const at=(s,o)=>[A[0]+u[0]*s+v[0]*o,A[1]+u[1]*s+v[1]*o],up=(q,h)=>[q[0],yy(...q)+h,q[1]];for(let s=1.5;s+2.8<l-1;s+=2.8,n++){const m=at(s+1.4,2.7),e=at(s+1.4,5.6);if(!inPoly(p,...m)||!inPoly(p,...e)||land(...m).d<8||nearRoad(m[0],m[1],1.4)||taken.some(t=>Math.hypot(t[0]-m[0],t[1]-m[1])<4.2&&t[2]!==i))continue;taken.push([...m,i]);
+          for(const k of[s,s+2.8])ln.quad(up(at(k,.3),.03),up(at(k,5),.03),up(at(k+.12,5),.03),up(at(k+.12,.3),.03),wh);const c=h2(n*3+i,cx|0);if(c<.42)car(cr,...up(m,0),Math.atan2(-v[0],-v[1])+(c<.05?Math.PI:0),cols[c*977%9|0],c*131%1<.45?1:c*131%1<.88?0:2)}}
+      const g=new T.Group();g.userData={x:cx,z:cz};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
+    // picnic tables where the park has them
+    for(const[X,Z,n]of R.picnic||[]){const g=new Geo();for(let i=0;i<n;i++){const a=h2(i,3)*6.3,r=4+i*3.1,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(land(x,z).d<6||nearRoad(x,z,2))continue;g.stamp(table(),x,ground(x,z)-.03,z,1,1,h2(i,9)*3,[C('#8a6a48'),C('#5d4733')])}if(g.p.length){const o=g.mesh(true);const q=new T.Group();q.userData={x:X,z:Z};q.add(o);lots.add(q)}}
+    scene.add(lots)}
+
   /* ---- the valley: fields, hedgerows, woods and river painted on one big sheet ---- */
   let farMat=null;
   function valley(m){const g=m.geometry,pos=g.attributes.position,x0=pos.getX(0),z0=pos.getZ(0),n=pos.count-1,x1=pos.getX(n),z1=pos.getZ(n),N=2048,sx=N/(x1-x0),sz=N/(z1-z0),e=R.edge,snow=P===S.winter;seed=5;
@@ -173,5 +188,5 @@ const LOOK=(()=>{
   const steps=[1,1.25,1.5,1.75,2];let q=2,sum=0,cnt=0,calm=0,told=0;
   const ratio=()=>Math.min(devicePixelRatio||1,steps[q]);
   function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;if(++cnt<75)return;const ms=sum/cnt*1000;sum=cnt=0;let n=q;if(ms>36&&q>0){n=q-1;calm=0}else if(ms>50&&sun.castShadow){sun.castShadow=false;console.log('Shadows off: '+ms.toFixed(0)+' ms')}else if(ms<21&&q<4&&++calm>3){n=q+1;calm=0}if(n!==q){q=n;ren.setPixelRatio(ratio());size()}if(!told++||told%40===0)console.log('Frame '+ms.toFixed(0)+' ms, sharpness '+steps[q])}
-  return{finish,drop,near:nearby,roadside,flat,setSite,buildSite,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
+  return{finish,drop,near:nearby,roadside,flat,setSite,buildSite,buildLots,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
 })();

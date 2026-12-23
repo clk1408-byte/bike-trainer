@@ -100,7 +100,9 @@ public final class MainActivity extends Activity {
         if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
         if (press == null || s == null || !RideService.demo) return;
-        if (press.equals("skip")) s.skip();
+        if (press.equals("again")) s.again();
+        else if (press.equals("end")) { if (s.world != null) s.world.seek(s.world.length - 40); }
+        else if (press.equals("skip")) s.skip();
         else if (press.equals("harder")) s.change(1);
         else if (!press.equals("world")) RideService.send(this, press);
     }
@@ -427,6 +429,8 @@ public final class MainActivity extends Activity {
             case "easier": s.change(-1); break;
             case "harder": s.change(1); break;
             case "skip": s.skip(); break;
+            case "again": s.again(); break;
+            case "done": RideService.send(this, RideService.FINISH); break;
             case "pause": RideService.send(this, s.phase == RideService.Phase.PAUSED && s.manualPause ? RideService.RESUME : RideService.PAUSE); break;
             case "finish": confirmFinish(); break;
             default: break;
@@ -467,6 +471,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = matchWrap(dp(10));
         lp.height = dp(96);
         col.addView(chartBox, lp);
+        final boolean[] asked = {false};
         final ChartView[] chart = {null};
         final Plan[] shown = {null};
         final TextView next = text("", 16, DIM, false);
@@ -516,6 +521,13 @@ public final class MainActivity extends Activity {
                 chartBox.removeAllViews();
                 chart[0] = new ChartView(this, s.plan);
                 chartBox.addView(chart[0]);
+            }
+            if (!s.askAgain) asked[0] = false;
+            else if (!asked[0]) {
+                asked[0] = true;
+                new AlertDialog.Builder(this).setTitle("You rode the whole route").setMessage("Ride it again?").setCancelable(false)
+                        .setPositiveButton("Yes, again", (d, x) -> s.again())
+                        .setNegativeButton("No, finish", (d, x) -> RideService.send(this, RideService.FINISH)).show();
             }
             boolean steps = s.plan.steps.size() > 1;
             chartBox.setVisibility(steps ? View.VISIBLE : View.GONE);

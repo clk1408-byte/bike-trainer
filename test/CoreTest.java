@@ -89,6 +89,8 @@ public final class CoreTest {
         check("slows for bends", w.v <= 5.01);
         for (int i = 0; i < 600; i++) w.ride(1, 100, 85);
         check("stops at the end", w.finished() && w.v == 0 && w.d == 2000);
+        w.again();
+        check("another lap", w.d == 0 && w.laps == 1 && !w.finished());
         w.seek(500);
         check("seek", w.d == 500 && Math.abs(w.height() - 70) < 0.01);
 

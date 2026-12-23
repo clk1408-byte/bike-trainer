@@ -37,6 +37,7 @@ tap Back; tap History; shot 10-history
 tap Back
 press world; sleep 90; shot 11-world
 press start; sleep 45; shot 12-world-ride
+press end; sleep 25; shot 16-ask-again; press again; sleep 12; shot 17-again
 press numbers; sleep 3; shot 13-world-numbers
 press finish; sleep 4; shot 14-world-summary
 # A workout seen in the 3D view
