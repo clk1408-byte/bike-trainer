@@ -4,9 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf build-test && mkdir -p build-test
 S=android/src/ca/clk/biketrainer
-javac -source 8 -target 8 -nowarn -Xlint:-options -d build-test $S/Fec.java $S/Ble.java $S/Plan.java $S/Erg.java $S/World.java $S/Ride.java $S/FitWriter.java test/*.java
+javac -source 8 -target 8 -nowarn -Xlint:-options -d build-test $S/Fec.java $S/Ble.java $S/Smart.java $S/Plan.java $S/Erg.java $S/World.java $S/Ride.java $S/FitWriter.java test/*.java
 java -cp build-test ca.clk.biketrainer.FecTest
+java -cp build-test ca.clk.biketrainer.SmartTest
 java -cp build-test ca.clk.biketrainer.CoreTest build-test/sample.fit
 python3 -c "import fitdecode" 2>/dev/null || pip install -q --break-system-packages fitdecode
 python3 test/check_fit.py build-test/sample.fit
 python3 test/check_hills.py build-test/hills.fit
+python3 test/server_test.py

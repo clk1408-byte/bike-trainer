@@ -23,6 +23,31 @@ const APP=(()=>{
     const e=t=>t<.25?t*(.55+1.8*t)/1:t,t=clamp(e(U.t),0,1),k=sm(.72,1,U.t),a=U.c.getPointAt(t),b=U.c.getPointAt(Math.min(1,t+.03)),X=mix(a.x,samp(R.x,st.d),k),Z=mix(a.z,samp(R.z,st.d),k),l=land(X,Z);
     let w=Math.atan2(b.x-a.x,b.z-a.z);if(t>.965)w=st.yaw;let h=hdg(st.d)-w;h-=Math.round(h/6.28319)*6.28319;
     return[X,l.d<5?l.b+.02:ground(X,Z)+.08,Z,w+h*k]}
+  /* you, and whoever rides with you */
+  let me=null;const pals=new Map();
+  function riders(dt,ox,y,oz){const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+    const seen=new Set(),mine=(A.lap||0)*R.len+st.d;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
+      if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
+      if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
+      // roll on between updates, and close any gap gently
+      const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
+      const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
+      const far=Math.abs(p.d-st.d);p.o+=((far<9?2.75:1.5)-p.o)*Math.min(1,dt*2);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const a=clamp(p.d-3,0,R.len),b=clamp(p.d+9,0,R.len),w=Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*4);
+      p.r.g.position.set(samp(R.x,p.d)-Math.cos(p.yaw)*p.o,samp(R.y,p.d),samp(R.z,p.d)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
+      const z=clamp(cam.position.distanceTo(p.r.g.position)/9,1,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3);p.t.write(f.name+(far>25?' '+dist(gap):''))}
+    for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
+  function drop(id){const p=pals.get(id);scene.remove(p.r.g);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
+  const dist=m=>{const a=Math.abs(m);return a<1000?Math.round(a)+' m':(a/1000).toFixed(1)+' km'};
+  const list=document.createElement('div');list.id='pals';list.hidden=true;$('dash').prepend(list);
+  list.onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=pals.get(b.dataset.id);if(p&&!A.riding)seek(p.d)};
+  function showPals(){const l=A.pals||[];list.hidden=!A.group;if(!A.group)return;const t=[];
+    if(!l.length)t.push('<span>'+esc(A.group)+'</span>');
+    for(const f of l){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
+      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<8?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?' · '+(f.w|0)+' W':' · waiting'}
+      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}
+    const h=t.join('');if(h!==list.dataset.h){list.dataset.h=h;list.innerHTML=h}}
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();
@@ -34,7 +59,8 @@ const APP=(()=>{
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';$('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
       $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;$('stepline').textContent=A.step+(A.left?', '+A.left+' left':'')}
     else $('stepline').hidden=true;
-    const k=[on,!!A.step,A.canSkip,innerWidth].join();if(k!==shown){shown=k;setTimeout(size,0)}
+    showPals();del.hidden=on||!pick.startsWith('pack-');
+    const k=[on,!!A.step,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
   }
   /* between updates, roll on at the last known speed and close any gap gently */
   function step(dt){
@@ -49,6 +75,10 @@ const APP=(()=>{
     const y=[],vmax=[];for(let i=0;i<R.n;i++){y.push(+R.y[i].toFixed(2));vmax.push(+Math.min(25,bendMax(i*STEP)).toFixed(1))}
     App.route(JSON.stringify({key:pick,name:R.name,y,vmax,d:st.d}));setTimeout(poll,120);
   }
+  /* take an imported route off the phone; asks twice */
+  const del=document.createElement('button');del.id='del';del.textContent='Remove this route';del.hidden=true;$('btns').append(del);let sure=0;
+  del.onclick=async()=>{if(!sure){del.textContent='Tap again to remove';sure=setTimeout(()=>{sure=0;del.textContent='Remove this route'},4000);return}clearTimeout(sure);sure=0;del.textContent='Remove this route';const k=pick,n=k.slice(5);
+    try{await tx('readwrite',o=>o.delete(n));delete extra[k];delete maps[k];const o=[...$('pick').options].find(o=>o.value===k);if(o)o.remove();await choose('champlain',0)}catch(e){console.warn('Remove: '+e);say('That route could not be removed.')}};
   /* private route packs ({pack:1,name,route,map}) stay on the phone */
   const db=()=>new Promise((ok,no)=>{const q=indexedDB.open('rides',1);q.onupgradeneeded=()=>q.result.createObjectStore('packs');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
   const tx=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const q=f(d.transaction('packs',mode).objectStore('packs'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
@@ -62,5 +92,5 @@ const APP=(()=>{
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();

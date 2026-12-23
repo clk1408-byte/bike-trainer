@@ -95,5 +95,8 @@ final class Store {
 
     static int ftp(Context c) { return prefs(c).getInt("ftp", 0); }
 
+    /** Your outfit in the 3D view; see RIDER in tools/world_places.js. */
+    static String kit(Context c) { return prefs(c).getString("kit", "navy"); }
+
     static int riderKg(Context c) { return prefs(c).getInt("weight", 75); }
 }

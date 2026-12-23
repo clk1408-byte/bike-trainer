@@ -33,6 +33,7 @@ tap Start; for i in 1 2 3 4 5 6 7 8; do press skip; done; sleep 8; shot 8-free
 press finish; sleep 3
 tap Done; tap Settings; shot 9-settings
 tap Back; tap History; shot 10-history
+tap Back; tap Join; shot 18-group
 # Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
 press world; sleep 90; shot 11-world

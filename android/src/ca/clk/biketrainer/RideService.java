@@ -16,6 +16,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -59,6 +61,9 @@ public final class RideService extends Service implements GattLink.Listener {
     String message = "";
     File justFinished;
     GattLink trainer, strap;
+    GroupRide group;                 // friends riding with you, when you joined a group
+    /** The route on screen before a ride starts, so friends can see you waiting. */
+    static World preview;
 
     private static final String CHANNEL = "ride";
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -69,6 +74,8 @@ public final class RideService extends Service implements GattLink.Listener {
     private int still, lastStep = -1, ticks;
     private String sent = "";        // last command, so it is only sent when it changes
     private long sentAt;
+    private int kind = Smart.TACX;   // how this trainer takes commands
+    private Smart.PowerMeter meter = new Smart.PowerMeter();
 
     // ---- lifecycle ----
 
@@ -116,6 +123,7 @@ public final class RideService extends Service implements GattLink.Listener {
         closeJournal();
         if (trainer != null) trainer.close();
         if (strap != null) strap.close();
+        if (group != null) group.close();
         if (tone != null) tone.release();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         if (instance == this) instance = null;
@@ -131,6 +139,7 @@ public final class RideService extends Service implements GattLink.Listener {
     // ---- Bluetooth ----
 
     private void connectLinks() {
+        group = GroupRide.of(this, group);
         if (demo) return;
         trainer = link(trainer, "trainer");
         strap = link(strap, "strap");
@@ -150,9 +159,7 @@ public final class RideService extends Service implements GattLink.Listener {
     @Override public void onLinkState(GattLink l) {
         if (l.state == GattLink.READY) {
             if (l.label.equals("trainer")) {
-                l.enableNotify(Ble.FEC, Ble.FEC_FROM_TRAINER);
-                controlFailed = !l.has(Ble.FEC, Ble.FEC_TO_TRAINER);
-                message = controlFailed ? "This device can't be controlled as a Tacx trainer" : "";
+                greet(l);
                 sent = "";
                 erg.restart();
             } else {
@@ -164,8 +171,56 @@ public final class RideService extends Service implements GattLink.Listener {
         updateNotification();
     }
 
+    /** Finds out how to talk to this trainer. The standard way goes before Wahoo's own. */
+    private void greet(GattLink l) {
+        controlFailed = false;
+        message = "";
+        meter = new Smart.PowerMeter();
+        if (l.has(Ble.FEC, Ble.FEC_TO_TRAINER)) {
+            kind = Smart.TACX;
+            l.enableNotify(Ble.FEC, Ble.FEC_FROM_TRAINER);
+        } else if (l.has(Smart.FTMS_SERVICE, Smart.CONTROL) && l.has(Smart.FTMS_SERVICE, Smart.BIKE_DATA)) {
+            kind = Smart.FTMS;
+            l.enableNotify(Smart.FTMS_SERVICE, Smart.BIKE_DATA);
+            l.enableIndicate(Smart.FTMS_SERVICE, Smart.CONTROL);
+        } else if (l.has(Smart.POWER_SERVICE, Smart.WAHOO_CONTROL)) {
+            kind = Smart.WAHOO;
+            l.enableNotify(Smart.POWER_SERVICE, Smart.POWER);
+            l.enableIndicate(Smart.POWER_SERVICE, Smart.WAHOO_CONTROL);
+        } else {
+            controlFailed = true;
+            message = "This trainer can't be controlled by the app";
+        }
+        DiagLog.add("Trainer control: " + (controlFailed ? "none" : new String[]{"Tacx", "standard (FTMS)", "Wahoo"}[kind]));
+        if (kind != Smart.TACX && !controlFailed) for (byte[] m : Smart.hello(kind)) send(m);
+    }
+
+    /** One command to the trainer, whatever kind it is. */
+    private void send(byte[] m) {
+        if (kind == Smart.TACX) trainer.write(Ble.FEC, Ble.FEC_TO_TRAINER, m);
+        else if (kind == Smart.FTMS) trainer.write(Smart.FTMS_SERVICE, Smart.CONTROL, m);
+        else trainer.write(Smart.POWER_SERVICE, Smart.WAHOO_CONTROL, m);
+    }
+
+    private void onReading(Smart.Reading r) {
+        if (r == null || r.watts < 0) return;
+        watts = r.watts;
+        // Some KICKRs report 0 or nothing for cadence even while you pedal: treat that as unknown.
+        cadence = r.cadence == 0 && r.watts > 20 ? -1 : r.cadence;
+        if (r.kmh >= 0) kmh = r.kmh;
+        lastData = System.currentTimeMillis();
+    }
+
+    private void onAnswer(byte[] v) {
+        String p = Smart.problem(kind, v);
+        if (p != null) DiagLog.add("Trainer: " + p);
+    }
+
     @Override public void onValue(GattLink l, UUID ch, byte[] v) {
         if (ch.equals(Ble.FEC_FROM_TRAINER)) onTrainer(v);
+        else if (ch.equals(Smart.BIKE_DATA)) onReading(Smart.bikeData(v));
+        else if (ch.equals(Smart.POWER)) onReading(meter.read(v));
+        else if (ch.equals(Smart.CONTROL) || ch.equals(Smart.WAHOO_CONTROL)) onAnswer(v);
         else if (ch.equals(Ble.HR_MEASUREMENT)) { hr = Ble.heartRate(v); lastHr = System.currentTimeMillis(); }
     }
 
@@ -192,11 +247,11 @@ public final class RideService extends Service implements GattLink.Listener {
         sent = key;
         sentAt = now;
         for (byte[] m : messages) {
-            if (demo) simulate(m); else trainer.write(Ble.FEC, Ble.FEC_TO_TRAINER, m);
+            if (demo) simulate(m); else send(m);
         }
     }
 
-    private void release() { command("release", Fec.basicResistance(0)); }
+    private void release() { command("release", kind == Smart.TACX ? new byte[][]{Fec.basicResistance(0)} : Smart.release(kind, Store.riderKg(this) + 10)); }
 
     // ---- workout control ----
 
@@ -289,12 +344,13 @@ public final class RideService extends Service implements GattLink.Listener {
         if (s != null && !s.erg()) {
             double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.slope() * feel)) * 10) / 10.0 : slope;
             // The rider and wind settings only need sending when simulation starts, or on the 10 s repeat.
-            if (sent.startsWith("slope") && !sent.equals("slope " + g)) command("slope " + g, Fec.slope(g));
+            if (kind != Smart.TACX) command("slope " + g, Smart.slope(kind, g, Store.riderKg(this) + 10));
+            else if (sent.startsWith("slope") && !sent.equals("slope " + g)) command("slope " + g, Fec.slope(g));
             else command("slope " + g, Fec.rider(Store.riderKg(this), 10), Fec.wind(), Fec.slope(g));
             erg.restart(); // ease back in when ERG returns
         } else {
             int w = erg.next(target(), cadence);
-            if (w == Erg.RELEASE) release(); else command("target " + w, Fec.targetPower(w));
+            if (w == Erg.RELEASE) release(); else command("target " + w, kind == Smart.TACX ? new byte[][]{Fec.targetPower(w)} : Smart.power(kind, w));
         }
     }
 
@@ -388,7 +444,20 @@ public final class RideService extends Service implements GattLink.Listener {
             if (still >= 4 && !rolling) pause(false);
             else ride(now, dt);
         }
+        tellGroup();
         if (++ticks % 3 == 0) updateNotification();
+    }
+
+    /** What the others in the group see: nothing personal beyond the name you typed. */
+    private void tellGroup() {
+        if (group == null) return;
+        World w = phase == Phase.IDLE ? preview : world;
+        try {
+            group.mine = new JSONObject().put("id", GroupRide.id(this)).put("name", Store.prefs(this).getString("rider_name", "Rider"))
+                    .put("kit", Store.kit(this)).put("key", w == null ? "" : w.key).put("d", w == null ? 0 : Math.round(w.d * 10) / 10.0)
+                    .put("v", phase == Phase.RIDING && w != null ? Math.round(w.v * 100) / 100.0 : 0).put("lap", w == null ? 0 : w.laps)
+                    .put("w", phase == Phase.RIDING ? Math.max(0, watts) : 0).put("riding", phase == Phase.RIDING);
+        } catch (org.json.JSONException ignored) { }
     }
 
     private void ride(long now, double dt) {

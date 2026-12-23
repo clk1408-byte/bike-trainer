@@ -16,3 +16,5 @@ body.app{-webkit-user-select:none;user-select:none}
 #ask b{font-size:23px;font-weight:800}#ask div{display:flex;gap:10px;margin-top:8px}#ask button{flex:1;min-height:54px;background:#e9e6d8;font-weight:800}#ask .main{background:#0a5a3c;color:#fff}
 @media(max-width:760px){.riding #ctl{display:none}#nums div{font-size:13px}}
 @media(max-height:480px){#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px 14px 8px}#prof{height:34px;margin-top:4px}#nums b{font-size:22px}#nums{gap:4px 16px}#keys{margin-top:4px;gap:6px}#keys button{min-height:44px;padding:2px 10px}#stepline{flex-basis:auto}.riding #ctl{display:none}#top{top:8px;left:10px;right:10px}#map{width:92px;height:92px}#sign{padding:8px 12px 6px}#sign p{margin-bottom:4px}}
+#pals{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:17px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(20,32,28,.15)}#pals b{font-weight:800}#pals button{min-height:44px;margin-left:10px;background:#0a5a3c;color:#fff}
+@media(max-height:480px){#pals{font-size:15px;margin:0 0 2px;padding:0;border:0}}

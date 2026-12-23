@@ -40,6 +40,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -157,7 +159,7 @@ public final class MainActivity extends Activity {
 
     private void ensureService() {
         SharedPreferences p = Store.prefs(this);
-        boolean any = p.contains("trainer_addr") || p.contains("strap_addr") || RideService.demo;
+        boolean any = p.contains("trainer_addr") || p.contains("strap_addr") || p.contains("group") || RideService.demo;
         if (hasPermissions() && any) RideService.send(this, RideService.CONNECT);
     }
 
@@ -235,6 +237,11 @@ public final class MainActivity extends Activity {
         test.addView(deviceRow("Your FTP sets every target", value, ftp > 0 ? "Change" : "Set", v -> askFtp(null)));
         test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
 
+        LinearLayout group = card(col, "Ride with friends");
+        final TextView groupNow = text("", 15, DIM, false);
+        String link = p.getString("group", "");
+        group.addView(deviceRow("Group ride", groupNow, link.isEmpty() ? "Join" : "Change", v -> showGroup()));
+
         LinearLayout virtual = card(col, "Virtual ride");
         virtual.addView(text("Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> showWorld()), matchWrap(dp(10)));
@@ -254,6 +261,9 @@ public final class MainActivity extends Activity {
             RideService s = RideService.instance;
             trainer.setText(s != null && RideService.demo ? "Simulated trainer"
                     : status("trainer", s == null ? null : s.trainer, s != null && s.watts > 0 ? s.watts + " W" : null));
+            StringBuilder who = new StringBuilder();
+            if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
+            groupNow.setText(link.isEmpty() ? "Not in a group" : s == null || s.group == null ? "Connecting…" : who.length() > 0 ? "Here now: " + who : s.group.status);
             strap.setText(status("strap", s == null ? null : s.strap, s != null && s.hr > 0 ? s.hr + " bpm" : null));
         };
         updater.run();
@@ -328,7 +338,7 @@ public final class MainActivity extends Activity {
             RideService s = RideService.instance;
             if (s == null || !s.ready()) {
                 msg.setText(Store.prefs(this).contains("trainer_addr")
-                        ? "Trainer not connected yet. Pedal to wake it, and force-stop Garmin Tacx or Rouvy if they're open."
+                        ? "Trainer not connected yet. Pedal to wake it, and force-stop other trainer apps such as Garmin Tacx, Wahoo or Zwift."
                         : "Set up the trainer first: go back and tap Find.");
                 return;
             }
@@ -723,6 +733,65 @@ public final class MainActivity extends Activity {
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(16)));
     }
 
+    // ---- GROUP ----
+
+    private void showGroup() {
+        LinearLayout col = page(Screen.SETTINGS);
+        SharedPreferences p = Store.prefs(this);
+        col.addView(text("Ride with friends", 28, TEXT, true));
+
+        LinearLayout you = card(col, "You");
+        EditText name = input(p.getString("rider_name", ""), "Your first name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        you.addView(name);
+        final String[] kits = {"navy", "grey"}, labels = {"Navy jersey, black helmet, black bike", "Grey jersey, white helmet, blue bike"};
+        final String[] kit = {Store.kit(this)};
+        RadioGroup outfit = new RadioGroup(this);
+        for (int i = 0; i < kits.length; i++) {
+            RadioButton b = new RadioButton(this);
+            b.setId(i + 1);
+            b.setText(labels[i]);
+            b.setTextColor(TEXT);
+            b.setTextSize(16);
+            b.setMinHeight(dp(48));
+            outfit.addView(b);
+            if (kits[i].equals(kit[0])) outfit.check(i + 1);
+        }
+        outfit.setOnCheckedChangeListener((g, i) -> { if (i > 0) kit[0] = kits[i - 1]; });
+        you.addView(outfit);
+
+        LinearLayout g = card(col, "Group");
+        String now = p.getString("group", "");
+        g.addView(text("Paste your friend's invite link. To start a new group, enter only your server's address, for example https://homepi.example.ts.net", 15, DIM, false));
+        EditText link = input(now, "https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        g.addView(link);
+        g.addView(text("Friends see your name, outfit, route, position, speed and watts. Heart rate is not shared.", 13, DIM, false));
+        g.addView(button(now.isEmpty() ? "Join" : "Save", GREEN, v -> {
+            String n = name.getText().toString().trim(), invite = GroupRide.invite(link.getText().toString());
+            if (n.isEmpty()) { toast("Enter your first name."); return; }
+            if (invite == null) { toast("That isn't an invite link or a server address starting with https://"); return; }
+            p.edit().putString("rider_name", n.length() > 20 ? n.substring(0, 20) : n).putString("kit", kit[0]).putString("group", invite).apply();
+            ensureService();
+            showGroup();
+        }), matchWrap(dp(8)));
+        if (!now.isEmpty()) {
+            g.addView(button("Send invite", BLUE, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, p.getString("group", "")), "Send invite"))), matchWrap(dp(8)));
+            g.addView(button("Leave the group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showGroup(); }), matchWrap(dp(8)));
+        }
+        final TextView st = text("", 15, ORANGE, false);
+        g.addView(st, matchWrap(dp(8)));
+        updater = () -> {
+            RideService s = RideService.instance;
+            st.setText(s == null || s.group == null ? "" : s.group.status);
+        };
+        updater.run();
+        if (now.isEmpty()) col.addView(button("Save my name and outfit only", GREY, v -> {
+            p.edit().putString("rider_name", name.getText().toString().trim()).putString("kit", kit[0]).apply();
+            toast("Saved");
+        }), matchWrap(dp(12)));
+        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
+    }
+
     // ---- SETTINGS ----
 
     private void showSettings() {
@@ -802,16 +871,16 @@ public final class MainActivity extends Activity {
         if (scanner == null) { toast("Bluetooth isn't ready. Try again."); return; }
         final List<BluetoothDevice> found = new ArrayList<>();
         final ArrayAdapter<String> names = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
-        final ParcelUuid want = new ParcelUuid(trainer ? Ble.FEC : Ble.HR_SERVICE);
+        final ParcelUuid want = new ParcelUuid(trainer ? Ble.FEC : Ble.HR_SERVICE), ftms = new ParcelUuid(Smart.FTMS_SERVICE);
         final ScanCallback cb = new ScanCallback() {
             @Override public void onScanResult(int type, ScanResult r) {
                 BluetoothDevice d = r.getDevice();
                 ScanRecord rec = r.getScanRecord();
                 String name = rec != null && rec.getDeviceName() != null ? rec.getDeviceName() : d.getName();
-                boolean match = rec != null && rec.getServiceUuids() != null && rec.getServiceUuids().contains(want);
+                boolean match = rec != null && rec.getServiceUuids() != null && (rec.getServiceUuids().contains(want) || trainer && rec.getServiceUuids().contains(ftms));
                 if (!match && name != null) {
                     String n = name.toUpperCase(Locale.US);
-                    match = trainer ? n.startsWith("TACX") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
+                    match = trainer ? n.startsWith("TACX") || n.startsWith("KICKR") || n.startsWith("WAHOO") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
                 }
                 if (!match) return;
                 for (BluetoothDevice x : found) if (x.getAddress().equals(d.getAddress())) return;
@@ -823,7 +892,7 @@ public final class MainActivity extends Activity {
         LinearLayout box = vbox();
         box.setPadding(dp(20), dp(8), dp(20), 0);
         box.addView(text(trainer
-                ? "Pedal lightly to wake the trainer. Force-stop Garmin Tacx, Rouvy and nRF Connect. Tap the trainer when it appears."
+                ? "Pedal lightly to wake the trainer. Force-stop other apps that use it (Garmin Tacx, Wahoo, Zwift, Rouvy). Tap the trainer when it appears."
                 : "Put the strap on (wet the contacts) so it wakes up. Keep your watch away from it. Tap it when it appears.",
                 14, DIM, false));
         TextView searching = text("Searching…", 14, DIM, false);

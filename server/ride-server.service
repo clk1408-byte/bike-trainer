@@ -1,0 +1,20 @@
+[Unit]
+Description=Group rides for the Bike Trainer app
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/ride-server/ride_server.py
+Restart=always
+RestartSec=5
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET
+MemoryMax=80M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -103,6 +103,7 @@ final class WorldView extends WebView {
 
     @Override public void destroy() {
         dead = true;
+        RideService.preview = null;
         filePicked(null);
         super.destroy();
     }
@@ -114,6 +115,13 @@ final class WorldView extends WebView {
         try {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             j.put("riding", riding).put("ready", s != null && s.ready());
+            j.put("kit", Store.kit(getContext()));
+            if (s != null && s.group != null) {
+                JSONArray pals = new JSONArray();
+                for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
+                        .put("d", p.d).put("v", p.v).put("lap", p.lap).put("w", p.watts).put("riding", p.riding).put("age", System.currentTimeMillis() - p.at));
+                j.put("pals", pals).put("group", s.group.status);
+            }
             if (s != null) j.put("watts", s.watts).put("cadence", s.cadence).put("hr", s.hr);
             if (riding && s.plan != null) {
                 Plan.Step now = s.step();
@@ -164,6 +172,7 @@ final class WorldView extends WebView {
             }
             ui(() -> {
                 route = w;
+                RideService.preview = w;
                 RideService s = RideService.instance;
                 // Opened during a ride that has no route yet: start moving through this one.
                 if (s != null && s.phase != RideService.Phase.IDLE && s.world == null) s.world = w;

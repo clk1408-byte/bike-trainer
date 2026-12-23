@@ -1,0 +1,145 @@
+package ca.clk.biketrainer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Riding with friends: once a second your place on the route goes to a small server (see /server) and
+ * the others' places come back. Only the name and outfit you chose, route, position, speed and watts are sent.
+ */
+final class GroupRide {
+    private static final Pattern LINK = Pattern.compile("(https://[A-Za-z0-9.-]+(?::\\d+)?)(?:/r/([A-Z0-9]{8,16}))?/?");
+
+    static final class Pal {
+        String id, name, kit, key;
+        double d, v;
+        int lap, watts;
+        boolean riding;
+        long at; // when this position was true, on this phone's clock
+    }
+
+    /** Filled in by RideService on the main thread, read by the network thread. */
+    volatile JSONObject mine;
+    volatile List<Pal> pals = Collections.emptyList();
+    volatile String status = "Connecting…";
+    final String link;
+    private volatile boolean stop;
+
+    private GroupRide(String link) { this.link = link; }
+
+    /** Turns what was typed into an invite link; a server address alone gets a new group code. Null if it isn't one. */
+    static String invite(String typed) {
+        Matcher m = LINK.matcher(typed.trim());
+        if (!m.matches()) return null;
+        if (m.group(2) != null) return m.group(1) + "/r/" + m.group(2);
+        String abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        StringBuilder code = new StringBuilder();
+        SecureRandom r = new SecureRandom();
+        for (int i = 0; i < 10; i++) code.append(abc.charAt(r.nextInt(abc.length())));
+        return m.group(1) + "/r/" + code;
+    }
+
+    /** The group you joined, or null. Pass the running one to keep it when nothing changed. */
+    static GroupRide of(Context c, GroupRide now) {
+        String link = Store.prefs(c).getString("group", "");
+        if (now != null && now.link.equals(link)) return now;
+        if (now != null) now.stop = true;
+        if (link.isEmpty()) return null;
+        GroupRide g = new GroupRide(link);
+        new Thread(g::run, "group").start();
+        return g;
+    }
+
+    void close() { stop = true; }
+
+    /** A random name for this phone, so the server can tell riders apart. */
+    static String id(Context c) {
+        SharedPreferences p = Store.prefs(c);
+        String id = p.getString("rider_id", "");
+        if (id.isEmpty()) {
+            id = Long.toHexString(new SecureRandom().nextLong() | 1L << 62);
+            p.edit().putString("rider_id", id).apply();
+        }
+        return id;
+    }
+
+    private void run() {
+        int failed = 0;
+        while (!stop) {
+            JSONObject me = mine;
+            if (me != null) {
+                try {
+                    pals = parse(exchange(me.toString()));
+                    failed = 0;
+                    status = pals.isEmpty() ? "Connected. Nobody else is here yet." : "Connected";
+                } catch (Exception e) {
+                    if (++failed == 1) DiagLog.add("Group: " + e);
+                    if (failed >= 3) { status = "Can't reach the group server"; pals = Collections.emptyList(); }
+                }
+            }
+            try { Thread.sleep(failed > 5 ? 5000 : me == null ? 200 : 1000); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    private String exchange(String body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
+        try {
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(4000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            c.setFixedLengthStreamingMode(b.length);
+            c.getOutputStream().write(b);
+            if (c.getResponseCode() != 200) throw new Exception("server answered " + c.getResponseCode());
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[4096];
+                for (int n; (n = in.read(buf)) > 0 && o.size() < 32768; ) o.write(buf, 0, n);
+            }
+            return o.toString("UTF-8");
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static List<Pal> parse(String s) throws Exception {
+        JSONArray a = new JSONObject(s).getJSONArray("riders");
+        List<Pal> l = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < a.length() && i < 8; i++) {
+            JSONObject j = a.getJSONObject(i);
+            Pal p = new Pal();
+            p.id = j.getString("id");
+            p.name = j.optString("name", "Rider");
+            p.kit = j.optString("kit", "grey");
+            p.key = j.optString("key", "");
+            p.d = j.optDouble("d", 0);
+            p.v = j.optDouble("v", 0);
+            p.lap = j.optInt("lap", 0);
+            p.watts = j.optInt("w", 0);
+            p.riding = j.optBoolean("riding", false);
+            p.at = now - Math.round(j.optDouble("age", 0) * 1000);
+            if (Double.isNaN(p.d) || Double.isNaN(p.v)) continue;
+            l.add(p);
+        }
+        return l;
+    }
+}

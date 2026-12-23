@@ -1,6 +1,8 @@
 # Bike Trainer
 
-A personal Android app for a Tacx Neo 2T. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask.
+A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, and for group rides you join.
+
+Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (written from the protocols, not yet tested on a real one).
 
 ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, crash-safe recording, Strava upload.
 
@@ -14,11 +16,26 @@ Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` builds the page from the "GPX Ride World" prototype; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
+- `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
+- `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.
 - GitHub Actions tests and builds the app without Gradle and commits it to `apk/`.
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
+## Group rides
+Phones send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and writes nothing to disk. Anyone with a group's invite link can join it.
+
+On a Raspberry Pi that already runs Tailscale:
+```
+curl -fsSLO https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/server/install.sh
+sudo bash install.sh
+sudo tailscale funnel --bg 8095
+```
+The last command prints the public address (`https://….ts.net`). In the app: Ride with friends, Join, enter that address, Join, then Send invite. Friends paste the link; they don't need Tailscale.
+
+To take it off the internet: `sudo tailscale funnel --https=443 off`. To remove it: `sudo systemctl disable --now ride-server`.
+
 ## Credits
-- Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/champlain-map.json`).
+- Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).
 - [three.js](https://threejs.org) r128, MIT licence.
