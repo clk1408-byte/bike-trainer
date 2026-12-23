@@ -1,0 +1,8 @@
+Trainer messages: 17 checks passed
+build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
+platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
+version: 1
+src/ca/clk/biketrainer/TrainerLink.java:284: error: variable out might not have been initialized
+    private final Runnable opTimeout = () -> { out.log("A request got no answer"); busy = false; next(); };
+                                               ^
+1 error
