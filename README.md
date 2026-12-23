@@ -44,11 +44,11 @@ On a Raspberry Pi that already runs Tailscale:
 ```
 curl -fsSLO https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/server/install.sh
 sudo bash install.sh
-sudo tailscale funnel --bg 8095
+sudo tailscale funnel --bg --https=8443 8097
 ```
-The last command prints the public address (`https://….ts.net`). In the app: Ride with friends, Join, enter that address, Join, then Send invite. Friends paste the link; they don't need Tailscale.
+The last command prints the public address (`https://….ts.net:8443`). In the app: Ride with friends, Join, enter that address, Join, then Send invite. Friends paste the link; they don't need Tailscale.
 
-To take it off the internet: `sudo tailscale funnel --https=443 off`. To remove it: `sudo systemctl disable --now ride-server`.
+To take it off the internet: `sudo tailscale funnel --https=8443 off`. To remove it: `sudo systemctl disable --now ride-server`.
 
 ### Strava uploads from laptops
 

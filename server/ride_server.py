@@ -5,7 +5,7 @@ Strava uploads for laptops, when set up, are in ride_strava.py.
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
 Only someone who knows a group's code can see or join it. Python 3 standard library only.
-Listens on this computer only; put it on the internet with "tailscale funnel --bg 8095" (see README)."""
+Listens on this computer only; put it on the internet with "tailscale funnel --bg --https=8443 8097" (see README)."""
 import json
 import math
 import re
@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ride_strava
 
-PORT, KEEP, RIDERS, GROUPS, BODY = 8095, 15, 8, 20, 1000
+PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 8, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
 STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)

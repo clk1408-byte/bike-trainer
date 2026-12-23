@@ -31,6 +31,8 @@ install -Dm644 "$T/ride-server.service" /etc/systemd/system/ride-server.service
 systemctl daemon-reload
 systemctl enable ride-server
 systemctl restart ride-server
-sleep 2
-curl -fsS http://127.0.0.1:8095/ && echo && echo "Installed. Next: sudo tailscale funnel --bg 8095"
+sleep 3
+curl -fsS http://127.0.0.1:8097/ 2>/dev/null | grep -q '"ride server"' || { echo "The ride server didn't start. What it said:"; journalctl -u ride-server -n 15 --no-pager; exit 1; }
+echo "Installed, and running on port 8097."
+echo "To let laptops reach it: sudo tailscale funnel --bg --https=8443 8097"
 [ ! -f /etc/ride-server/strava.json ] || echo "Strava uploads are set up. On each laptop: Setup, Strava, Connect."
