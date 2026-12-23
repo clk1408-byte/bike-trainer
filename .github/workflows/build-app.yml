@@ -1,0 +1,40 @@
+name: Build Android app
+
+on:
+  workflow_dispatch:        # "Run workflow" button in the Actions tab
+  push:
+    paths:
+      - android/**
+      - test/**
+      - .github/workflows/build-app.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the trainer messages
+        run: bash test/run.sh 2>&1 | tee test-log.txt; exit ${PIPESTATUS[0]}
+      - name: Build apk/BikeTrainer.apk
+        env:
+          BIKETRAINER_KEYSTORE_B64: ${{ secrets.BIKETRAINER_KEYSTORE_B64 }}
+          BIKETRAINER_KEYSTORE_PASS: ${{ secrets.BIKETRAINER_KEYSTORE_PASS }}
+        run: bash android/build.sh 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
+      - name: Save the app (or the error log) to the repo
+        if: always()
+        run: |
+          mkdir -p apk
+          cat test-log.txt build-log.txt > apk/build-log.txt 2>/dev/null || true
+          git config user.name "bike-trainer-bot"
+          git config user.email "bike-trainer-bot@users.noreply.github.com"
+          git add apk
+          git commit -m "Build Android app (run ${{ github.run_number }}, ${{ job.status }})" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
