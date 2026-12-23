@@ -40,6 +40,12 @@ public final class WebCross {
         s = new StringBuilder("world ");
         for (int i = 0; i < 500; i++) { w.ride(1, 120 + i % 130, 85); if (w.finished()) w.again(); s.append(w.d).append(",").append(w.v).append(",").append(w.laps).append(" "); }
         o.add(s.toString().trim());
+        float[] low = new float[400];
+        for (int i = 0; i < 400; i++) low[i] = Math.round(100 * Math.sin(i / 30.0)) / 100f;
+        w = new World("k", "n", low, lim, 0);
+        s = new StringBuilder("draft ");
+        for (int i = 0; i < 300; i++) { double g = i % 60 < 40 ? (i * 37 % 160) / 10.0 : 0; w.follow(g); w.ride(1, 200, 85); if (w.finished()) w.again(); s.append(w.d).append(",").append(w.v).append(",").append(w.shelter).append(",").append(w.load(85)).append(" "); }
+        o.add(s.toString().trim());
         List<String> j = new ArrayList<>();
         Plan p = Plan.library().get(10);
         for (int k = 0; k < 2; k++) {

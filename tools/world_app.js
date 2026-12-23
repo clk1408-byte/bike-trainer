@@ -4,8 +4,20 @@ const APP=(()=>{
   const keys=document.createElement('div');keys.id='keys';
   keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
-    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Setup':'Numbers')+'</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
+    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Setup':'Numbers')+'</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
   $('dash').append(keys);
+  /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
+  const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
+  const draftB=document.createElement('button');draftB.id='draft';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB)}
+  const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
+  $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
+  addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){openMenu(false);e.stopImmediatePropagation()}},true);
+  let draft=true;const paintDraft=()=>{draftB.textContent='Drafting: '+(draft?'on':'off');draftB.setAttribute('aria-pressed',draft)};paintDraft();
+  draftB.onclick=()=>{draft=!draft;paintDraft();A.draft=draft;if(App.option)App.option('draft',draft);setTimeout(poll,120)};
+  /* the drafting sign: green in the slipstream, white when it is close enough to go for */
+  const zone=document.createElement('div');zone.id='zone';zone.hidden=true;zone.setAttribute('role','status');zone.innerHTML='<b></b><span></span><i><u></u></i>';document.body.append(zone);
+  function showZone(){const s=A.shelter||0,g=A.ahead||0,on=A.riding&&A.draft!==false&&!A.paused&&(s>.02||g>12&&g<30);zone.hidden=!on;if(!on)return;const y=s>.02;zone.classList.toggle('in',y);zone.children[0].textContent=y?'Drafting':'Draft zone';zone.children[1].textContent=y?Math.round(s*100)+'% less wind':Math.max(1,Math.round(g-12))+' m ahead';zone.querySelector('u').style.width=Math.round(s/.3*100)+'%'}
   const note=document.createElement('div');note.id='note';note.hidden=true;note.setAttribute('role','status');document.body.append(note);
   const ask=document.createElement('div');ask.id='ask';ask.hidden=true;ask.setAttribute('role','dialog');ask.setAttribute('aria-labelledby','askt');
   ask.innerHTML='<b id="askt">You rode the whole route!</b><span>Ride it again?</span><div><button data-p="done">No, finish</button><button data-p="again" class="main">Yes, again</button></div>';document.body.append(ask);
@@ -24,16 +36,26 @@ const APP=(()=>{
     let w=Math.atan2(b.x-a.x,b.z-a.z);if(t>.965)w=st.yaw;let h=hdg(st.d)-w;h-=Math.round(h/6.28319)*6.28319;
     return[X,l.d<5?l.b+.02:ground(X,Z)+.08,Z,w+h*k]}
   /* you, and whoever rides with you */
-  let off=1.5;const offset=(dt,U)=>{const w=U||PLACES.quiet(Math.round(st.d/STEP),0)?1.5:FARM.ride();off=dt?off+(w-off)*Math.min(1,dt*.9):w;return off};
+  let off=1.5,aside=0;const glide=(a,b,dt)=>a+clamp((b-a)*Math.min(1,dt*2.2),-1.5*dt,1.5*dt);
+  const offset=(dt,U)=>{const quiet=U||PLACES.quiet(Math.round(st.d/STEP),0),w=quiet?1.5:FARM.ride();aside=glide(aside,shift('me',st.d),dt||0);off=dt?off+(w-off)*Math.min(1,dt*.9):w;return off-aside*(quiet&&w<2?.6:1)};
+  /* passing: whoever comes up faster from behind swings out to the left, goes by, and moves back in front.
+     On a narrow road the other one also makes a little room. */
+  const passing=new Map();
+  function overtakes(l){const live=new Set();for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){let a=l[i],b=l[j];const key=a.id<b.id?a.id+'|'+b.id:b.id+'|'+a.id;live.add(key);let p=passing.get(key);
+      if(p){const f=a.id===p?a:b,o=f===a?b:a,lead=f.d-o.d;if(lead>4.5||lead<-22||lead<-4&&f.v<=o.v+.05)passing.delete(key);continue}
+      if(a.d>b.d)[a,b]=[b,a];const g=b.d-a.d,dv=a.v-b.v;if(g<2.4||dv>.35&&g<3.5+dv*3.6)if(g<2.4||a.v>1)passing.set(key,a.id)}
+    for(const k of[...passing.keys()])if(!live.has(k))passing.delete(k)}
+  function shift(id,d){let s=0;for(const[k,who]of passing){const[a,b]=k.split('|');if(a!==id&&b!==id)continue;if(who===id)s=Math.max(s,R&&R.road?1.7:1.35);else if(s===0&&!(R&&R.road))s=-.55}return s}
   let me=null;const pals=new Map();
-  function riders(dt,ox,y,oz){TRAFFIC.step(dt);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+  function riders(dt,ox,y,oz){TRAFFIC.step(dt);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+    overtakes([{id:'me',d:st.d,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-st.d)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const seen=new Set(),mine=(A.lap||0)*R.len+st.d;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
       if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
-      const far=Math.abs(p.d-st.d);p.o+=(FARM.ride()+(far<9?R.road?1:1.25:0)-p.o)*Math.min(1,dt*2);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const far=Math.abs(p.d-st.d),tail=st.d-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
       const a=clamp(p.d-3,0,R.len),b=clamp(p.d+9,0,R.len),w=Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*4);
       p.r.g.position.set(samp(R.x,p.d)-Math.cos(p.yaw)*p.o,samp(R.y,p.d),samp(R.z,p.d)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
       const z=clamp(cam.position.distanceTo(p.r.g.position)/9,1,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3);p.t.write(f.name+(far>25?' '+dist(gap):''))}
@@ -45,7 +67,7 @@ const APP=(()=>{
   function showPals(){const l=A.pals||[];list.hidden=!A.group;if(!A.group)return;const t=[];
     if(!l.length)t.push('<span>'+esc(A.group)+'</span>');
     for(const f of l){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
-      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<8?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?' · '+(f.w|0)+' W':' · waiting'}
+      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?' · '+(f.w|0)+' W':' · waiting'}
       s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}
     const h=t.join('');if(h!==list.dataset.h){list.dataset.h=h;list.innerHTML=h}}
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -60,6 +82,7 @@ const APP=(()=>{
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';$('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
       $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;$('stepline').textContent=A.step+(A.left?', '+A.left+' left':'')}
     else $('stepline').hidden=true;
+    if(A.draft!==undefined&&A.draft!==draft){draft=!!A.draft;paintDraft()}showZone();
     showPals();del.hidden=on||!pick.startsWith('pack-');
     const k=[on,!!A.step,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
   }
@@ -93,5 +116,5 @@ const APP=(()=>{
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();

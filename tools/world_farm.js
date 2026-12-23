@@ -6,14 +6,14 @@ const FARM=(()=>{
   let secs=new Map(),trees=new Map(),field=new Map(),scene0=null;
   const on=()=>!!(R&&R.road&&useMap&&MAP&&MAP.scene);
   /* the way back uses the same road: every place is measured in metres from the start on the way out */
-  const outD=d=>R.turn&&d>R.turn[1]?R.turn[0]-(d-R.turn[1]):d,isBack=d=>!!R.turn&&d>R.turn[1];
+  const leg=d=>{for(const b of R.back)if(d>b[0]&&d<=b[1])return b;return null},outD=d=>{const b=leg(d);return b?b[2]-(d-b[0]):d},isBack=d=>!!leg(d);
   const far=d=>R.turn&&d>R.turn[0]?d-R.turn[0]:0; // a little past the turning place, straight on
   const nrm=d=>{if(far(d))d=R.turn[0]-6;const a=clamp(d-4,0,R.len),b=clamp(d+4,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[-z/l,x/l]};
   const pt=(d,o)=>{const n=nrm(d),e=far(d);d-=e;return[samp(R.x,d)+n[0]*o+n[1]*e,samp(R.z,d)+n[1]*o-n[0]*e]};
   const head=d=>{const n=nrm(d);return Math.atan2(n[1],-n[0])}; // the way out points along (n1,-n0)
   const top=(d,o,x,z)=>{const a=Math.abs(o),y=samp(R.y,d);if(a<TAR)return y;const g=ground(x,z);return a<OUT?Math.max(y-.04-.72*Math.max(0,a-GRAV)/(OUT-GRAV),g):g};
   const P3=(d,o,h=0)=>{const q=pt(d,o);return[q[0],top(d,o,q[0],q[1])+h,q[1]]};
-  const ride=()=>R&&R.road?4.6:1.5;
+  const ride=()=>R&&R.lane||(R&&R.road?4.6:1.5); // on the shoulder where cars drive, in the lane where the road is closed
 
   /* ---- drawn textures ---- */
   const cornDraw=(solid)=>(x,w,h)=>{if(solid){const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7c9048');g.addColorStop(.35,'#57733a');g.addColorStop(1,'#36481f');x.fillStyle=g;x.fillRect(0,0,w,h)}
@@ -67,6 +67,7 @@ const FARM=(()=>{
   const oct=(x,X,Y,r)=>{x.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;x.lineTo(X+Math.cos(a)*r,Y+Math.sin(a)*r)}x.closePath();x.fill()};
   const text=(x,t,X,Y,s,c)=>{x.fillStyle=c;x.font='800 '+s+'px Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,X,Y)};
   const green=(rows)=>(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#0c5b41';x.fillRect(6,6,w-12,h-12);rows.forEach(([t,k,a],i)=>{const Y=(i+.5)*h/rows.length;x.fillStyle='#fff';x.font='700 58px Arial,sans-serif';x.textBaseline='middle';x.fillText(t,a==='l'?120:34,Y);x.textAlign='right';x.fillText(k,w-(a==='l'?34:120),Y);x.textAlign='left';x.save();x.translate(a==='l'?64:w-62,Y);if(a==='l')x.rotate(-1.57);else if(a==='r')x.rotate(1.57);x.beginPath();x.moveTo(0,-32);x.lineTo(28,2);x.lineTo(9,2);x.lineTo(9,32);x.lineTo(-9,32);x.lineTo(-9,2);x.lineTo(-28,2);x.fill();x.restore()})};
+  const route117=t=>(x,w,h)=>{x.fillStyle='#0c5b41';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.beginPath();x.moveTo(24,84);x.lineTo(176,84);x.lineTo(176,176);x.quadraticCurveTo(170,236,100,262);x.quadraticCurveTo(30,236,24,176);x.fill();text(x,'117',100,166,78,'#0c5b41');text(x,t,100,42,44,'#fff')};
   /* [canvas w, h, size in metres, centre height, draw] */
   const SG={stop:[256,256,.9,2.5,(x,w)=>{x.fillStyle='#fff';oct(x,128,128,136);x.fillStyle='#c0141c';oct(x,128,128,127);text(x,'STOP',128,132,78,'#fff')}],
     allway:[256,128,.6,1.82,(x,w,h)=>{x.fillStyle='#c0141c';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(6,6,w-12,h-12);text(x,'ALL WAY',128,40,40,'#fff');text(x,'TOUS SENS',128,90,38,'#fff')}],
@@ -86,30 +87,47 @@ const FARM=(()=>{
     seed:[128,96,.55,.75,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#c3352c';x.fillRect(0,0,w,36);x.fillStyle='#8b8b8b';x.fillRect(14,52,100,9);x.fillRect(14,70,70,9)}],
     farm:[512,300,1.9,1.55,(x,w,h)=>{x.fillStyle='#3a2f27';x.fillRect(0,0,w,h);x.strokeStyle='#d8c08a';x.lineWidth=7;x.strokeRect(16,16,w-32,h-32);x.strokeStyle='#d8c08a';x.lineWidth=5;x.beginPath();x.arc(256,150,72,3.4,6.0);x.stroke();for(let i=0;i<5;i++){x.beginPath();x.moveTo(150+i*52,228);x.quadraticCurveTo(160+i*52,190,178+i*42,168);x.stroke()}}],
     bill:[512,256,2.6,2.3,(x,w,h)=>{x.fillStyle='#f3f1ea';x.fillRect(0,0,w,h);x.fillStyle='#4c7a3d';x.fillRect(0,170,w,86);x.fillStyle='#d9a83a';x.beginPath();x.arc(400,86,46,0,7);x.fill();x.fillStyle='#555';x.fillRect(34,50,230,22);x.fillRect(34,92,170,14)}],
+    uturn:[256,256,1.1,2.3,x=>{tri(x,'#ee8a1e');x.lineWidth=19;x.beginPath();x.moveTo(166,196);x.lineTo(166,120);x.arc(130,120,36,0,Math.PI,true);x.lineTo(94,150);x.stroke();x.beginPath();x.moveTo(94,190);x.lineTo(62,142);x.lineTo(126,142);x.fill()}],
+    aid:[384,200,1.7,2.2,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#1f6f9a';x.fillRect(7,7,w-14,h-14);text(x,'RAVITAILLEMENT',192,64,38,'#fff');text(x,'AID STATION',192,138,48,'#fff')}],
+    v90:[160,200,.62,2.2,(x,w,h)=>{x.fillStyle='#17181a';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(5,5,w-10,h-10);text(x,'MAXIMUM',80,32,26,'#17181a');text(x,'90',80,112,104,'#17181a')}],
+    v70:[160,200,.62,2.2,(x,w,h)=>{x.fillStyle='#17181a';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(5,5,w-10,h-10);text(x,'MAXIMUM',80,32,26,'#17181a');text(x,'70',80,112,104,'#17181a')}],
+    r117n:[200,300,.8,2.3,route117('NORD')],r117s:[200,300,.8,2.3,route117('SUD')],
+    moose:[256,256,1.05,2.4,x=>{tri(x);x.beginPath();x.ellipse(132,126,42,22,-.08,0,7);x.fill();x.beginPath();x.ellipse(82,106,22,11,.5,0,7);x.fill();for(const X of[104,120,152,164])x.fillRect(X,134,8,52);x.lineWidth=7;for(const s of[-1,1]){x.beginPath();x.moveTo(94,94);x.lineTo(94+s*20,72);x.lineTo(94+s*34,60);x.moveTo(94+s*20,72);x.lineTo(94+s*18,54);x.stroke()}}],
+    start:[1024,110,11,2.95,(x,w,h)=>{x.fillStyle='#0f6b57';x.fillRect(0,0,w,h);text(x,'DÉPART   START',512,58,78,'#fff')}],finish:[1024,110,11,2.95,(x,w,h)=>{x.fillStyle='#0f6b57';x.fillRect(0,0,w,h);text(x,'ARRIVÉE   FINISH',512,58,78,'#fff')}],
     note:[128,96,.7,1.2,(x,w,h)=>{x.fillStyle='#f2f2ee';x.fillRect(0,0,w,h);x.fillStyle='#777';for(let i=0;i<5;i++)x.fillRect(12,14+i*15,100-i*9,5)}]};
   const mats={},backM=new T.MeshLambertMaterial({color:C('#a7acae')});
   const sMat=k=>mats[k]||(mats[k]=new T.MeshLambertMaterial({map:paint(SG[k][0],SG[k][1],(x,w,h)=>{x.clearRect(0,0,w,h);SG[k][4](x,w,h)}),alphaTest:.5}));
   const backMat=k=>mats['b'+k]||(mats['b'+k]=new T.MeshLambertMaterial({map:sMat(k).map,alphaTest:.5,side:T.BackSide,color:0xffffff,onBeforeCompile:s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=vec3(.42,.45,.46);')},customProgramCacheKey:()=>'signback'}));
   const plane=new T.PlaneGeometry(1,1),postS=shape([[box(.09,1,.09,0,.5,0),0]]);
   function sign(G,pr,k,d,o,dir,wood=1,h0=0){const s=SG[k],q=P3(d,o),ry=head(d)+(dir>0?Math.PI:0),w=s[2],h=w*s[1]/s[0],y=q[1]+s[3]+h0;for(const m of[sMat(k),backMat(k)]){const e=new T.Mesh(plane,m);e.scale.set(w,h,1);e.position.set(q[0]+Math.sin(ry)*.07,y,q[2]+Math.cos(ry)*.07);e.rotation.y=ry;e.castShadow=m===sMat(k);G.add(e)}
-    const wide=w>1.5,L=s[3]+h*.42+h0+.4,c=[C(wood?'#8f7a60':'#a9aeb0')];for(const e of wide?[-w*.34,w*.34]:[0])pr.stamp(postS,q[0]+Math.cos(ry)*e,q[1]-.4,q[2]-Math.sin(ry)*e,1,L,ry,c)}
+    if(k==='start'||k==='finish')return;const wide=w>1.5,L=s[3]+h*.42+h0+.4,c=[C(wood?'#8f7a60':'#a9aeb0')];for(const e of wide?[-w*.34,w*.34]:[0])pr.stamp(postS,q[0]+Math.cos(ry)*e,q[1]-.4,q[2]-Math.sin(ry)*e,1,L,ry,c)}
 
   /* ---- fences and guardrails, along the road ---- */
   const FENCE={white3:{st:2.6,p:[.14,1.35],pc:'#f4f3ee',r:[[.4,.13],[.8,.13],[1.2,.13]],c:'#f4f3ee'},wire:{st:4.5,p:[.13,1.25],pc:'#7d6c58',r:[[.5,.02],[.85,.02],[1.15,.02]],c:'#83888a'},wood:{st:2.8,p:[.15,1.2],pc:'#806c54',r:[[.5,.12],[1,.12]],c:'#8d785e'},split:{st:3,p:[.16,1.15],pc:'#8b857a',r:[[.3,.13],[.65,.13],[1,.13]],c:'#99938a',j:.09},
-    board:{st:2.4,p:[.12,1.75],pc:'#3f6350',r:[[.9,1.55]],c:'#54806a'},chain:{st:3,p:[.07,1.9],pc:'#9aa0a3',mesh:1.8,r:[[1.85,.05]],c:'#a9afb2'},screen:{st:3,p:[.08,2],pc:'#33373a',r:[[1.05,1.8]],c:'#2c3033'},cable:{st:3.6,p:[.2,.85],pc:'#8d8a82',round:1,r:[[.42,.025],[.58,.025],[.74,.025]],c:'#9ea3a5'},beam:{st:2,p:[.12,.72],pc:'#8b9092',r:[[.6,.3]],c:'#b9bec0',w:1},lattice:{st:2.4,p:[.1,1.3],pc:'#f1efe9',r:[[.2,.08],[1.2,.08]],slat:.24,c:'#f1efe9'},hay:{st:4,p:[.12,1.2],pc:'#7d6c58',r:[],c:'#7d6c58'}};
+    board:{st:2.4,p:[.12,1.75],pc:'#3f6350',r:[[.9,1.55]],c:'#54806a'},chain:{st:3,p:[.07,1.9],pc:'#9aa0a3',mesh:1.8,r:[[1.85,.05]],c:'#a9afb2'},screen:{st:3,p:[.08,2],pc:'#33373a',r:[[1.05,1.8]],c:'#2c3033'},cable:{st:3.6,p:[.2,.85],pc:'#8d8a82',round:1,r:[[.42,.025],[.58,.025],[.74,.025]],c:'#9ea3a5'},beam:{st:2,p:[.12,.72],pc:'#8b9092',r:[[.6,.3]],c:'#b9bec0',w:1},crowd:{st:2.3,p:[.05,1.08],pc:'#8f979b',r:[[.22,.05],[1.06,.05]],slat:.23,sh:.86,sw:.022,c:'#aab1b5'},lattice:{st:2.4,p:[.1,1.3],pc:'#f1efe9',r:[[.2,.08],[1.2,.08]],slat:.24,c:'#f1efe9'},hay:{st:4,p:[.12,1.2],pc:'#7d6c58',r:[],c:'#7d6c58'}};
   const chainM=new T.MeshLambertMaterial({map:paint(64,64,(x,w)=>{x.clearRect(0,0,w,w);x.strokeStyle='#b7bdbf';x.lineWidth=5;x.beginPath();x.moveTo(0,0);x.lineTo(w,w);x.moveTo(w,0);x.lineTo(0,w);x.stroke()},true),alphaTest:.35,side:T.DoubleSide,color:0xdddddd});
   const roundP=shape([[cyl(.12,.12,1,0,.5,0,7),0]]),sqP=shape([[box(1,1,1,0,.5,0),0]]);
   function fence(G,pr,a,b,o,k){const f=FENCE[k],pc=[C(f.pc)],c=C(f.c),cp=[],cu=[];let was=null;for(let d=a;d<=b+.01;d+=f.st){const q=P3(d,o),n=nrm(d),r=Math.atan2(-n[1],n[0]);const open=o*o>50&&nearRoad(q[0],q[2],1.6);
       if(!open){if(f.round)pr.stamp(roundP,q[0],q[1]-.1,q[2],1,f.p[1]+.1,0,pc);else pr.stamp(sqP,q[0],q[1]-.2,q[2],f.p[0],f.p[1]+.2,r,pc)}
       if(was&&!open){const j=f.j?rr(-f.j,f.j):0,T0=(p,h)=>[p[0]-n[0]*.08*Math.sign(o),p[1]+h,p[2]-n[1]*.08*Math.sign(o)];for(const[h,t]of f.r){pr.quad(T0(was,h-t/2-j),T0(q,h-t/2+j),T0(q,h+t/2+j),T0(was,h+t/2-j),c,1);if(t>.06&&t<.4){const U=p=>[p[0]+n[0]*.06*Math.sign(o),p[1],p[2]+n[1]*.06*Math.sign(o)];pr.quad(T0(was,h+t/2-j),T0(q,h+t/2+j),U(T0(q,h+t/2+j)),U(T0(was,h+t/2-j)),c,1.1)}if(f.w)pr.quad(T0(was,h-.03),T0(q,h-.03),T0(q,h+.03),T0(was,h+.03),C('#7f8587'),1)}
-        if(f.slat)for(let e=0;e<f.st;e+=f.slat){const g=e/f.st,p=[mix(was[0],q[0],g),mix(was[1],q[1],g),mix(was[2],q[2],g)];pr.stamp(sqP,p[0],p[1]+.15,p[2],.09,1.1,r,[c])}
+        if(f.slat)for(let e=0;e<f.st;e+=f.slat){const g=e/f.st,p=[mix(was[0],q[0],g),mix(was[1],q[1],g),mix(was[2],q[2],g)];pr.stamp(sqP,p[0],p[1]+.15,p[2],f.sw||.09,f.sh||1.1,r,[c])}
         if(f.mesh){const l=f.st/.3;for(const[p,u,v]of[[was,0,0],[q,l,0],[q,l,1],[was,0,0],[q,l,1],[was,0,1]]){cp.push(p[0],p[1]+v*f.mesh,p[2]);cu.push(u,v*6)}}}
       was=open?null:q}
     if(cp.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(cp,3));g.setAttribute('uv',new T.Float32BufferAttribute(cu,2));g.computeVertexNormals();G.add(new T.Mesh(g,chainM))}}
 
+  /* a big black inflatable arch over the road: five fat tubes, ropes, and our own lettering */
+  const tubeM=new T.MeshPhongMaterial({color:C('#17181a'),shininess:55,specular:0x3a3d40}),ropeM=new T.LineBasicMaterial({color:0x2a2c2e});
+  function arch(G,d){const y=samp(R.y,d),yaw=head(d),A=new T.Group(),K=[[-8.9,-.3],[-8.7,3.7],[-5.1,6.7],[5.1,6.7],[8.7,3.7],[8.9,-.3]],q=pt(d,0),r=1.02;A.position.set(q[0],y,q[1]);A.rotation.y=yaw;
+    for(let i=0;i<5;i++){const a=new T.Vector3(...K[i],0),b=new T.Vector3(...K[i+1],0),v=b.clone().sub(a),l=v.length(),m=new T.Mesh(new T.CylinderGeometry(r,r,l,26,1,true),tubeM);m.position.copy(a).addScaledVector(v,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());m.castShadow=true;A.add(m);if(i){const s=new T.Mesh(new T.SphereGeometry(r*1.003,26,16),tubeM);s.position.copy(a);s.castShadow=true;A.add(s)}}
+    const word=(w,h,W,H,f)=>{const m=new T.MeshLambertMaterial({map:paint(w,h,(x,a,b)=>{x.clearRect(0,0,a,b);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';f(x,a,b)}),transparent:true,depthWrite:false});m.emissive=new T.Color(.25,.25,.25);const g=new T.PlaneGeometry(W,H);g.userData={};return new T.Mesh(g,m)};
+    const big=t=>word(1024,150,9.2,1.35,(x,w,h)=>{x.font='800 118px Arial,sans-serif';x.fillText(t,w/2,h/2+4,w-20)}),leg=()=>word(256,384,1.35,2,(x,w,h)=>{x.font='800 74px Arial,sans-serif';for(let i=0;i<3;i++)x.fillText('ALLEZ!',w/2,h*(i+.5)/3,w-10)});
+    for(const s of[-1,1]){const f=s<0?'TREMBLANT  BIKE':'ARRIVÉE  FINISH',o=big(f);o.position.set(0,6.7,s*(r+.03));o.rotation.y=s<0?Math.PI:0;A.add(o);for(const e of[-1,1]){const l=leg();l.position.set(e*8.8,1.95,s*(r+.03));l.rotation.y=o.rotation.y;A.add(l)}}
+    const L=[];for(const e of[-1,1])for(const s of[-1,1]){L.push(e*7.6,5.2,s*.7,e*11.5,-.4,s*6.5)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(L,3));A.add(new T.LineSegments(g,ropeM));G.add(A)}
+
   /* ---- yards, silos, vehicles ---- */
   const siloS=shape([[cyl(1,1,1,0,.5,0,18),0]]),capS=shape([[new T.SphereGeometry(1,18,6,0,6.3,0,1.5708),0]]);
   const lampS=shape([[cyl(.07,.11,8.6,0,4.3,0,8),0],[box(.09,.09,1.7,0,8.5,.8),0],[box(.26,.12,.6,0,8.46,1.7),1],[box(.5,.18,.5,0,.05,0),2]]);
+  const coneS=shape([[new T.CylinderGeometry(.03,.17,.7,10).translate(0,.37,0),0],[new T.CylinderGeometry(.075,.115,.18,10).translate(0,.42,0),1],[box(.4,.05,.4,0,.03,0),0]]),flagS=shape([[cyl(.03,.045,4.4,0,2.2,0,7),0],[box(.03,2.9,.75,0,2.9,.42),1]]);
   const mailS=shape([[box(.1,1.1,.1,0,.55,0),0],[box(.24,.24,.5,0,1.2,0),1],[new T.CylinderGeometry(.12,.12,.5,8,1,false,0,Math.PI).rotateZ(1.5708).rotateY(1.5708).translate(0,1.32,0),1]]);
   function boxAt(pr,d,o,l,w,h,col,rot=0,y0=0,rcol,rise=0){const q=P3(d,o),r=head(d)+rot*Math.PI/180,s=Math.sin(r),c=Math.cos(r),W=(a,b,y)=>[q[0]+a*s+b*c,q[1]+y,q[2]+a*c-b*s],L=l/2,B=w/2,k=C(col),t=C(rcol||col),lo=y0?y0:-.4,H=y0+h;
       pr.quad(W(-L,-B,lo),W(L,-B,lo),W(L,-B,H),W(-L,-B,H),k,1);pr.quad(W(-L,B,lo),W(L,B,lo),W(L,B,H),W(-L,B,H),k,1);pr.quad(W(-L,-B,lo),W(-L,B,lo),W(-L,B,H),W(-L,-B,H),k,1);pr.quad(W(L,-B,lo),W(L,B,lo),W(L,B,H),W(L,-B,H),k,1);
@@ -148,6 +166,9 @@ const FARM=(()=>{
       else if(k==='box')boxAt(pr,d,t[2],...t.slice(3));else if(k==='dome')domeAt(pr,d,...t.slice(2));else if(k==='bus')bus(pr,d,t[2],t[3]);else if(k==='mast')mast(pr,d,t[2],t[3],t[4]);
       else if(k==='car')car(pr,q[0],q[1]+.02,q[2],head(d)+(t[3]||0)*Math.PI/180,t[4],t[5]||0);
       else if(k==='mail')pr.stamp(mailS,q[0],q[1]-.1,q[2],1,1,head(d)+(t[2]>0?-1:1)*Math.PI/2,[C('#6e5a48'),C(t[3])]);
+      else if(k==='arch')arch(G,d);
+      else if(k==='cone')pr.stamp(coneS,q[0],q[1]+.02,q[2],1,1,d,[C('#e8641b'),C('#f4f2ec')]);
+      else if(k==='flag'){const r=head(d)+(t[2]>0?.5:2.6);pr.stamp(flagS,q[0],q[1]-.1,q[2],1,1,r,[C('#c9cdcf'),C(t[3])])}
       else if(k==='rock')pr.stamp(shape([[new T.DodecahedronGeometry(1,0).scale(1,.7,.85),0]]),q[0],q[1]+.15,q[2],t[3],t[3],d,[C(t[4]||'#a9a49b')]);
       else if(k==='bar')for(let o=t[2];o<t[3]-.1;o+=.8)pa.quad(road(d-.3,o),road(d-.3,Math.min(o+.8,t[3])),road(d+.3,Math.min(o+.8,t[3])),road(d+.3,o),Wh,1);
       else if(k==='X'){for(const s of[-1,1])pa.quad(road(d-3,t[2]-s*1.3-.2),road(d-3,t[2]-s*1.3+.2),road(d+3,t[2]+s*1.3+.2),road(d+3,t[2]+s*1.3-.2),Wh,1)}
@@ -162,13 +183,20 @@ const FARM=(()=>{
     if(fl.p.length)G.add(fl.mesh(groundM));if(pr.p.length)G.add(pr.mesh(true));if(pa.p.length){const m=pa.mesh(false);m.material=lineMat;m.renderOrder=1;G.add(m)}scene.add(G);return G}
   function drop(G){scene.remove(G);G.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==plane&&o.geometry!==signGeo&&o.geometry!==postGeo)o.geometry.dispose()})}
   function build(){secs.forEach(drop);secs=new Map();if(on()&&scene0!==MAP.scene)setup()}
-  function near(){if(!on()){if(secs.size){secs.forEach(drop);secs=new Map()}return}const d=outD(st.d),a=Math.floor((d-1000)/SEC),b=Math.floor((d+1000)/SEC),N=Math.floor(R.turn[0]/SEC)+1;let best=null,bd=1e9;
+  function near(){if(on()&&!R.turn)return nearXZ();if(!on()){if(secs.size){secs.forEach(drop);secs=new Map()}return}const d=outD(st.d),a=Math.floor((d-1000)/SEC),b=Math.floor((d+1000)/SEC),N=Math.floor(R.turn[0]/SEC)+1;let best=null,bd=1e9;
     for(const[k,G]of secs){const e=Math.abs((k+.5)*SEC-d);if(e>1500){drop(G);secs.delete(k);continue}G.visible=e<1050;if(G.userData.near){G.userData.near.visible=e<330;G.userData.far.visible=e>=330&&e<800}}
     for(let k=Math.max(0,a);k<=Math.min(N,b);k++)if(!secs.has(k)){const e=Math.abs((k+.5)*SEC-d);if(e<330)secs.set(k,section(k));else if(e<bd){bd=e;best=k}}if(best!==null)secs.set(best,section(best))}
 
+  /* a course that crosses itself: go by how far a stretch really is, not by metres along the way */
+  function nearXZ(){const x=samp(R.x,st.d),z=samp(R.z,st.d),N=Math.floor(R.len/SEC);if(!R.secs)R.secs=Array.from({length:N+1},(_,k)=>{const d=Math.min(R.len,(k+.5)*SEC);return[samp(R.x,d),samp(R.z,d),isBack(k*SEC+1)&&isBack(Math.min(R.len,(k+1)*SEC)-1)]});let best=null,bd=1e9;
+    for(const[k,G]of secs){const e=Math.hypot(R.secs[k][0]-x,R.secs[k][1]-z);if(e>1500){drop(G);secs.delete(k);continue}G.visible=e<1050;if(G.userData.near){G.userData.near.visible=e<330;G.userData.far.visible=e>=330&&e<800}}
+    for(let k=0;k<=N;k++){if(R.secs[k][2]||secs.has(k))continue;const e=Math.hypot(R.secs[k][0]-x,R.secs[k][1]-z);if(e<330)secs.set(k,section(k));else if(e<1000&&e<bd){bd=e;best=k}}if(best!==null)secs.set(best,section(best))}
+
   /* ---- painted lines, ditch plants and hydro line near the rider ---- */
   /* at the start, the last metres of the way back lie right behind the rider: draw those too */
-  const idx=(a,b,i0)=>{const l=[];for(let i=a;i<b;i++)l.push(i);if(R.road&&i0<70){const n=nrm(0),fw=i=>(R.x[i]-R.x[0])*n[1]-(R.z[i]-R.z[0])*n[0];
+  const idx=(a,b,i0)=>{const l=[];for(let i=a;i<b;i++)l.push(i);
+    if(R.road&&!R.turn&&on()){ // other parts of the course that meet or cross this one
+      const have=new Set(l.map(i=>Math.round(outD(i*STEP)/STEP))),X=R.x[i0],Z=R.z[i0];for(let i=1;i<R.n-1;i++){if(i>=a&&i<b)continue;const dx=R.x[i]-X,dz=R.z[i]-Z;if(dx*dx+dz*dz>4e5||isBack(i*STEP)||have.has(i)||have.has(i+1)||have.has(i-1))continue;l.push(i)}return l}if(R.road&&i0<70){const n=nrm(0),fw=i=>(R.x[i]-R.x[0])*n[1]-(R.z[i]-R.z[0])*n[0];
       if(!R.tied){R.tied=1;let j=R.n-1;while(j>1&&fw(j)<0)j--;const o=(R.x[j]-R.x[0])*n[0]+(R.z[j]-R.z[0])*n[1];for(let i=Math.max(1,j-14);i<R.n;i++){const k=1-sm(1,14,Math.abs(i-j));R.x[i]-=n[0]*o*k;R.z[i]-=n[1]*o*k}R.join=j}
       for(let i=Math.max(b,R.join);i<R.n-1;i++)if(Math.hypot(R.x[i]-R.x[0],R.z[i]-R.z[0])<260)l.push(i)}return l};
   const LN=(d,k)=>{for(const e of R.road[k])if(d>=e[0]&&d<e[1])return e[2];return null};

@@ -20,8 +20,8 @@ sub("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "three.
 s, n = re.subn(r'<option value="home">[^<]*</option>', "", s); assert n == 1
 s, n = re.subn(r'<button id="jump" hidden>[^<]*</button>', '<button id="jump" hidden></button>', s); assert n == 1
 sub('accept=".gpx,application/gpx+xml,text/xml" ', "")
-sub("let pick='home';const extra={},maps={home:'map.json',champlain:'champlain-map.json'};", "let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json'};")
-s, n = re.subn(r'(<option value="champlain">[^<]*</option>)', r'\1<option value="frank-kenny">Frank Kenny Road</option>', s); assert n == 1
+sub("let pick='home';const extra={},maps={home:'map.json',champlain:'champlain-map.json'};", "let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json'};")
+s, n = re.subn(r'(<option value="champlain">[^<]*</option>)', r'\1<option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option>', s); assert n == 1
 sub("else if(k==='home')src={...JSON.parse($('route').textContent),home:1};", "")
 s, n = re.subn(r"  if\(s\.pick&&store\.get\('seenChamplain'\)\).*?\n.*?await choose\('home',41900\)\}\}\n", "  await APP.begin(s);\n", s, flags=re.S); assert n == 1
 sub("if(matchMedia('(prefers-reduced-motion:reduce)').matches)run(false);", "")
@@ -106,11 +106,11 @@ sub("gl_FragColor=vec4(c,1.);\\n#include <encodings_fragment>", "if(fo>.5){float
 sub("hillMat.color.copy(C(P.hill))", "sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:0;hillMat.color.copy(C(P.hill))")
 sub("float d=max(dot(n,s),0.);", "vec2 q=n.xz/(n.y+.14)*1.1;float cl=0.,am=.5;for(int i=0;i<4;i++){vec2 w=floor(q),f=fract(q);f=f*f*(3.-2.*f);cl+=am*mix(mix(hs(w),hs(w+vec2(1.,0.)),f.x),mix(hs(w+vec2(0.,1.)),hs(w+vec2(1.,1.)),f.x),f.y);q=q*2.1+vec2(3.7,1.3);am*=.5;}c=mix(c,mix(b,vec3(1.),.55),smoothstep(.42,.85,cl)*smoothstep(.02,.3,n.y)*.75);float d=max(dot(n,s),0.);")
 sub("fragmentShader:'uniform vec3 a,b,s,g;varying vec3 v;void main(){", "fragmentShader:'uniform vec3 a,b,s,g,fl;uniform float fo;varying vec3 v;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}void main(){")
-s = s.replace("/*LOOK*/", open(here + "/world_look.js", encoding="utf-8").read().replace("nearG(", "near(") + open(here + "/world_places.js", encoding="utf-8").read() + open(here + "/world_farm.js", encoding="utf-8").read() + open(here + "/world_traffic.js", encoding="utf-8").read())
+s = s.replace("/*LOOK*/", open(here + "/world_look.js", encoding="utf-8").read().replace("nearG(", "near(") + open(here + "/world_places.js", encoding="utf-8").read() + open(here + "/world_farm.js", encoding="utf-8").read() + open(here + "/world_traffic.js", encoding="utf-8").read() + open(here + "/world_crowd.js", encoding="utf-8").read())
 # ---- Open farm roads (Frank Kenny Road): see world_farm.js ----
 sub('<option value="winter">Winter</option></select>', '<option value="winter">Winter</option></select>\n   <select id="traffic" aria-label="Traffic" hidden><option value="off">Traffic: off</option><option value="light">Traffic: light</option><option value="normal">Traffic: more</option></select><button id="carsound" hidden>Car sound: on</button>')
-sub("site:src.site,picnic:src.picnic};", "site:src.site,picnic:src.picnic,road:src.road};")
-sub("PLACES.build()}st.k=null", "PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show()}st.k=null")
+sub("site:src.site,picnic:src.picnic};", "site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};")
+sub("PLACES.build()}st.k=null", "PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show()}st.k=null")
 sub("PLACES.near(x,z);const k=", "PLACES.near(x,z);FARM.near();const k=")
 sub("strip(RD,-3.5,0,3.5,0,road,1);const lot=s", "strip(RD,-3.5,0,3.5,0,road,1);if(R.road){for(const s of[-1,1]){strip(RD,3.5*s,0,FARM.TAR*s,-.01,C(P===S.winter?'#8a8d92':'#83827f'));strip(RD,FARM.TAR*s,-.01,FARM.GRAV*s,-.05,C(P===S.winter?'#d6dbe1':'#8f8d89'));strip(g,FARM.GRAV*s,-.05,FARM.OUT*s,-.76,ver)}FARM.lines(d,i,at,strip,yel,wht);if(!i||i%200)continue}const lot=s")
 sub("for(const s of[-1,1]){if(lot(s))continue;const w=R.forest", "for(const s of[-1,1]){if(R.road||lot(s))continue;const w=R.forest")
@@ -145,6 +145,27 @@ sub("top=C(snow?'#eef2f6':glass", "top=C(snow?'#eef2f6':sy.t?sy.t:glass")
 sub("const h=church?7:glass", "const h=sy.h?sy.h:church?7:glass")
 sub("[x1,y+h,z1],[x0,y+h,z0],wall);", "[x1,y+h,z1],[x0,y+h,z0],wall);if(FARM.face(g,sy,[x0,z0,x1,z1],l,y,h,sg,Wd,L))continue;")
 sub("g.tri(...W(a,d,y+h-.1),...W(a,e,y+h-.1),...W(a,t,ry-.15),wall);g.tri(...W(c,d,y+h-.1),...W(c,e,y+h-.1),...W(c,t,ry-.15),wall);", "const gb=sy.gc?C(sy.gc):wall;g.tri(...W(a,d,y+h-.1),...W(a,e,y+h-.1),...W(a,t,ry-.15),gb);g.tri(...W(c,d,y+h-.1),...W(c,e,y+h-.1),...W(c,t,ry-.15),gb);")
+sub("$('osm').hidden=!useMap}", "$('osm').hidden=!useMap;$('osm').textContent='Map data © OpenStreetMap contributors'+(MAP&&MAP.credit?'. '+MAP.credit:'')}")
+# ---- Tremblant: real mountains, rivers that fall along their way, a course that crosses itself ----
+sub("if(k0<1)y-=carve(x,z)", "if(MAP&&useMap&&MAP.dem){const D=demH(x,z),q=sm(18,125,d),lt=inBox(x,z)?MAP.cls(x,z)===16?.25:1:1;y=mix(B-.5-.3*sm(17,24,d),D+lt*sm(20,90,d)*(noise(x/75,z/75)*1.7+noise(x/21,z/21)*.7),q);if(d<27)y=Math.min(y,B-.45+Math.max(0,d-18)*.3);if(inBox(x,z)){const g=near(MAP.wd,x,z);if(g<5){const L=near(MAP.lv,x,z);y=g<.55?L-1.6:Math.max(L+.12*g,mix(L+.35*g,y,sm(0,5,g)))}}}\n  if(k0<1)y-=carve(x,z)")
+sub("let MAP=null,useMap=false;", "let MAP=null,useMap=false;\nconst demH=(x,z)=>{const D=MAP.dem,u=clamp((x-D.x0)/D.c,0,D.w-1.01),v=clamp((z-D.z0)/D.c,0,D.h-1.01),i=u|0,j=v|0,a=u-i,b=v-j,k=j*D.w+i,A=D.a;return mix(mix(A[k],A[k+1],a),mix(A[k+D.w],A[k+D.w+1],a),b)/4};")
+sub("const M=MAP,key=", "if(MAP.dem&&!MAP.dem.a){const s=atob(MAP.dem.d),n=s.length/2,a=new Int16Array(n);for(let i=0;i<n;i++)a[i]=s.charCodeAt(i*2)|s.charCodeAt(i*2+1)<<8;MAP.dem.a=a;MAP.dem.d=''}const M=MAP,key=")
+sub("M.wid=new Uint8Array(w*h);", "M.wid=new Uint16Array(w*h);")
+sub("lakes.forEach((a,n)=>{x.clearRect(0,0,w,h);poly(a[1]);const d=x.getImageData(0,0,w,h).data;for(let i=0;i<g.length;i++)if(d[i*4+3]>127){M.wid[i]=n+1;M.wd[i]=0}});",
+    "lakes.forEach((a,n)=>{let u0=1e9,u1=0,v0=1e9,v1=0;for(const p of a[1])for(let i=0;i<p.length;i+=2){const u=p[i]/Q-i0,v=p[i+1]/Q-j0;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}u0=clamp(Math.floor(u0),0,w-1);v0=clamp(Math.floor(v0),0,h-1);const W=clamp(Math.ceil(u1)-u0+1,1,w-u0),H=clamp(Math.ceil(v1)-v0+1,1,h-v0);x.clearRect(u0,v0,W,H);poly(a[1]);const d=x.getImageData(u0,v0,W,H).data;for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(d[(j*W+i)*4+3]>(M.levels?70:127)){const k=(j+v0)*w+i+u0;M.wid[k]=n+1;M.wd[k]=0}});")
+sub("if(R.forest){ // water level", "if(M.levels){spread(w,h,M.wd,M.wid);let a=new Float32Array(w*h);for(let i=0;i<a.length;i++)a[i]=M.wid[i]?M.levels[M.wid[i]-1]:0;for(let n=0;n<8;n++){const b=a.slice();for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){const k=j*w+i;if(M.wd[k]>9)continue;b[k]=(a[k]*2+a[k-1]+a[k+1]+a[k-w]+a[k+w])/6}a=b}M.lv=a;M.level=[]}else if(R.forest){ // water level")
+sub("if(L!==undefined){const wc=", "if(L!==undefined||MAP.lv){const wc=")
+sub("WA.quad([X,L,Z],[X,L,Z+Q],[X+Q,L,Z+Q],[X+Q,L,Z],wc,e)", "if(MAP.lv){const V=(x,z)=>[x,near(MAP.lv,x,z),z];WA.quad(V(X,Z),V(X,Z+Q),V(X+Q,Z+Q),V(X+Q,Z),wc,e)}else WA.quad([X,L,Z],[X,L,Z+Q],[X+Q,L,Z+Q],[X+Q,L,Z],wc,e)")
+# meadows and fields in the valley, no trees on the shoulder of a wide road
+sub("else if(mc===11)col=C(sn?'#dde4ea':'#8a8a4a');else row=1.08}", "else if(mc===11)col=C(sn?'#dde4ea':'#8a8a4a');else if(R.road&&mc===5)col=C(sn?'#eef2f6':'#7fa04a');else if(R.road&&mc===16&&dm>36&&!sn){col=C(P.fields[t]).clone().lerp(C(P.verge),.35);row=1}else row=1.08}")
+sub("else plant(tx,tz,pine,1.3,8.6)}", "else plant(tx,tz,pine,1.3,R.road?12.5:8.6)}")
+sub("GR.k=open?0:sm(8.5,15,dm);const s0", "if(MAP&&MAP.dem&&!open&&dm>70){const u=sm(70,130,dm);col=col.clone().lerp(C(q<.3?P.fir:P.leaf[(q*97|0)%5]).clone().multiplyScalar(P===S.winter?1:.62),u)}GR.k=open?0:sm(8.5,15,dm)*(MAP&&MAP.dem?1-sm(70,130,dm):1);const s0")
+sub("if(dm<13&&q>.8){const bx", "if(dm<13&&q>.8&&!R.road){const bx")
+# far ground: what the map shows, and the ski runs down to the village
+sub("H+=9+h2(i,j)*7;k=h2(i,j*5)<.22?C(P.fir):C(P.leaf[h2(i*5,j)*5|0])}", "const mc=inBox(X,Z)&&MAP.dem?MAP.cls(X,Z):0;if(mc===12){H+=1.7;k=C(P===S.winter?'#dbe6ee':'#5d8296')}else if(mc===16||mc===5)k=C(P===S.winter?'#eef2f6':'#8c9a5c');else{H+=9+h2(i,j)*7;k=h2(i,j*5)<(MAP&&MAP.dem?.34:.22)?C(P.fir):C(P.leaf[h2(i*5,j)*5|0]);if(MAP&&MAP.dem&&P!==S.winter)k=k.clone().multiplyScalar(.6)}}")
+sub("LOOK.valley(farMesh);scene.add(farMesh)}", "if(MAP&&MAP.dem&&useMap){runs()}else LOOK.valley(farMesh);scene.add(farMesh)}\nlet runG=null;function runs(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose())}runG=null;if(!MAP||!MAP.runs||!useMap||!farMesh)return;runG=new T.Group();const m=7600,x0=R.box[0]-m,z0=R.box[2]-m,w=Math.ceil((R.box[1]-R.box[0]+2*m)/FC),Y=farMesh.userData.y,top=(x,z)=>{const u=(x-x0)/FC,v=(z-z0)/FC,i=u|0,j=v|0,a=u-i,b=v-j,k=j*(w+1)+i,p=Y[k],q=Y[k+w+2];return(b>a?p+(Y[k+w+1]-p)*(b-a)+(q-p)*a:p+(Y[k+1]-p)*(a-b)+(q-p)*b)+7},c=C(P===S.winter?'#f4f7fa':'#93a565');\n  for(const[wd,p]of MAP.runs){const l=line(p,40);for(let s=0;s<l.length-1;s+=6){const g=new Geo();for(let i=s;i<Math.min(l.length-1,s+6);i++){const a=l[i],b=l[i+1],E=(q,o)=>{const x=q[0]+q[2]*o,z=q[1]+q[3]*o;return[x,top(x,z),z]};for(const[o,e]of[[-wd/2,0],[0,wd/2]])g.quad(E(a,o),E(a,e),E(b,e),E(b,o),c,.95+.1*h2(i,s))}const M2=g.mesh(false);M2.userData.at=l[Math.min(l.length-1,s+3)];runG.add(M2)}}scene.add(runG)}")
+sub("function duck(x,z){if(!farMesh)return;", "function duck(x,z){if(!farMesh)return;if(runG)for(const m of runG.children){const q=m.userData.at;m.visible=Math.hypot(q[0]-x,q[1]-z)>1500}")
+sub("function buildFar(){if(farMesh){", "function buildFar(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose());runG=null}if(farMesh){")
 # you ride on the paved shoulder there
 sub("ox=x-c*1.5,oz=z+s*1.5; // ride on the right-hand side", "off=APP.offset(dt,U),ox=x-c*off,oz=z+s*off; // ride on the right-hand side, on the shoulder where there is one")
 # separate white clouds over open country
@@ -155,7 +176,7 @@ sub("if(fo>.5){float az", "if(fo>.2){float az")
 sub("sky.material.uniforms.fo.value=R&&R.forest?1:0;", "sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;")
 sub("</style></head><body>", open(here + "/world_app.css", encoding="utf-8").read() + '</style></head><body class="app">')
 sub('<div id="nums">\n', '<div id="nums">\n' + open(here + "/world_app.html", encoding="utf-8").read())
-sub("window.rideWorld={", open(here + "/world_app.js", encoding="utf-8").read() + "window.rideWorld={cam,scene,ren,traffic:TRAFFIC,")
+sub("window.rideWorld={", open(here + "/world_app.js", encoding="utf-8").read() + "window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,traffic:TRAFFIC,")
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s)
 open(here + "/../android/assets/world/index.html", "w", encoding="utf-8").write(s)
 print("World page:", len(s) // 1024, "KB")

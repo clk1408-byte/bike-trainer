@@ -13,7 +13,7 @@ sub("</style>", rd("web/ride.css") + "</style>")
 sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;\n" + rd("web/core.js") + rd("web/ride.js") + '</script>\n<script src="three.min.js"></script>')
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
-files = ["three.min.js", "champlain.json", "champlain-map.json", "frank-kenny.json", "frank-kenny-map.json"]
+files = ["three.min.js", "champlain.json", "champlain-map.json", "frank-kenny.json", "frank-kenny-map.json", "tremblant.json", "tremblant-map.json"]
 for f in files: shutil.copyfile(R + W + f, OUT + f)
 json.dump({"name": "Bike Trainer", "short_name": "Bike Trainer", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#cfdde0", "theme_color": "#0a5a3c",
            "icons": [{"src": "icon-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png"} for n in (192, 512)]}, open(OUT + "manifest.json", "w"), indent=1)

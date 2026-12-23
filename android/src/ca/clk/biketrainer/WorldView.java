@@ -115,7 +115,7 @@ final class WorldView extends WebView {
         try {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             j.put("riding", riding).put("ready", s != null && s.ready());
-            j.put("kit", Store.kit(getContext()));
+            j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true));
             if (s != null && s.group != null) {
                 JSONArray pals = new JSONArray();
                 for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
@@ -139,6 +139,7 @@ final class WorldView extends WebView {
                         : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : "Paused. Pedal to continue.")
                         : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
                 if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                        .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
             }
         } catch (Exception e) {
@@ -178,6 +179,9 @@ final class WorldView extends WebView {
                 if (s != null && s.phase != RideService.Phase.IDLE && s.world == null) s.world = w;
             });
         }
+
+        /** A choice made in the road view's own menu. */
+        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what)) Store.prefs(getContext()).edit().putBoolean("draft", on).apply(); }
 
         private void ui(Runnable r) { post(() -> { if (!dead) r.run(); }); }
     }

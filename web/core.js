@@ -136,16 +136,20 @@ const CORE = (() => {
   }
 
   // ---- speed and place on the route, from watts and hills ----
+  const shelter = gap => !(gap > .5) || gap >= 12 ? 0 : gap <= 3 ? .3 : .3 * (12 - gap) / 9;
   function world(key, name, h, lim, start) {
     if (h.length < 2 || lim.length !== h.length || !h.concat(lim).every(Number.isFinite)) throw Error('Bad route');
     const STEP = 5, G = 9.81, at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
-    const w = { key, name, length: (h.length - 1) * STEP, d: 0, v: 0, laps: 0, height: () => at(h, w.d),
+    const w = { key, name, length: (h.length - 1) * STEP, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
       slope() { const a = Math.max(0, w.d - 12), b = Math.min(w.length, w.d + 12); return 100 * (at(h, b) - at(h, a)) / (b - a); },
-      again() { w.d = 0; w.v = 4; w.laps++; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; }, finished: () => w.d >= w.length,
+      again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; }, finished: () => w.d >= w.length,
+      /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
+      follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
+      load(kg) { return w.slope() - 100 * .5 * 1.2 * .32 * w.v * w.v * w.shelter / (kg * G); },
       ride(sec, watts, kg) {
         const dt = .1;
         for (let i = 0, n = Math.round(sec / dt); i < n && !w.finished(); i++) {
-          const push = Math.max(0, watts) * .975 / Math.max(w.v, 1.2), drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * 1.2 * .32 * w.v * w.v;
+          const push = Math.max(0, watts) * .975 / Math.max(w.v, 1.2), drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * 1.2 * .32 * w.v * w.v * (1 - w.shelter);
           w.v = clamp(w.v + (push - drag) / kg * dt, 0, 25); const m = at(lim, w.d + w.v * 1.6); if (w.v > m) w.v = Math.max(m, w.v - 3 * dt); w.d = Math.min(w.length, w.d + w.v * dt);
         }
         if (w.finished()) w.v = 0;
@@ -205,6 +209,6 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, stats, summary, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

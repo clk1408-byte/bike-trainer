@@ -342,7 +342,7 @@ public final class RideService extends Service implements GattLink.Listener {
     private void control() {
         Plan.Step s = step();
         if (s != null && !s.erg()) {
-            double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.slope() * feel)) * 10) / 10.0 : slope;
+            double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.load(Store.riderKg(this) + 10) * feel)) * 10) / 10.0 : slope;
             // The rider and wind settings only need sending when simulation starts, or on the 10 s repeat.
             if (kind != Smart.TACX) command("slope " + g, Smart.slope(kind, g, Store.riderKg(this) + 10));
             else if (sent.startsWith("slope") && !sent.equals("slope " + g)) command("slope " + g, Fec.slope(g));
@@ -448,6 +448,18 @@ public final class RideService extends Service implements GattLink.Listener {
         if (++ticks % 3 == 0) updateNotification();
     }
 
+    /** Metres to the nearest moving rider ahead on this road, or 0 when there is none. */
+    double ahead(long now) {
+        double best = 0;
+        if (group == null || world == null) return 0;
+        for (GroupRide.Pal p : group.pals) {
+            if (!p.riding || p.v < 2 || !p.key.equals(world.key)) continue;
+            double gap = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0) - world.d;
+            if (gap > .5 && gap < 60 && (best == 0 || gap < best)) best = gap;
+        }
+        return best;
+    }
+
     /** What the others in the group see: nothing personal beyond the name you typed. */
     private void tellGroup() {
         if (group == null) return;
@@ -467,6 +479,7 @@ public final class RideService extends Service implements GattLink.Listener {
             if (i < 0) message = "Workout complete. Spin easy, then tap Finish.";
             lastStep = i;
         }
+        if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) ? ahead(now) : 0);
         control();
         if (world != null) {
             double from = world.d;

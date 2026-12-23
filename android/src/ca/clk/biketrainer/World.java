@@ -12,6 +12,7 @@ final class World {
     private final float[] height, limit; // metres; comfortable speed in the bends, m/s
     final double length;
     double d, v;
+    double shelter;                     // share of the air drag saved behind another rider, 0 to MAX_SHELTER
     int laps;                           // times the route was started again
 
     World(String key, String name, float[] height, float[] limit, double start) {
@@ -25,9 +26,9 @@ final class World {
     }
 
     /** Back to the start for another lap, still rolling. */
-    void again() { d = 0; v = 4; laps++; }
+    void again() { d = 0; v = 4; shelter = 0; laps++; }
 
-    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; }
+    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; shelter = 0; }
 
     private static double at(float[] a, double d) {
         double f = Math.max(0, Math.min(a.length - 1.001, d / STEP));
@@ -43,13 +44,31 @@ final class World {
         return 100 * (at(height, b) - at(height, a)) / (b - a);
     }
 
+    static final double MAX_SHELTER = .3, ZONE = 12;
+
+    /** Air drag saved at this distance (metres, bike to bike) behind a rider: most when close, nothing from 12 m. */
+    static double shelter(double gap) {
+        if (!(gap > .5) || gap >= ZONE) return 0;
+        return gap <= 3 ? MAX_SHELTER : MAX_SHELTER * (ZONE - gap) / (ZONE - 3);
+    }
+
+    /** Eases into and out of the shelter over a few seconds; call once a second. */
+    void follow(double gap) {
+        double to = v > 3 ? shelter(gap) : 0;
+        shelter += (to - shelter) * .5;
+        if (shelter < .01) shelter = 0;
+    }
+
+    /** What the trainer should feel, in % slope: the hill, less the wind the rider ahead takes away. */
+    double load(double kg) { return slope() - 100 * .5 * RHO * CDA * v * v * shelter / (kg * G); }
+
     boolean finished() { return d >= length; }
 
     void ride(double seconds, int watts, double kg) {
         double dt = 0.1;
         for (int i = 0, n = (int) Math.round(seconds / dt); i < n && !finished(); i++) {
             double push = Math.max(0, watts) * .975 / Math.max(v, 1.2);
-            double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * RHO * CDA * v * v;
+            double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * RHO * CDA * v * v * (1 - shelter);
             v = Math.max(0, Math.min(25, v + (push - drag) / kg * dt));
             double m = at(limit, d + v * 1.6);
             if (v > m) v = Math.max(m, v - 3 * dt);

@@ -27,6 +27,10 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
+- Mont-Tremblant 70.3 (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
+- Drafting: a rider less than 12 m behind another saves up to 30% of the air drag, on the road (`World.ride`) and in the slope sent to the trainer (`World.load`). Off in the Options menu.
+- `tools/world_crowd.js`: spectators on the Tremblant course: signs with the names of whoever is riding (from the app, never in this repository), cheering and cowbells made in the page. `lane` in a route file puts riders in the lane instead of on the shoulder.
+- `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
 - `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.
@@ -49,3 +53,4 @@ To take it off the internet: `sudo tailscale funnel --https=443 off`. To remove 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).
 - [three.js](https://threejs.org) r128, MIT licence.
+- Ground heights for Mont-Tremblant: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; Canadian data from Natural Resources Canada).

@@ -14,7 +14,7 @@ const TRAFFIC=(()=>{
   function add(dir,d){const q=rr(0,1),day=q<.78?'car':q<.87?'dump':q<.96?'box':'bus',G=new Geo();MAKE[day](G);const m=G.mesh(true),g=new T.Group();g.add(m);scene.add(g);list.push({g,dir,d,v:day==='car'?rr(20.5,24):rr(18.5,21),top:0,len:day==='car'?5:10,big:day!=='car',held:0,passed:{}});const c=list[list.length-1];c.top=c.v}
   const drop=c=>{scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})};
   function clear(){list.forEach(drop);list=[];wait=5}
-  function step(dt){if(mode==='off'||!FARM.on()){if(list.length)clear();hush();return}const at=st.d,d=FARM.outD(at),me=FARM.isBack(at)?-1:1,E=R.turn[0];if(last!==null&&Math.abs(at-last)>120)clear();last=at;if(!dt)return;dt=Math.min(dt,.1);
+  function step(dt){if(mode==='off'||!FARM.on()||!R.turn){if(list.length)clear();hush();return}const at=st.d,d=FARM.outD(at),me=FARM.isBack(at)?-1:1,E=R.turn[0];if(last!==null&&Math.abs(at-last)>120)clear();last=at;if(!dt)return;dt=Math.min(dt,.1);
     if((wait-=dt)<0&&list.length<(mode==='light'?3:6)){const g=GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
       // none that would have to appear or vanish in plain sight near the ends of the road
       if(from>12&&from<E-12&&ahead>700&&!list.some(c=>c.dir===dir&&Math.abs(c.d-from)<45))add(dir,from)}
@@ -32,6 +32,6 @@ const TRAFFIC=(()=>{
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   const sel=$('traffic'),snd=$('carsound');sel.value=mode;snd.setAttribute('aria-pressed',loud);const say2=()=>snd.textContent='Car sound: '+(loud?'on':'off');say2();
   sel.onchange=()=>{mode=sel.value;store.set('traffic',mode);if(mode==='off')clear();else{wait=2;wake()}};snd.onclick=()=>{loud=!loud;store.set('carsound',loud);say2();if(loud)wake();else hush()};
-  const show=()=>{sel.hidden=snd.hidden=!FARM.on()};
+  const show=()=>{sel.hidden=snd.hidden=!FARM.on()||!R.turn};
   return{step,clear,show,add,list:()=>list};
 })();
