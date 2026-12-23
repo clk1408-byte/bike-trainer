@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Group rides: passes riders' positions between phones. Nothing is written to disk.
+"""Group rides: passes riders' positions between phones and laptops. Nothing is written to disk.
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
@@ -58,6 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")  # the laptop version runs in a browser; the group code is what keeps others out
         if status != 200:
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -66,6 +67,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.answer(200 if self.path == "/" else 404, {"ride server": "running"} if self.path == "/" else {"error": "not found"})
+
+    def do_OPTIONS(self):
+        """The browser asks first whether a page may use this server."""
+        self.send_response(204)
+        for k, v in (("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Methods", "POST"), ("Access-Control-Allow-Headers", "Content-Type"),
+                     ("Access-Control-Allow-Private-Network", "true"), ("Access-Control-Max-Age", "86400"), ("Content-Length", "0")): self.send_header(k, v)
+        self.end_headers()
 
     def do_POST(self):
         m = PATH.fullmatch(self.path)

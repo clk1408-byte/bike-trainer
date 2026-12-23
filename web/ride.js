@@ -1,0 +1,219 @@
+/* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
+const App = (() => {
+  const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
+  const cfg = Object.assign({ name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '' }, read('settings'));
+  function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
+  const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
+  const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
+  if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
+  const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
+  const places = read('places');
+
+  // ---- Bluetooth ----
+  const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
+  const ID = { fec: T5(1), fecOut: T5(2), fecIn: T5(3), ftms: 0x1826, bike: 0x2AD2, ctl: 0x2AD9, power: 0x1818, meas: 0x2A63, wahoo: 'a026e005-0a7d-4ab3-97fa-f1500f9feb8b', hr: 0x180D, hrm: 0x2A37 };
+  const link = label => ({ label, dev: null, state: 'off', name: '', tries: 0, wanted: false, out: null, chain: Promise.resolve() });
+  const trainer = link('trainer'), strap = link('strap'); let kind = C.TACX, meter = C.SMART.meter(), controlled = false;
+  const canBt = () => !!navigator.bluetooth;
+  async function pick(l, any) {
+    const opt = l === trainer ? [ID.fec, ID.ftms, ID.power] : [ID.hr];
+    const filters = l === trainer ? [{ services: [ID.fec] }, { services: [ID.ftms] }, { services: [ID.power] }, { namePrefix: 'Tacx' }, { namePrefix: 'KICKR' }, { namePrefix: 'Wahoo' }] : [{ services: [ID.hr] }, { namePrefix: 'HRM' }];
+    let d; try { d = await navigator.bluetooth.requestDevice(any ? { acceptAllDevices: true, optionalServices: opt } : { filters, optionalServices: opt }); }
+    catch (e) { note(l.label + ' choice: ' + e); if (e.name !== 'NotFoundError') l.state = 'failed'; else if (/adapter|turned off/i.test(e.message)) l.state = 'nobt'; paint(); return; }
+    use(l, d);
+  }
+  function use(l, d) {
+    if (l.dev && l.dev !== d) { l.wanted = false; try { l.dev.gatt.disconnect(); } catch (e) { } }
+    l.dev = d; l.name = d.name || 'device'; l.wanted = true; l.tries = 0;
+    if (!d.__heard) { d.__heard = true; d.addEventListener('gattserverdisconnected', () => { if (l.dev !== d) return; note(l.label + ' disconnected'); l.out = null; lost(l); if (l.wanted) { l.state = 'retry'; setTimeout(() => connect(l), 1500); } else l.state = 'off'; paint(); }); }
+    connect(l);
+  }
+  const lost = l => { if (l === trainer) { S.watts = S.cadence = -1; S.kmh = 0; controlled = false; } else S.hr = -1; };
+  async function connect(l) {
+    if (!l.wanted || l.busy || l.state === 'on') return; l.busy = true; if (l.state !== 'retry') l.state = 'connecting'; paint(); const d = l.dev;
+    try {
+      const g = await Promise.race([d.gatt.connect(), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 20000))]);
+      if (l === trainer) await greet(l, g); else await listen(g, ID.hr, ID.hrm, b => { S.hr = C.heartRate(b); S.hrAt = Date.now(); });
+      if (l.dev !== d || !d.gatt.connected) throw Error('dropped');
+      l.state = 'on'; l.tries = 0; note(l.label + ' ready: ' + l.name); if (l === trainer) { S.sent = ''; S.erg.restart(); }
+    } catch (e) {
+      note(l.label + ': ' + e); l.out = null; try { d.gatt.disconnect(); } catch (x) { }
+      if (e.fatal) { l.state = 'unfit'; l.wanted = false; } else if (++l.tries > (S.phase === 'idle' ? 4 : 200)) { l.state = 'failed'; l.wanted = false; } else { l.state = 'retry'; setTimeout(() => connect(l), Math.min(8000, 1000 * l.tries)); }
+    }
+    l.busy = false; paint();
+  }
+  const char = async (g, s, c) => { try { return await (await g.getPrimaryService(s)).getCharacteristic(c); } catch (e) { if (e.name === 'NetworkError') throw e; return null; } };
+  const hear = async (c, f) => { c.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; f(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); }); await c.startNotifications(); };
+  const listen = async (g, s, c, f) => { const x = await char(g, s, c); if (!x) throw Object.assign(Error('not a heart-rate strap'), { fatal: true }); await hear(x, f); };
+  /* finds out how to talk to this trainer; the standard way goes before Wahoo's own */
+  async function greet(l, g) {
+    meter = C.SMART.meter(); controlled = false; const a = await char(g, ID.fec, ID.fecIn), b = a && await char(g, ID.fec, ID.fecOut);
+    if (b) { kind = C.TACX; await hear(b, onTacx); l.out = a; }
+    else {
+      const c = await char(g, ID.ftms, ID.ctl), d = c && await char(g, ID.ftms, ID.bike);
+      if (d) { kind = C.FTMS; await hear(d, v => reading(C.SMART.bikeData(v))); await hear(c, answer); l.out = c; }
+      else { const w = await char(g, ID.power, ID.wahoo), m = w && await char(g, ID.power, ID.meas); if (!m) throw Object.assign(Error('no control found'), { fatal: true }); kind = C.WAHOO; await hear(m, v => reading(meter(v))); await hear(w, answer); l.out = w; }
+      for (const m of C.SMART.hello(kind)) send(m);
+    }
+    controlled = true; note('trainer control: ' + ['Tacx', 'standard (FTMS)', 'Wahoo'][kind]);
+  }
+  const answer = b => { const p = C.SMART.problem(kind, b); if (p) note('trainer: ' + p); };
+  function reading(r) { if (!r || r.watts < 0) return; S.watts = r.watts; S.cadence = r.cadence === 0 && r.watts > 20 ? -1 : r.cadence; if (r.kmh >= 0) S.kmh = r.kmh; S.dataAt = Date.now(); }
+  function onTacx(b) { const r = C.FEC.parse(b); if (!r) return; if (r.page === 0x19) { S.watts = r.watts; S.cadence = r.cadence; S.dataAt = Date.now(); } else if (r.page === 0x10 && r.kmh >= 0) S.kmh = r.kmh; else if (r.page === 0x47 && r.status > 0 && r.status < 4) note('trainer: command 0x' + r.last.toString(16) + ' not accepted, ' + r.status); }
+  /* one at a time: a second write while the first is under way is refused by the browser */
+  function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
+
+  // ---- the ride ----
+  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, tickAt: 0, last: 0, step: -1, demo: DEMO };
+  const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + 10;
+  const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
+  function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
+  const release = () => command('release', kind === C.TACX ? [C.FEC.basicResistance(0)] : C.SMART.release(kind, mass()));
+  function control() {
+    const s = step();
+    if (s && !s.erg) {
+      const g = hills() ? Math.round(C.clamp(S.world.slope() * S.feel, -5, 15) * 10) / 10 : S.slope, k = 'slope ' + g;
+      command(k, kind !== C.TACX ? C.SMART.slope(kind, g, mass()) : S.sent.startsWith('slope') && S.sent !== k ? [C.FEC.slope(g)] : [C.FEC.rider(cfg.kg, 10), C.FEC.wind(), C.FEC.slope(g)]); S.erg.restart();
+    } else { const w = S.erg.next(target(), S.cadence); if (w < 0) release(); else command('target ' + w, kind === C.TACX ? [C.FEC.targetPower(w)] : C.SMART.power(kind, w)); }
+  }
+  function start() {
+    if (S.phase !== 'idle' || !S.route) return;
+    if (!ready()) { openSetup('Connect your trainer first, or try a ride without one.'); return; }
+    S.plan = C.plan(...C.LIBRARY[cfg.plan]); S.world = S.route; S.world.laps = 0; S.world.v = 0; if (S.world.finished()) S.world.seek(0);
+    Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', samples: [], unsaved: [], sent: '', phase: 'armed' }); S.erg.restart(); release(); awake(true); closeSetup();
+  }
+  function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.pausedAt = Date.now(); release(); flush(); }
+  function change(n) { const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
+  async function finish() {
+    if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.v = 0;
+    const p = S.plan, x = S.samples, demo = S.demo; S.message = ''; if (demo) { if (!DEMO) S.demo = false; S.watts = S.cadence = S.hr = -1; openSetup('Practice ride finished. Practice rides are not saved.'); return; }
+    if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
+    let ok = true; try { await flush(); await rides.add({ start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x }); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
+    const t = C.testWatts(p, x), f = Math.round(t * .95); openSetup(ok ? 'Ride saved on this laptop.' : 'The ride could not be stored. Download it now, before you close this page.', t > 0 ? f : 0); if (!ok) download({ start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x });
+  }
+  function tick() {
+    const now = Date.now(), dt = S.last ? Math.min(3, (now - S.last) / 1000) : 1; S.last = now;
+    if (S.demo) { S.goal = S.goal || 200; S.sim = (S.sim || 0) + ((S.goal || 200) - (S.sim || 0)) * .5; S.watts = Math.max(1, Math.round(S.sim + 6 * Math.sin(now / 1400))); S.cadence = 85; S.hr = 125; S.dataAt = S.hrAt = now; }
+    if (now - S.dataAt > 4000) { S.watts = S.cadence = -1; S.kmh = 0; } if (now - S.hrAt > 5000) S.hr = -1;
+    const go = S.watts > 0;
+    if (S.phase === 'armed' && go) { S.phase = 'riding'; S.still = 0; rides.begin({ name: S.world.name, plan: [S.plan.name, S.plan.note, S.plan.text], ftp: cfg.ftp }); }
+    else if (S.phase === 'paused') { if (!S.manual && go) { S.phase = 'riding'; S.still = 0; S.erg.restart(); S.message = ''; } else { release(); if (now - S.pausedAt > 30 * 60e3) finish(); } }
+    if (S.phase === 'riding') { S.still = go ? 0 : S.still + 1; if (S.still >= 4 && !(hills() && S.watts >= 0 && S.world.v > .8)) pause(false); else ride(now, dt); }
+    group.tell();
+  }
+  function ride(now, dt) {
+    const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
+    control(); const from = w.d, was = w.finished(); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
+    if (!was && w.finished()) { beep(1); if (hills()) { S.ask = true; pause(true); } else w.again(); }
+    places[w.key] = w.finished() ? 0 : Math.round(w.d); if (S.moving % 5 === 0) write('places', places); S.tickAt = now;
+    const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), hills() || S.ask ? +w.height().toFixed(2) : null];
+    S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
+    S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); }
+  }
+  let ac; function beep(big) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, l = big ? .3 : .09; o.frequency.value = big ? 990 : 740; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l); } catch (e) { } }
+  let lock = null; async function awake(on) { try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } else if (!on && lock) await lock.release(); } catch (e) { note('screen lock: ' + e); } }
+  document.addEventListener('visibilitychange', () => { if (S.phase !== 'idle') awake(true); });
+  addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
+
+  // ---- rides kept on this laptop ----
+  const rides = (() => {
+    let dbp; const open = () => dbp = dbp || new Promise((ok, no) => { const q = indexedDB.open('biketrainer', 1); q.onupgradeneeded = () => { q.result.createObjectStore('rides', { keyPath: 'start' }); q.result.createObjectStore('active', { autoIncrement: true }); }; q.onsuccess = () => ok(q.result); q.onerror = () => { dbp = null; no(q.error); }; });
+    const run = async (st, mode, f) => { const t = (await open()).transaction(st, mode), q = f(t.objectStore(st)); return new Promise((ok, no) => { t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
+    return { all: () => run('rides', 'readonly', o => o.getAll()), add: r => run('rides', 'readwrite', o => o.put(r)), remove: k => run('rides', 'readwrite', o => o.delete(k)), begin(h) { if (!S.demo) run('active', 'readwrite', o => { o.clear(); return o.add(h); }).catch(bad); }, more: s => run('active', 'readwrite', o => o.add(s)), clearActive: () => run('active', 'readwrite', o => o.clear()), active: () => run('active', 'readonly', o => o.getAll()) };
+  })();
+  const bad = e => { note('storage: ' + e); S.message = 'This laptop is not storing the ride. Keep this page open until you have finished.'; };
+  async function flush() { const l = S.unsaved || []; if (!l.length || S.demo) return; S.unsaved = []; try { await rides.more(l); } catch (e) { S.unsaved = l.concat(S.unsaved); bad(e); } }
+  /* a ride left behind by a crash or a closed page */
+  async function rescue() { try { const a = await rides.active(); if (!a.length) return; const s = a.slice(1).flat(); if (s.length >= 10) { await rides.add(Object.assign({ start: s[0][0], samples: s }, a[0])); openSetup('Your last ride was cut short. It is saved below.'); } await rides.clearActive(); } catch (e) { note('rescue: ' + e); } }
+  const when = t => new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  function download(r) {
+    const d = new Date(r.start), p = n => String(n).padStart(2, '0'), a = document.createElement('a'), url = URL.createObjectURL(new Blob([C.fit(r, -d.getTimezoneOffset() * 60)], { type: 'application/octet-stream' }));
+    a.href = url; a.download = r.name.replace(/[^\p{L}\p{N} ._-]/gu, '') + ' ' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '.' + p(d.getMinutes()) + '.fit'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3);
+  }
+
+  // ---- riding with friends: once a second your place goes to the small server, and the others' come back ----
+  const group = { status: '', pals: [], busy: false, fails: 0, next: 0,
+    async tell() {
+      const link = cfg.group, now = Date.now(); if (!link || this.busy || now < this.next) return; this.busy = true; const w = S.phase === 'idle' ? S.route : S.world, on = S.phase === 'riding';
+      const me = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key: w ? w.key : '', d: w ? Math.round(w.d * 10) / 10 : 0, v: on && w ? Math.round(w.v * 100) / 100 : 0, lap: w ? w.laps : 0, w: on ? Math.max(0, S.watts) : 0, riding: on };
+      try {
+        const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
+        if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
+        this.pals = j.riders.slice(0, 8).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+      } catch (e) { if (++this.fails === 1) note('group: ' + e); if (this.fails >= 3) { this.status = e.message === 'full' ? 'This group is full' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
+      finally { this.busy = false; showGroup(); }
+    } };
+
+  // ---- setup screen ----
+  const panel = document.createElement('div'); panel.id = 'setup'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Setup'); panel.hidden = true;
+  panel.innerHTML = `<div class="in"><header><h2>Bike Trainer</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><button id="s-ftp" class="main" hidden></button>
+   <p id="s-nobt" class="warn" hidden></p>
+   <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
+   <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
+   <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight in kg <input id="s-kg" type="number" min="35" max="160" step="0.5"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><label>Outfit <select id="s-kit"><option value="navy">Navy jersey, black helmet</option><option value="grey">Grey jersey</option></select></label></section>
+   <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
+   <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, outfit, route, place, speed and watts. Never your heart rate.</p></section></div>
+   <section><h3>Saved rides</h3><p class="hint">Kept on this laptop only. To put one on Strava: download it, then add the file on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
+   <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p></div>`;
+  document.addEventListener('DOMContentLoaded', () => {
+    document.body.append(panel); const q = $id('s-plan'); C.LIBRARY.forEach((p, i) => q.add(new Option(p[0], i)));
+    if (!C.LIBRARY[cfg.plan]) cfg.plan = 0;
+    const join = location.hash.startsWith('#join='); if (join) { const l = C.invite(location.href, rnd); history.replaceState(null, '', location.pathname + location.search); if (l) { if (!cfg.group && !cfg.name) cfg.kit = 'grey'; cfg.group = l; save(); } else cfg.badlink = 1; }
+    $id('s-name').value = cfg.name; $id('s-kg').value = cfg.kg; $id('s-w').value = cfg.ftp; $id('s-kit').value = cfg.kit; q.value = cfg.plan; planNote();
+    $id('s-name').onchange = e => { cfg.name = e.target.value.trim(); save(); };
+    const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; num('s-kg', 'kg', 35, 160); num('s-w', 'ftp', 60, 500);
+    $id('s-kit').onchange = e => { cfg.kit = e.target.value; save(); }; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
+    $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
+    $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
+    $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); };
+    $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); };
+    $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
+    $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'bike-trainer-report.txt'; a.click(); };
+    if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer.'; } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; rescue(); paint();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
+  });
+  const planNote = () => { const l = C.LIBRARY[cfg.plan], p = C.plan(...l); $id('s-pn').textContent = l[1] + (cfg.plan ? ' ' + C.hms(p.total) + ' in total.' : ''); };
+  const say2 = t => { $id('s-msg').textContent = t; $id('s-msg').hidden = !t; };
+  function openSetup(t, ftp) { say2(t || ''); const b = $id('s-ftp'); b.hidden = !ftp; if (ftp) { b.textContent = 'Use ' + ftp + ' W as your new FTP'; b.onclick = () => { cfg.ftp = C.clamp(ftp, 60, 500); $id('s-w').value = cfg.ftp; save(); b.hidden = true; }; } panel.hidden = false; showRides(); }
+  function closeSetup() { panel.hidden = true; }
+  const WORD = { off: 'Not connected', connecting: 'Connecting…', retry: 'Trying again…', on: 'Connected', failed: 'No connection. Is it awake, and free from other apps?', unfit: "This one can't be used here", nobt: 'Turn on Bluetooth first' };
+  function paint() { if (!$id('s-t')) return; for (const [l, t, b] of [[trainer, 's-t', 's-tb'], [strap, 's-h', 's-hb']]) { $id(t).textContent = (l.state === 'on' ? l.name + ': connected' : (l.name && l.wanted ? l.name + ': ' : '') + WORD[l.state]); $id(t).className = l.state === 'on' ? 'ok' : ''; $id(b).textContent = l.state === 'on' ? 'Disconnect' : l.wanted ? 'Stop' : 'Connect'; } }
+  function showGroup() { if (!$id('s-gs')) return; $id('s-out').hidden = !!cfg.group; $id('s-inn').hidden = !cfg.group; $id('s-gs').textContent = !cfg.group ? 'Not in a group.' : group.pals.length ? 'Here now: ' + group.pals.map(p => p.name).join(', ') : group.status; }
+  async function showRides() {
+    const u = $id('s-rides'); let l = []; try { l = await rides.all(); } catch (e) { note('rides: ' + e); } u.textContent = ''; if (!l.length) { u.innerHTML = '<li>No rides yet.</li>'; return; }
+    for (const r of l.reverse().slice(0, 60)) { const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + m.avgWatts + ' W'; b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; li.append(t, b, x); u.append(li); }
+  }
+
+  // ---- keys: space pauses, up and down change the load, F fills the screen ----
+  addEventListener('keydown', e => {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
+  }, true);
+  function press(p) {
+    if (p === 'start') start(); else if (p === 'finish' || p === 'done') finish(); else if (p === 'numbers') openSetup(''); else if (p === 'easier' || p === 'harder') { if (S.phase !== 'idle') change(p === 'harder' ? 1 : -1); }
+    else if (p === 'pause') { if (S.ask) return; if (S.manual) S.manual = false; else if (S.phase === 'riding' || S.phase === 'paused') pause(true); }
+    else if (p === 'skip') { const s = step(); if (s && S.phase !== 'idle' && S.plan.steps.length > 1) S.pos = s.start + s.seconds; }
+    else if (p === 'again') { if (S.ask) { S.ask = false; S.world.again(); S.tickAt = Date.now(); S.manual = false; } }
+    else if (p === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { }); }
+  }
+  // a background thread keeps the second hand going when another window is in front
+  let clock; try { clock = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'], { type: 'text/javascript' }))); clock.onmessage = tick; } catch (e) { setInterval(tick, 1000); }
+
+  return {
+    state() {
+      const on = S.phase !== 'idle', now = Date.now(), j = { riding: on, ready: ready(), kit: cfg.kit, watts: S.watts, cadence: S.cadence, hr: S.hr };
+      if (cfg.group) { j.group = group.status; j.pals = group.pals.map(p => Object.assign({}, p, { age: now - p.at })); }
+      if (on) {
+        const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
+        Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
+          message: !ready() ? 'Trainer disconnected. Reconnecting…' : S.phase === 'armed' ? 'Start pedalling' : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask, d: w.d, v: m ? w.v : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
+      }
+      return JSON.stringify(j);
+    },
+    press, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, saved: k => places[k] || 0,
+    route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); } catch (e) { note('route: ' + e); } },
+    log: () => log
+  };
+})();

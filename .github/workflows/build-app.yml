@@ -6,6 +6,8 @@ on:
     paths:
       - android/**
       - test/**
+      - server/**
+      - web/**
       - .github/workflows/build-app.yml
 
 permissions:

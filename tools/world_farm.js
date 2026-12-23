@@ -197,5 +197,5 @@ const FARM=(()=>{
   /* greener ditches, darker woods and grey asphalt for this kind of road; the park keeps its own colours */
   const base={},MINE={summer:{road:'#737473',verge:'#6d7d3c',leaf:['#66843a','#728f3e','#5a7a34','#7d9745','#64823b'],fir:'#3f5f3e'},autumn:{road:'#737473',verge:'#8a8644'},winter:{}};
   function palette(){for(const k in MINE)for(const p in MINE[k]){base[k+p]=base[k+p]||S[k][p];S[k][p]=R&&R.road?MINE[k][p]:base[k+p]}}
-  return{idx,palette,on,face,outD,isBack,setup,build,near,cellCol,plantTrees,lines,verge,ride,TAR,GRAV,OUT,P3,gate};
+  return{idx,palette,pt,head,on,face,outD,isBack,setup,build,near,cellCol,plantTrees,lines,verge,ride,TAR,GRAV,OUT,P3,gate};
 })();

@@ -1,0 +1,37 @@
+/* ---------- Cars and trucks on the open farm road. Only for the eyes: they keep to their lane and stop at the all-way stops. ---------- */
+const TRAFFIC=(()=>{
+  const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6120,12287,15358],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light',loud=store.get('carsound')!==false;
+  const GAP={light:[18,55],normal:[7,22]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
+  const wheelS=shape([[cyl(.5,.5,.3,0,0,0,14).rotateZ(1.5708),0],[cyl(.24,.24,.32,0,0,0,10).rotateZ(1.5708),1]]);
+  /* a box l long, w wide, h high, its middle a ahead of the centre */
+  function block(G,l,w,h,a,y,c,x=0){const q=(i,j,k)=>[x+i*w/2,y+k*h,a+j*l/2],k=C(c);G.quad(q(-1,-1,0),q(1,-1,0),q(1,-1,1),q(-1,-1,1),k,1);G.quad(q(1,1,0),q(-1,1,0),q(-1,1,1),q(1,1,1),k,1);G.quad(q(-1,1,0),q(-1,-1,0),q(-1,-1,1),q(-1,1,1),k,1);G.quad(q(1,-1,0),q(1,1,0),q(1,1,1),q(1,-1,1),k,1);G.quad(q(-1,-1,1),q(1,-1,1),q(1,1,1),q(-1,1,1),k,1)}
+  const wheels=(G,w,l,r=1)=>{for(const a of l)for(const s of[-1,1])G.stamp(wheelS,s*w,r*.5,a,r,r,0,[C('#1b1c1e'),C('#9da2a5')])};
+  const lights=(G,w,f,b,y)=>{for(const s of[-1,1]){block(G,.06,.34,.18,f,y,'#fff6d8',s*w);block(G,.06,.26,.2,b,y,'#a01217',s*w)}};
+  const MAKE={car(G){const k=rr(0,3)|0;kit.car(G,0,0,0,0,COL[rr(0,COL.length)|0],k);const L=[4.2,4.6,5.4][k]/2;lights(G,.66,L+.02,-L-.02,.62)},
+    dump(G){const c=['#b5452f','#d9d9d4','#2d5a86'][rr(0,3)|0];block(G,8,.9,.35,-.2,.75,'#26282a');block(G,2,2.3,1.25,3,1,c);block(G,1.5,2.2,.95,2.75,2.25,'#1d262d');block(G,1.6,2.24,.14,2.75,3.2,c);block(G,4.9,2.45,1.5,-1.4,1.25,'#8d9294');block(G,4.5,2.1,.35,-1.4,2.72,'#75624c');wheels(G,1.05,[2.9,-2.2,-3.4],1.02);lights(G,.9,4.03,-4.22,1.15)},
+    box(G){const c=['#eceae4','#dfe3e5','#4b6b86'][rr(0,3)|0];block(G,8.2,.9,.3,-.2,.7,'#26282a');block(G,1.9,2.15,1.1,3.2,.85,c);block(G,1.4,2.05,.9,3,1.95,'#1d262d');block(G,1.5,2.1,.12,3,2.85,c);block(G,5.9,2.4,2.5,-1.2,1,'#eceae4');wheels(G,1,[3,-2.6],.96);lights(G,.85,4.18,-4.35,.95)},
+    bus(G){block(G,8.6,2.4,2.1,-.7,.8,'#dc9417');block(G,8.2,2.2,.12,-.7,2.9,'#e9e6dc');block(G,7.6,2.44,.62,-.5,1.95,'#20262b');block(G,.05,2,.8,3.63,1.95,'#20262b');block(G,1.7,2.1,1,4.3,.7,'#dc9417');block(G,8.4,2.43,.1,-.7,1.6,'#1a1b1c');wheels(G,1.02,[4,-2.9],.98);lights(G,.8,5.17,-5.02,1.1)}};
+  function add(dir,d){const q=rr(0,1),day=q<.78?'car':q<.87?'dump':q<.96?'box':'bus',G=new Geo();MAKE[day](G);const m=G.mesh(true),g=new T.Group();g.add(m);scene.add(g);list.push({g,dir,d,v:day==='car'?rr(20.5,24):rr(18.5,21),top:0,len:day==='car'?5:10,big:day!=='car',held:0,passed:{}});const c=list[list.length-1];c.top=c.v}
+  const drop=c=>{scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})};
+  function clear(){list.forEach(drop);list=[];wait=5}
+  function step(dt){if(mode==='off'||!FARM.on()){if(list.length)clear();hush();return}const at=st.d,d=FARM.outD(at),me=FARM.isBack(at)?-1:1,E=R.turn[0];if(last!==null&&Math.abs(at-last)>120)clear();last=at;if(!dt)return;dt=Math.min(dt,.1);
+    if((wait-=dt)<0&&list.length<(mode==='light'?3:6)){const g=GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
+      // none that would have to appear or vanish in plain sight near the ends of the road
+      if(from>12&&from<E-12&&ahead>700&&!list.some(c=>c.dir===dir&&Math.abs(c.d-from)<45))add(dir,from)}
+    let near=null,nd=1e9;for(const c of list){let v=c.top;const b=c.d*c.dir;if(c.d>15800&&c.d<16430)v=Math.min(v,19);
+      for(const s of STOPS){const line=s-c.dir*11,go=(line-c.d)*c.dir;if(c.passed[s]||go<-1)continue;if(go<130){v=Math.min(v,Math.sqrt(Math.max(0,2*2.4*(go-1))));if(go<1.6){v=0;c.v=0;if((c.held+=dt)>1.6){c.passed[s]=1;c.held=0}}}}
+      for(const o of list)if(o!==c&&o.dir===c.dir){const gap=o.d*o.dir-b-o.len/2-c.len/2;if(gap>0&&gap<70)v=Math.min(v,Math.max(0,(gap-6)*.7))}
+      c.v+=clamp(v-c.v,-4.5*dt,(c.big?.9:1.9)*dt);c.d+=c.dir*Math.max(0,c.v)*dt;const e=(c.d-d)*me;c.gone=e<-420||e>1000||c.d<6||c.d>E-6;if(c.gone)continue;
+      const i=clamp(c.d,1,E-1),p=FARM.pt(i,LANE*c.dir),y=samp(R.y,i);c.g.position.set(p[0],y+.01,p[1]);c.g.rotation.set(-Math.atan((samp(R.y,clamp(i+3,0,E))-samp(R.y,clamp(i-3,0,E)))/6)*c.dir,FARM.head(i)+(c.dir>0?0:Math.PI),0,'YXZ');
+      const a=Math.abs(c.d-d);if(a<nd){nd=a;near=c}}
+    for(const c of list)if(c.gone)drop(c);list=list.filter(c=>!c.gone);whoosh(near,nd,me,d)}
+  /* tyre noise that swells as they pass */
+  let ac=null,gain,filt,pan;function wake(){if(ac||!loud||mode==='off')return;try{ac=new (window.AudioContext||window.webkitAudioContext)();const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.93+(Math.random()*2-1)*.25;x[i]=l}const s=ac.createBufferSource();s.buffer=b;s.loop=true;filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=500;gain=ac.createGain();gain.gain.value=0;pan=ac.createStereoPanner?ac.createStereoPanner():null;s.connect(filt);filt.connect(gain);if(pan){gain.connect(pan);pan.connect(ac.destination)}else gain.connect(ac.destination);s.start()}catch(e){ac=null}}
+  function hush(){if(ac)gain.gain.setTargetAtTime(0,ac.currentTime,.2)}
+  function whoosh(c,a,me,d){if(!ac)return;if(ac.state==='suspended')ac.resume().catch(()=>{});if(!c||!loud||a>130){hush();return}const f=1-a/130,t=ac.currentTime;gain.gain.setTargetAtTime(.5*f*f*f*(c.big?1.35:1)*Math.min(1,.15+c.v/22),t,.08);filt.frequency.setTargetAtTime(380+1500*f*f,t,.08);if(pan)pan.pan.setTargetAtTime(clamp(-.55*(1-.3*f),-1,1),t,.1)}
+  addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+  const sel=$('traffic'),snd=$('carsound');sel.value=mode;snd.setAttribute('aria-pressed',loud);const say2=()=>snd.textContent='Car sound: '+(loud?'on':'off');say2();
+  sel.onchange=()=>{mode=sel.value;store.set('traffic',mode);if(mode==='off')clear();else{wait=2;wake()}};snd.onclick=()=>{loud=!loud;store.set('carsound',loud);say2();if(loud)wake();else hush()};
+  const show=()=>{sel.hidden=snd.hidden=!FARM.on()};
+  return{step,clear,show,add,list:()=>list};
+})();

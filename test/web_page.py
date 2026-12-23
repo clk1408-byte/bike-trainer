@@ -1,0 +1,64 @@
+"""Rides the laptop version in Chrome with made-up Bluetooth trainers and two riders on a real group server. Needs playwright."""
+import functools, http.server, json, os, subprocess, sys, threading, time
+from playwright.sync_api import sync_playwright
+here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1] if len(sys.argv) > 1 else "/tmp"
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
+gs = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18096"], stdout=subprocess.PIPE); gs.stdout.readline()
+URL = "http://127.0.0.1:%d/" % srv.server_port
+BLE = """(()=>{const K=%s;const U=v=>typeof v==='number'?'0000'+v.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb':v;window.__w=[];window.__open=[];
+const T5=n=>'6e40fec'+n+'-b5a3-f393-e0a9-e50e24dcca9e',TREE={tacx:{[T5(1)]:[T5(2),T5(3)],[U(0x1818)]:[U(0x2A63)]},ftms:{[U(0x1826)]:[U(0x2AD2),U(0x2AD9)],[U(0x1818)]:[U(0x2A63),'a026e005-0a7d-4ab3-97fa-f1500f9feb8b']},wahoo:{[U(0x1818)]:[U(0x2A63),'a026e005-0a7d-4ab3-97fa-f1500f9feb8b']},strap:{[U(0x180D)]:[U(0x2A37)]},lamp:{}};
+function device(kind,name){const d=new EventTarget();d.name=name;let up=false,timer,chars={},busy=false,n=0;const fire=(c,b)=>{c.value=new DataView(Uint8Array.from(b,x=>x&255).buffer);c.dispatchEvent(new Event('characteristicvaluechanged'))};
+ const nf=m=>Object.assign(Error(m),{name:'NotFoundError'});
+ d.gatt={get connected(){return up},async connect(){up=true;chars={};clearInterval(timer);timer=setInterval(beat,250);return d.gatt},disconnect(){if(!up)return;up=false;clearInterval(timer);d.dispatchEvent(new Event('gattserverdisconnected'))},async getPrimaryService(s){const t=TREE[kind][U(s)];if(!t)throw nf('no service');return{async getCharacteristic(c){c=U(c);if(!t.includes(c))throw nf('no char');if(chars[c])return chars[c];const x=new EventTarget();x.properties={write:c!==T5(3),writeWithoutResponse:true};x.startNotifications=async()=>{x.on=true;return x};
+  x.writeValueWithResponse=x.writeValueWithoutResponse=async v=>{if(busy)throw Object.assign(Error('GATT operation already in progress.'),{name:'NetworkError'});busy=true;await new Promise(r=>setTimeout(r,20));busy=false;__w.push([kind,Array.from(new Uint8Array(v.buffer||v)).map(b=>b.toString(16).padStart(2,'0')).join('')])};return chars[c]=x}}}};
+ function beat(){n++;const W=window.__watts??180;for(const c in chars){const x=chars[c];if(!x.on)continue;if(c===T5(2)){const m=n%%2?[0x19,n,85,0,0,W&255,W>>8,0]:[0x10,0x19,0,0,0x40,0x1f,0,0],b=[0xA4,9,0x4E,5,...m];b.push(b.reduce((a,v)=>a^v,0));fire(x,b)}else if(c===U(0x2AD2))fire(x,[0x44,0,0xb8,0x0b,170,0,W&255,W>>8]);else if(c===U(0x2A63))fire(x,[0,0,W&255,W>>8]);else if(c===U(0x2A37))fire(x,[0x16,131])}}
+ return d}
+window.__dev={};window.BluetoothUUID={canonicalUUID:U};Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true,async requestDevice(o){__open.push(JSON.stringify(o));const hr=JSON.stringify(o).includes(U(0x180D))||(o.optionalServices||[]).includes(0x180D),k=hr?'strap':K;return __dev[k]=device(k,hr?'HRM-Dual':k==='tacx'?'Tacx Neo 2T':'KICKR 1234')}}})})()"""
+n = 0
+def check(what, ok, more=""):
+    global n; n += 1
+    assert ok, "%s %s" % (what, more)
+def draw(g): g.evaluate("()=>{for(let i=0;i<20;i++)rideWorld.place(.05);rideWorld.render()}")
+def state(g): return json.loads(g.evaluate("App.state()"))
+def until(g, js, what, t=60):
+    try: g.wait_for_function(js, timeout=t * 1000)
+    except Exception: print("LOG", g.evaluate("App.log()")[-12:], state(g)); raise AssertionError(what)
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
+    errors = []
+    def page(kind, url=URL, **kw):
+        c = b.new_context(viewport={"width": 1280, "height": 720}, accept_downloads=True, **kw); c.add_init_script(BLE % json.dumps(kind)) if kind else None
+        c.route("https://ride.example.ts.net/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096"))))
+        g = c.new_page(); g.on("pageerror", lambda e: errors.append(str(e))); g.on("console", lambda m: errors.append(m.text) if m.type == "error" else None); g.goto(url); g.wait_for_function("window.rideWorld&&rideWorld.scene&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("window.__hold=1"); return g # drawing stops: slow without a graphics card
+    # each kind of trainer: connects, follows hills, and rides a workout
+    for kind in ("tacx", "ftms", "wahoo"):
+        print(kind, n, flush=True)
+        g = page(kind); g.click("#s-tb"); until(g, "JSON.parse(App.state()).ready", kind + " connects"); g.click("#s-hb"); until(g, "JSON.parse(App.state()).hr===131", "heart rate"); check("trainer name shown", "connected" in g.inner_text("#s-t"))
+        if kind == "tacx": g.screenshot(path=out + "/web_setup.png", full_page=True)
+        g.click("#s-close"); g.click("[data-p=start]"); until(g, "JSON.parse(App.state()).d>12", kind + " moves"); s = state(g); check("riding", s["moving"] and s["hills"] and s["watts"] == 180, s)
+        sent = [w for k, w in g.evaluate("__w")]; want = {"tacx": ("a4094f0533", "a4094f0537", "a4094f0532"), "ftms": ("00", "07", "11"), "wahoo": ("20eefc", "43", "46")}[kind]
+        for w in want: check(kind + " command " + w, any(x.startswith(w) for x in sent), sent)
+        check("no refused writes", not [l for l in g.evaluate("App.log()") if "send:" in l], g.evaluate("App.log()"))
+        g.evaluate("window.__watts=0"); until(g, "JSON.parse(App.state()).message.startsWith('Paused')", "pauses by itself", 90); g.evaluate("window.__watts=190"); until(g, "JSON.parse(App.state()).moving", "carries on")
+        g.evaluate("__dev[%s].gatt.disconnect()" % json.dumps(kind)); until(g, "JSON.parse(App.state()).message.includes('disconnected')", "says so"); until(g, "JSON.parse(App.state()).ready", "reconnects")
+        g.keyboard.press("ArrowDown"); check("easier", state(g)["level"] == "Hills 90%", state(g)["level"]); g.keyboard.press("Space"); check("space pauses", state(g)["paused"]); g.keyboard.press("Space"); until(g, "JSON.parse(App.state()).moving", "resumes")
+        until(g, "JSON.parse(App.state()).time>12", "long enough"); g.click("[data-p=finish]"); g.wait_for_selector("#s-rides button"); check("saved", "Ride saved" in g.inner_text("#s-msg"))
+        if kind == "tacx":
+            with g.expect_download() as d: g.click("#s-rides button")
+            d.value.save_as(out + "/web.fit"); check("file name", d.value.suggested_filename.startswith("Champlain") and d.value.suggested_filename.endswith(".fit"), d.value.suggested_filename)
+        g.select_option("#s-plan", "8"); g.evaluate("window.__w=[]"); g.click("#s-close"); g.click("[data-p=start]"); until(g, "JSON.parse(App.state()).time>12", "workout"); erg = {"tacx": "a4094f0531", "ftms": "05", "wahoo": "42"}[kind]; check(kind + " ERG", any(w.startswith(erg) for k, w in g.evaluate("__w")), g.evaluate("__w")); check("step", state(g)["step"] == "Warm-up")
+        # a page closed in the middle of a ride keeps it
+        if kind == "tacx": g.evaluate("window.onbeforeunload=null"); g.on("dialog", lambda d: d.accept()); g.reload(); g.wait_for_selector("text=cut short", timeout=90000); g.wait_for_function("document.querySelectorAll('#s-rides li').length===2", timeout=20000); n += 1
+        g.context.close()
+    # two riders in two browsers
+    A = page("tacx"); A.fill("#s-name", "Ann"); A.fill("#s-link", "ride.example"); A.click("#s-join"); check("bad link", "isn't a group link" in A.inner_text("#s-msg")); A.fill("#s-link", "https://ride.example.ts.net"); A.click("#s-join"); until(A, "JSON.parse(App.state()).group.startsWith('Connected')", "group")
+    link = URL + "#join=" + A.evaluate("JSON.parse(localStorage['biketrainer.settings']).group"); B = page("ftms", link); check("joined by link", "You joined" in B.inner_text("#s-msg")); check("secret gone from the address", "#" not in B.url); check("other outfit", B.input_value("#s-kit") == "grey"); B.fill("#s-name", "Bob <b>"); B.press("#s-name", "Tab")
+    for g in (A, B): g.click("#s-tb"); until(g, "JSON.parse(App.state()).ready", "connects"); g.click("#s-close"); g.select_option("#pick", "frank-kenny"); g.wait_for_function("document.getElementById('msg').hidden&&document.getElementById('pick').value==='frank-kenny'", timeout=120000); g.wait_for_timeout(1500); g.evaluate("rideWorld.seek(2800)"); g.click("[data-p=start]")
+    until(A, "JSON.parse(App.state()).pals.some(p=>p.riding&&p.d>2815)", "sees Bob"); print('two riders', flush=True); draw(A); draw(B); until(B, "document.getElementById('pals').innerText.includes('Ann')", "sees Ann"); check("name is only text", "Bob <b>" in A.inner_text("#pals")); check("traffic choice", A.is_visible("#traffic"))
+    A.evaluate("()=>{rideWorld.traffic.add(1,2800);rideWorld.traffic.add(-1,2880)}"); draw(A); A.screenshot(path=out + "/web_ride.png"); A.context.close(); B.context.close()
+    # without internet, and without a trainer
+    g = page("tacx"); g.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.keys()).then(k=>k.length===1)", timeout=60000); g.wait_for_timeout(500); srv.shutdown(); srv.server_close(); g.reload(); g.wait_for_function("window.rideWorld&&document.getElementById('msg').hidden", timeout=120000); g.evaluate("window.__hold=1"); g.click("#s-demo"); until(g, "JSON.parse(App.state()).d>5", "practice ride offline"); g.click("[data-p=finish]"); check("not kept", "not saved" in g.inner_text("#s-msg")); g.context.close()
+    bad = [e for e in errors if "ERR_" not in e]; check("no page errors", not bad, bad[:5]); b.close()
+gs.kill(); print("Laptop page: %d checks passed" % n)

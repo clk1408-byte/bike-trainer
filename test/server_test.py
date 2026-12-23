@@ -18,6 +18,8 @@ try:
     check("too large", post("/r/ABCDEFGH23", dict(A, name="x" * 2000))[0] == 413)
     s, r = post("/r/ABCDEFGH23", dict(A, name="N\n" * 40, d=1e99)); s, r = post("/r/ABCDEFGH23", B); check("trimmed", len(r["riders"][0]["name"]) == 20 and r["riders"][0]["d"] == 1e6)
     for i in range(6): check("room", post("/r/ABCDEFGH23", dict(A, id="d%07d" % i))[0] == 200)
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", "/r/BROWSER2", json.dumps(A), {"Content-Type": "text/plain", "Origin": "https://example.org"}); q = c.getresponse(); check("browsers may read it", q.status == 200 and q.getheader("Access-Control-Allow-Origin") == "*" and q.read())
+    c.request("OPTIONS", "/r/BROWSER2"); q = c.getresponse(); q.read(); check("browser asks first", q.status == 204 and q.getheader("Access-Control-Allow-Methods") == "POST")
     check("full", post("/r/ABCDEFGH23", dict(A, id="eeeeeeee"))[0] == 503)
     sys.path.insert(0, here + "/../server"); import ride_server as m
     m.swap("AAAAAAAA", A, 0); check("still there", len(m.swap("AAAAAAAA", B, 14)) == 1); check("gone after 15 s", m.swap("AAAAAAAA", B, 16) == [])

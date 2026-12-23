@@ -8,6 +8,14 @@ ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, cra
 
 Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 
+## Laptop version
+https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files, to add to Strava by hand.
+
+- `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
+- `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
+- `tools/make_web.py` builds `docs/` from these and the app's 3D page (run it after `make_world.py`). GitHub Pages serves `docs/`.
+- `test/web_page.py` rides it in Chrome with made-up trainers and two riders.
+
 ## How it works
 - The trainer uses Tacx's "FE-C over BLE" service (`6e40fec1-…`): ANT+ fitness-equipment messages sent over Bluetooth. See `Fec.java`.
 - Checksum: XOR of all the bytes before it. Tacx's guide says "sum", but the example in the same guide only works with XOR.
@@ -18,6 +26,7 @@ Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` builds the page from the "GPX Ride World" prototype; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
+- `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
 - `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.
@@ -25,7 +34,7 @@ Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
 ## Group rides
-Phones send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and writes nothing to disk. Anyone with a group's invite link can join it.
+Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and writes nothing to disk. Anyone with a group's invite link can join it.
 
 On a Raspberry Pi that already runs Tailscale:
 ```
