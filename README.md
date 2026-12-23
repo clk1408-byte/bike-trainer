@@ -13,7 +13,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 
 - `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
 - `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
-- `tools/make_web.py` builds `docs/` from these and the app's 3D page (run it after `make_world.py`). GitHub Pages serves `docs/`.
+- `tools/make_web.py` builds `docs/` from these and the app's 3D page (run it after `make_world.py`). GitHub Pages serves the repository; `index.html` in the root forwards to `docs/`.
 - `test/web_page.py` rides it in Chrome with made-up trainers and two riders.
 
 ## How it works
