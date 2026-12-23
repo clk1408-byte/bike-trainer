@@ -517,6 +517,9 @@ public final class MainActivity extends Activity {
                 chart[0] = new ChartView(this, s.plan);
                 chartBox.addView(chart[0]);
             }
+            boolean steps = s.plan.steps.size() > 1;
+            chartBox.setVisibility(steps ? View.VISIBLE : View.GONE);
+            skip.setVisibility(steps ? View.VISIBLE : View.GONE);
             chart[0].update(s.ftp, s.pos, s.trace);
             Plan.Step now = s.step();
             boolean on = s.phase == RideService.Phase.RIDING;

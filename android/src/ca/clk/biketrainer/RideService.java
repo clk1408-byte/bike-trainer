@@ -256,7 +256,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     void skip() {
         Plan.Step s = step();
-        if (s != null && phase != Phase.IDLE) { pos = s.start + s.seconds; DiagLog.add("Skip"); }
+        if (s != null && phase != Phase.IDLE && plan.steps.size() > 1) { pos = s.start + s.seconds; DiagLog.add("Skip"); }
     }
 
     Plan.Step step() {
