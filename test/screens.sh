@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Drives the app in an emulator by tapping buttons by their text.
+set -uo pipefail
+mkdir -p shots
+A=ca.clk.biketrainer
+shot() { adb exec-out screencap -p > "shots/$1.png"; }
+tap() { # text, exact match; scrolls down until found
+  for i in 1 2 3 4 5 6 7 8; do
+    adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
+    P=$(adb shell cat /sdcard/u.xml | T="$1" python3 -c '
+import os,re,sys
+m=re.search(r"text=\"%s\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"" % re.escape(os.environ["T"]), sys.stdin.read())
+if m:
+    a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)')
+    [ -n "$P" ] && { adb shell input tap $P; sleep 2; return 0; }
+    adb shell input swipe 500 1700 500 900 300; sleep 1
+  done
+  echo "NOT FOUND: $1" | tee -a shots/result.txt; return 1
+}
+adb install -r -g apk/BikeTrainer.apk
+adb logcat -c
+adb shell am start -n $A/.MainActivity --ez demo true; sleep 5
+shot 1-home
+tap Set; adb shell input text 250; tap Save
+tap "Tempo 4 x 8 min"; shot 2-workout
+tap Start; sleep 12; shot 3-warmup
+tap "Skip step"; sleep 14; tap Harder; sleep 3; shot 4-interval
+tap Pause; sleep 2; shot 5-paused
+tap Resume; sleep 6
+adb shell am kill $A; sleep 1
+tap Finish; tap FINISH || tap Finish; sleep 2; shot 6-summary
+tap Done; tap "FTP test 20 min"; shot 7-ftp
+tap Start; for i in 1 2 3 4 5 6 7 8; do tap "Skip step"; done; sleep 8; shot 8-free
+tap Finish; tap FINISH || tap Finish; sleep 2
+tap Done; tap Settings; shot 9-settings
+tap Back; tap History; shot 10-history
+adb logcat -d -b crash > shots/crash.txt
+adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt
+if grep -q "$A" shots/crash.txt; then echo "CRASHED" | tee -a shots/result.txt; cat shots/crash.txt; exit 1; fi
+echo "No crash" | tee -a shots/result.txt

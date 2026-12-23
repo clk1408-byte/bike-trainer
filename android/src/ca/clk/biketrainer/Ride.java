@@ -1,0 +1,160 @@
+package ca.clk.biketrainer;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * A recorded ride, read from its journal. Plain Java.
+ * Journal (one line per second, written as you ride, so a crash loses at most a second):
+ *   H,startMs,ftp,name|note|workout text
+ *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond    (-1 = no value)
+ *   E,timeMs
+ */
+public final class Ride {
+    public static final class Sample {
+        public long t;
+        public int watts, cadence, hr, target, pos;
+        public double kmh, distM;
+    }
+
+    /** A longer gap between samples than this (seconds) is a pause. */
+    public static final int GAP_S = 5;
+
+    public long startMs, endMs;
+    public int ftp;
+    public Plan plan = Plan.freeRide();
+    public boolean finished;
+    public final List<Sample> samples = new ArrayList<>();
+
+    // Summary
+    public int movingS, elapsedS, avgWatts, maxWatts, normWatts, kj, avgCadence = -1, maxCadence = -1, avgHr = -1, maxHr = -1;
+    public double distM, maxKmh;
+
+    public static String header(long startMs, int ftp, Plan p) {
+        return "H," + startMs + "," + ftp + "," + (p.name.replace('|', ' ') + "|" + p.note.replace('|', ' ') + "|" + p.text).replace('\n', ' ');
+    }
+
+    public static String line(Sample s) {
+        return String.format(Locale.US, "S,%d,%d,%d,%.2f,%.1f,%d,%d,%d", s.t, s.watts, s.cadence, s.kmh, s.distM, s.hr, s.target, s.pos);
+    }
+
+    public static Ride parse(List<String> lines) {
+        Ride r = new Ride();
+        for (String line : lines) {
+            try {
+                if (line.startsWith("H,")) {
+                    String[] p = line.split(",", 4);
+                    r.startMs = Long.parseLong(p[1]);
+                    r.ftp = Integer.parseInt(p[2]);
+                    String[] w = p[3].split("\\|", 3);
+                    r.plan = new Plan(w[0], w[1], w[2]);
+                } else if (line.startsWith("S,")) {
+                    String[] p = line.split(",");
+                    if (p.length != 9) continue; // half-written line after a crash
+                    Sample s = new Sample();
+                    s.t = Long.parseLong(p[1]);
+                    s.watts = Integer.parseInt(p[2]);
+                    s.cadence = Integer.parseInt(p[3]);
+                    s.kmh = Double.parseDouble(p[4]);
+                    s.distM = Double.parseDouble(p[5]);
+                    s.hr = Integer.parseInt(p[6]);
+                    s.target = Integer.parseInt(p[7]);
+                    s.pos = Integer.parseInt(p[8].trim());
+                    r.samples.add(s);
+                } else if (line.startsWith("E,")) {
+                    r.endMs = Long.parseLong(line.substring(2).trim());
+                    r.finished = true;
+                }
+            } catch (RuntimeException e) {
+                // Skip a damaged line and keep going.
+            }
+        }
+        if (r.startMs == 0 && !r.samples.isEmpty()) r.startMs = r.samples.get(0).t;
+        r.compute();
+        return r;
+    }
+
+    public static Ride load(File f) throws IOException {
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) lines.add(line);
+        }
+        return parse(lines);
+    }
+
+    private void compute() {
+        if (samples.isEmpty()) return;
+        Stats all = new Stats();
+        for (Sample s : samples) all.add(s);
+        movingS = samples.size();
+        avgWatts = all.avgWatts(); maxWatts = all.maxWatts;
+        avgCadence = all.avgCadence(); maxCadence = all.maxCadence;
+        avgHr = all.avgHr(); maxHr = all.maxHr; maxKmh = all.maxKmh;
+        kj = (int) Math.round(all.wattSum / 1000.0);
+        distM = samples.get(samples.size() - 1).distM;
+        long first = samples.get(0).t, last = samples.get(samples.size() - 1).t;
+        elapsedS = (int) Math.max(movingS, (last - first) / 1000 + 1);
+        if (endMs == 0) endMs = last;
+        // Normalized power: 30 s rolling average, 4th-power mean
+        double window = 0, sum = 0; int n = 0;
+        for (int i = 0; i < samples.size(); i++) {
+            window += Math.max(0, samples.get(i).watts);
+            if (i >= 30) window -= Math.max(0, samples.get(i - 30).watts);
+            if (i >= 29) { sum += Math.pow(window / 30, 4); n++; }
+        }
+        normWatts = n == 0 ? avgWatts : (int) Math.round(Math.pow(sum / n, 0.25));
+    }
+
+    /** Running totals for a ride or one step of it. */
+    static final class Stats {
+        int count, maxWatts, maxCadence = -1, maxHr = -1;
+        long wattSum;
+        double maxKmh;
+        private long cadSum, hrSum;
+        private int cadCount, hrCount;
+
+        void add(Sample s) {
+            count++;
+            wattSum += Math.max(0, s.watts);
+            maxWatts = Math.max(maxWatts, s.watts);
+            maxKmh = Math.max(maxKmh, s.kmh);
+            if (s.cadence > 0) { cadSum += s.cadence; cadCount++; maxCadence = Math.max(maxCadence, s.cadence); }
+            if (s.hr > 0) { hrSum += s.hr; hrCount++; maxHr = Math.max(maxHr, s.hr); }
+        }
+        int avgWatts() { return count == 0 ? 0 : (int) Math.round((double) wattSum / count); }
+        int avgCadence() { return cadCount == 0 ? -1 : (int) Math.round((double) cadSum / cadCount); }
+        int avgHr() { return hrCount == 0 ? -1 : (int) Math.round((double) hrSum / hrCount); }
+    }
+
+    /** Average power of a completed FTP test effort, or -1. */
+    public int testWatts() {
+        for (int i = 0; i < plan.steps.size(); i++) {
+            Plan.Step step = plan.steps.get(i);
+            if (step.kind != Plan.TEST) continue;
+            Stats st = new Stats();
+            for (Sample s : samples) if (s.pos >= step.start && s.pos < step.start + step.seconds) st.add(s);
+            if (st.count >= step.seconds - 5) return st.avgWatts();
+        }
+        return -1;
+    }
+
+    public static int ftpFrom(int testWatts) { return (int) Math.round(testWatts * 0.95); }
+
+    public double avgKmh() { return movingS > 0 ? distM / movingS * 3.6 : 0; }
+
+    public static String hms(int s) {
+        if (s < 0) s = 0;
+        int h = s / 3600, m = (s / 60) % 60, sec = s % 60;
+        return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, m, sec) : String.format(Locale.US, "%d:%02d", m, sec);
+    }
+
+    public static String km(double m) { return String.format(Locale.US, "%.1f", m / 1000.0); }
+}

@@ -1,205 +1,911 @@
 package ca.clk.biketrainer;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanRecord;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
+import android.os.ParcelUuid;
+import android.provider.MediaStore;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
-/** Connection test: connect, show live numbers, set 100 W, release. */
-public final class MainActivity extends Activity implements TrainerLink.Listener {
-    private static final int TEST_WATTS = 100;
-    private static final String[] PERMISSIONS = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
+@SuppressLint({"MissingPermission", "SetTextI18n"})
+public final class MainActivity extends Activity {
+    static final int BG = 0xFF101214, CARD = 0xFF1C2026, TEXT = 0xFFF2F4F5, DIM = 0xFF9AA3AB;
+    static final int GREEN = 0xFF2BB673, ORANGE = 0xFFFC4C02, RED = 0xFFE5484D, BLUE = 0xFF3B82F6, GREY = 0xFF2E343B;
+    private static final String[] NEEDED = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.POST_NOTIFICATIONS};
 
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss.SSS", Locale.CANADA);
-    private final StringBuilder log = new StringBuilder();
+    enum Screen { HOME, WORKOUT, LIVE, SUMMARY, HISTORY, SETTINGS }
 
-    private TrainerLink link;
-    private TextView status, power, details, logView;
-    private Button connect, erg, release;
+    private Screen screen = Screen.HOME;
+    private FrameLayout root;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable updater;
+    private File summaryFile;
+    private boolean summaryFresh, uploading;
+    private volatile String uploadStatus = "";
 
-    private int watts = -1, cadence = -1, cyclingPower = -1, limit = -1;
-    private double kmh = -1;
-    private int messages, badChecksums;
-    private long lastSample, detailUntil;
+    // ---- lifecycle ----
 
-    @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (DiagLog.text().isEmpty()) DiagLog.add("Bike Trainer " + version() + ", " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        setContentView(root);
+        RideService.demo = getIntent().getBooleanExtra("demo", false);
+        handleStrava(getIntent());
+        if (!hasPermissions()) requestPermissions(NEEDED, 1);
+        showHome();
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleStrava(i); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        checkUnfinished();
+        ensureService();
+        handler.post(refresh);
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        handler.removeCallbacks(refresh);
+        // Not riding: let the trainer go, because it accepts only one app at a time.
+        if (RideService.instance != null && !riding() && !isChangingConfigurations()) RideService.send(this, RideService.SHUTDOWN);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (hasPermissions()) ensureService();
+        else toast("Allow \"Nearby devices\" so the app can talk to the trainer.");
+    }
+
+    @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+        if (screen == Screen.LIVE && riding()) moveTaskToBack(true);
+        else if (screen != Screen.HOME) showHome();
+        else super.onBackPressed();
+    }
+
+    private boolean riding() {
+        RideService s = RideService.instance;
+        return s != null && s.phase != RideService.Phase.IDLE;
+    }
+
+    private boolean hasPermissions() {
+        return checkSelfPermission(NEEDED[0]) == PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(NEEDED[1]) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void ensureService() {
+        SharedPreferences p = Store.prefs(this);
+        boolean any = p.contains("trainer_addr") || p.contains("strap_addr") || RideService.demo;
+        if (hasPermissions() && any) RideService.send(this, RideService.CONNECT);
+    }
+
+    private void checkUnfinished() {
+        File j = Store.activeJournal(this);
+        if (!j.exists() || riding()) return;
+        Ride r;
+        try { r = Ride.load(j); } catch (Exception e) { j.delete(); return; }
+        if (r.samples.size() < 10) { j.delete(); return; }
+        new AlertDialog.Builder(this).setTitle("Unfinished ride found").setCancelable(false)
+                .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + " was saved before the app stopped.")
+                .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); showLive(); })
+                .setNeutralButton("Save it", (d, x) -> { File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
+                .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
+                        .setCancelable(false)
+                        .setPositiveButton("Delete", (d2, x2) -> j.delete())
+                        .setNegativeButton("Keep", (d2, x2) -> checkUnfinished()).show())
+                .show();
+    }
+
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            RideService s = RideService.instance;
+            if (s != null) {
+                if (s.justFinished != null) {
+                    File f = s.justFinished;
+                    s.justFinished = null;
+                    uploadStatus = "";
+                    showSummary(f, true);
+                } else if (riding() && screen == Screen.HOME) {
+                    showLive();
+                } else if (!riding() && screen == Screen.LIVE && s.plan != null) {
+                    if (!s.message.isEmpty()) toast(s.message);
+                    showHome();
+                }
+            }
+            if (updater != null) updater.run();
+            handler.postDelayed(this, 500);
+        }
+    };
+
+    private LinearLayout page(Screen s) {
+        screen = s;
+        updater = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        root.removeAllViews();
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        LinearLayout col = vbox();
+        col.setPadding(dp(16), dp(20), dp(16), dp(24));
+        sv.addView(col);
+        root.addView(sv);
+        return col;
+    }
+
+    // ---- HOME ----
+
+    private void showHome() {
+        LinearLayout col = page(Screen.HOME);
+        SharedPreferences p = Store.prefs(this);
+        col.addView(text("Bike Trainer", 28, TEXT, true));
+
+        LinearLayout devices = card(col, "Devices");
+        final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
+        devices.addView(deviceRow("Trainer", trainer, p.contains("trainer_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+
+        int ftp = Store.ftp(this);
+        LinearLayout test = card(col, "FTP");
+        TextView value = text(ftp > 0 ? ftp + " W" : "Not set", 16, TEXT, true);
+        test.addView(deviceRow("Your FTP sets every target", value, ftp > 0 ? "Change" : "Set", v -> askFtp(null)));
+        test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
+
+        TextView h = text("WORKOUTS", 13, DIM, true);
+        h.setPadding(0, dp(20), 0, 0);
+        col.addView(h);
+        for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
+        col.addView(workoutRow(Plan.freeRide()), matchWrap(dp(8)));
+
+        LinearLayout row = hbox();
+        row.addView(button("History", GREY, v -> showHistory()), weight(dp(4)));
+        row.addView(button("Settings", GREY, v -> showSettings()), weight(dp(4)));
+        col.addView(row, matchWrap(dp(16)));
+
+        updater = () -> {
+            RideService s = RideService.instance;
+            trainer.setText(s != null && RideService.demo ? "Simulated trainer"
+                    : status("trainer", s == null ? null : s.trainer, s != null && s.watts > 0 ? s.watts + " W" : null));
+            strap.setText(status("strap", s == null ? null : s.strap, s != null && s.hr > 0 ? s.hr + " bpm" : null));
+        };
+        updater.run();
+    }
+
+    private View workoutRow(Plan w) {
+        LinearLayout row = vbox();
+        row.setBackground(rounded(CARD));
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout top = hbox();
+        top.addView(text(w.name, 17, TEXT, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        if (w.steps.size() > 1) top.addView(text(minutes(w.total), 15, DIM, false));
+        row.addView(top);
+        if (w.steps.size() > 1) {
+            LinearLayout.LayoutParams lp = matchWrap(dp(8));
+            lp.height = dp(30);
+            row.addView(new ChartView(this, w), lp);
+        }
+        row.setOnClickListener(v -> showWorkout(w));
+        return row;
+    }
+
+    private static String minutes(int s) {
+        int m = Math.round(s / 60f);
+        return m < 60 ? m + " min" : m / 60 + " h" + (m % 60 == 0 ? "" : " " + m % 60 + " min");
+    }
+
+    private String status(String key, GattLink link, String extra) {
+        SharedPreferences p = Store.prefs(this);
+        if (!p.contains(key + "_addr")) return "Not set up";
+        String name = p.getString(key + "_name", "");
+        if (link != null && link.state == GattLink.READY) return "Connected" + (extra == null ? "" : " · " + extra) + "\n" + name;
+        return "Looking for it…\n" + name;
+    }
+
+    private void askFtp(Runnable then) {
+        int ftp = Store.ftp(this);
+        EditText e = number(ftp > 0 ? String.valueOf(ftp) : "");
+        LinearLayout box = vbox();
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(text("Watts you could hold for about an hour. The FTP test measures it.", 14, DIM, false));
+        box.addView(e);
+        new AlertDialog.Builder(this).setTitle("Your FTP").setView(box).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, x) -> {
+                    int v = parseInt(e.getText().toString(), 0);
+                    if (v < 60 || v > 500) { toast("Enter a number between 60 and 500."); return; }
+                    Store.prefs(this).edit().putInt("ftp", v).apply();
+                    if (then != null) then.run(); else showHome();
+                }).show();
+    }
+
+    // ---- WORKOUT ----
+
+    private void showWorkout(Plan w) {
+        LinearLayout col = page(Screen.WORKOUT);
+        int ftp = Store.ftp(this);
+        col.addView(text(w.name, 26, TEXT, true));
+        if (w.steps.size() > 1) col.addView(text(minutes(w.total), 16, DIM, false));
+        TextView note = text(w.note, 16, TEXT, false);
+        note.setPadding(0, dp(12), 0, 0);
+        col.addView(note);
+        if (w.steps.size() > 1) {
+            LinearLayout.LayoutParams lp = matchWrap(dp(16));
+            lp.height = dp(110);
+            col.addView(new ChartView(this, w), lp);
+        }
+        final TextView msg = text("", 15, ORANGE, false);
+        msg.setPadding(0, dp(12), 0, 0);
+        col.addView(msg);
+        Button go = button("Start", GREEN, v -> {
+            if (Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
+            RideService s = RideService.instance;
+            if (s == null || !s.ready()) {
+                msg.setText(Store.prefs(this).contains("trainer_addr")
+                        ? "Trainer not connected yet. Pedal to wake it, and force-stop Garmin Tacx or Rouvy if they're open."
+                        : "Set up the trainer first: go back and tap Find.");
+                return;
+            }
+            if (s.controlFailed) { msg.setText(s.message); return; }
+            RideService.nextPlan = w;
+            RideService.send(this, RideService.START);
+            showLive();
+        });
+        go.setTextSize(20);
+        go.setMinHeight(dp(60));
+        col.addView(go, matchWrap(dp(12)));
+        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(8)));
+
+        if (w.steps.size() > 1) {
+            LinearLayout steps = card(col, "Steps");
+            for (int i = 0; i < w.steps.size(); ) {
+                Plan.Step s = w.steps.get(i);
+                // Fold repeated pairs, as in "4 x 8:00 Tempo / 3:00 Recovery"
+                int n = 1;
+                while (i + 2 * n + 1 < w.steps.size() && same(s, w.steps.get(i + 2 * n))
+                        && same(w.steps.get(i + 1), w.steps.get(i + 2 * n + 1))) n++;
+                if (n > 1) {
+                    steps.addView(text(n + " x", 15, DIM, true));
+                    steps.addView(stepRow(s, ftp, true));
+                    steps.addView(stepRow(w.steps.get(i + 1), ftp, true));
+                    i += 2 * n;
+                } else {
+                    steps.addView(stepRow(s, ftp, false));
+                    i++;
+                }
+            }
+        }
+    }
+
+    private static boolean same(Plan.Step a, Plan.Step b) {
+        return a.seconds == b.seconds && a.kind == b.kind && a.from == b.from && a.to == b.to;
+    }
+
+    private View stepRow(Plan.Step s, int ftp, boolean indent) {
+        LinearLayout row = hbox();
+        row.setPadding(indent ? dp(16) : 0, dp(5), 0, dp(5));
+        row.addView(text(Ride.hms(s.seconds) + "  " + s.label, 16, TEXT, false), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(text(targetText(s, ftp), 16, DIM, false));
+        return row;
+    }
+
+    private static String targetText(Plan.Step s, int ftp) {
+        if (s.kind == Plan.TEST) return "all out";
+        if (s.kind == Plan.FREE) return "ERG off";
+        long a = Math.round(ftp > 0 ? s.from * ftp / 100 : s.from), b = Math.round(ftp > 0 ? s.to * ftp / 100 : s.to);
+        return (a == b ? "" + a : a + "–" + b) + (ftp > 0 ? " W" : " %");
+    }
+
+    // ---- LIVE ----
+
+    private void showLive() {
+        LinearLayout col = page(Screen.LIVE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        link = new TrainerLink(this, this);
-        buildScreen();
-        String version = "?";
-        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) { }
-        log("Bike Trainer " + version + ", " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
-        onState(TrainerLink.IDLE, "Close Garmin Tacx first, then pedal and tap Connect.");
+        final TextView state = text("Starting…", 16, DIM, true);
+        col.addView(state);
+        final TextView step = text("", 22, TEXT, true);
+        step.setPadding(0, dp(4), 0, 0);
+        col.addView(step);
+
+        LinearLayout big = hbox();
+        final TextView power = text("–", 68, TEXT, true), left = text("–", 68, TEXT, true);
+        final TextView powerSub = text("", 16, DIM, false), leftSub = text("left in step", 16, DIM, false);
+        big.addView(pair(power, powerSub), weight(0));
+        big.addView(pair(left, leftSub), weight(0));
+        col.addView(big, matchWrap(dp(4)));
+        for (TextView t : new TextView[]{power, left}) {
+            t.setSingleLine(true);
+            t.setAutoSizeTextTypeUniformWithConfiguration(28, 68, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+            t.getLayoutParams().width = LinearLayout.LayoutParams.MATCH_PARENT;
+            t.getLayoutParams().height = dp(84);
+        }
+
+        final FrameLayout chartBox = new FrameLayout(this);
+        LinearLayout.LayoutParams lp = matchWrap(dp(10));
+        lp.height = dp(96);
+        col.addView(chartBox, lp);
+        final ChartView[] chart = {null};
+        final TextView next = text("", 16, DIM, false);
+        next.setPadding(0, dp(8), 0, 0);
+        col.addView(next);
+
+        final TextView cad = bigValue(), hr = bigValue(), time = bigValue(), dist = bigValue();
+        LinearLayout g1 = hbox();
+        g1.addView(tile("Cadence (rpm)", cad), weight(dp(4)));
+        g1.addView(tile("Heart rate (bpm)", hr), weight(dp(4)));
+        col.addView(g1, matchWrap(dp(8)));
+        LinearLayout g2 = hbox();
+        g2.addView(tile("Ride time", time), weight(dp(4)));
+        g2.addView(tile("Distance (km)", dist), weight(dp(4)));
+        col.addView(g2);
+
+        final TextView msg = text("", 15, ORANGE, true);
+        msg.setPadding(0, dp(6), 0, dp(6));
+        col.addView(msg);
+
+        LinearLayout adjust = hbox();
+        adjust.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView level = text("", 16, TEXT, true);
+        level.setGravity(Gravity.CENTER);
+        adjust.addView(button("Easier", GREY, v -> { if (RideService.instance != null) RideService.instance.change(-1); }), weight(dp(4)));
+        adjust.addView(level, weight(0));
+        adjust.addView(button("Harder", GREY, v -> { if (RideService.instance != null) RideService.instance.change(1); }), weight(dp(4)));
+        col.addView(adjust);
+
+        LinearLayout actions = hbox();
+        final Button pause = button("Pause", BLUE, v -> {
+            RideService s = RideService.instance;
+            if (s != null) RideService.send(this, s.phase == RideService.Phase.PAUSED && s.manualPause ? RideService.RESUME : RideService.PAUSE);
+        });
+        final Button skip = button("Skip step", GREY, v -> { if (RideService.instance != null) RideService.instance.skip(); });
+        actions.addView(pause, weight(dp(4)));
+        actions.addView(skip, weight(dp(4)));
+        actions.addView(button("Finish", RED, v -> new AlertDialog.Builder(this).setMessage("Finish and save this ride?")
+                .setPositiveButton("Finish", (d, x) -> RideService.send(this, RideService.FINISH))
+                .setNegativeButton("Keep riding", null).show()), weight(dp(4)));
+        col.addView(actions);
+
+        updater = () -> {
+            RideService s = RideService.instance;
+            if (s == null || s.plan == null) return;
+            if (chart[0] == null) { chart[0] = new ChartView(this, s.plan); chartBox.addView(chart[0]); }
+            chart[0].update(s.ftp, s.pos, s.trace);
+            Plan.Step now = s.step();
+            boolean on = s.phase == RideService.Phase.RIDING;
+            state.setText(on ? "● RECORDING" : s.phase == RideService.Phase.ARMED ? "START PEDALLING"
+                    : s.manualPause ? "PAUSED" : "PAUSED · pedal to continue");
+            state.setTextColor(on ? GREEN : ORANGE);
+            step.setText(now == null ? "Complete" : now.label);
+            power.setText(s.watts < 0 ? "–" : String.valueOf(s.watts));
+            powerSub.setText(now != null && !now.erg() ? "watts · ERG off" : "target " + s.target() + " W");
+            left.setText(now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
+            int i = s.plan.indexAt(s.pos);
+            Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
+            next.setText(after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + targetText(after, s.ftp));
+            cad.setText(s.cadence < 0 ? "–" : String.valueOf(s.cadence));
+            hr.setText(s.hr > 0 ? String.valueOf(s.hr) : "–");
+            time.setText(Ride.hms(s.movingS));
+            dist.setText(Ride.km(s.distM));
+            level.setText(now != null && !now.erg() ? "Slope " + String.format(Locale.CANADA, "%.1f", s.slope) + " %" : Math.round(s.scale * 100) + " %");
+            pause.setText(s.manualPause ? "Resume" : "Pause");
+            pause.setEnabled(s.phase != RideService.Phase.ARMED);
+            String m = s.message;
+            if (!s.ready()) m = "Trainer disconnected. Reconnecting… (your ride is kept)";
+            else if (on && s.erg.backedOff) m = "Load reduced. Spin up and it will come back.";
+            msg.setText(m);
+        };
+        updater.run();
     }
 
-    // ---- screen ----
-
-    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
-
-    private TextView text(LinearLayout parent, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        parent.addView(t);
-        return t;
-    }
-
-    private Button button(LinearLayout parent, String label, View.OnClickListener click) {
-        Button v = new Button(this);
-        v.setText(label);
-        v.setAllCaps(false);
-        v.setTextSize(18);
-        v.setOnClickListener(click);
-        parent.addView(v, new LinearLayout.LayoutParams(-1, dp(60)));
+    private View pair(TextView a, TextView b) {
+        LinearLayout v = vbox();
+        a.setGravity(Gravity.CENTER);
+        b.setGravity(Gravity.CENTER);
+        v.addView(a);
+        v.addView(b, matchWrap(0));
         return v;
     }
 
-    private void buildScreen() {
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(24), dp(20), dp(24));
-        status = text(page, 17, Color.WHITE);
-        status.setMinLines(2);
-        power = text(page, 72, Color.WHITE);
-        power.setTypeface(Typeface.DEFAULT_BOLD);
-        power.setGravity(Gravity.CENTER);
-        details = text(page, 18, 0xFFB8C4CE);
-        details.setGravity(Gravity.CENTER);
-        details.setPadding(0, 0, 0, dp(16));
-        connect = button(page, "Connect", v -> {
-            if (link.state == TrainerLink.IDLE) begin(); else link.stop();
-        });
-        erg = button(page, "Set " + TEST_WATTS + " W", v -> {
-            detailUntil = SystemClock.elapsedRealtime() + 30000;
-            link.send(Fec.targetPower(TEST_WATTS), "Set " + TEST_WATTS + " W");
-            askResult();
-        });
-        release = button(page, "Release resistance", v -> {
-            detailUntil = SystemClock.elapsedRealtime() + 15000;
-            link.send(Fec.basicResistance(0), "Release resistance");
-            askResult();
-        });
-        button(page, "Share log", v -> {
-            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, log.toString());
-            startActivity(Intent.createChooser(i, "Share log"));
-        });
-        logView = text(page, 12, 0xFFB8C4CE);
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setPadding(0, dp(16), 0, 0);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFF10161C);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(page);
-        setContentView(scroll);
-        showNumbers();
-    }
+    // ---- SUMMARY ----
 
-    private void showNumbers() {
-        power.setText(watts < 0 ? "– W" : watts + " W");
-        String s = (cadence < 0 ? "–" : String.valueOf(cadence)) + " rpm   "
-                + (kmh < 0 ? "–" : String.format(Locale.CANADA, "%.1f", kmh)) + " km/h";
-        if (limit == 1) s += "\nPedal faster to reach the target";
-        if (limit == 2) s += "\nPedal slower to reach the target";
-        if (limit == 3) s += "\nTrainer limit reached";
-        details.setText(s);
-    }
+    private void showSummary(File f, boolean fresh) {
+        summaryFile = f;
+        summaryFresh = fresh;
+        LinearLayout col = page(Screen.SUMMARY);
+        final Ride r;
+        try { r = Ride.load(f); } catch (Exception e) { toast("Couldn't open that ride"); showHome(); return; }
+        final JSONObject meta = Store.meta(f);
+        cache(f, r, meta);
+        col.addView(text(fresh ? "Ride saved" : "Ride", 15, GREEN, true));
+        col.addView(text(r.plan.name, 24, TEXT, true));
+        col.addView(text(dateText(r.startMs), 15, DIM, false));
 
-    private void askResult() {
-        main.postDelayed(() -> {
-            if (link.state == TrainerLink.READY) link.send(Fec.requestPage(0x47), null);
-        }, 700);
-    }
-
-    // ---- permission ----
-
-    private void begin() {
-        for (String p : PERMISSIONS) {
-            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) { requestPermissions(PERMISSIONS, 1); return; }
+        int testWatts = r.testWatts();
+        if (testWatts > 0) {
+            final int result = Ride.ftpFrom(testWatts);
+            LinearLayout c = card(col, "FTP test result");
+            c.addView(text(result + " W", 40, TEXT, true));
+            c.addView(text("95% of your 20-minute average, " + testWatts + " W. Current FTP: " + Store.ftp(this) + " W.", 15, DIM, false));
+            if (result != Store.ftp(this) && result >= 60 && result <= 500) c.addView(button("Use " + result + " W as my FTP", GREEN, v -> {
+                Store.prefs(this).edit().putInt("ftp", result).apply();
+                toast("FTP is now " + result + " W");
+                showSummary(f, fresh);
+            }), matchWrap(dp(8)));
         }
-        messages = badChecksums = 0;
-        link.start();
+
+        int[] trace = new int[r.plan.total];
+        for (Ride.Sample s : r.samples) if (s.pos >= 0 && s.pos < trace.length) trace[s.pos] = s.watts;
+        if (r.plan.steps.size() > 1) {
+            ChartView chart = new ChartView(this, r.plan);
+            chart.update(r.ftp, -1, trace);
+            LinearLayout.LayoutParams lp = matchWrap(dp(16));
+            lp.height = dp(110);
+            col.addView(chart, lp);
+        }
+        tiles(col, "Time", Ride.hms(r.movingS), "Distance (km)", Ride.km(r.distM));
+        tiles(col, "Average power (W)", r.avgWatts + "", "Normalized (W)", r.normWatts + "");
+        tiles(col, "Max power (W)", r.maxWatts + "", "Work (kJ)", r.kj + "");
+        tiles(col, "Cadence (rpm)", r.avgCadence > 0 ? r.avgCadence + "" : "–", "Heart rate", r.avgHr > 0 ? r.avgHr + " (max " + r.maxHr + ")" : "–");
+
+        LinearLayout strava = card(col, "Strava");
+        final long id = meta.optLong("strava_id", 0);
+        final TextView st = text("", 15, DIM, false);
+        strava.addView(st);
+        if (id != 0) {
+            st.setText("✓ On Strava");
+            st.setTextColor(GREEN);
+            strava.addView(button("Open on Strava", ORANGE, v -> startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.strava.com/activities/" + id)))), matchWrap(dp(8)));
+        } else {
+            st.setText(uploadStatus.isEmpty() ? "Not uploaded" : uploadStatus);
+            Button up = button("Upload to Strava", ORANGE, v -> upload(f, r));
+            up.setEnabled(!uploading);
+            strava.addView(up, matchWrap(dp(8)));
+        }
+        LinearLayout more = card(col, "More");
+        more.addView(button("Save FIT file to Downloads", GREY, v -> saveFit(r)));
+        more.addView(button("Delete this ride", GREY, v -> new AlertDialog.Builder(this)
+                .setMessage("Delete this ride from the phone?" + (id != 0 ? " It stays on Strava." : ""))
+                .setPositiveButton("Delete", (d, x) -> { Store.delete(f); showHistory(); })
+                .setNegativeButton("Cancel", null).show()), matchWrap(dp(8)));
+        col.addView(button("Done", GREEN, v -> { uploadStatus = ""; showHome(); }), matchWrap(dp(16)));
+        updater = () -> { if (uploading) st.setText(uploadStatus); };
     }
 
-    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
-        for (int r : results) {
-            if (r != PackageManager.PERMISSION_GRANTED) {
-                onState(TrainerLink.IDLE, "Allow Nearby devices for this app in Android Settings, then tap Connect.");
-                return;
+    private void tiles(LinearLayout col, String a, String av, String b, String bv) {
+        LinearLayout g = hbox();
+        g.addView(tile(a, value(av)), weight(dp(4)));
+        g.addView(tile(b, value(bv)), weight(dp(4)));
+        col.addView(g);
+    }
+
+    private void cache(File f, Ride r, JSONObject meta) {
+        if (meta.optLong("start", 0) != 0) return;
+        try {
+            meta.put("start", r.startMs).put("name", r.plan.name).put("moving", r.movingS).put("watts", r.avgWatts);
+            Store.saveMeta(f, meta);
+        } catch (Exception ignored) { }
+    }
+
+    private byte[] fit(Ride r) { return FitWriter.encode(r, TimeZone.getDefault().getOffset(r.startMs) / 1000); }
+
+    private void upload(File f, Ride r) {
+        if (!Strava.configured(this) || !Strava.connected(this)) {
+            new AlertDialog.Builder(this).setMessage("Connect your Strava account first. The ride stays saved here, so you can upload it later from History.")
+                    .setPositiveButton("Go to Settings", (d, x) -> showSettings()).setNegativeButton("Later", null).show();
+            return;
+        }
+        if (uploading) return;
+        uploading = true;
+        uploadStatus = "Preparing…";
+        showSummary(f, summaryFresh);
+        new Thread(() -> {
+            String result;
+            try {
+                long id = Strava.upload(getApplicationContext(), fit(r), r.plan.name, "bike-" + r.startMs + ".fit", t -> uploadStatus = t);
+                JSONObject meta = Store.meta(f);
+                meta.put("strava_id", id);
+                Store.saveMeta(f, meta);
+                result = "✓ Uploaded";
+            } catch (Exception e) {
+                result = "Upload failed: " + e.getMessage();
             }
+            final String text = result;
+            runOnUiThread(() -> {
+                uploading = false;
+                uploadStatus = text;
+                if (screen == Screen.SUMMARY && f.equals(summaryFile)) showSummary(f, summaryFresh);
+                toast(text);
+            });
+        }).start();
+    }
+
+    private void saveFit(Ride r) {
+        try {
+            String name = "ride-" + new SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(new Date(r.startMs)) + ".fit";
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Bike Trainer");
+            Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(fit(r)); }
+            toast("Saved to Downloads/Bike Trainer/" + name);
+        } catch (Exception e) {
+            toast("Couldn't save the file: " + e.getMessage());
         }
-        if (results.length > 0) begin();
     }
 
-    // ---- from the trainer ----
+    // ---- HISTORY ----
 
-    @Override public void log(String line) {
-        log.append(clock.format(new Date())).append(' ').append(line).append('\n');
-        logView.setText(log.length() > 6000 ? log.substring(log.length() - 6000) : log.toString());
-    }
-
-    @Override public void onState(int state, String text) {
-        status.setText(text);
-        connect.setText(state == TrainerLink.IDLE ? "Connect" : state == TrainerLink.BUSY ? "Stop" : "Disconnect");
-        erg.setEnabled(state == TrainerLink.READY);
-        release.setEnabled(state == TrainerLink.READY);
-        if (state != TrainerLink.READY) {
-            watts = cadence = cyclingPower = limit = -1;
-            kmh = -1;
-            showNumbers();
+    private void showHistory() {
+        LinearLayout col = page(Screen.HISTORY);
+        uploadStatus = "";
+        col.addView(text("History", 28, TEXT, true));
+        List<File> list = Store.rides(this);
+        if (list.isEmpty()) col.addView(text("No rides yet.", 16, DIM, false), matchWrap(dp(16)));
+        for (File f : list) {
+            JSONObject m = Store.meta(f);
+            if (m.optLong("start", 0) == 0) try { cache(f, Ride.load(f), m); } catch (Exception e) { continue; }
+            LinearLayout row = vbox();
+            row.setBackground(rounded(CARD));
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            row.addView(text(m.optString("name"), 17, TEXT, true));
+            row.addView(text(dateText(m.optLong("start")), 14, DIM, false));
+            row.addView(text(Ride.hms(m.optInt("moving")) + " · " + m.optInt("watts") + " W"
+                    + (m.optLong("strava_id", 0) != 0 ? " · ✓ Strava" : " · not on Strava"), 14, DIM, false));
+            row.setOnClickListener(v -> showSummary(f, false));
+            col.addView(row, matchWrap(dp(8)));
         }
+        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(16)));
     }
 
-    @Override public void onReading(Fec.Reading r) {
-        messages++;
-        if (!r.checksumOk) badChecksums++;
-        if (messages == 1) log("First trainer message, page " + r.page + ", checksum " + (r.checksumOk ? "OK" : "different"));
-        if (r.page == 0x19) {
-            watts = r.watts;
-            cadence = r.cadence;
-            limit = r.limit;
-        } else if (r.page == 0x10) {
-            kmh = r.kmh;
-        } else if (r.page == 0x47) {
-            log("Trainer says command 0x" + Integer.toHexString(r.lastCommand) + ": " + Fec.commandStatus(r.commandStatus));
+    // ---- SETTINGS ----
+
+    private void showSettings() {
+        LinearLayout col = page(Screen.SETTINGS);
+        col.addView(text("Settings", 28, TEXT, true));
+        SharedPreferences p = Store.prefs(this);
+
+        LinearLayout ride = card(col, "Riding");
+        Switch beeps = new Switch(this);
+        beeps.setText("Beep before each step change");
+        beeps.setTextColor(TEXT);
+        beeps.setTextSize(16);
+        beeps.setChecked(p.getBoolean("beeps", true));
+        beeps.setOnCheckedChangeListener((b, on) -> p.edit().putBoolean("beeps", on).apply());
+        ride.addView(beeps);
+        EditText kg = number(String.valueOf(Store.riderKg(this)));
+        ride.addView(field("Weight (kg)", kg));
+        ride.addView(text("Only used when ERG is off, to make the road feel right.", 13, DIM, false));
+        ride.addView(button("Save weight", GREY, v -> {
+            int n = parseInt(kg.getText().toString(), 0);
+            if (n < 30 || n > 200) { toast("Enter a weight between 30 and 200 kg."); return; }
+            p.edit().putInt("weight", n).apply();
+            toast("Saved");
+        }), matchWrap(dp(8)));
+
+        LinearLayout strava = card(col, "Strava");
+        boolean on = Strava.connected(this);
+        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        strava.addView(text("Uses your own Strava API app. Create it once at strava.com/settings/api with Authorization Callback Domain "
+                + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
+        EditText id = input(p.getString("strava_client_id", ""), "Client ID", InputType.TYPE_CLASS_NUMBER);
+        EditText secret = input(p.getString("strava_client_secret", ""), "Client Secret",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        strava.addView(id);
+        strava.addView(secret);
+        strava.addView(button(on ? "Save and reconnect Strava" : "Connect Strava", ORANGE, v -> {
+            String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
+            if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
+            p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
+            startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
+        }), matchWrap(dp(8)));
+        if (on) strava.addView(button("Disconnect Strava", GREY, v -> { Strava.disconnect(this); showSettings(); }), matchWrap(dp(8)));
+
+        LinearLayout help = card(col, "If something goes wrong");
+        help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, DiagLog.text()), "Share log"))));
+        col.addView(text("Version " + version(), 13, DIM, false), matchWrap(dp(16)));
+        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
+    }
+
+    private String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+    }
+
+    // ---- finding the trainer or strap ----
+
+    private void pickDevice(final boolean trainer) {
+        if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+        BluetoothManager bm = getSystemService(BluetoothManager.class);
+        BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
+        if (adapter == null) { toast("This phone has no Bluetooth."); return; }
+        if (!adapter.isEnabled()) {
+            startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
+            return;
         }
-        showNumbers();
-        sample();
+        RideService s = RideService.instance;
+        final String key = trainer ? "trainer" : "strap";
+        final String oldAddr = Store.prefs(this).getString(key + "_addr", "");
+        final String oldName = Store.prefs(this).getString(key + "_name", "");
+        final int oldType = Store.prefs(this).getInt(key + "_type", -1);
+        final boolean[] picked = {false};
+        // Let go of the current one: a connected device stops showing up in scans.
+        Store.prefs(this).edit().remove(key + "_addr").remove(key + "_name").remove(key + "_type").apply();
+        if (s != null) RideService.send(this, RideService.CONNECT);
+
+        final BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
+        if (scanner == null) { toast("Bluetooth isn't ready. Try again."); return; }
+        final List<BluetoothDevice> found = new ArrayList<>();
+        final ArrayAdapter<String> names = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
+        final ParcelUuid want = new ParcelUuid(trainer ? Ble.FEC : Ble.HR_SERVICE);
+        final ScanCallback cb = new ScanCallback() {
+            @Override public void onScanResult(int type, ScanResult r) {
+                BluetoothDevice d = r.getDevice();
+                ScanRecord rec = r.getScanRecord();
+                String name = rec != null && rec.getDeviceName() != null ? rec.getDeviceName() : d.getName();
+                boolean match = rec != null && rec.getServiceUuids() != null && rec.getServiceUuids().contains(want);
+                if (!match && name != null) {
+                    String n = name.toUpperCase(Locale.US);
+                    match = trainer ? n.startsWith("TACX") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
+                }
+                if (!match) return;
+                for (BluetoothDevice x : found) if (x.getAddress().equals(d.getAddress())) return;
+                found.add(d);
+                names.add((name == null ? "Unnamed" : name) + "   (" + r.getRssi() + " dBm)");
+            }
+        };
+        // A dialog can't show both a message and a list, so build the content by hand.
+        LinearLayout box = vbox();
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(text(trainer
+                ? "Pedal lightly to wake the trainer. Force-stop Garmin Tacx, Rouvy and nRF Connect. Tap the trainer when it appears."
+                : "Put the strap on (wet the contacts) so it wakes up. Keep your watch away from it. Tap it when it appears.",
+                14, DIM, false));
+        TextView searching = text("Searching…", 14, DIM, false);
+        searching.setPadding(0, dp(10), 0, dp(4));
+        box.addView(searching);
+        ListView lv = new ListView(this);
+        lv.setAdapter(names);
+        box.addView(lv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)));
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(trainer ? "Find the trainer" : "Find the heart-rate strap")
+                .setView(box)
+                .setNegativeButton("Cancel", null)
+                .create();
+        lv.setOnItemClickListener((parent, view, which, id) -> {
+            BluetoothDevice dev = found.get(which);
+            String n = names.getItem(which);
+            if (n != null && n.contains("   (")) n = n.substring(0, n.indexOf("   ("));
+            picked[0] = true;
+            Store.prefs(this).edit().putString(key + "_addr", dev.getAddress()).putString(key + "_name", n)
+                    .putInt(key + "_type", Build.VERSION.SDK_INT >= 35 ? dev.getAddressType() : -1).apply();
+            dlg.dismiss();
+        });
+        dlg.setOnDismissListener(d -> {
+            try { scanner.stopScan(cb); } catch (Exception ignored) { }
+            if (!picked[0] && !oldAddr.isEmpty()) { // cancelled: keep the device you had
+                Store.prefs(this).edit().putString(key + "_addr", oldAddr).putString(key + "_name", oldName).putInt(key + "_type", oldType).apply();
+            }
+            RideService.send(this, RideService.CONNECT);
+            showHome();
+        });
+        dlg.show();
+        try {
+            scanner.startScan(null, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb);
+        } catch (Exception e) {
+            toast("Couldn't scan: " + e.getMessage());
+        }
+        handler.postDelayed(() -> { try { scanner.stopScan(cb); } catch (Exception ignored) { } }, 30000);
     }
 
-    @Override public void onCyclingPower(int w) { cyclingPower = w; }
+    // ---- Strava sign-in comes back here ----
 
-    /** Logs the numbers every 10 s, and every second just after a button press, to see how fast the trainer reacts. */
-    private void sample() {
-        long now = SystemClock.elapsedRealtime();
-        if (now - lastSample < (now < detailUntil ? 1000 : 10000)) return;
-        lastSample = now;
-        log("Power " + watts + " W (cycling power service " + cyclingPower + "), cadence " + cadence
-                + ", limit " + limit + ", bad checksums " + badChecksums + "/" + messages);
+    private void handleStrava(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !"clkbiketrainer".equals(data.getScheme())) return;
+        intent.setData(null);
+        final String code = data.getQueryParameter("code");
+        if (code == null) { toast("Strava wasn't connected (" + data.getQueryParameter("error") + ")."); return; }
+        String scope = data.getQueryParameter("scope");
+        if (scope != null && !scope.contains("activity:write")) {
+            toast("Please allow \"Upload your activities\" when connecting Strava.");
+            return;
+        }
+        toast("Connecting Strava…");
+        new Thread(() -> {
+            String r;
+            try { Strava.exchangeCode(getApplicationContext(), code); r = "Strava connected ✓"; }
+            catch (Exception e) { r = "Strava connection failed: " + e.getMessage(); }
+            final String msg = r;
+            runOnUiThread(() -> { toast(msg); showSettings(); });
+        }).start();
     }
 
-    // The trainer accepts one app at a time, so let go of it when this app is closed.
-    @Override protected void onDestroy() {
-        link.stop();
-        super.onDestroy();
+    // ---- small UI helpers ----
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private TextView text(String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private TextView bigValue() {
+        TextView t = text("–", 34, TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private TextView value(String s) {
+        TextView t = text(s, 24, TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private View tile(String label, TextView value) {
+        LinearLayout box = vbox();
+        box.setBackground(rounded(CARD));
+        box.setPadding(dp(8), dp(10), dp(8), dp(12));
+        TextView l = text(label, 13, DIM, false);
+        l.setGravity(Gravity.CENTER);
+        box.addView(l);
+        box.addView(value);
+        return box;
+    }
+
+    private LinearLayout vbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout hbox() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        return l;
+    }
+
+    private LinearLayout card(LinearLayout parent, String title) {
+        LinearLayout c = vbox();
+        c.setBackground(rounded(CARD));
+        c.setPadding(dp(16), dp(14), dp(16), dp(16));
+        TextView t = text(title.toUpperCase(Locale.US), 13, DIM, true);
+        t.setPadding(0, 0, 0, dp(8));
+        c.addView(t);
+        parent.addView(c, matchWrap(dp(16)));
+        return c;
+    }
+
+    private View deviceRow(String label, TextView status, String action, View.OnClickListener onClick) {
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout left = vbox();
+        left.addView(text(label, 16, TEXT, true));
+        left.addView(status);
+        row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        if (action != null) {
+            Button b = button(action, GREY, onClick);
+            row.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        return row;
+    }
+
+    private Button button(String label, int color, View.OnClickListener onClick) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(16);
+        b.setBackground(rounded(color));
+        b.setPadding(dp(14), dp(10), dp(14), dp(10));
+        b.setOnClickListener(onClick);
+        return b;
+    }
+
+    private EditText number(String value) {
+        return input(value, "", InputType.TYPE_CLASS_NUMBER);
+    }
+
+    private EditText input(String value, String hint, int type) {
+        EditText e = new EditText(this);
+        e.setText(value);
+        e.setHint(hint);
+        e.setInputType(type);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(DIM);
+        e.setTextSize(18);
+        e.setSingleLine(true);
+        return e;
+    }
+
+    private View field(String label, EditText e) {
+        LinearLayout row = hbox();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = text(label, 16, TEXT, false);
+        row.addView(l, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        e.setGravity(Gravity.END);
+        row.addView(e, new LinearLayout.LayoutParams(dp(110), LinearLayout.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(14));
+        return g;
+    }
+
+    private LinearLayout.LayoutParams matchWrap(int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = top;
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams weight(int margin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        lp.setMargins(margin, margin, margin, margin);
+        return lp;
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private static int parseInt(String s, int or) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return or; }
+    }
+
+    private static String dateText(long ms) {
+        return new SimpleDateFormat("EEE MMM d · HH:mm", Locale.CANADA).format(new Date(ms));
     }
 }

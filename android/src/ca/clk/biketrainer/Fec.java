@@ -40,6 +40,21 @@ final class Fec {
         return message(0x30, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, raw);
     }
 
+    // Road simulation (used when ERG is off): resistance follows speed, so gears work as they do outside.
+
+    static byte[] rider(double riderKg, double bikeKg) {
+        int r = (int) Math.round(riderKg * 100), b = (int) Math.round(bikeKg * 20);
+        return message(0x37, r & 0xFF, r >> 8, 0xFF, (b & 0x0F) << 4, b >> 4, 70, 0); // 70 cm wheel, gear ratio not given
+    }
+
+    static byte[] wind() { return message(0x32, 0xFF, 0xFF, 0xFF, 0xFF, 51, 127, 100); } // 0.51 kg/m, no wind, no draft
+
+    static byte[] slope(double percent) {
+        if (percent < -5 || percent > 15) throw new IllegalArgumentException("slope " + percent);
+        int g = (int) Math.round((percent + 200) * 100);
+        return message(0x33, 0xFF, 0xFF, 0xFF, 0xFF, g & 0xFF, g >> 8, 80); // rolling resistance 0.004
+    }
+
     /** Asks the trainer to send a page, for example 0x47 = result of the last command. */
     static byte[] requestPage(int page) {
         return message(0x46, 0xFF, 0xFF, 0xFF, 0xFF, 0x80, page, 0x01);
@@ -88,11 +103,5 @@ final class Fec {
             case 0xFF: return "no command received yet";
             default: return "unknown (" + s + ")";
         }
-    }
-
-    /** Instantaneous power from the standard Cycling Power Measurement (0x2A63). */
-    static int cyclingPower(byte[] b) {
-        if (b == null || b.length < 4) return -1;
-        return (short) ((b[2] & 0xFF) | (b[3] << 8));
     }
 }

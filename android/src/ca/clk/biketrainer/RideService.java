@@ -1,0 +1,449 @@
+package ca.clk.biketrainer;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
+/**
+ * Holds the Bluetooth connections, runs the workout and records the ride. A foreground service, so it
+ * keeps going while you use another app. Every second is written to storage as it happens.
+ */
+public final class RideService extends Service implements GattLink.Listener {
+    static final String CONNECT = "connect", START = "start", PAUSE = "pause", RESUME = "resume",
+            FINISH = "finish", RECOVER = "recover", SHUTDOWN = "shutdown";
+
+    enum Phase { IDLE, ARMED, RIDING, PAUSED }
+
+    /** The running service, read by the screen. Main thread only. */
+    static RideService instance;
+    /** Simulated trainer for checking the screens without a bike. */
+    static boolean demo;
+    /** Set by the screen just before START. */
+    static Plan nextPlan;
+
+    Phase phase = Phase.IDLE;
+    boolean manualPause;
+    Plan plan;
+    int ftp, pos;                    // pos = second of the workout
+    double scale = 1, slope = 1;     // intensity in ERG, slope in % when ERG is off
+    int watts = -1, cadence = -1, hr = -1, limit;
+    double kmh, distM;
+    int movingS;
+    boolean controlFailed;
+    final Erg erg = new Erg();
+    int[] trace = new int[0];        // power at each second of the workout, for the chart
+    String message = "";
+    File justFinished;
+    GattLink trainer, strap;
+
+    private static final String CHANNEL = "ride";
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock wakeLock;
+    private ToneGenerator tone;
+    private FileOutputStream journal;
+    private long lastSync, lastData, lastHr, pausedSince, lastTick;
+    private int still, lastStep = -1, ticks;
+    private String sent = "";        // last command, so it is only sent when it changes
+    private long sentAt;
+
+    // ---- lifecycle ----
+
+    @Override public void onCreate() {
+        super.onCreate();
+        instance = this;
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(CHANNEL, "Ride", NotificationManager.IMPORTANCE_LOW));
+        try {
+            startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        } catch (RuntimeException e) {
+            stopSelf(); // an unfinished ride is offered when the app opens
+            return;
+        }
+        try { tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 70); } catch (RuntimeException ignored) { }
+        main.post(tick);
+        if (demo) main.post(simulator);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int id) {
+        String action = intent == null ? null : intent.getAction();
+        if (action == null) {
+            if (Store.activeJournal(this).exists() && phase == Phase.IDLE) recover();
+        } else switch (action) {
+            case START: start(); break;
+            case PAUSE: pause(true); break;
+            case RESUME: resume(); break;
+            case FINISH: finish(); break;
+            case RECOVER: if (phase == Phase.IDLE) recover(); break;
+            case SHUTDOWN:
+                if (phase == Phase.IDLE) {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                    stopSelf();
+                    return START_NOT_STICKY;
+                }
+                break;
+            default: break;
+        }
+        connectLinks();
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        closeJournal();
+        if (trainer != null) trainer.close();
+        if (strap != null) strap.close();
+        if (tone != null) tone.release();
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    static void send(Context c, String action) {
+        c.startForegroundService(new Intent(c, RideService.class).setAction(action));
+    }
+
+    // ---- Bluetooth ----
+
+    private void connectLinks() {
+        if (demo) return;
+        trainer = link(trainer, "trainer");
+        strap = link(strap, "strap");
+    }
+
+    private GattLink link(GattLink l, String key) {
+        SharedPreferences p = Store.prefs(this);
+        String addr = p.getString(key + "_addr", "");
+        if (l != null && !l.address.equals(addr)) { l.close(); l = null; }
+        if (l == null && !addr.isEmpty()) l = new GattLink(this, addr, p.getInt(key + "_type", -1), key, this);
+        if (l != null) l.connect();
+        return l;
+    }
+
+    boolean ready() { return demo || (trainer != null && trainer.state == GattLink.READY); }
+
+    @Override public void onLinkState(GattLink l) {
+        if (l.state == GattLink.READY) {
+            if (l.label.equals("trainer")) {
+                l.enableNotify(Ble.FEC, Ble.FEC_FROM_TRAINER);
+                controlFailed = !l.has(Ble.FEC, Ble.FEC_TO_TRAINER);
+                message = controlFailed ? "This device can't be controlled as a Tacx trainer" : "";
+                sent = "";
+                erg.restart();
+            } else {
+                l.enableNotify(Ble.HR_SERVICE, Ble.HR_MEASUREMENT);
+            }
+        } else if (l.state == GattLink.DISCONNECTED) {
+            if (l.label.equals("trainer")) { watts = cadence = -1; kmh = 0; } else hr = -1;
+        }
+        updateNotification();
+    }
+
+    @Override public void onValue(GattLink l, UUID ch, byte[] v) {
+        if (ch.equals(Ble.FEC_FROM_TRAINER)) onTrainer(v);
+        else if (ch.equals(Ble.HR_MEASUREMENT)) { hr = Ble.heartRate(v); lastHr = System.currentTimeMillis(); }
+    }
+
+    private void onTrainer(byte[] v) {
+        Fec.Reading r = Fec.parse(v);
+        if (r == null || !r.checksumOk) return;
+        if (r.page == 0x19) {
+            watts = r.watts;
+            cadence = r.cadence;
+            limit = r.limit;
+            lastData = System.currentTimeMillis();
+        } else if (r.page == 0x10 && r.kmh >= 0) {
+            kmh = r.kmh;
+        } else if (r.page == 0x47 && r.commandStatus >= 1 && r.commandStatus <= 3) {
+            DiagLog.add("Trainer: command 0x" + Integer.toHexString(r.lastCommand) + " " + Fec.commandStatus(r.commandStatus));
+        }
+    }
+
+    /** Sends commands when they change, and repeats the current one every 10 s in case one got lost. */
+    private void command(String key, byte[]... messages) {
+        long now = System.currentTimeMillis();
+        if (!ready() || (key.equals(sent) && now - sentAt < 10000)) return;
+        if (!key.equals(sent)) DiagLog.add("Send " + key + " (power " + watts + ", cadence " + cadence + ")");
+        sent = key;
+        sentAt = now;
+        for (byte[] m : messages) {
+            if (demo) simulate(m); else trainer.write(Ble.FEC, Ble.FEC_TO_TRAINER, m);
+        }
+    }
+
+    private void release() { command("release", Fec.basicResistance(0)); }
+
+    // ---- workout control ----
+
+    private void start() {
+        if (phase != Phase.IDLE || nextPlan == null) return;
+        plan = nextPlan;
+        nextPlan = null;
+        if (!ready()) { message = "The trainer isn't connected yet"; return; }
+        ftp = Store.ftp(this);
+        pos = 0; scale = 1; slope = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
+        trace = new int[plan.total];
+        justFinished = null;
+        message = "";
+        phase = Phase.ARMED;
+        erg.restart();
+        sent = "";
+        keepAwake();
+        DiagLog.add("Start " + plan.name + " | " + plan.text);
+        release();
+        updateNotification();
+    }
+
+    private void keepAwake() {
+        if (wakeLock == null) wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "biketrainer:ride");
+        if (!wakeLock.isHeld()) wakeLock.acquire(9 * 3600 * 1000L);
+    }
+
+    private void pause(boolean byHand) {
+        if (phase != Phase.RIDING && !(byHand && phase == Phase.PAUSED)) return;
+        manualPause = byHand;
+        phase = Phase.PAUSED;
+        pausedSince = System.currentTimeMillis();
+        release();
+        updateNotification();
+    }
+
+    private void resume() {
+        if (phase != Phase.PAUSED) return;
+        manualPause = false; // riding continues as soon as you pedal
+        updateNotification();
+    }
+
+    /** Easier (-1) or harder (+1): 5% of the target in ERG, 0.5% slope otherwise. */
+    void change(int direction) {
+        Plan.Step s = step();
+        if (s != null && !s.erg()) slope = Math.max(-2, Math.min(8, slope + direction * 0.5));
+        else scale = Math.max(0.5, Math.min(1.3, Math.round((scale + direction * 0.05) * 100) / 100.0));
+    }
+
+    void skip() {
+        Plan.Step s = step();
+        if (s != null && phase != Phase.IDLE) { pos = s.start + s.seconds; DiagLog.add("Skip"); }
+    }
+
+    Plan.Step step() {
+        int i = plan == null ? -1 : plan.indexAt(pos);
+        return i < 0 ? null : plan.steps.get(i);
+    }
+
+    /** Target now, in watts; 0 when ERG is off. After the last step: an easy spin until you finish. */
+    int target() {
+        if (plan == null) return 0;
+        double percent = step() == null ? 45 : plan.percentAt(pos);
+        return (int) Math.min(Fec.MAX_WATTS, Math.round(ftp * percent / 100 * scale));
+    }
+
+    private void control() {
+        Plan.Step s = step();
+        if (s != null && !s.erg()) {
+            command("slope " + slope, Fec.rider(Store.riderKg(this), 10), Fec.wind(), Fec.slope(slope));
+            erg.restart(); // ease back in when ERG returns
+        } else {
+            int w = erg.next(target(), cadence);
+            if (w == Erg.RELEASE) release(); else command("target " + w, Fec.targetPower(w));
+        }
+    }
+
+    private void finish() {
+        if (phase == Phase.IDLE) return;
+        sent = "";
+        release();
+        closeJournal();
+        phase = Phase.IDLE;
+        manualPause = false;
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        justFinished = Store.finishJournal(this);
+        message = justFinished == null ? "Nothing was recorded" : "";
+        DiagLog.add("Finish");
+        updateNotification();
+    }
+
+    /** Picks up a ride left behind when the app or phone stopped. */
+    private void recover() {
+        File j = Store.activeJournal(this);
+        try {
+            Ride r = Ride.load(j);
+            if (r.samples.isEmpty() || r.finished) { justFinished = Store.finishJournal(this); return; }
+            plan = r.plan;
+            ftp = r.ftp;
+            Ride.Sample last = r.samples.get(r.samples.size() - 1);
+            pos = last.pos + 1;
+            distM = last.distM;
+            movingS = r.movingS;
+            trace = new int[plan.total];
+            for (Ride.Sample s : r.samples) if (s.pos >= 0 && s.pos < trace.length) trace[s.pos] = s.watts;
+            scale = 1; slope = 1;
+            lastStep = plan.indexAt(pos);
+            journal = new FileOutputStream(j, true);
+            write("");
+            phase = Phase.PAUSED;
+            manualPause = false;
+            pausedSince = System.currentTimeMillis();
+            erg.restart();
+            keepAwake();
+            message = "Ride recovered. Pedal to continue.";
+        } catch (IOException e) {
+            message = "Couldn't read the unfinished ride";
+        }
+    }
+
+    // ---- once a second ----
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            onTick();
+            long next = 1000 - System.currentTimeMillis() % 1000;
+            main.postDelayed(this, next < 200 ? next + 1000 : next);
+        }
+    };
+
+    private void onTick() {
+        long now = System.currentTimeMillis();
+        double dt = lastTick == 0 ? 1 : Math.min(3, (now - lastTick) / 1000.0);
+        lastTick = now;
+        if (now - lastData > 4000) { watts = cadence = -1; kmh = 0; }
+        if (now - lastHr > 5000) hr = -1;
+        boolean pedalling = watts > 0; // cadence lags several seconds behind when you stop, so power decides
+
+        if (phase == Phase.ARMED && pedalling) {
+            try {
+                journal = new FileOutputStream(Store.activeJournal(this), false);
+                write(Ride.header(now, ftp, plan));
+            } catch (IOException e) {
+                message = "Couldn't save to the phone's storage";
+            }
+            phase = Phase.RIDING;
+            still = 0;
+        } else if (phase == Phase.PAUSED) {
+            if (!manualPause && pedalling) {
+                phase = Phase.RIDING;
+                still = 0;
+                erg.restart();
+                message = "";
+            } else {
+                release();
+                if (now - pausedSince > 15 * 60 * 1000) finish();
+            }
+        }
+        if (phase == Phase.RIDING) {
+            still = pedalling ? 0 : still + 1;
+            if (still >= 4) pause(false);
+            else ride(now, dt);
+        }
+        if (++ticks % 3 == 0) updateNotification();
+    }
+
+    private void ride(long now, double dt) {
+        int i = plan.indexAt(pos);
+        if (i != lastStep) {
+            if (lastStep >= 0) beep(true);
+            if (i < 0) message = "Workout complete. Spin easy, then tap Finish.";
+            lastStep = i;
+        }
+        control();
+        distM += kmh / 3.6 * dt;
+        Ride.Sample s = new Ride.Sample();
+        s.t = now; s.watts = Math.max(0, watts); s.cadence = cadence; s.kmh = kmh; s.distM = distM; s.hr = hr;
+        s.target = target(); s.pos = Math.min(pos, plan.total);
+        write(Ride.line(s));
+        if (pos < trace.length) trace[pos] = s.watts;
+        movingS++;
+        if (pos < plan.total) pos++;
+        Plan.Step st = step();
+        if (st != null && plan.steps.size() > 1) {
+            int left = st.start + st.seconds - pos;
+            if (left <= 3 && left >= 1) beep(false);
+        }
+    }
+
+    private void beep(boolean change) {
+        if (tone != null && Store.prefs(this).getBoolean("beeps", true)) {
+            tone.startTone(change ? ToneGenerator.TONE_PROP_BEEP2 : ToneGenerator.TONE_PROP_BEEP, change ? 300 : 80);
+        }
+    }
+
+    // ---- journal ----
+
+    private void write(String line) {
+        if (journal == null) return;
+        try {
+            journal.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+            long now = System.currentTimeMillis();
+            if (now - lastSync > 15000) { journal.getFD().sync(); lastSync = now; }
+        } catch (IOException e) {
+            message = "Couldn't save to the phone's storage";
+        }
+    }
+
+    private void closeJournal() {
+        if (journal != null) try { journal.getFD().sync(); journal.close(); } catch (IOException ignored) { }
+        journal = null;
+    }
+
+    // ---- notification ----
+
+    private Notification notification() {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
+        Plan.Step s = step();
+        String text;
+        if (phase == Phase.IDLE) text = ready() ? "Trainer connected" : "Looking for the trainer";
+        else if (phase == Phase.RIDING) text = (s == null ? "Complete" : s.label + ", " + Ride.hms(s.start + s.seconds - pos) + " left")
+                + " · " + Math.max(0, watts) + " W";
+        else text = phase == Phase.ARMED ? "Start pedalling" : "Paused";
+        return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle(phase == Phase.IDLE || plan == null ? "Bike Trainer" : plan.name).setContentText(text)
+                .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build();
+    }
+
+    private void updateNotification() { getSystemService(NotificationManager.class).notify(1, notification()); }
+
+    // ---- simulated trainer ----
+
+    private double simWatts, simGoal = 120;
+    private int simTicks;
+
+    private void simulate(byte[] m) {
+        int page = m[4] & 0xFF;
+        if (page == 0x31) simGoal = ((m[10] & 0xFF) | (m[11] & 0xFF) << 8) / 4.0;
+        else if (page == 0x30) simGoal = 50;
+        else if (page == 0x33) simGoal = 200;
+    }
+
+    private final Runnable simulator = new Runnable() {
+        @Override public void run() {
+            simTicks++;
+            simWatts += (simGoal - simWatts) * 0.2;
+            lastData = lastHr = System.currentTimeMillis();
+            watts = (int) Math.max(1, Math.round(simWatts + 5 * Math.sin(simTicks * 0.7)));
+            cadence = 84 + simTicks % 3;
+            kmh = 28 + watts / 50.0;
+            hr = 110 + watts / 8;
+            main.postDelayed(this, 250);
+        }
+    };
+}
