@@ -49,7 +49,7 @@ final class TrainerLink {
     private static final int[] TIMEOUTS = {15000, 15000, 30000};
 
     private final Context ctx;
-    private final Listener out;
+    private Listener out;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final BluetoothManager manager;
 
