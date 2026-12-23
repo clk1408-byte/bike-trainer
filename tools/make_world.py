@@ -17,8 +17,8 @@ s, n = re.subn(r'<link rel="stylesheet" href="https://fonts[^>]*>\n', "", s); as
 s, n = re.subn(r'<script type="application/json" id="route">.*?</script>\n', "", s, flags=re.S); assert n == 1
 s, n = re.subn(r'<meta name="claude:search"[^>]*>\n', "", s); assert n == 1
 sub("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "three.min.js")
-sub('<option value="home">home</option>', "")
-sub('<button id="jump" hidden>the village</button>', '<button id="jump" hidden></button>')
+s, n = re.subn(r'<option value="home">[^<]*</option>', "", s); assert n == 1
+s, n = re.subn(r'<button id="jump" hidden>[^<]*</button>', '<button id="jump" hidden></button>', s); assert n == 1
 sub('accept=".gpx,application/gpx+xml,text/xml" ', "")
 sub("let pick='home';const extra={},maps={home:'map.json',champlain:'champlain-map.json'};", "let pick='champlain';const extra={},maps={champlain:'champlain-map.json'};")
 sub("else if(k==='home')src={...JSON.parse($('route').textContent),home:1};", "")
