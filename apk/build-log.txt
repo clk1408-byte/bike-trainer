@@ -3,10 +3,11 @@ Other trainers: 31 checks passed
 App core: 71 checks passed
 Strava file: all checks passed
 Virtual ride file: all checks passed
-Group ride server: 25 checks passed
+Group ride server: 27 checks passed
+Laptop core: 6038 checks passed, same as the Android app
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 13
+version: 14
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -19,4 +20,4 @@ WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLi
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
--rw-r--r-- 1 runner runner 484490 Dec 23 17:22 ../apk/BikeTrainer.apk
+-rw-r--r-- 1 runner runner 484490 Dec 23 19:37 ../apk/BikeTrainer.apk
