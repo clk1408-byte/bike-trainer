@@ -170,13 +170,16 @@ lines = {"edge": [[0, 6180, "one"], [6180, 7500, "two"], [7500, 9820, "rumble"],
   "centre": [[0, 470, "double"], [470, 1700, "dash"], [1700, 1840, "solid"], [1840, 5700, "dash"], [5700, 5960, "mixed"], [5960, 6330, "double"], [6330, 9240, "dash"], [9240, 9560, "mixed"], [9560, 11900, "dash"], [11900, 12440, "double"], [12440, 13950, "dash"], [13950, X - 60, "mixed"], [X - 60, X + 60, "double"], [X + 60, 15100, "dash"], [15100, 15250, "mixed"], [15250, 15440, "double"], [15440, 15560, "mixed"], [15560, 16460, "double"], [16460, 16930, "dash"], [16930, 17200, "double"]],
   "gaps": [[6111, 6129, 0], [12279, 12294, 0], [15351, 15366, 0]]}
 for d, s in ((324, L), (1810, L), (2726, R), (3041, L), (4277, L), (7975, L), (8600, R), (15932, R)): lines["gaps"].append([d - 8, d + 8, s])
-for a, b, s in ((6050, 6111, R), (6129, 6170, L), (12225, 12279, L)): lines["gaps"].append([a, b, s])
+for a, b, s in ((5985, 6111, R), (6129, 6170, L), (12225, 12279, L)): lines["gaps"].append([a, b, s])
 r["road"] = lines
 b0 = r["turn"][1]
 P = [[0, 2731, -1], [2736, 6069, 1], [6150, 8315, -1], [8320, 8570, 1], [8575, 9526, -1], [9531, 9951, 1], [9956, 10476, -1], [10481, 11727, 1], [11732, 11981, -1], [11986, 12255, 1], [12310, 13100, 1], [13105, X - 40, -1], [X + 40, 15330, -1], [15385, 15925, 1], [15985, 16150, 1]]
 m["poles"] = P + [[round(b0 + END - b), round(b0 + END - a), -s] for a, b, s in P[::-1]]
 m["nodes"] = [q for q in m["nodes"] if q[0] not in ("tower",) and not (q[0] == "stop" and abs(loc(*q[1:3])[0] - 15935) < 6)]
 m["water"] = [w for w in m["water"] if not (abs(loc(*w[1][:2])[0] - 16437) < 8 and w[0] < 5 and loc(*w[1][-2:])[1] > 200)]  # a ditch along the road, hidden by the grass
+e, f = np.array(r["pts"][-1][:2]), np.array(r["pts"][-2][:2])  # carry the road at Innes on to the end of the ride
+for w in m["roads"]:
+    if w[2] == "Frank Kenny Road" and w[3][1] < 0: w[3] = w[3][:4] + [round(float(v), 1) for v in e + (f - e) / np.hypot(*(f - e)) * 16]
 m["scene"] = {"items": items, "trees": trees, "crops": crops, "mown": mown}
 json.dump(m, open(W + "frank-kenny-map.json", "w"), ensure_ascii=False, separators=(",", ":")); json.dump(r, open(W + "frank-kenny.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print(len(items), "things,", len(trees), "tree groups,", len(crops), "fields")
