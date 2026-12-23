@@ -140,7 +140,7 @@ function land(x,z){ // b: height at road level, d: metres to the road, h: ground
   let y=B+k0*(sm(20,190,d)*(noise(x/520,z/520)*9+noise(x/140+9,z/140)*2.2)+sm(350,1300,d)*(14+noise(x/800+3,z/800)*16))-.4*(1-sm(17,27,d));
   if(R.forest){y+=sm(16,130,d)*(noise(x/330+5,z/330)*13+Math.abs(noise(x/90,z/90))*5)*(useMap?sm(.4,5,near(MAP.rd,x,z)):1)*lakeView(x,z);if(R.edge){const k=sm(-6,300,edgeU(x,z))*sm(13,60,d);if(k>0)y=mix(y,72+noise(x/700,z/700)*4,k)}
     if(useMap&&MAP.level&&inBox(x,z)){const g=near(MAP.wd,x,z);if(g<6){const L=MAP.level[MAP.wid[cell(x,z)]];if(L!==undefined)y=g<.55?L-1.6:Math.max(L+.12*g,mix(L+.3*g,y,sm(0,6,g)))}}}
-  if(k0<1)y-=carve(x,z)*sm(9,24,d);
+  if(k0<1)y-=carve(x,z)*sm(5,13,d);
   if(R.site)y=LOOK.flat(x,z,B,y);y=PLACES.flat(x,z,B,y);
   return{b:B,d,h:y};
 }

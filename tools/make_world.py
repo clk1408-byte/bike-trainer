@@ -77,6 +77,7 @@ sub("for(let k=0;k<4;k++){const s=k&1?1:-1,o=s*(5+4*h2(i,k+3))", "for(let k=0;k<
 sub("const m1=g.mesh(false),m2=d.mesh(false),m3=pr.mesh(true);", "const m1=g.mesh(LOOK.groundM),m2=d.mesh(false),m3=pr.mesh(true);{const r=RD.mesh(LOOK.roadM);r.userData.own=true;roadG.add(r)}LOOK.roadside(roadG,a,b,at,nr);")
 sub("for(const l of R.looks)if(l[5])for(let i=a;i<b;i++)", "if(!R.site)for(const l of R.looks)if(l[5])for(let i=a;i<b;i++)")
 sub("P===S.autumn?'#5f87a0':'#4f8fb5'),e=", "P===S.autumn?'#4b6d82':'#3a6f92'),e=")
+sub("y-=carve(x,z)*sm(9,24,d);", "y-=carve(x,z)*sm(5,13,d);") # streams run right up to the bridge
 # lookout, valley, light
 sub("names:src.names||[]};", "names:src.names||[],site:src.site,picnic:src.picnic};LOOK.setSite(src.site);")
 sub("  return{b:B,d,h:y};\n", "  if(R.site)y=LOOK.flat(x,z,B,y);y=PLACES.flat(x,z,B,y);\n  return{b:B,d,h:y};\n")
