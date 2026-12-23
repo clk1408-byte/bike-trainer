@@ -9,7 +9,7 @@ ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, cra
 Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
 
 ## Laptop version
-https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files, to add to Strava by hand.
+https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files; with a Pi set up for it, they go to Strava by themselves (see Group rides).
 
 - `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
 - `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
@@ -38,7 +38,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
 ## Group rides
-Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and writes nothing to disk. Anyone with a group's invite link can join it.
+Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and never writes them to disk. Anyone with a group's invite link can join it.
 
 On a Raspberry Pi that already runs Tailscale:
 ```
@@ -49,6 +49,10 @@ sudo tailscale funnel --bg 8095
 The last command prints the public address (`https://….ts.net`). In the app: Ride with friends, Join, enter that address, Join, then Send invite. Friends paste the link; they don't need Tailscale.
 
 To take it off the internet: `sudo tailscale funnel --https=443 off`. To remove it: `sudo systemctl disable --now ride-server`.
+
+### Strava uploads from laptops
+
+A web page can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). Only laptops in one group can use it. On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`clk1408-byte.github.io`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. On each laptop: Setup, Strava, Connect. The Pi keeps each rider's permission and first name; rides are not kept. The Android app talks to Strava directly instead.
 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).

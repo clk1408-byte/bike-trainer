@@ -1,15 +1,36 @@
 #!/usr/bin/env bash
 # Installs or updates the group ride server on a Raspberry Pi. Run: sudo bash install.sh
+# To add Strava uploads for laptops as well:                     sudo bash install.sh strava
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo: sudo bash install.sh"; exit 1; }
 FROM=https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/server
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 curl -fsSL "$FROM/ride_server.py" -o "$T/ride_server.py"
+curl -fsSL "$FROM/ride_strava.py" -o "$T/ride_strava.py"
 curl -fsSL "$FROM/ride-server.service" -o "$T/ride-server.service"
 install -Dm644 "$T/ride_server.py" /opt/ride-server/ride_server.py
+install -Dm644 "$T/ride_strava.py" /opt/ride-server/ride_strava.py
+if [ "${1:-}" = strava ]; then
+  V=$(systemctl --version | head -1 | awk '{print $2}'); [ "${V%%[!0-9]*}" -ge 247 ] || { echo "This Raspberry Pi OS is too old for the Strava part (it needs version 11 or newer). Nothing was changed."; exit 1; }
+  echo "From strava.com/settings/api:"
+  read -rp "Client ID: " ID </dev/tty
+  read -rsp "Client Secret (stays hidden while you paste): " SECRET </dev/tty; echo
+  echo "From the laptop: Setup, Ride with friends, Copy invite link."
+  read -rp "Invite link: " LINK </dev/tty
+  ID=$(echo "$ID" | tr -d '[:space:]'); SECRET=$(echo "$SECRET" | tr -d '[:space:]')
+  GROUP=$(echo "$LINK" | sed 's/%2F/\//gI' | grep -oE '/r/[A-Z0-9]{8,16}' | tail -1 | cut -c4- || true)
+  [[ "$ID" =~ ^[0-9]+$ ]] || { echo "The Client ID is only digits. Nothing was changed."; exit 1; }
+  [[ "$SECRET" =~ ^[0-9a-zA-Z]{20,}$ ]] || { echo "That doesn't look like a Client Secret. Nothing was changed."; exit 1; }
+  [ -n "$GROUP" ] || { echo "That isn't an invite link; it has /r/ and a code in it. Nothing was changed."; exit 1; }
+  install -d -m700 /etc/ride-server
+  (umask 077; printf '{"id":"%s","secret":"%s","group":"%s"}\n' "$ID" "$SECRET" "$GROUP" >/etc/ride-server/strava.json)
+  install -d /etc/systemd/system/ride-server.service.d
+  printf '[Service]\nLoadCredential=strava:/etc/ride-server/strava.json\n' >/etc/systemd/system/ride-server.service.d/strava.conf
+fi
 install -Dm644 "$T/ride-server.service" /etc/systemd/system/ride-server.service
 systemctl daemon-reload
 systemctl enable ride-server
 systemctl restart ride-server
 sleep 2
 curl -fsS http://127.0.0.1:8095/ && echo && echo "Installed. Next: sudo tailscale funnel --bg 8095"
+[ ! -f /etc/ride-server/strava.json ] || echo "Strava uploads are set up. On each laptop: Setup, Strava, Connect."

@@ -12,7 +12,9 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-RestrictAddressFamilies=AF_INET
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+StateDirectory=ride-server
+StateDirectoryMode=0700
 MemoryMax=80M
 TasksMax=64
 

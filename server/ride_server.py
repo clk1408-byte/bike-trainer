@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Group rides: passes riders' positions between phones and laptops. Nothing is written to disk.
+"""Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
+Strava uploads for laptops, when set up, are in ride_strava.py.
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
@@ -13,8 +14,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ride_strava
+
 PORT, KEEP, RIDERS, GROUPS, BODY = 8095, 15, 8, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
+STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
+strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
 
@@ -76,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        m = STRAVA.fullmatch(self.path)
+        if m: return self.strava(m.group(1))
         m = PATH.fullmatch(self.path)
         if not m: return self.answer(404, {"error": "not found"})
         try:
@@ -86,6 +93,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(400, {"error": "bad request"})
         others = swap(m.group(1), me)
         self.answer(*((503, {"error": "full"}) if others is None else (200, {"riders": others})))
+
+    def strava(self, code):
+        if not strava: return self.answer(404, {"error": "Strava isn't set up on the Pi yet."})
+        if not strava.allowed(code): return self.answer(403, {"error": "Strava on the Pi is set up for a different group."})
+        if not uploads.acquire(timeout=5): return self.answer(503, {"error": "The Pi is busy. Try again in a minute."})
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= ride_strava.BODY: return self.answer(413, {"error": "That ride is too large."})
+            self.answer(200, strava.handle(json.loads(self.rfile.read(n))))
+        except ride_strava.Problem as e: self.answer(502, {"error": str(e)})
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        finally: uploads.release()
 
     def log_message(self, *a): pass  # group codes are secrets, so requests aren't logged
 

@@ -69,7 +69,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #setup .dev{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:7px 0}#setup .dev b{font-weight:800}#setup .dev span{grid-row:2;font-size:15px}#setup .dev button{grid-row:1/3;grid-column:2;min-width:112px}#setup .ok{color:#0a5a3c;font-weight:800}
 #setup label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:7px 0}#setup input,#setup select{font:inherit;color:inherit;min-height:44px;border:1px solid #8c948e;border-radius:8px;padding:4px 10px;background:#fff;width:100%}
 #setup .hint{font-size:15px;margin:6px 0;color:#3d4a45}#setup a{color:#0a5a3c}#s-msg{background:#e3efe4;border-radius:8px;padding:12px 14px;font-weight:800}.warn{background:#fbe3d6;border-radius:8px;padding:12px 14px;font-weight:800}
-#s-out button,#s-inn button{margin:4px 8px 4px 0}#s-rides{list-style:none;margin:0;padding:0}#s-rides li{display:flex;gap:8px;align-items:center;padding:6px 0;flex-wrap:wrap}#s-rides span{flex:1 1 300px}
+#s-out button,#s-inn button{margin:4px 8px 4px 0}#s-rides{list-style:none;margin:0;padding:0}#s-rides li{display:flex;gap:8px;align-items:center;padding:6px 0;flex-wrap:wrap}#setup .tick{display:flex;grid-template-columns:none;gap:10px;font-size:16px}#setup .tick input{width:22px;min-height:22px}#s-rides a{font-weight:800}#s-rides [hidden],#setup .dev [hidden]{display:none}#s-rides span{flex:1 1 300px}
 @media(min-width:761px){#pals{font-size:19px}}
 @media(max-width:760px){#setup{padding:8px}#setup .in{padding:16px}#setup label{grid-template-columns:1fr;gap:2px}#setup .cols{grid-template-columns:1fr}}
 /* while riding the road gets the room */
@@ -321,7 +321,7 @@ if (typeof module !== 'undefined') module.exports = CORE;
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
 const App = (() => {
   const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
-  const cfg = Object.assign({ name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true }, read('settings'));
+  const cfg = Object.assign({ name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true }, read('settings'));
   function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
   const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -410,6 +410,7 @@ const App = (() => {
     if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
     let ok = true; try { await flush(); await rides.add({ start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x }); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
     const t = C.testWatts(p, x), f = Math.round(t * .95); openSetup(ok ? 'Ride saved on this laptop.' : 'The ride could not be stored. Download it now, before you close this page.', t > 0 ? f : 0); if (!ok) download({ start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x });
+    else if (cfg.auto && x.length >= 120 && strava.info && strava.info.connected) strava.send({ start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x }, t => say2('Ride saved on this laptop. ' + t));
   }
   function tick() {
     const now = Date.now(), dt = S.last ? Math.min(3, (now - S.last) / 1000) : 1; S.last = now;
@@ -466,6 +467,37 @@ const App = (() => {
       finally { this.busy = false; showGroup(); }
     } };
 
+  // ---- Strava: the Pi holds the key and passes each ride on ----
+  const strava = { info: null, note: '', busy: false,
+    async ask(o) {
+      if (!cfg.group) throw Error('Join your group first. Strava goes through the same Pi.'); if (!cfg.rider) { cfg.rider = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); }
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 90e3); let r, j;
+      try { r = await fetch(cfg.group.replace('/r/', '/strava/'), { method: 'POST', body: JSON.stringify(Object.assign({ rider: cfg.rider }, o)), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); j = await r.json(); } catch (e) { note('strava: ' + e); throw Error("Can't reach the Pi. Is it on?"); } finally { clearTimeout(t); }
+      if (!r.ok) throw Error(j.error === 'not found' ? 'The Pi needs its newer server first.' : j.error || 'The Pi answered ' + r.status); return j;
+    },
+    async look() { if (!cfg.group) { this.info = null; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
+    async connect() {
+      if (S.phase !== 'idle') return; try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
+        location.assign('https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: i.client, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'read,activity:write', state })); } catch (e) { this.note = e.message; paintStrava(); }
+    },
+    /* back from Strava's page: the address holds a one-time code */
+    async back(q) {
+      const want = read('oauth').state; write('oauth', {}); if (!want || q.get('state') !== want) return; if (q.get('error') || !q.get('code')) return say2('Strava was not connected.'); if (!(q.get('scope') || '').includes('activity:write')) return say2('Strava was not connected. Leave the box about uploading activities ticked.');
+      say2('Connecting Strava…'); try { this.info = await this.ask({ do: 'connect', code: q.get('code') }); say2('Strava is connected' + (this.info.name ? ' as ' + this.info.name : '') + '.'); } catch (e) { say2(e.message); } paintStrava();
+    },
+    async send(r, tell) {
+      if (this.busy) return tell('Another ride is on its way. Try again in a moment.'); this.busy = true; tell('Sending to Strava…');
+      try {
+        const f = C.fit(r, -new Date(r.start).getTimezoneOffset() * 60); let s = ''; for (let i = 0; i < f.length; i += 8192) s += String.fromCharCode(...f.subarray(i, i + 8192));
+        let j = await this.ask({ do: 'upload', start: r.start, name: r.plan[0] === 'Free ride' ? r.name : r.name + ': ' + r.plan[0], fit: btoa(s) });
+        for (let i = 0; !j.activity && i < 30; i++) { await new Promise(k => setTimeout(k, 2000)); j = await this.ask({ do: 'check', upload: j.upload }); }
+        if (!j.activity) throw Error('Strava is still working on it. Look on Strava in a few minutes.'); r.strava = j.activity; await rides.add(r); tell('On Strava.'); return true;
+      } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
+    } };
+  function paintStrava() {
+    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected); $id('s-sv').textContent = !cfg.group ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !cfg.group; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
+  }
+
   // ---- setup screen ----
   const panel = document.createElement('div'); panel.id = 'setup'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Setup'); panel.hidden = true;
   panel.innerHTML = `<div class="in"><header><h2>Bike Trainer</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><button id="s-ftp" class="main" hidden></button>
@@ -475,7 +507,8 @@ const App = (() => {
    <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight in kg <input id="s-kg" type="number" min="35" max="160" step="0.5"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><label>Outfit <select id="s-kit"><option value="navy">Navy jersey, black helmet</option><option value="grey">Grey jersey</option></select></label></section>
    <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
    <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, outfit, route, place, speed and watts. Never your heart rate.</p></section></div>
-   <section><h3>Saved rides</h3><p class="hint">Kept on this laptop only. To put one on Strava: download it, then add the file on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
+   <section><h3>Strava</h3><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section>
+   <section><h3>Saved rides</h3><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
    <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p></div>`;
   document.addEventListener('DOMContentLoaded', () => {
     document.body.append(panel); const q = $id('s-plan'); C.LIBRARY.forEach((p, i) => q.add(new Option(p[0], i)));
@@ -487,12 +520,15 @@ const App = (() => {
     $id('s-kit').onchange = e => { cfg.kit = e.target.value; save(); }; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
-    $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); };
-    $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); };
+    $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
+    $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
+    $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
+    $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'bike-trainer-report.txt'; a.click(); };
     if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer.'; } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
     openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; rescue(); paint();
+    const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
   });
@@ -505,7 +541,8 @@ const App = (() => {
   function showGroup() { if (!$id('s-gs')) return; $id('s-out').hidden = !!cfg.group; $id('s-inn').hidden = !cfg.group; $id('s-gs').textContent = !cfg.group ? 'Not in a group.' : group.pals.length ? 'Here now: ' + group.pals.map(p => p.name).join(', ') : group.status; }
   async function showRides() {
     const u = $id('s-rides'); let l = []; try { l = await rides.all(); } catch (e) { note('rides: ' + e); } u.textContent = ''; if (!l.length) { u.innerHTML = '<li>No rides yet.</li>'; return; }
-    for (const r of l.reverse().slice(0, 60)) { const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + m.avgWatts + ' W'; b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; li.append(t, b, x); u.append(li); }
+    for (const r of l.reverse().slice(0, 60)) { const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + m.avgWatts + ' W'; b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; const m2 = document.createElement(r.strava ? 'a' : 'button'); if (r.strava) { m2.textContent = 'On Strava'; m2.href = 'https://www.strava.com/activities/' + r.strava; m2.target = '_blank'; m2.rel = 'noopener'; } else { m2.textContent = 'Send to Strava'; m2.hidden = !(strava.info && strava.info.connected); m2.onclick = () => strava.send(r, t => { say2(t); $id('s-msg').scrollIntoView({ block: 'nearest' }); }); }
+      li.append(t, b, m2, x); u.append(li); }
   }
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----

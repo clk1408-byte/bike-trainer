@@ -1,0 +1,120 @@
+"""Strava uploads for the laptop version: keeps the Strava app's key on this Pi, where a web page can't.
+
+Set up with "sudo bash install.sh strava". Only laptops in the one group given there may use it.
+POST /strava/<group code>  {"do": "info" | "connect" | "upload" | "check" | "disconnect", "rider": <the laptop's own secret>, ...}
+Kept on disk: each rider's Strava permission and first name. A ride only passes through."""
+import base64
+import binascii
+import hashlib
+import hmac
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BODY, RIDERS = 4_000_000, 10
+SITE = os.environ.get("STRAVA_SITE", "https://www.strava.com")  # changed only by the tests
+
+
+class Problem(Exception): pass
+
+
+class Strava:
+    def __init__(self, config, state):
+        self.config, self.path, self.lock = config, os.path.join(state, "strava.json"), threading.RLock()
+        try:
+            with open(self.path) as f: self.riders = json.load(f)
+        except FileNotFoundError: self.riders = {}
+
+    @staticmethod
+    def load():
+        """None when it hasn't been set up."""
+        try:
+            with open(os.path.join(os.environ["CREDENTIALS_DIRECTORY"], "strava")) as f: c = json.load(f)
+            return Strava({k: str(c[k]) for k in ("id", "secret", "group")}, os.environ["STATE_DIRECTORY"].split(":")[0])
+        except (KeyError, OSError, ValueError) as e:
+            if not isinstance(e, (KeyError, FileNotFoundError)): print("Strava setup can't be read:", type(e).__name__, flush=True)
+            return None
+
+    def allowed(self, code): return hmac.compare_digest(code, self.config["group"])
+
+    def save(self):
+        t = self.path + ".new"
+        with open(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(self.riders, f); f.flush(); os.fsync(f.fileno())
+        os.replace(t, self.path)
+
+    def call(self, path, data=None, headers=None):
+        r = urllib.request.Request(SITE + path, data, headers or {})
+        try:
+            with urllib.request.urlopen(r, timeout=40) as a: return a.status, json.loads(a.read(1_000_000) or b"{}")
+        except urllib.error.HTTPError as e:
+            try: j = json.loads(e.read(100_000) or b"{}")
+            except ValueError: j = {}
+            return e.code, j if isinstance(j, dict) else {}
+        except (OSError, ValueError): raise Problem("The Pi can't reach Strava right now.")
+
+    def grant(self, **more):
+        s, j = self.call("/api/v3/oauth/token", urllib.parse.urlencode({"client_id": self.config["id"], "client_secret": self.config["secret"], **more}).encode())
+        if s == 429: raise Problem("Strava is busy. Try again in 15 minutes.")
+        if s >= 500: raise Problem("Strava isn't answering properly. Try again later.")
+        if s != 200 or not j.get("access_token") or not j.get("refresh_token"): return None
+        return {"access": str(j["access_token"]), "refresh": str(j["refresh_token"]), "expires": int(j.get("expires_at", 0)), "name": str((j.get("athlete") or {}).get("firstname", ""))[:40]}
+
+    def token(self, key):
+        with self.lock:
+            r = self.riders.get(key)
+            if not r: raise Problem("Connect Strava first.")
+            if r["expires"] < time.time() + 300:
+                g = self.grant(grant_type="refresh_token", refresh_token=r["refresh"])
+                if not g:
+                    del self.riders[key]; self.save()
+                    raise Problem("Strava's permission has ended. Connect Strava again.")
+                g["name"] = r["name"]; self.riders[key] = r = g; self.save()
+            return {"Authorization": "Bearer " + r["access"]}
+
+    def handle(self, j):
+        if not isinstance(j, dict) or not re.fullmatch(r"[0-9a-f]{32}", str(j.get("rider"))): raise ValueError("rider")
+        key, do = hashlib.sha256(j["rider"].encode()).hexdigest(), j.get("do")
+        if do == "info": return {"client": self.config["id"], "connected": key in self.riders, "name": self.riders.get(key, {}).get("name", "")}
+        if do == "connect":
+            with self.lock:
+                if key not in self.riders and len(self.riders) >= RIDERS: raise Problem("Ten laptops are connected already.")
+            g = self.grant(grant_type="authorization_code", code=str(j.get("code"))[:200])
+            if not g: raise Problem("Strava didn't accept the sign-in. Try Connect again. If it keeps failing, check the Client ID and Secret on the Pi.")
+            with self.lock: self.riders[key] = g; self.save()
+            return {"connected": True, "name": g["name"]}
+        if do == "disconnect":
+            with self.lock:
+                if self.riders.pop(key, None): self.save()
+            return {"connected": False}
+        if do == "upload":
+            try: fit = base64.b64decode(str(j.get("fit")), validate=True)
+            except binascii.Error: raise ValueError("fit")
+            if len(fit) < 30 or fit[8:12] != b".FIT": raise ValueError("fit")
+            name, start = "".join(c for c in str(j.get("name", "")) if c.isprintable())[:100] or "Indoor ride", int(j["start"])
+            b, h, q = "bike" + os.urandom(12).hex(), self.token(key), []
+            for k, v in (("data_type", "fit"), ("name", name), ("trainer", "1"), ("external_id", "bike-%d.fit" % start)):
+                q.append(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (b, k, v)).encode())
+            q.append(('--%s\r\nContent-Disposition: form-data; name="file"; filename="bike-%d.fit"\r\nContent-Type: application/octet-stream\r\n\r\n' % (b, start)).encode() + fit + ("\r\n--%s--\r\n" % b).encode())
+            return self.result(key, *self.call("/api/v3/uploads", b"".join(q), {**h, "Content-Type": "multipart/form-data; boundary=" + b}))
+        if do == "check": return self.result(key, *self.call("/api/v3/uploads/%d" % int(j["upload"]), None, self.token(key)))
+        raise ValueError("do")
+
+    def result(self, key, status, j):
+        if status == 401:
+            with self.lock:
+                if key in self.riders: self.riders[key]["expires"] = 0; self.save()  # ask for a new pass next time
+            raise Problem("Strava refused the sign-in. Try again, or connect Strava again.")
+        if status == 429: raise Problem("Strava is busy. Try again in 15 minutes.")
+        if j.get("activity_id"): return {"activity": str(j["activity_id"])}
+        e = j.get("error")
+        if e:
+            m = re.search(r"duplicate of.*?(\d{6,})", str(e))
+            if m: return {"activity": m.group(1)}  # it was there already
+            raise Problem("Strava: " + re.sub(r"<[^>]+>", "", str(e))[:200])
+        if status >= 400 or not (j.get("id_str") or j.get("id")): raise Problem("Strava refused the ride (%d)." % status)
+        return {"upload": str(j.get("id_str") or j["id"])}

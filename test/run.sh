@@ -12,5 +12,6 @@ python3 -c "import fitdecode" 2>/dev/null || pip install -q --break-system-packa
 python3 test/check_fit.py build-test/sample.fit
 python3 test/check_hills.py build-test/hills.fit
 python3 test/server_test.py
+python3 test/strava_test.py
 java -cp build-test ca.clk.biketrainer.WebCross build-test
 node test/web_core.js build-test
