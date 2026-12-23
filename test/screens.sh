@@ -35,7 +35,7 @@ tap Done; tap Settings; shot 9-settings
 tap Back; tap History; shot 10-history
 # Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
-press world; sleep 60; shot 11-world
+press world; sleep 90; shot 11-world
 press start; sleep 45; shot 12-world-ride
 press numbers; sleep 3; shot 13-world-numbers
 press finish; sleep 4; shot 14-world-summary
@@ -46,5 +46,7 @@ press finish; sleep 4; tap Done; tap Settings
 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt
+adb logcat -d | grep -iE "CONSOLE|WebGL" | tail -30 > shots/web.txt
 if grep -q "$A" shots/crash.txt; then echo "CRASHED" | tee -a shots/result.txt; cat shots/crash.txt; exit 1; fi
 echo "No crash" | tee -a shots/result.txt
+adb logcat -d | grep -F "chromium" | grep -iE "console|error" | tail -30 > shots/web.txt

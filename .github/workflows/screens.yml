@@ -3,7 +3,7 @@ name: Check screens
 on:
   workflow_dispatch:
   push:
-    paths: ['android/src/**', '.github/workflows/screens.yml', 'test/screens.sh']
+    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh']
 permissions:
   contents: write
 concurrency:
