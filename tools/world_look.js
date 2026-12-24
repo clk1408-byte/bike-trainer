@@ -186,9 +186,15 @@ const LOOK=(()=>{
         const s=8;for(let j=0;j<h;j+=s)for(let i=0;i<w;i+=s){const X=x0+(i+s/2)/sx,Z=z0+(j+s/2)/sz,u=e?edgeU(X,Z):-1,a=X-Z,bend=noise(a/2600,4)*600,riv=u>4900+bend&&u<6500+bend;x.globalAlpha=1;if(riv){x.fillStyle=snow?'#dbe5ec':'#a9c1cc';x.fillRect(i,j,s+.5,s+.5)}else if(u<330){for(let k=0;k<9;k++){x.fillStyle=h2(i+k,j)<.16?P.fir:P.leaf[h2(i,j+k)*5|0];x.globalAlpha=k?.9:1;x.beginPath();x.arc(i+rnd()*s,j+rnd()*s,rr(1.6,3.4),0,7);x.fill()}}}});
     const u=[],c=[];for(let i=0;i<=n;i++){u.push((pos.getX(i)-x0)*sx/N,1-(pos.getZ(i)-z0)*sz/N);c.push(1,1,1)}g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.deleteAttribute('color');g.computeVertexNormals();if(farMat){farMat.map.dispose();farMat.dispose()}farMat=m.material=new T.MeshLambertMaterial({map:t,color:C('#aab8b0')});scene.fog.near=350;scene.fog.far=15000}
 
-  /* resolution follows the phone: sharp when it keeps up, softer when it doesn't */
-  const steps=[1,1.25,1.5,1.75,2];let q=2,sum=0,cnt=0,calm=0,told=0;
-  const ratio=()=>Math.min(devicePixelRatio||1,steps[q]);
-  function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;if(++cnt<75)return;const ms=sum/cnt*1000;sum=cnt=0;let n=q;if(ms>36&&q>0){n=q-1;calm=0}else if(ms>50&&sun.castShadow){sun.castShadow=false;console.log('Shadows off: '+ms.toFixed(0)+' ms')}else if(ms<21&&q<4&&++calm>3){n=q+1;calm=0}if(n!==q){q=n;ren.setPixelRatio(ratio());size()}if(!told++||told%40===0)console.log('Frame '+ms.toFixed(0)+' ms, sharpness '+steps[q])}
-  return{ROWS,CK,kit:{leafy,paint,rr,cards,inst,KIND,M,sphere,rockM,stoneM,car,human,glossM,Land,groundM,wrap,setSeed:v=>seed=v,oneSide,grassT,litterT,rockT,waterM,RT,tuftM:M.tuft,wind,beam,roadM,paintLevel:()=>q},finish,drop,near:nearby,roadside,flat,setSite,buildSite,buildLots,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
+  /* The detail follows the device: fuller when it keeps up, less when it falls under 30 frames a second.
+     Each level: sharpness, shadows, how far trees are models (m), ground fineness, and the share of the distance at which small things are drawn. */
+  const LEVELS=[[.75,0,45,.9,.55],[1,0,60,1,.75],[1,1,60,1,1],[1.25,1,75,1.15,1],[1.5,1,90,1.3,1],[1.75,1,110,1.45,1],[2,1,140,1.6,1]],TOP=LEVELS.length-1;let q=4,sum=0,cnt=0,calm=0,told=0,top=0,wait=3;
+  const speed={now:0,mean:0,low:0,n:0,t:0,level:q+1,of:TOP+1,reset(){this.mean=this.low=this.n=this.t=0}};
+  const ratio=()=>Math.min(devicePixelRatio||1,LEVELS[q][0]);
+  function level(n){if(n===q)return;q=n;speed.level=q+1;sun.castShadow=!!LEVELS[q][1];ren.setPixelRatio(ratio());size()}
+  function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;if(++cnt<(sum>4?20:75))return;const ms=sum/cnt*1000,fps=1000/ms;speed.now=fps;speed.n+=cnt;speed.t+=sum;speed.mean=speed.n/speed.t;speed.low=speed.low?Math.min(speed.low,fps):fps;sum=cnt=0;
+    if(ms>33.4){if(q>0){if(top===q)wait=Math.min(40,wait*3);level(Math.max(0,q-(ms>55?2:1)));console.log('Detail '+(q+1)+' of '+(TOP+1)+': '+fps.toFixed(0)+' frames a second was too few')}calm=0}
+    else if(ms<21&&q<TOP){if(++calm>wait){level(q+1);top=q;calm=0}}else calm=0; // a step up that had to be taken back is tried again much later
+    if(!told++||told%40===0)console.log('Frame '+ms.toFixed(0)+' ms, detail '+(q+1)+' of '+(TOP+1))}
+  return{ROWS,CK,kit:{leafy,paint,rr,cards,inst,KIND,M,sphere,rockM,stoneM,car,human,glossM,Land,groundM,wrap,setSeed:v=>seed=v,oneSide,grassT,litterT,rockT,waterM,RT,tuftM:M.tuft,wind,beam,roadM,detail:()=>LEVELS[q]},speed,finish,drop,near:nearby,roadside,flat,setSite,buildSite,buildLots,valley,bake,pace,ratio,Land,groundM,roadM,inSite,xz,setFar:v=>far1=v};
 })();

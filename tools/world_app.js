@@ -8,7 +8,7 @@ const APP=(()=>{
   $('dash').append(keys);
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
-  const draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB,photoB)}
+  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB,photoB,speedB)}
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
   addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
@@ -17,6 +17,13 @@ const APP=(()=>{
   draftB.onclick=()=>{draft=!draft;paintDraft();A.draft=draft;if(App.option)App.option('draft',draft);setTimeout(poll,120)};
   let auto=true;const paintAuto=()=>{photoB.textContent='Ride photos: '+(auto?'on':'off');photoB.setAttribute('aria-pressed',auto)};paintAuto();
   photoB.onclick=()=>{auto=!auto;paintAuto();A.photos=auto;if(App.option)App.option('photos',auto)};
+  /* how well this device keeps up: off by default. The big number is the average of this ride */
+  const sp=document.createElement('div');sp.id='speed';sp.hidden=!store.get('speed');document.body.append(sp);speedB.id='speedo';let spT=0;
+  const bytes=()=>{let n=0;const seen=new Set(),tex=new Set();scene.traverse(o=>{const g=o.geometry;if(g&&!seen.has(g)){seen.add(g);for(const k in g.attributes){const a=g.attributes[k];n+=a.array?a.array.byteLength:0}if(g.index)n+=g.index.array.byteLength}if(o.instanceMatrix)n+=o.instanceMatrix.array.byteLength;for(const m of[].concat(o.material||[]))if(m.map&&m.map.image&&!tex.has(m.map)){tex.add(m.map);n+=(m.map.image.width*m.map.image.height||0)*5.3}});return n};
+  const paintSpeed=()=>{speedB.textContent='Frame rate: '+(sp.hidden?'off':'on');speedB.setAttribute('aria-pressed',!sp.hidden)};paintSpeed();
+  function showSpeed(){if(sp.hidden||performance.now()-spT<2000)return;spT=performance.now();const s=LOOK.speed,f=v=>v?v.toFixed(0):'–',heap=performance.memory?performance.memory.usedJSHeapSize:0,mb=(heap+bytes()+(R&&R.scan?SCAN.stat().held:0))/1e6;
+    sp.innerHTML='<b>'+f(s.mean)+'</b> frames a second on average<br>now '+f(s.now)+', lowest '+f(s.low)+' · detail '+s.level+' of '+s.of+'<br>about '+mb.toFixed(0)+' MB in use'}
+  speedB.onclick=()=>{sp.hidden=!sp.hidden;store.set('speed',sp.hidden?0:1);LOOK.speed.reset();spT=0;paintSpeed();showSpeed()};
   /* a picture of the ride: from in front of the rider, from behind, or just as the screen shows it */
   let shots=null,saidT=0;const tell=document.createElement('div');tell.id='tell';tell.hidden=true;tell.setAttribute('role','status');document.body.append(tell);
   const toast=t=>{tell.textContent=t;tell.hidden=false;clearTimeout(saidT);saidT=setTimeout(()=>tell.hidden=true,2600)};
@@ -116,7 +123,7 @@ const APP=(()=>{
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();
-    const on=!!A.riding;if(rode&&!on&&R)seek(0);rode=on;document.body.classList.toggle('riding',on);
+    const on=!!A.riding;if(rode&&!on&&R){seek(0);const s=LOOK.speed;if(s.n)console.log('This ride: '+s.mean.toFixed(0)+' frames a second on average, lowest '+s.low.toFixed(0)+', detail '+s.level+' of '+s.of)}if(on&&!rode)LOOK.speed.reset();showSpeed();rode=on;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
     if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
@@ -160,5 +167,5 @@ const APP=(()=>{
     try{await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{key:rkey,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();

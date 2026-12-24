@@ -86,7 +86,7 @@ if(vK.z>.01){vec2 q=vec2(p.x*.9004+p.y*.4350,p.y*.9004-p.x*.4350);q.x+=90.*mod(f
 diffuseColor.rgb=c;}`)};
   const fc=[0,1,2,3].map(()=>new T.Vector3());
   const has=(x,z,n)=>{if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.z1?32:t.z2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
-  const sharp=()=>[1,1.15,1.3,1.45,1.6][K.paintLevel()];
+  const sharp=()=>K.detail()[3],few=()=>K.detail()[4];
   function build(x0,z0,n){const s=n/G,W=G+3,H=new Float32Array(W*W),C2=new Float32Array(W*W),L=new Float32Array(W*W),P0=new Float32Array((NV+4*(G+1))*3),N=new Float32Array(P0.length),Cc=new Float32Array(P0.length),Kd=new Float32Array((NV+4*(G+1))*4);
     // heights, with the woods beyond the counted trees drawn as one leafy surface
     for(let j=0;j<W;j++)for(let i=0;i<W;i++){const k=j*W+i,x=x0+(i-1)*s,z=z0+(j-1)*s;let h=height(x,z,s);const c=C2[k]=canopy(x,z),d=s>8?Math.max(roadDist(x,z)-s,0):roadDist(x,z);if(c>2.5){const up=s>=16?sm(6,30,d):R.road?(d>60&&c>4&&!counted(x,z)?1:0):sm(146,172,d);L[k]=up;if(up)h+=up*(c*.92+(s<20?(h2(x/3|0,z/3|0)-.5)*5:n>=4096?noise(x/260,z/260)*5:0))}if(s<64&&wet(x,z)){h-=1.3;L[k]=-1}H[k]=h}
@@ -124,7 +124,7 @@ diffuseColor.rgb=c;}`)};
       g.setAttribute('cellNo',new T.InstancedBufferAttribute(no,1));const cx=(Math.floor(l[0][0]/CS)+.5)*CS,cz=(Math.floor(l[0][1]/CS)+.5)*CS;g.boundingSphere=new T.Sphere(new T.Vector3(cx,(y0+y1)/2,cz),CS*.72+(y1-y0)/2);o.userData={x:cx,z:cz};o.frustumCulled=true;group.add(o);cells.push(o)}
     const cap=1400;models=K.KIND.map(k=>[[k.leaf,k.m,true],[k.trunk,K.M.bark,false]].map(([geo,m,leaf])=>{if(!geo)return null;const g=new T.BufferGeometry();for(const a in geo.attributes)g.setAttribute(a,geo.attributes[a]);if(geo.index)g.setIndex(geo.index);const o=new T.InstancedMesh(g,m,cap);if(leaf){o.setColorAt(0,white)}o.count=0;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;if(m.shadow)o.customDepthMaterial=m.shadow;group.add(o);return o}))}
   let tx=1e9,tz=1e9,tr=0;
-  function trees(force){const r=[60,75,90,110,140][K.paintLevel()];for(const c of cells){const d=Math.hypot(c.userData.x-lastX,c.userData.z-lastZ);c.visible=d<1000&&d>r-95}if(!force&&Math.hypot(tx-lastX,tz-lastZ)<9&&tr===r)return;tx=lastX;tz=lastZ;tr=r;const n=K.KIND.map(()=>0),a0=Math.floor((tx-r)/CS),b0=Math.floor((tz-r)/CS);
+  function trees(force){const r=K.detail()[2];for(const c of cells){const d=Math.hypot(c.userData.x-lastX,c.userData.z-lastZ);c.visible=d<1000*few()&&d>r-95}if(!force&&Math.hypot(tx-lastX,tz-lastZ)<9&&tr===r)return;tx=lastX;tz=lastZ;tr=r;const n=K.KIND.map(()=>0),a0=Math.floor((tx-r)/CS),b0=Math.floor((tz-r)/CS);
     for(let a=a0;a<=(tx+r)/CS;a++)for(let b=b0;b<=(tz+r)/CS;b++)for(const t of byCell.get(a*4096+b)||[]){const dx=t[0]-tx,dz=t[1]-tz;if(dx*dx+dz*dz>=r*r)continue;const[lf,tk]=models[t.m],i=n[t.m];if(i>=1400)continue;n[t.m]++;qt.setFromAxisAngle(up,t.q*50);mx.compose(ps.set(t[0],t.y,t[1]),qt,sc.set(t.w,t[2],t.w));lf.setMatrixAt(i,mx);lf.setColorAt(i,t.c);if(tk){const w=Math.min(t.w,t[2]*.72);mx.compose(ps,qt,sc.set(w,t[2],w));tk.setMatrixAt(i,mx)}}
     models.forEach((m,k)=>m.forEach(o=>{if(!o)return;o.count=n[k];o.visible=n[k]>0;o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true}));near.value.set(tx,tz,r)}
   
@@ -138,7 +138,7 @@ diffuseColor.rgb=c;}`)};
   /* a long ride is only built where the rider is: each piece when it comes near, gone again when it is far behind */
   let sink=null,parts=[],todo=[];const later=(x,z,r,fn)=>parts.push({x,z,r,fn,l:null});
   const drop=q=>{for(const f of q.l){group.remove(f.o);f.o.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==postGeo)o.geometry.dispose()})}q.l=null};
-  const raise=q=>{sink=q.l=[];try{q.fn()}finally{sink=null}for(const f of q.l)f.o.visible=Math.hypot(f.x-lastX,f.z-lastZ)<f.r};
+  const raise=q=>{sink=q.l=[];try{q.fn()}finally{sink=null}for(const f of q.l)f.o.visible=Math.hypot(f.x-lastX,f.z-lastZ)<f.r*(f.r>1e3?1:few())};
   function reach(all){todo=[];for(const q of parts){const d=Math.hypot(q.x-lastX,q.z-lastZ);if(q.l){if(d>q.r+500)drop(q)}else if(d<q.r)todo.push([d,q])}todo.sort((a,b)=>b[0]-a[0]);if(all)while(todo.length)raise(todo.pop()[1])}
   const bend=i=>{const a=nr(clamp(i-5,0,R.n-1)),b=nr(clamp(i+5,0,R.n-1));return a[0]*b[1]-a[1]*b[0]}; // above zero: turning right
   function road(){const op=S.props.open||[],open=(d,s)=>op.some(e=>e[2]===s&&d>=e[0]&&d<=e[1]),tar=C(P.road),sho=C(P.shoulder),hard=C(P.road).clone().multiplyScalar(1.07),yel=C('#d9a02f'),wht=C('#e4e2da'),done=new Map(),B2=[];
@@ -224,6 +224,6 @@ diffuseColor.rgb=c;}`)};
     root=[];const x0=Math.floor((R.box[0]-15000)/8192)*8192,z0=Math.floor((R.box[2]-15000)/8192)*8192;for(let x=x0;x<R.box[1]+15000;x+=8192)for(let z=z0;z<R.box[3]+15000;z+=8192)root.push([x,z]);
     lastX=lastZ=tx=tz=1e9;brushAt=-1e9;road();water();buildings();signs();rails();walls();sides();above();wires();plant()}
   /* called every frame */
-  function step(x,z,all){if(!R.scan||!group)return;if(all||Math.hypot(x-lastX,z-lastZ)>7){lastX=x;lastZ=z;bring(x,z);plan();for(const f of fixed)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;for(const q of parts)if(q.l)for(const f of q.l)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;reach(all);trees(all)}else if(todo.length)raise(todo.pop()[1]);const i=Math.round(st.d/STEP);if(Math.abs(i-brushAt)>=(R.road?16:8))verge(i);make(all?1e9:3)}
+  function step(x,z,all){if(!R.scan||!group)return;if(all||Math.hypot(x-lastX,z-lastZ)>7){lastX=x;lastZ=z;bring(x,z);plan();for(const f of fixed)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;for(const q of parts)if(q.l)for(const f of q.l)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r*(f.r>1e3?1:few());reach(all);trees(all)}else if(todo.length)raise(todo.pop()[1]);const i=Math.round(st.d/STEP);if(Math.abs(i-brushAt)>=(R.road?16:8))verge(i);make(all?1e9:3)}
   return{open,setup,land,onto,paved,height,tilt,dressed,step,flush:()=>make(1e9),canopy,at,half:d=>WD?samp(WD,d):9,get S(){return S},stat:()=>({nodes:[...nodes.values()].filter(q=>q.o&&q.o.visible).length,built:nodes.size,wait:want.length,...count,held:S?[...S.tiles.values()].reduce((n,t)=>n+(t.g1?526338:0)+(t.g2?132098:0),0):0})};
 })();
