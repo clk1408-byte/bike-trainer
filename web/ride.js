@@ -249,7 +249,7 @@ const App = (() => {
   });
   const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
   // the riders; the pictures are made by tools/rider_pictures.py
-  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['olive', 'Olive'], ['ruby', 'Ruby'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
+  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['olive', 'Olive'], ['ruby', 'Onyx'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
   const showRider = () => { const k = RIDERS.find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
   function chooseRider() {
     const d = document.createElement('dialog'); d.id = 'riders'; d.setAttribute('aria-label', 'Choose your rider'); d.innerHTML = '<header><h2>Choose your rider</h2><button>Close</button></header><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); $id('s-kit').focus(); }; d.onclick = e => { if (e.target === d) d.close(); };

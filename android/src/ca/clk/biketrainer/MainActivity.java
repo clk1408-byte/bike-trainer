@@ -795,7 +795,7 @@ public final class MainActivity extends Activity {
     }
 
     /** The ten riders. Their pictures are made by tools/rider_pictures.py. */
-    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Ruby"}, {"sunny", "Sunny"}, {"forest", "Forest"},
+    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Onyx"}, {"sunny", "Sunny"}, {"forest", "Forest"},
             {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}, {"sky", "Sky"}};
 
     private static String riderName(String key) {
