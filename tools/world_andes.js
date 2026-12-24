@@ -32,7 +32,7 @@ const ANDES=(()=>{
     const steep=1-sm(.52,.74,ny),bare=mat===7?0:sm(2900,3500,h)*steep+(cv===6?.75:0)+(far?sm(4300,4900,h)*.5:0);res[1]=clamp(bare,0,1);res[0]=c2.copy(c).lerp(c1.setRGB(.33,.30,.27),clamp(bare,0,1)*.7).multiplyScalar(1+.16*n);return res}
 
   /* ---- the road: asphalt, concrete slabs, paving blocks or gravel with two wheel tracks ---- */
-  const surf=d=>{let r='asphalt';for(const[a,k]of R.andes.surf){if(a>d)break;r=k}return r},left=d=>{const k=R.andes.keep,j=k.length>1?k[1][0]:1e9;return sm(j-50,j+50,d)};
+  const surf=d=>{let r='asphalt';for(const[a,k]of R.andes.surf){if(a>d)break;r=k}return r},left=d=>{const k=R.andes.keep,f=k.length>1?sm(k[1][0]-50,k[1][0]+50,d):0;return k[0][1]==='l'?1-f:f};
   /* where you ride: right of the middle on the highway, left on the old road, moving over at the join */
   const ride=()=>{const w=SCAN.half(st.d),f=left(st.d);return mix(Math.min(w-1.1,w*.62),-Math.min(w-.9,w*.45),f)};
   const gravM=(()=>{const m=LOOK.roadM.clone();m.onBeforeCompile=s=>{LOOK.roadM.onBeforeCompile(s);s.uniforms.ck={value:0};s.fragmentShader=s.fragmentShader.replace('mix(.7,1.16,n)','mix(.52,1.34,n)')};m.customProgramCacheKey=()=>'andesgravel';return m})();
@@ -96,5 +96,9 @@ vec3 gr=diffuseColor.rgb*mix(.42,1.55,clamp((g1-.42)*2.6+(g2-.45)*2.,0.,1.));dif
   /* village walls: brick, pastel plaster; sheet-metal roofs. An open roof on posts is ridden under */
   const look=(b,q)=>[C(b.use==='house'||q<.55?['#a85f41','#b56b48','#9c553b'][q*31%3|0]:['#ddd6c6','#d8bf96','#c9958a','#b9c7c4','#e3ddd0'][q*53%5|0]),C(b.colour||['#8f9599','#a0a5a6','#9a5a43','#7f868a'][q*41%4|0])];
   function canopy(b){const g=new Geo(),o=b.outline,y=Math.max(b.eave,b.base+5.6),c=C('#9da3a6'),pc=C('#d7a62c'),n=o.length;for(const f of T.ShapeUtils.triangulateShape(o.map(p=>new T.Vector2(p[0],p[1])),[])){const[p,q,r]=f.map(k=>o[k]);g.tri(p[0],y+.3,p[1],q[0],y+.3,q[1],r[0],y+.3,r[1],c);g.tri(p[0],y,p[1],r[0],y,r[1],q[0],y,q[1],c,.6)}for(let i=0;i<n;i++){const a=o[i],d=o[(i+1)%n];g.quad([a[0],y,a[1]],[d[0],y,d[1]],[d[0],y+.3,d[1]],[a[0],y+.3,a[1]],pc);if(land(a[0],a[1]).d>SCAN.half(st.d))for(const u of[[.13,0],[0,.13]])g.quad([a[0]-u[0],b.base-1,a[1]-u[1]],[a[0]+u[0],b.base-1,a[1]+u[1]],[a[0]+u[0],y,a[1]+u[1]],[a[0]-u[0],y,a[1]-u[1]],pc)}return g}
-  return{faces,falls,signs,look,canopy,on,unpack,raster,paint,zone,road,rails,portals,ride,surf,MATS};
+  /* the same road ridden the other way: everything that counts metres or sides is turned, places on the ground stay */
+  function turned(b,u){let L=0;const p=b.pts;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);const t=d=>Math.round((L-d)*10)/10,span=l=>l.map(([a,c,...r])=>[Math.max(0,t(c)),t(a),...r]).reverse(),steps=l=>l.map(([a,k],i)=>[i+1<l.length?t(l[i+1][0]):0,k]).reverse(),A=b.andes;
+    return{...b,...u,version:b.version,pts:[...p].reverse(),half:[...b.half].reverse(),bank:[...b.bank].reverse().map(v=>-v),names:span(b.names),props:{...b.props,decks:span(b.props.decks||[])},
+      andes:{...A,surf:steps(A.surf),keep:steps(A.keep),lines:span(A.lines),falls:A.falls.map(f=>({...f,d_m:t(f.d_m),wet_road:f.wet_road&&{from_d_m:t(f.wet_road.to_d_m),to_d_m:t(f.wet_road.from_d_m),across:[-f.wet_road.across[1],-f.wet_road.across[0]]}})),signs:A.signs.map(s=>{s=[...s];s[5]=1-s[5];return s})}}}
+  return{turned,faces,falls,signs,look,canopy,on,unpack,raster,paint,zone,road,rails,portals,ride,surf,MATS};
 })();

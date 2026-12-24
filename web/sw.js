@@ -26,7 +26,7 @@ const ride = k => jobs[k] = jobs[k] || (async () => {
   try {
     await keep(RIDES[k], b => { n += b; if (n - at > 3e5) { at = n; tell({ ride: k, mb: Math.round(n / 1e5) / 10 }); } });
     await c.put(here('set-' + k), new Response(JSON.stringify(RIDES[k])));
-    for (const f in old || {}) if (old[f] !== RIDES[k][f]) await c.delete(key(f, old[f]));
+    for (const f in old || {}) if (old[f] !== RIDES[k][f] && !Object.keys(RIDES).some(q => q !== k && f in RIDES[q])) await c.delete(key(f, old[f])); // a file that two rides share goes with the next version
     return RIDES[k];
   } catch (e) { if (!old) { delete jobs[k]; throw e; } setTimeout(() => delete jobs[k], 30000); return old; } // the whole old set for a while, then try again
 })();

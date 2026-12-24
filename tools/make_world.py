@@ -17,7 +17,7 @@ def sub(a, b):
 s, n = re.subn(r'<link rel="stylesheet" href="https://fonts[^>]*>\n', "", s); assert n == 1
 sub("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "three.min.js")
 sub('accept=".gpx,application/gpx+xml,text/xml" ', "")
-s, n = re.subn(r'(<option value="champlain">[^<]*</option>)', r'\1<option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="bolivia">Death Road, Bolivia</option>', s); assert n == 1
+s, n = re.subn(r'(<option value="champlain">[^<]*</option>)', r'\1<option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option>', s); assert n == 1
 sub("if(matchMedia('(prefers-reduced-motion:reduce)').matches)run(false);", "")
 
 # The app decides speed and position
@@ -223,7 +223,7 @@ def blue(t):
     return t
 s = blue(s[:i]) + s[i:]
 sub("load(src,d??App.saved(k))", "load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)))")   # a start place can depend on the course's version
-sub("async function choose(k,d){pick=k;", "async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(maps[o])maps[o]=o+'-map.json'}pick=k;")   # one ride in memory at a time; the files stay on the device
+sub("async function choose(k,d){pick=k;", "async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(mapFile[o])maps[o]=mapFile[o]}pick=k;")   # one ride in memory at a time; the files stay on the device
 i = s.index("/* ---------- Dashboard ---------- */"); j = s.index("function realMap", i); s = s[:i] + blue(s[i:j]).replace("#6b8f78", "#7e97b5").replace("#3f83ad", "#2f86d6") + s[j:]
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s)
 open(here + "/../android/assets/world/index.html", "w", encoding="utf-8").write(s)

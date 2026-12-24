@@ -450,6 +450,8 @@
  },
  "app": {
   "package": "profiles",
+  "other_way": "Death Road, uphill",
+  "shelves": [{"map_id": "274199097", "side": "right", "width": 6.5, "drop": 3, "note": "old km 25.01 to 25.42: a second, lower road beside the course; depth by eye, from photos taken on it"}],
   "credit": "Ground: AW3D30 (c) JAXA; contains modified Copernicus data (GLO-30, WorldCover 2021 (c) ESA). Tree heights: Meta and World Resources Institute, CC BY 4.0. Satellite pictures: INPE, CBERS-4A. Roadside details noted from photos by Mapillary contributors and PsamatheM, CC BY-SA 4.0, from ride videos by The Mad Walker and Solo World Traveler, CC BY, and from drone pictures by Javier Nuñez Villalba, OpenAerialMap, CC BY 4.0."
  }
 }

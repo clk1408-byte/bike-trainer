@@ -17,10 +17,19 @@ def planes(a): a = np.asarray(a).astype("<u2" if np.asarray(a).min() >= 0 and np
 
 class Profiles:
     """the ground beside the road, from the cross-sections; beyond their outer ends the 8 m ground"""
-    def __init__(s, B):
+    def __init__(s, B, shelves=()):
         P = J(B + "profiles.json")["profiles"]; s.P = P; s.d = np.array([p["d_m"] for p in P]); s.c = np.array([p["centre"] for p in P], float); s.o = np.zeros((len(P), 2, 12)); s.h = np.zeros((len(P), 2, 12)); s.m = np.zeros((len(P), 2, 12), np.uint8)
         for i, p in enumerate(P):
             for k, w in enumerate(("left", "right")): q = np.array(p[w], float); s.o[i, k] = np.maximum.accumulate(q[:, 0]); s.h[i, k] = q[:, 1]; s.m[i, k] = [MAT.index(m) for m in p["material_" + w]]
+        # a second road beside and below this one: a level shelf in the slope, as wide as that road, sinking away from the join and coming back
+        for b in shelves:
+            l = np.array(b["line"], float); u = np.linspace(0, 1, 600); la = arc(l); lp = np.stack([np.interp(u * la[-1], la, l[:, k]) for k in (0, 1)], 1)
+            for i, p in enumerate(P):
+                e = hyp(lp - s.c[i, :2]); j = int(e.argmin()); w = 1 if (lp[j] - s.c[i, :2]) @ np.array(p["right_dir"]) > 0 else 0; r = b["width"] / 2 + .4; o = e[j]
+                if not b["from"] < s.d[i] < b["to"] or w != b["right"] or o < s.o[i, w, 0] + r + 1.5: continue
+                y = -b["drop"] * min(1, (o - 7) / 8) if o > 7 else 0; O, H, M = s.o[i, w].copy(), s.h[i, w].copy(), s.m[i, w].copy(); ie = s.o[i, w, 0] + .6; outer = O[-1]; f = lambda q: float(np.interp(q, O, H))
+                no = np.array([O[0], ie, (ie + o - r) / 2, o - r - .3, o - r, o + r + 1.7, o + r + 6, *np.linspace(o + r + 11, outer, 5)]); nh = np.array([H[0], H[0] - .05, y * .5, y - .05, y, y, min(y - .5, f(o + r + 6)), *(min(y - 1, f(q)) for q in no[7:])])
+                k = np.clip(np.searchsorted(O, no), 0, 11); s.o[i, w], s.h[i, w], s.m[i, w] = no, nh, M[k]; s.m[i, w, 3:6] = MAT.index("gravel")
         # a wall never ends in one step: beside a lower place it comes down (or a drop starts) over a few metres, .8 m per metre of road
         for _ in range(2):
             for r in (range(1, len(P)), range(len(P) - 2, -1, -1)):
@@ -72,7 +81,11 @@ def side_roads(roads, C, W, tunnel, WID, paved_, ground):
     return r
 
 def build(ride, s, D, out):
-    B = D + "scan/"; I = J(B + "index.json"); geo = Geo(I); app = s["app"]; P = Profiles(B); co = J(B + "course.json"); Q = co["points"]; C = np.array([q[:2] for q in Q], float); L = Line(C, geo); qd = np.array([q[3] for q in Q]); N = len(C); print("%s: %.0f m, %d points" % (s["name"], L.len, N))
+    B = D + "scan/"; I = J(B + "index.json"); geo = Geo(I); app = s["app"]; 
+    mr = {str(r["id"]): r for r in J(B + "map.json")["roads"]}; sh = []
+    for x in s["app"].get("shelves", []):
+        g = mr[x["map_id"]]; g["width_m"] = x["width"]; g["surface"] = "asphalt"; ds = [q["d_m"] for q in g["joins_course"]]; sh.append(dict(line=[q[:2] for q in g["line"]], width=x["width"], drop=x["drop"], right=1 if x["side"] == "right" else 0, **{"from": min(ds), "to": max(ds)}))
+    P = Profiles(B, sh); co = J(B + "course.json"); Q = co["points"]; C = np.array([q[:2] for q in Q], float); L = Line(C, geo); qd = np.array([q[3] for q in Q]); N = len(C); print("%s: %.0f m, %d points" % (s["name"], L.len, N))
     dd = lambda d: r1(np.interp(d, qd, L.d))
     # the course: surfaces, keep side, lines, rails
     surf = []; keep = [[0, 0]]
@@ -82,7 +95,7 @@ def build(ride, s, D, out):
     lines = [[dd(x["from_d_m"]), dd(x["to_d_m"]), x["lines"]] for x in J(B + "road.json")["stretches"]]; bars = [[x["type"], [[round(v, 1) for v in p[:2]] for p in x["line"]]] for x in J(B + "barriers.json")["barriers"]]
     R = {"name": s["name"], "theme": "forest", "flat": False, "version": s["version"], "scan": ride + "-scan.bin", "pts": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in Q], "bank": [0] * N, "half": [int(round(q[4] * 50)) for q in Q], "andes": {"surf": surf, "keep": keep, "lines": lines, "bars": bars, "tunnel": co["tunnel"]["line"], "zones": [[z["from_m"], z["to_m"]] for z in J(B + "zones.json")["zones"]], "falls": [{**{k: f[k] for k in ("line", "width_top_m", "width_bottom_m", "threads", "flow_dry")}, "d_m": dd(f["d_m"]), "wet_road": f["wet_road"] and {"from_d_m": dd(f["wet_road"]["from_d_m"]), "to_d_m": dd(f["wet_road"]["to_d_m"]), "across": f["wet_road"]["across"]}} for f in J(B + "waterfalls.json")["waterfalls"]], "signs": [[x["type"], x["text"] or "", *x["xz"], x["height_m"], 1 if "down" in x["faces"] and "coming" not in x["faces"] else 0, 1 if x["side"] == "over the road" else 0] for x in J(B + "signs.json")]},
          "names": [[0, j, "Highway to the old road"], [j, r1(L.len) + 5, "The old road, Camino de la Muerte"]], "looks": [], "props": {"decks": [[dd(b["from_d_m"]), dd(b["to_d_m"])] for b in co["bridges"]]}}
-    mp = J(B + "map.json"); WID = {"trunk": 8, "primary": 8, "secondary": 7, "tertiary": 6, "unclassified": 4.5, "residential": 4.5, "track": 3, "service": 4, "path": 1.4, "footway": 1.4}; paved_ = ("asphalt", "paved", "concrete", "paving_stones", "sett")
+    mp = {**J(B + "map.json"), "roads": list(mr.values())}; WID = {"trunk": 8, "primary": 8, "secondary": 7, "tertiary": 6, "unclassified": 4.5, "residential": 4.5, "track": 3, "service": 4, "path": 1.4, "footway": 1.4}; paved_ = ("asphalt", "paved", "concrete", "paving_stones", "sett")
     M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": side_roads(mp["roads"], C, np.array([q[4] / 2 for q in Q]), co["tunnel"]["line"], WID, paved_, P.ground),
          "water": [], "areas": [], "build": [], "nodes": [], "names": R["names"], "turns": [], "junctions": [], "credit": app["credit"]}
     obj = J(B + "objects.json"); bl = []
@@ -113,5 +126,6 @@ def build(ride, s, D, out):
     pr = {"n": len(c), "z": add(gz(raw)), "cuts": cuts}
     lakes = [[w["level"], w["outline"], w.get("holes") or []] for w in mp["lakes"] if len(w["outline"]) > 2]
     head = gz(json.dumps({"tiles": LL, "far": far, "prof": pr, "water": lakes, "build": bl}, separators=(",", ":")).encode()); open(out + ride + "-scan.bin", "wb").write(b"SCN1" + struct.pack("<I", len(head)) + head + b"".join(blobs))
+    if app.get("other_way"): json.dump({"of": ride, "name": app["other_way"]}, open(out + ride + "-up.json", "w", encoding="utf-8"), ensure_ascii=False)
     for f, v in ((".json", R), ("-map.json", M)): json.dump(v, open(out + ride + f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("trees %d, tiles %d (%d beside the road), profiles %d in %d KB" % (nt, len(LL), sum("p" in e for e in LL), len(c), pr["z"] // 1024))
