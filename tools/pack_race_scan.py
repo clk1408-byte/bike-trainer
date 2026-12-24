@@ -22,7 +22,8 @@ P = np.array(course["points"], float); sys.path.insert(0, HERE); from reroute im
 for l in sides["lines"]:   # one piece of that ring has no one-way mark on the map
     q = np.array(l["line"], float)
     if l["kind"] == "primary" and not l["oneway"] and l["name"] is None and hyp(q - [-150, 320]).min() < 45: l["ring"] = True
-P, was = splice(P, sides["lines"], [(235, 385), (525, 665), (1262, 1352), (69750, 69875), (89415, 89490), (89612, 89765)], ground)
+P, was = splice(P, sides["lines"], [(235, 385), (525, 665), (1262, 1352), (71010, 71275), (89420, 89492), (89620, 89775)], ground, turns=[(10650, 10688)])
+X119 = 1260   # the leg to exit 119 (from km 10) that the older ride and the photo notes don't have
 at_old = np.full(len(course["points"]), -1); at_old[was[was >= 0]] = np.where(was >= 0)[0]; NI = lambda i: int(at_old[i]) if at_old[i] >= 0 else int(np.argmin(np.where(was >= 0, abs(was - i), 1e9))); pick = lambda v: [v[i] if i >= 0 else None for i in was]
 for k in ("left_m", "right_m", "lean"): edges[k] = pick(edges[k])
 for b in course["bridges"]: b["from_point"], b["to_point"] = NI(b["from_point"]), NI(b["to_point"])
@@ -30,7 +31,7 @@ C = P[:, :2]; N = len(P); kd = arc(P); L = kd[-1]; tnew = cKDTree(C); at_d = lam
 nrm = np.gradient(C, axis=0); nrm = np.c_[-nrm[:, 1], nrm[:, 0]] / np.maximum(hyp(nrm), 1e-6)[:, None]
 fill = lambda v: np.interp(np.arange(N), np.where(np.isfinite(v))[0], v[np.isfinite(v)]); smooth = lambda v, n: np.convolve(np.pad(v, n, "edge"), np.hanning(2 * n + 3)[1:-1] / np.hanning(2 * n + 3)[1:-1].sum(), "valid")
 lean = smooth(np.array([v or 0 for v in edges["lean"]], float), 3)
-turn = [tuple(float(kd[NI(v // 5)]) for v in t) for t in ((33729, 33808), (59082, 59137))]; v_ = np.diff(C, axis=0); tip = next(float(kd[i]) for i in range(15800, 16200) if v_[i] @ v_[i - 1] < -.6 * hyp(v_[i]) * hyp(v_[i - 1])); hair = (tip - 6, tip + 6)   # two turns across the median, and the one on the road itself
+turn = [tuple(float(kd[NI(v // 5)]) for v in t) for t in ((10650, 10688), (35000, 35045), (60340, 60392))]; v_ = np.diff(C, axis=0); tip = next(float(kd[i]) for i in range(15900, 16250) if v_[i] @ v_[i - 1] < -.6 * hyp(v_[i]) * hyp(v_[i - 1])); hair = (tip - 6, tip + 6)   # two turns across the median, and the one on the road itself
 # how wide the firm road is: both edges, a running middle value; narrow where the course is a single lane (ramps, roundabouts, the turns)
 wd = np.array([np.nan if a is None or b is None else (a + b) / 2 for a, b in zip(edges["left_m"], edges["right_m"])]); wd = np.array([np.nanmedian(wd[max(0, i - 8):i + 9]) if np.isfinite(wd[max(0, i - 8):i + 9]).any() else np.nan for i in range(N)])
 wide = np.clip(fill(wd), 5.3, 6.9)
@@ -38,10 +39,10 @@ near = np.full(N, 99.)   # how far off the other lanes are
 for i in range(N):
     k = [j for j in tnew.query_ball_point(C[i], 40) if abs(j - i) > 24]
     if k: near[i] = hyp(C[k] - C[i]).min()
-on117 = np.array([(10090 < d < 59090) and not (33700 < d < 33840) for d in kd])
-one = (near > 2.8) & (near < 26) & ~on117 & ((kd < 10100) | (kd > 60700)); lane = one.copy()
+on117 = np.array([(turn[0][1] + 5 < d < turn[2][0] - 5) and not (turn[1][0] - 30 < d < turn[1][1] + 30) for d in kd]); JL = kd[NI(2004)]; JR = kd[NI(12400)]   # where Montée Ryan meets the service road, out and back
+one = (near > 2.8) & (near < 26) & ~on117 & ((kd < JL) | (kd > JR)); lane = one.copy()
 for a, b in turn: lane |= (kd > a - 5) & (kd < b + 5)
-lane |= (kd > 9985) & (kd < 10085)
+lane |= (kd > JL - 10) & (kd < JL + 25)
 W_ = np.where(lane, np.minimum(3.9, np.maximum(2.9, np.where(near < 26, near / 2 + .4, 3.9))), wide); W_ = smooth(W_, 5); R_w = [int(round(v * 100)) for v in W_]
 back = []; i = 0   # stretches ridden both ways: [from, to, metres on the way out where 'from' lies]
 same = np.full(N, -1)
@@ -68,7 +69,7 @@ def backll(x, z): y = math.asinh(math.tan(math.radians(la))) / math.pi / 2 - z /
 A0 = np.array([conv(*backll(*p)) for p in op[::20]]); X, *_ = np.linalg.lstsq(np.c_[np.ones(len(A0)), op[::20]], A0, rcond=None); q = np.c_[np.ones(len(op)), op] @ X
 for t in (25, 15, 10, 8, 6, 5, 5, 5):
     d, i = tnew.query(q); n = nrm[i]; e = ((C[i] - q) * n).sum(1); k = d < t; G = np.c_[n[:, :1], n[:, :1] * q / 1e4, n[:, 1:], n[:, 1:] * q / 1e4]; s, *_ = np.linalg.lstsq(G[k], e[k], rcond=None); q = q + np.c_[s[0] + q @ s[1:3] / 1e4, s[3] + q @ s[4:6] / 1e4]
-anc = np.array([(0, 0), (10055, 10030), (33878, 33775), (49915, 49713), (53815, 53613), (57747, 57455), (59506, 59120), (60500, 60100), (61335, 60870), (70600, 70135), (79556, tip), (od[-1], L)]).T
+anc = np.array([(0, 0), (10055, 10030 + X119), (33878, turn[1][0] + 20), (49915, 49713 + X119), (53815, 53613 + X119), (57747, 57455 + X119), (59506, turn[2][0] + 25), (60500, 60100 + X119), (61335, 60870 + X119), (70600, 70135 + X119), (79556, tip), (od[-1], L)]).T
 def T(v):
     g = np.interp(v, *anc); p = np.array([np.interp(v, od, q[:, 0]), np.interp(v, od, q[:, 1])]); k = np.where(abs(kd - g) < 350)[0]; j = k[np.argmin(hyp(C[k] - p) + abs(kd[k] - g) * .01)]; return float(kd[j]) if hyp(C[j] - p) < 45 else float(g)
 def oback(v):   # the older ride's place on the way out -> the same place on the way back
@@ -93,7 +94,7 @@ for t in omap["scene"]["items"]:
             n, way = put([k, 0, 0] + list(t[3:]), d, abs(o) + (.3 if abs(o) < 9 else 0))
             if k == "sign": n[4] = way
             items.append(n)
-for a, b in turn:
+for a, b in turn[1:]:
     for d in np.arange(a - 90, a - 4, 5): items.append(["cone", r1(d), -3.7])
     for d in (a - 260, a - 110): items.append(["sign", r1(d), r1(side(d)), "uturn", 1])
 for d in np.arange(tip - 85, tip - 9, 5): items.append(["cone", r1(d), 0])
@@ -107,7 +108,7 @@ for c in omap["scene"]["crowd"]:
 
 # ---- what the photos show: signs, guardrails, median barriers, lamps
 def place(n, key="from"):   # lat/lon -> metres on the leg the note belongs to
-    p = np.array(conv(*(n.get(key) or n["from"]))); g = n["km"] * 1000; k = np.where(abs(kd - g) < 900)[0]; j = k[np.argmin(hyp(C[k] - p) + abs(kd[k] - g) * .03)]; return float(kd[j])
+    p = np.array(conv(*(n.get(key) or n["from"]))); g = n["km"] * 1000 + (X119 if 10.04 < n["km"] < 79.8 else 0); k = np.where(abs(kd - g) < 900)[0]; j = k[np.argmin(hyp(C[k] - p) + abs(kd[k] - g) * .03)]; return float(kd[j])
 SGN = [(r"diamond.*(side.?road|side road|crossroad diamonds r)|side.?road.*diamond", "sideroad"), (r"crossroad", "junct"), (r"(deer|moose)", "moose"), (r"(bicycle|bike|cycle).*diamond|diamond.*(bike|bicycle)|bikes diamond", "cycle"), (r"slippery", "slip"), (r"tractor", "tractor"), (r"curve.*diamond|diamond.*curve", "curve"),
        (r"merge", "merge"), (r"pedestrian", "ped"), (r"maximum 90|speed sign \(90|white speed sign", "v90"), (r"maximum 70", "v70"), (r"maximum 50", "v50"), (r"lane-use", "lanes"), (r"yield", "yield"), (r"exit gore", "gore126"), (r"117 sud|shield 117 sud", "r117s"), (r"117 nord", "r117n"), (r"(route shield|117 shield|shields? 117|trans-canada|green shield)", "r117"), (r"km marker", "km"), (r"for-sale|real-estate", "avendre"), (r"arret|stop sign", "arret"), (r"hazard plate", "objm"), (r"chevron", "chevr"), (r"falling rocks", "rocks")]
 BRAND = r"fairmont|microtel|scandinav|sunstar|casino|parkbridge|chateau beauvallon|union"; used = 0; skipped = []
@@ -139,25 +140,29 @@ for n in notes["notes"]:
                 d = a + h * 14
                 if near[at_d(d)] < 20 and w < 0 and not on117[at_d(d)] and lane[at_d(d)]: continue
                 big = g[0] == "panel"; g = list(g)
-                if g[0] == "sign" and g[3] == "km": g = ["panel", 0, 0, "km", [str(round(109.3 + d / 1000)) if d < 33800 else str(round(143 - (d - 33800) / 1012))], ""]
+                if g[0] == "sign" and g[3] == "km": g = ["panel", 0, 0, "km", [str(round(109.3 + (d - X119) / 1000)) if d < turn[1][0] else str(round(143 - (d - turn[1][0]) / 1012))], ""]
                 it, way = put(g, d, w * side(d, 2.6 if big else 1.5)); it += [way] if g[0] == "panel" else [way]; items.append(it); used += 1
     elif k == "rail":
         if b - a < 30: b = a + 60; a -= 20
         solid = re.search(r"concrete barrier|concrete median barrier", t); lst = {"both": [1, -1], "R": [1], "L": [-1], "median": [-1]}.get(s, [1])
         split_ = None
         if solid and s == "median":
-            m = re.search(r"(\d\d\.\d+)\s*-\s*(\d\d\.\d+)", t); split_ = (float(m.group(1)) * 1000, float(m.group(2)) * 1000) if m else (a + 120, b + 500)
+            m = re.search(r"(\d\d\.\d+)\s*-\s*(\d\d\.\d+)", t); split_ = (float(m.group(1)) * 1000 + X119, float(m.group(2)) * 1000 + X119) if m else (a + 120, b + 500)
             items.append(["barrier", r1(split_[0]), r1(split_[1]), -round(side(a, .5), 1), .85, "#b9b5ab"]); b = min(b, split_[0])
         for w in lst:
             if b - a < 12: continue
-            (a1, o1, _), (b1, _, _) = out(a, w * side((a + b) / 2, .45)), out(b); items.append(["fence", r1(min(a1, b1)), r1(max(a1, b1)), r1(o1), "beam"])
+            run = [out(v, w * side((a + b) / 2, .45))[:2] for v in np.r_[np.arange(a, b, 5.), b]]; j_ = 0   # split where the course starts or stops sharing its road with the way out
+            for q_ in range(1, len(run) + 1):
+                if q_ == len(run) or abs(run[q_][0] - run[q_ - 1][0]) > 8:
+                    a1, b1 = sorted((run[j_][0], run[q_ - 1][0])); o1 = run[j_][1]; j_ = q_
+                    if b1 - a1 > 10: items.append(["fence", r1(a1), r1(b1), r1(o1), "beam"])
     elif k == "lamps" or k == "ramp" and "lamp" in t:
         b = max(b, a + 260)
         for d in np.arange(a - 60, b, 65):
             for w in ([1, -1] if s == "both" and not on117[at_d(d)] else [1]): it, _ = put(["lamp", 0, 0, None, 1.4 if on117[at_d(d)] else 1], d, w * side(d, 1.6)); items.append(it)
 print("signs from the photos: %d placed, %d notes without a sign we can draw" % (used, len(skipped))); print("   ", skipped[:40])
-for a, b in ((10050, 10350), (57150, 57480), (59120, 59620)): items.append(["barrier", a, b, -round(side(a, .5), 1), .85, "#b9b5ab"]) if a != 59120 else items.append(["barrier", 59160, b, -round(side(59300, .5), 1), .85, "#b9b5ab"])
-for a, b in ((10060, 10360), (59170, 59680)):
+for a, b in ((turn[0][1] + 40, 11610), (58410, 58740), (turn[2][1] + 30, 60880)): items.append(["barrier", r1(a), r1(b), -round(side((a + b) / 2, .5), 1), .85, "#b9b5ab"])
+for a, b in ((11320, 11620), (turn[2][1] + 40, 60940)):
     for d in np.arange(a, b, 60): items.append(["lamp", r1(d), -r1(side(d, 1.4)), None, 1.4])
 # one sign for one place: notes repeat things
 keep = []; seen = {}
@@ -222,7 +227,7 @@ print("buildings %d, %d with what the older map knew about them" % (len(build), 
 
 # ---- the ride's files
 road = old["road"]; TT = lambda v: r1(T(v)); centre = [[0, 10030, "double"]]; two = [[a, b, k] for a, b, k in road["centre"] if k != "oneway"]
-centre = [[TT(a), TT(b), k] for a, b, k in two if b <= 10030 or a >= 70100]; centre.append([10040, 60700, "oneway"]); mark = {2600: 0}
+centre = [[TT(a), TT(b), k] for a, b, k in two if b <= 10030 or a >= 70600]; centre += [[r1(JL), r1(turn[0][1]), "rev"], [r1(turn[0][1]), r1(JR), "oneway"]]
 gaps = []; i = 0; lone = lane | np.array([any(a - 6 < d < b + 6 for a, b in turn) for d in kd]); lone[-1] = False
 while i < N:
     if lone[i]:
@@ -231,12 +236,12 @@ while i < N:
         if j > i: gaps.append([r1(kd[i]), r1(kd[j])])
         i = j
     i += 1
-R = {"name": old["name"], "theme": old["theme"], "flat": False, "scan": ride + "-scan.bin", "pts": [[round(float(v), 2) for v in p] for p in P], "bank": [round(float(v) * 1000) for v in lean], "half": R_w, "lane": old["lane"], "signs": [],
-     "turns": [list(t) for t in turn] + [[r1(hair[0] - 2), r1(hair[1] + 2)]], "fine": [[r1(hair[0]), r1(hair[1]), "u"]], "back": back, "road": {"edge": [[0, 10040, "one"], [10040, 60700, "right"], [60700, r1(L) + 5, "one"]], "centre": centre, "gaps": gaps}, "props": {"decks": decks, "over": over, "wires": wires, "signs": []}}
+R = {"name": old["name"], "theme": old["theme"], "flat": False, "scan": ride + "-scan.bin", "pts": [[round(float(v), 2) for v in p] for p in P], "bank": [round(float(v) * 1000) for v in lean], "half": R_w, "hwy": [r1(turn[0][1]), r1(turn[2][0])], "lane": old["lane"], "signs": [],
+     "turns": [list(t) for t in turn] + [[r1(hair[0] - 2), r1(hair[1] + 2)]], "fine": [[r1(hair[0]), r1(hair[1]), "u"]], "back": back, "road": {"edge": [[0, r1(turn[0][1]), "one"], [r1(turn[0][1]), r1(JR), "right"], [r1(JR), r1(L) + 5, "one"]], "centre": centre, "gaps": gaps}, "props": {"decks": decks, "over": over, "wires": wires, "signs": []}}
 M = {k: v for k, v in omap.items() if k not in ("dem", "fine", "levels", "runs")}
 ob = np.array([[1, omap["box"][a], omap["box"][b]] for a in (0, 1) for b in (2, 3)]) @ X; park = [["parking", [[r1(v) for p in a["outline"] for v in p]]] for a in sides["areas"] if a["kind"] == "parking"]
 M.update(box=[r1(ob[:, 0].min()), r1(ob[:, 0].max()), r1(ob[:, 1].min()), r1(ob[:, 1].max())], roads=roads, water=[], areas=park, build=build, nodes=[], poles=[], turns=[], junctions=[], scene={"items": items, "crowd": crowd, "trees": [], "crops": [], "mown": [[0, 1330, 1], [0, 1330, -1]], "poles": []})
-nm = {}; M["names"] = [[TT(a) if a else 0, TT(b), t] for a, b, t in omap["names"]]; M["names"][-1][1] = r1(L) + 5; R["names"] = old.get("names", [])
+nm = {}; M["names"] = [[TT(a) if a else 0, TT(b), t] for a, b, t in omap["names"]]; M["names"][-1][1] = r1(L) + 5; M["names"] = [x for n in M["names"] for x in ([n[:1] + [r1(JL), n[2]], [r1(JL), r1(turn[0][1]), "Voie de service, Route 117"]] if n[2] == "Montée Ryan" and n[0] < 5000 else [[r1(turn[0][1])] + n[1:]] if n[2] == "Route 117 Nord" else [n])]; R["names"] = old.get("names", [])
 M["credit"] = "Ground, trees and buildings: contains information licensed under the Open Government Licence - Canada (Natural Resources Canada; Agriculture and Agri-Food Canada). Tree kinds: contains modified Copernicus Sentinel data 2024-2025. Roadside details noted from photos by Mapillary contributors, CC BY-SA 4.0."
 
 # ---- trees

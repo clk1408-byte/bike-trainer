@@ -48,11 +48,17 @@ def route(lines, a, b, da, db):
     p = [g]
     while p[-1] != s: p.append(prev[p[-1]])
     return V[p[::-1]]
-def splice(P, lines, spans, ground, soft=2.2):
+def uturn(p, q, h, g, n=9):
+    """a round turn from p (heading h) to q (heading g)"""
+    q0 = q; q = q - g * max(0, (p - q) @ h)   # both ends level with each other, so that the bend is a half circle
+    k = .67 * max(hyp(q - p), 9); t = np.linspace(0, 1, n)[1:-1, None]; a, b = p + h * k, q - g * k; r = (1 - t) ** 3 * p + 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3 * q; m = int(hyp(q0 - q) // 5); return np.vstack([r, *[q + g * 5 * v for v in range(m)]]) if m else r
+def splice(P, lines, spans, ground, soft=2.2, turns=()):
     """P: x, z, height every 5 m. spans: metres. Returns the new points and, for each, which old point it came from (-1: new)"""
     kd = arc(P); out, src = [], []; last = 0
-    for a, b in spans:
+    for a, b in sorted([*spans, *turns]):
         i, j = int(np.searchsorted(kd, a)), int(np.searchsorted(kd, b)); ha, hb = P[i, :2] - P[i - 3, :2], P[j + 3, :2] - P[j, :2]
+        if (a, b) in turns:
+            r = uturn(P[i - 1, :2], P[j + 1, :2], ha / hyp(ha), hb / hyp(hb)); out += list(P[last:i]); src += list(range(last, i)); out += [np.r_[p, ground(*p)] for p in r]; src += [-2] * len(r); last = j + 1; continue
         r = route(lines, P[i, :2], P[j, :2], ha / hyp(ha), hb / hyp(hb)); q = [r[0]]
         for u, v in zip(r, r[1:]):
             if hyp(v - q[-1]) > .3: q.append(v)
@@ -63,7 +69,7 @@ def splice(P, lines, spans, ground, soft=2.2):
         out += list(P[last:i]); src += list(range(last, i)); out += [np.r_[p, ground(*p)] for p in r]; src += [-1] * len(r); last = j + 1
     out += list(P[last:]); src += list(range(last, len(P))); Q = np.array(out); src = np.array(src)
     # soften the joins and the corners, then even steps of 5 m again
-    near = np.zeros(len(Q)); new = np.where(src < 0)[0]
+    near = np.zeros(len(Q)); new = np.where(src == -1)[0]
     for k in new: near[max(0, k - 6):k + 7] = 1
     w = np.exp(-(np.arange(-6, 7) / soft) ** 2 / 2); w /= w.sum(); S = np.c_[[np.convolve(np.pad(Q[:, k], 6, "edge"), w, "valid") for k in range(3)]].T; Q = np.where(near[:, None] > 0, S, Q)
     d = arc(Q); t = np.arange(0, d[-1], 5.0); idx = np.clip(np.searchsorted(d, t), 0, len(Q) - 1); return np.c_[[np.interp(t, d, Q[:, k]) for k in range(3)]].T, src[idx]

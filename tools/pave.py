@@ -16,9 +16,26 @@ def dens(l, st):
     for a, b in zip(l, l[1:]): n = max(1, int(math.ceil(hyp(b - a) / st))); r += [a + (b - a) * k / n for k in range(n)]
     return np.array(r + [l[-1]])
 P = np.array(R["pts"], float)
-if ride == "champlain":   # the .gpx goes back up the road for 360 m near the end and comes down again: two turns on the road, ridden as small half circles
-    q = np.r_[0, np.cumsum(hyp(np.diff(P[:, :2], axis=0)))]; v = np.diff(P[:, :2], axis=0); f = [i for i in range(1, len(v)) if v[i] @ v[i - 1] < -.5 * hyp(v[i]) * hyp(v[i - 1])]; R["fine"] = [[round(q[i] - 6, 1), round(q[i] + 6, 1), "u"] for i in f]; print("turns on the road:", R["fine"])
-C = P[:, :2]; kd = arc(P); N = len(P); farm = bool(R.get("road")); wide = bool(R.get("half"))
+if ride == "champlain":   # the .gpx goes back up the road for 360 m near the end and comes down again
+    v = np.diff(P[:, :2], axis=0); f = [i for i in range(1, len(v)) if v[i] @ v[i - 1] < -.5 * hyp(v[i]) * hyp(v[i - 1])]
+    if len(f) == 2:   # Christian, December 24, 2026: leave it out
+        d = hyp(P[f[1]:, :2] - P[f[0], :2]); k = list(range(f[0])) + list(range(f[1] + int(np.argmin(d[:200])), len(P))); print("left out: %d points near the end" % (len(P) - len(k))); P = P[k]; R["pts"] = [R["pts"][i] for i in k]; R["bank"] = [R["bank"][i] for i in k]
+        q0 = R["props"].get("signs", []); a0 = np.array(J(OUT + ride + ".json")["pts"])[:, :2]; new = []   # signs along that stretch: same place, seen from the way that is still ridden
+        for t in q0:
+            if t[0] > f[0] * 5 - 5:
+                o = min(int(t[0] / 5), len(a0) - 2); m = np.arange(len(P) - 200, len(P) - 1); n_ = int(m[np.argmin(hyp(P[m, :2] - a0[o]))]); same_ = (a0[o + 1] - a0[o]) @ (P[n_ + 1, :2] - P[n_, :2]) > 0; t = [n_ * 5, t[1] if same_ else -t[1]] + t[2:]
+            new.append(t)
+        R["props"]["signs"] = new
+        for n_ in M.get("names") or []: n_[1] = min(n_[1], len(P) * 5 + 5)
+        for n_ in R.get("names") or []: n_[1] = min(n_[1], len(P) * 5 + 5)
+def as_drawn(P):
+    """the app takes the line every 5 m and softens it a little (buildRoute): the same here, or a sharp turn leaves a sliver of grass between the course and the pavement beside it"""
+    d = np.r_[0, np.cumsum(hyp(np.diff(P[:, :2], axis=0)))]; t = np.arange(0, d[-1], 5.); A = np.c_[np.interp(t, d, P[:, 0]), np.interp(t, d, P[:, 1])]; w = np.exp(-np.arange(-2, 3) ** 2 / 1.28); B = A.copy()
+    B[2:-2] = sum(w[j + 2] * A[2 + j:len(A) - 2 + j] for j in range(-2, 3)) / w.sum()
+    for f in R.get("fine") or []:
+        k = np.clip(1 - np.clip((np.maximum(np.maximum(f[0] - t, t - f[1]), 0) - 35) / 40, 0, 1), 0, 1); k = (k * k * (3 - 2 * k))[:, None]; B = B * (1 - k) + A * k
+    u = np.linspace(0, len(t) - 1, len(P)); return np.c_[np.interp(u, np.arange(len(t)), B[:, 0]), np.interp(u, np.arange(len(t)), B[:, 1])]
+C = as_drawn(P) if R.get("scan") else P[:, :2]; kd = arc(P); N = len(P); farm = bool(R.get("road")); wide = bool(R.get("half"))
 W = np.array(R["half"]) / 100 if wide else np.full(N, 6.0 if farm else 3.5); OUTER = W + (0 if wide else 1.0 if farm else .3)
 nrm = np.gradient(C, axis=0); nrm = np.c_[-nrm[:, 1], nrm[:, 0]] / np.maximum(hyp(nrm), 1e-6)[:, None]; tree = cKDTree(C)
 deck = np.zeros(N, bool)
@@ -123,7 +140,9 @@ for n, x in enumerate(solid):
 hwy = np.zeros(N, bool)
 for a, b, k in (R.get("road") or {}).get("centre", []):
     if k == "oneway": hwy |= (kd >= a) & (kd < b)
-if farm and wide: hwy &= (kd > 10090) & (kd < 59090)
+if R.get("hwy"): hwy &= (kd > R["hwy"][0] + 5) & (kd < R["hwy"][1] - 5)
+rv = next(([a, b] for a, b, k in (R.get("road") or {}).get("centre", []) if k == "rev"), None)   # a one-way road, ridden both ways on race day: its own white dashes stay
+if rv: hwy |= (kd >= rv[0]) & (kd <= rv[1]) | (kd > R["hwy"][1] + 40) & (kd < next(b for a, b, k in R["road"]["centre"] if k == "oneway"))
 near = np.full(N, 99.); other = np.full(N, -1)   # lanes of the course beside each other
 for i in range(N):
     k = [j for j in tree.query_ball_point(C[i], 24) if abs(kd[j] - kd[i]) > 100]
@@ -200,6 +219,7 @@ if farm:
             for f in (0, .5):
                 k = min(N - 1, i + (1 if f else 0)); p = (C[i] * (1 - f) + C[k] * f) + nrm[i] * s * 3.45; 
                 if mouth(p) or near[i] < 90 and near[i] > (2.9 if wide else 2.4) and not hwy[i] and hyp(p - C[other[i]]) < W[other[i]] - .4: flag[s][i] = True
+        if rv and (rv[0] - 8 < kd[i] < rv[0] + 45 or rv[1] - 45 < kd[i] < rv[1] + 8 or min(hyp(C[i] - C[int(np.searchsorted(kd, v))]) for v in rv) < 45): flag[0][i] = True   # no lane line through the mouth of the service road or the crossing to the highway
         if .6 < near[i] < 2 * W[i] + 1.2 and not hwy[i]: flag[0][i] = True   # two lanes side by side: the line lies between them
         if W[i] < 4.6: flag[0][i] = flag[1][i] = flag[-1][i] = True   # a single lane gets its own lines below
     g0 = [g for g in (R["road"].get("gaps0") or R["road"]["gaps"])]; R["road"]["gaps0"] = g0; g0 = [] if wide else g0
@@ -293,6 +313,17 @@ for c, l in paint.items():
 for (a, b), pc in cells.items():
     m = [int((a + .5) * CELL), int((b + .5) * CELL)]; T = lambda t: [int(round((v - m[k % 2]) * 20)) for r in t for q in r for k, v in enumerate(q[:2])]
     joins.append({"auto": 1, "c": m, "road": [], "edge": [], "path": [], "kerb": 0, "isl": [], "rim": [], "paint": {c: T(tris(unary_union(l), 6)) for c, l in pc.items() if l}, "fills": [], "items": []})
+# a gravel lane or path mapped across a parking lot is just the lot's own pavement there: cut away, so no tan strips lie on it
+lots = [shapely.make_valid(Polygon(np.array(a[1][0]).reshape(-1, 2))).buffer(.6) for a in M.get("areas") or [] if a[0] == "parking" and len(a[1][0]) >= 6]
+if lots:
+    LT = shapely.STRtree(lots); cut = []; nc = 0
+    for r_ in roads:
+        g = LineString(np.array(r_[3]).reshape(-1, 2)) if r_[1] or r_[0] < 3 else None; h = LT.query(g, "intersects") if g is not None else []
+        if not len(h): cut.append(r_); continue
+        nc += 1; g = g.difference(unary_union([lots[k] for k in h]))
+        for q in getattr(g, "geoms", [g]):
+            if q.geom_type == "LineString" and q.length > 2.5: cut.append([*r_[:3], [round(float(v), 1) for v in np.array(q.coords).ravel()]])
+    roads = cut; print("  paths cut off parking lots", nc)
 M["roads"] = roads; M["junctions"] = keepj + joins; M["joined"] = 1
 for f, d in (("", R), ("-map", M)): json.dump(d, open(OUT + ride + f + ".json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("  gaps", len(gaps), "paint cells", len(cells), "map file", os.path.getsize(OUT + ride + "-map.json") // 1024, "KB")
