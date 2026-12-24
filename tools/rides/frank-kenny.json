@@ -2,12 +2,13 @@
  "ride": "frank-kenny",
  "name": "Frank Kenny Road",
  "version": 1,
- "length_km": 34.24,
+ "length_km": 35.11,
  "traffic": "right",
  "keep": "right",
  "theme": "farm",
  "season": "summer",
  "line": {
+  "file": "lines/frank-kenny.json",
   "gpx": "frank-kenny.gpx",
   "place_by": "scan"
  },
@@ -122,5 +123,16 @@
    "why": "the map is 5 m off here; the scan shows the road under the line"
   }
  ],
- "limits": {}
+ "limits": {},
+ "app": {
+  "edge_m": 6.0,
+  "tree_clear": [
+   1.6,
+   22,
+   0.8
+  ],
+  "buildings": "farm",
+  "crops": true,
+  "out_and_back": true
+ }
 }

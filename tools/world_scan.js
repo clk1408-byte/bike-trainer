@@ -1,4 +1,4 @@
-/* ---------- Scan: a ride whose ground, trees, water and buildings come from a laser scan (see tools/pack_scan.py) ---------- */
+/* ---------- Scan: a ride whose ground, trees, water and buildings come from a laser scan (see tools/scan_kit.py) ---------- */
 const SCAN=(()=>{
   const K=LOOK.kit,packs=new Map(),ND=-32768;let S=null; // S: the scan in use
   const inflate=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());

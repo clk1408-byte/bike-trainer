@@ -1,0 +1,26 @@
+# The rides
+
+One command builds a ride: `tools/build_ride.py <ride> <data folder>`, then `tools/ride_versions.py` and `tools/build.sh`.
+
+| File | What |
+|---|---|
+| `<ride>.json` | What a person decided. The fields are explained in the research chat's R2 page; `tools/ride_settings.py` checks them |
+| `lines/<ride>.json` | The course, a point about every 5 m. Replace it with `tools/set_line.py`, never by hand |
+| `scenes/<ride>.json` | Everything placed along the course: signs, fences, crops, road lines, lookouts, spectators |
+
+**No distances.** A place is `"lat,lon>heading"`: the spot, and the way the course goes there, so out and back are told apart. `#2` means the second time in that direction. `start` and `end+5` are what they say. When the line changes, everything lands on it again.
+
+The scan data is not in the repository (about 100 MB): `<data folder>/<ride>/scan`, `add`, `cross` and `notes.json`.
+
+## The block `app` in the settings
+
+| Field | What |
+|---|---|
+| `edge_m` | Half the width of the road, when it is the same everywhere |
+| `widths: "measured"` | Take the width from the road's edges in the scan. Needs `hwy` in the scene and the centre lines `rev` and `oneway` |
+| `both_ways: "find"` | Find the stretches ridden there and back; otherwise `back` in the scene says them |
+| `out_and_back` | The ride comes back along the same road: photo notes of the second half are seen from the other side |
+| `tree_clear` | `[a, b, c]`: no trees within `a` m of the road's edge, and none with a crown under `c` m within `b` m of its middle (posts and wires) |
+| `buildings` | `plain`, `farm` or `town`: which look a building gets when no photo shows it |
+| `roads: "scene"` | Side roads come from the scene instead of the map |
+| `crops`, `power_lines`, `overpasses`, `parking: "map"` | Take these from the data |

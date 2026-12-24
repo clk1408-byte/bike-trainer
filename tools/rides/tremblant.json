@@ -8,6 +8,7 @@
  "theme": "laurentians",
  "season": "summer",
  "line": {
+  "file": "lines/tremblant.json",
   "gpx": "tremblant-exit119.gpx",
   "place_by": "scan"
  },
@@ -268,5 +269,20 @@
  },
  "credits_extra": [
   "Roadside notes on Chemin Duplessis from \"Ironman Mont Tremblant bike course - Lac Superieur section\" by geodee, YouTube, CC BY"
- ]
+ ],
+ "app": {
+  "widths": "measured",
+  "tree_clear": [
+   0.9,
+   22,
+   0.8
+  ],
+  "buildings": "town",
+  "crops": true,
+  "out_and_back": false,
+  "power_lines": true,
+  "overpasses": true,
+  "parking": "map",
+  "both_ways": "find"
+ }
 }

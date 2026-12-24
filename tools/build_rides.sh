@@ -1,6 +1,8 @@
 #!/bin/sh
-# All three rides from their scan folders, then the joined roads. Usage: tools/build_rides.sh <folder with the scans> <folder with the photo notes>
-# (Champlain and Frank Kenny Road are packed with pack_scan.py and pack_farm_scan.py; see the top of each file.)
-S=$1; N=$2; cd "$(dirname "$0")/.."
-python3 tools/pack_race_scan.py $S/tr3/tremblant $S/add3/tremblant $S/old/tremblant.json $S/old/tremblant-map.json $N/tremblant-notes.json $S/tr3/tremblant/course.json
-python3 tools/pave.py tremblant $S/add3/tremblant/sides.json $S/sc3/tremblant
+# Every ride from its data, then the pages. Usage: tools/build_rides.sh <folder with the ride data> [ride ...]
+set -e
+D=$1; shift; cd "$(dirname "$0")/.."
+[ $# -gt 0 ] || set -- $(cd tools/rides && ls *.json | sed 's/\.json$//')
+for r in "$@"; do python3 tools/build_ride.py "$r" "$D"; done
+python3 tools/ride_versions.py
+sh tools/build.sh

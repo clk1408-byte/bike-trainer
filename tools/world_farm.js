@@ -1,5 +1,5 @@
 /* ---------- Open farm roads: paved shoulders, standing crops, ditches, fences, signs and yards.
-   Positions come from the route's own scene list (tools/frank_kenny_scene.py); everything is drawn here. ---------- */
+   Positions come from the route's own scene list (tools/rides/scenes); everything is drawn here. ---------- */
 const FARM=(()=>{
   const {paint,rr,cards,inst,KIND,M:LM,sphere,car,Land,groundM,wrap,setSeed,leafy}=LOOK.kit;
   const TAR=6,GRAV=7,OUT=11.8,LINE=3.45,SEC=250;

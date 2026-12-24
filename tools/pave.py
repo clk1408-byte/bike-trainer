@@ -16,18 +16,6 @@ def dens(l, st):
     for a, b in zip(l, l[1:]): n = max(1, int(math.ceil(hyp(b - a) / st))); r += [a + (b - a) * k / n for k in range(n)]
     return np.array(r + [l[-1]])
 P = np.array(R["pts"], float)
-if ride == "champlain":   # the .gpx goes back up the road for 360 m near the end and comes down again
-    v = np.diff(P[:, :2], axis=0); f = [i for i in range(1, len(v)) if v[i] @ v[i - 1] < -.5 * hyp(v[i]) * hyp(v[i - 1])]
-    if len(f) == 2:   # Christian, December 24, 2026: leave it out
-        d = hyp(P[f[1]:, :2] - P[f[0], :2]); k = list(range(f[0])) + list(range(f[1] + int(np.argmin(d[:200])), len(P))); print("left out: %d points near the end" % (len(P) - len(k))); P = P[k]; R["pts"] = [R["pts"][i] for i in k]; R["bank"] = [R["bank"][i] for i in k]
-        q0 = R["props"].get("signs", []); a0 = np.array(J(OUT + ride + ".json")["pts"])[:, :2]; new = []   # signs along that stretch: same place, seen from the way that is still ridden
-        for t in q0:
-            if t[0] > f[0] * 5 - 5:
-                o = min(int(t[0] / 5), len(a0) - 2); m = np.arange(len(P) - 200, len(P) - 1); n_ = int(m[np.argmin(hyp(P[m, :2] - a0[o]))]); same_ = (a0[o + 1] - a0[o]) @ (P[n_ + 1, :2] - P[n_, :2]) > 0; t = [n_ * 5, t[1] if same_ else -t[1]] + t[2:]
-            new.append(t)
-        R["props"]["signs"] = new
-        for n_ in M.get("names") or []: n_[1] = min(n_[1], len(P) * 5 + 5)
-        for n_ in R.get("names") or []: n_[1] = min(n_[1], len(P) * 5 + 5)
 def as_drawn(P):
     """the app takes the line every 5 m and softens it a little (buildRoute): the same here, or a sharp turn leaves a sliver of grass between the course and the pavement beside it"""
     d = np.r_[0, np.cumsum(hyp(np.diff(P[:, :2], axis=0)))]; t = np.arange(0, d[-1], 5.); A = np.c_[np.interp(t, d, P[:, 0]), np.interp(t, d, P[:, 1])]; w = np.exp(-np.arange(-2, 3) ** 2 / 1.28); B = A.copy()
@@ -325,6 +313,6 @@ if lots:
             if q.geom_type == "LineString" and q.length > 2.5: cut.append([*r_[:3], [round(float(v), 1) for v in np.array(q.coords).ravel()]])
     roads = cut; print("  paths cut off parking lots", nc)
 M["roads"] = roads; M["junctions"] = keepj + joins; M["joined"] = 1
-R["version"] = J(HERE + "/ride_versions.json")[ride]["version"]   # raised when the course line changes: see tools/ride_versions.py
+R["version"] = J(HERE + "/rides/%s.json" % ride)["version"]   # goes up when the course changes: see tools/ride_versions.py
 for f, d in (("", R), ("-map", M)): json.dump(d, open(OUT + ride + f + ".json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("  gaps", len(gaps), "paint cells", len(cells), "map file", os.path.getsize(OUT + ride + "-map.json") // 1024, "KB")
