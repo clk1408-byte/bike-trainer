@@ -14,12 +14,12 @@ JS = """checks=>{const W=rideWorld,R=W.R,S=W.scan,o={len:R.len,up:R.up,trees:S.S
       return JSON.stringify(o)}"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    for ride, L, lo, hi, trees, checks in (("champlain", 20973, 270, 330, 31000, [[431.57, 207.54, 143.38], [-6322.77, 449.3, 327.86], [-2103.49, -763.18, 233.94]]), ("frank-kenny", 35119, 40, 140, 20500, FK)):
+    for ride, L, lo, hi, trees, checks in (("champlain", 20973, 270, 330, 31000, [[431.57, 207.54, 143.38], [-6322.77, 449.3, 327.86], [-2103.49, -763.18, 233.94]]), ("frank-kenny", 35119, 40, 140, 20500, FK), ("tremblant", 89990, 600, 1300, 111000, [[470.74, 30.31, 229.84], [-10624.2, 2142.12, 212.65], [-264.06, 2258.1, 249.08]])):
         g = b.new_page(viewport={"width": 640, "height": 400}); bad = []; g.on("pageerror", lambda e: bad.append(str(e))); g.on("console", lambda m: bad.append(m.text) if "NaN" in m.text else None)
         g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'%s'});localStorage['gpxride.state']=JSON.stringify({pick:'%s'})" % (ride, ride)); g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R", timeout=180000)
         r = json.loads(g.evaluate(JS, checks)); g.close()
         assert abs(r["len"] - L) < 40 and lo < r["up"] < hi and r["trees"] > trees, r
         assert r["off"] < .35 and not r["bad"] and r["looked"] > 300 and not r["buried"], r
         assert not bad, bad[:3]
-        print("Scanned ride %s: length, climb, heights, %d trees and %d road spots checked" % (ride, r["trees"], r["looked"]))
+        print("Scanned ride %s: %d m of climbing; length, climb, heights, %d trees and %d road spots checked" % (ride, r["up"], r["trees"], r["looked"]))
     b.close()
