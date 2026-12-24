@@ -52,7 +52,8 @@
     "lat": 46.209569,
     "lon": -74.516195
    },
-   "shape": "U-turn on a two-way road"
+   "shape": "U-turn on a two-way road",
+   "fit_length": true
   }
  ],
  "against_traffic": [
@@ -262,6 +263,34 @@
    "lon": -74.749565,
    "radius_m": 40,
    "why": "U-turn across the ditch in the median"
+  },
+  {
+   "check": "sideways",
+   "lat": 46.207402,
+   "lon": -74.592761,
+   "radius_m": 60,
+   "why": "one road splits into two here; the line follows the middle of the asphalt"
+  },
+  {
+   "check": "asphalt",
+   "lat": 46.139734,
+   "lon": -74.611412,
+   "radius_m": 60,
+   "why": "looked at in the scan: the line is in the middle, the smooth shoulder misleads the test"
+  },
+  {
+   "check": "off_road",
+   "lat": 46.188078,
+   "lon": -74.549759,
+   "radius_m": 60,
+   "why": "the map is 5 m off; the asphalt in the scan is under the line"
+  },
+  {
+   "check": "grade",
+   "lat": 46.209402,
+   "lon": -74.515935,
+   "radius_m": 30,
+   "why": "U-turn across the crown of the road"
   }
  ],
  "limits": {
@@ -284,5 +313,11 @@
   "overpasses": true,
   "parking": "map",
   "both_ways": "find"
+ },
+ "build": {
+  "satellite_dates": [
+   "2024-11-13",
+   "2024-07-28"
+  ]
  }
 }

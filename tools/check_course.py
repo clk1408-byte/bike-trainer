@@ -11,17 +11,17 @@ Needs only numpy and scipy."""
 import argparse,gzip,io,json,math,os,re,sys,zipfile
 import numpy as np
 from scipy.spatial import cKDTree
-LIMITS=dict(off_road_m=4.5,sideways_m=2.0,grade_fault=25.0,grade_look=16.0,grade_break=15.0,ground_m=0.3,bank_m=0.7,rough_m=0.12,seam_m=0.02,point_gap_m=12.0,water_on_road_m=12.0,unpacked_mb=60.0,file_kb=1500.0,length_km=None,length_tolerance_km=0.1)
+LIMITS=dict(off_road_m=4.5,asphalt_m=2.5,sideways_m=2.0,grade_fault=25.0,grade_look=16.0,grade_break=15.0,ground_m=0.3,bank_m=0.7,rough_m=0.12,seam_m=0.02,point_gap_m=12.0,water_on_road_m=12.0,unpacked_mb=60.0,file_kb=1500.0,length_km=None,length_tolerance_km=0.1)
 DRIVE={'motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','residential','living_street','service','track','road'}
 MAIN=DRIVE-{'service','track'}
-NAME={'off_road':'Off the mapped road','bike_path':'On a path beside the road','one_way':'Against a one-way','roundabout':'Wrong way round or through a roundabout','sideways':'Swings sideways off a straight road','kink':'Loop or zigzag','grade':'Height step or very steep','ground':'Road above or under the ground','bank':'Bank inside the road','surface':'Not on the level road surface','water_course':'Course in water','water_road':'Water on a mapped road','seam':'Gap between ground tiles','files':'Missing or damaged files','spacing':'Point spacing','credits':'Missing credit','size':'Size','length':'Length','position':'Check points','no_test':'Not tested'}
+NAME={'off_road':'Off the mapped road','bike_path':'On a path beside the road','one_way':'Against a one-way','roundabout':'Wrong way round or through a roundabout','sideways':'Swings sideways off a straight road','kink':'Loop or zigzag','grade':'Height step or very steep','ground':'Road above or under the ground','bank':'Bank inside the road','surface':'Not on the level road surface','asphalt':'Beside the asphalt','water_course':'Course in water','water_road':'Water on a mapped road','seam':'Gap between ground tiles','files':'Missing or damaged files','spacing':'Point spacing','credits':'Missing credit','size':'Size','length':'Length','position':'Check points','no_test':'Not tested'}
 # ---------- files
 class Pack:
   def __init__(s,paths):
     s.f={}
     for p in paths:
       if os.path.isdir(p):
-        for d,_,fs in os.walk(p):
+        for d,_,fs in os.walk(p,followlinks=True):
           for n in fs:s.f.setdefault(os.path.relpath(os.path.join(d,n),p).replace(os.sep,'/'),(os.path.join(d,n),None))
       else:
         z=zipfile.ZipFile(p)
@@ -86,8 +86,8 @@ def runs(m,gap=3,least=1):
 def osm_roads(folder,g):
   import xml.etree.ElementTree as ET
   nd,W={},{}
-  fs=[os.path.join(d,f) for d,_,q in os.walk(folder) for f in q if f.endswith(('.osm','.xml'))]
-  for f in [os.path.join(d,f) for d,_,q in os.walk(folder) for f in q if f.endswith('.json')]:   # answers of the Overpass server
+  fs=[os.path.join(d,f) for d,_,q in os.walk(folder,followlinks=True) for f in q if f.endswith(('.osm','.xml'))]
+  for f in [os.path.join(d,f) for d,_,q in os.walk(folder,followlinks=True) for f in q if f.endswith('.json')]:   # answers of the Overpass server
     j=json.load(open(f,encoding='utf-8'));j=j.get('elements',[]) if isinstance(j,dict) else j
     for e in j if isinstance(j,list) else []:
       if not isinstance(e,dict):continue
@@ -261,6 +261,7 @@ class Check:
       nr=np.c_[-s.H[:,1],s.H[:,0]];hi=np.max([s.at(s.X+nr*o,f)-z for o in(-2.,2.)],0);bk=np.isfinite(hi)&(hi>s.L['bank_m'])&~s.br
       for r in runs(bk,4,2):j=int(r[hi[r].argmax()]);s.add('bank','FAULT' if hi[j]>1.5 else 'LOOK',j,f'ground {hi[j]:.1f} m higher 2 m beside the line')
       s.surface(f,nr)
+      if s.i.get('ground_from')!='model':s.asphalt(f)
     elif s.foreign:s.add('no_test','LOOK',text='No 1 m ground in the package: heights of the .gpx were not tested.');return
     else:
       p=s.p.js('profiles.json')
@@ -290,6 +291,33 @@ class Check:
     for r in runs(bad,8,4):
       if s.D[r[-1]]-s.D[r[0]]<25:continue
       j=int(r[here[r].argmax()]);v=float(np.median(off[r]));s.add('surface','FAULT' if here[r].max()>1.6*s.L['rough_m'] and abs(v)>=2 else 'LOOK',j,f"{s.D[r[0]]/1000:.2f} to {s.D[r[-1]]/1000:.2f} km: uneven ground under the line, level road about {abs(v):.1f} m to the {'right' if v>0 else 'left'}",length_m=round(float(s.D[r[-1]]-s.D[r[0]])))
+  def asphalt(s,f):
+    """asphalt is far smoother than grass or gravel. Finds the smooth strip across the road and says how far the line is from its middle.
+    s.pave: metres from the line to the middle of the asphalt, positive to the right, NaN where it cannot be seen"""
+    X=dens(s.X,1.);w=7;k=np.exp(-.5*(np.arange(-w,w+1)/2.5)**2);k/=k.sum();sm=lambda v:np.convolve(np.pad(v,w,mode='edge'),k,'valid');X=np.c_[sm(X[:,0]),sm(X[:,1])];h=unit(X,3);r=np.c_[-h[:,1],h[:,0]];o=np.arange(-12.,12.01,.5);n=len(X);s.pave=np.full(len(s.X),np.nan)
+    if n<120:return
+    c1=lambda v,m:np.convolve(np.pad(v,m//2,mode='edge'),np.ones(m)/m,'valid');T=[];Zs=[]
+    for a in o:z=s.at(X+r*a,f);Zs.append(z);q=np.where(np.isfinite(z),z,np.nanmedian(z) if np.isfinite(z).any() else 0);T.append(c1(np.minimum(np.abs(q-sm(q)),.04),41))
+    T=np.stack(T,1)*1000;T=(np.pad(T,((0,0),(1,1)),mode='edge')[:,2:]+T+np.pad(T,((0,0),(1,1)),mode='edge')[:,:-2])/3;at=np.minimum(np.round(s.D-s.D[0]).astype(int),n-1);T=T[at];Z=np.stack(Zs,1)[at];sl=np.abs(np.gradient(Z,.5,axis=1));lev=np.min(T[:,np.abs(o)<=9],1);good=(T<np.maximum(1.9*lev,lev+2.5)[:,None])&(sl<.14);s.pave_w=np.full(len(s.X),np.nan);s.on_smooth=(good[:,np.abs(o)<=3].mean(1)>.8)&(good.mean(1)<.93)
+    for j in range(len(s.X)):
+      best=None;g=np.flatnonzero(np.diff(np.r_[0,good[j].astype(int),0]))
+      for a,b in zip(g[::2],g[1::2]):
+        a,b=o[a],o[b-1];d=max(a,-b,0)
+        if 5<=b-a<=16 and a>o[1] and b<o[-2] and (best is None or d<best[0]):best=(d,(a+b)/2,b-a)
+      if best:s.pave[j]=best[1];s.pave_w[j]=best[2]
+    s.tested.append('asphalt');v=np.array([np.nanmedian(s.pave[max(0,j-6):j+7]) if np.isfinite(s.pave[max(0,j-6):j+7]).sum()>=8 else np.nan for j in range(len(s.X))]);s.pave_s=v
+    with np.errstate(invalid='ignore'):bad=(np.abs(v)>s.L['asphalt_m'])&~s.br
+    for q in runs(bad,4,6):
+      if s.D[q[-1]]-s.D[q[0]]<40:continue
+      j=int(q[np.nanargmax(np.abs(v[q]))]);m=float(np.nanmedian(v[q]));s.add('asphalt','FAULT' if abs(m)>1.6*s.L['asphalt_m'] else 'LOOK',j,f"{s.D[q[0]]/1000:.2f} to {s.D[q[-1]]/1000:.2f} km: the middle of the asphalt is about {abs(m):.1f} m to the {'right' if m>0 else 'left'}",length_m=round(float(s.D[q[-1]]-s.D[q[0]])))
+  def map_or_scan(s):
+    """map and line disagree by a few metres: when the asphalt in the scan lies under the line, the map is the one that is off"""
+    if not hasattr(s,'pave_s'):return
+    for f in s.found:
+      if f['check'] in('off_road','sideways') and f['level']!='ACCEPTED' and 'km' in f:
+        j=int(np.abs(s.D/1000-f['km']).argmin());v=s.pave_s[max(0,j-8):j+9];g=np.isfinite(v)
+        ok=g.mean()>.6 and np.median(np.abs(v[g]))<1.5 or f['check']=='off_road' and s.on_smooth[max(0,j-8):j+9].mean()>.7
+        if ok and (f['check']=='sideways' or s.same[j]<9):f['level']='ACCEPTED';f['why']='the asphalt in the scan is under the line, so the map is off here'
   def water(s):
     W=[];m=s.p.js('map.json') or {};lv={}
     for w in s.i.get('water') or []:W.append((w.get('name'),w['outline'],w.get('holes') or []))
@@ -335,7 +363,7 @@ class Check:
     ph=s.p.js('photos.json');ph=ph if isinstance(ph,list) else (ph or {}).get('photos',[]);u=[p.get('id') for p in ph if not (p.get('author') or p.get('by')) or not p.get('licence')]
     if u:s.add('credits','LOOK',text=f'{len(u)} photos without author or licence, first {u[0]}')
   def run(s):
-    s.roads();s.rounds();s.on_road();s.kinks();s.swings();s.tiles();s.heights();s.water();s.rest();o={'FAULT':0,'LOOK':1,'ACCEPTED':2};s.found.sort(key=lambda f:(o[f['level']],f.get('km',f.get('near_km',1e9))));return s
+    s.roads();s.rounds();s.on_road();s.kinks();s.swings();s.tiles();s.heights();s.map_or_scan();s.water();s.rest();o={'FAULT':0,'LOOK':1,'ACCEPTED':2};s.found.sort(key=lambda f:(o[f['level']],f.get('km',f.get('near_km',1e9))));return s
   def report(s,most=25):
     n=lambda l:sum(f['level']==l for f in s.found);O=[f"{s.i.get('ride')}: {s.D[-1]/1000:.2f} km, {len(s.P)} points, {s.mb:.1f} MB unpacked. {n('FAULT')} faults, {n('LOOK')} to look at, {n('ACCEPTED')} accepted.",'Tested: '+', '.join(s.tested)+'.']
     cnt={}

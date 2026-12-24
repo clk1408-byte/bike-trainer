@@ -10,7 +10,8 @@
  "line": {
   "file": "lines/champlain.json",
   "gpx": "champlain.gpx",
-  "place_by": "scan"
+  "place_by": "scan",
+  "ends_on_path": true
  },
  "sources": {
   "country": "Canada",
@@ -21,7 +22,32 @@
   "photos": "Mapillary",
   "height_datum": "CGVD2013"
  },
- "turnarounds": [],
+ "turnarounds": [
+  {
+   "name": "Champlain Lookout",
+   "at": {
+    "lat": 45.508982,
+    "lon": -75.91129
+   },
+   "join_m": 30
+  },
+  {
+   "name": "near the start, first pass",
+   "at": {
+    "lat": 45.509911,
+    "lon": -75.824004
+   },
+   "join_m": 30
+  },
+  {
+   "name": "Chemin du Lac-Meech side, last 700 m",
+   "at": {
+    "lat": 45.513123,
+    "lon": -75.822735
+   },
+   "join_m": 30
+  }
+ ],
  "against_traffic": [],
  "stretches": [
   {
@@ -90,5 +116,11 @@
   "buildings": "plain",
   "roads": "scene",
   "out_and_back": false
+ },
+ "build": {
+  "satellite_dates": [
+   "2024-11-13",
+   "2025-08-15"
+  ]
  }
 }

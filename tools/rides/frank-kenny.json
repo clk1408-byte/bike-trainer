@@ -21,7 +21,16 @@
   "photos": "Mapillary",
   "height_datum": "CGVD2013"
  },
- "turnarounds": [],
+ "turnarounds": [
+  {
+   "name": "Frank Kenny south turn",
+   "at": {
+    "lat": 45.34417,
+    "lon": -75.346682
+   },
+   "join_m": 30
+  }
+ ],
  "against_traffic": [],
  "stretches": [
   {
@@ -134,5 +143,12 @@
   "buildings": "farm",
   "crops": true,
   "out_and_back": true
+ },
+ "build": {
+  "flat_land": true,
+  "satellite_dates": [
+   "2024-11-13",
+   "2024-07-28"
+  ]
  }
 }

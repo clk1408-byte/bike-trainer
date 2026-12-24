@@ -50,10 +50,12 @@ def loop(r):
   p=r['course']['points'];i=80;x,z,h=p[i];r['course']['points']=p[:i+1]+[[x+a,z+b,h] for a,b in((3,-5),(6,-10),(10,-12),(14,-10),(16,-5))]+p[i+4:]
 def circle(r):
   t=np.linspace(np.pi,0,14);o=[[500+18*np.cos(a),256-18*np.sin(a),105.] for a in t];p=r['course']['points'];r['course']['points']=[q for q in p if q[0]<482]+o+[q for q in p if q[0]>518];r['json']['roundabouts.json']=dict(roundabouts=[dict(centre=[500,256],inner_radius_m=12,outer_radius_m=24)])
+def rough(r):   # smooth road 9 m wide whose middle is 5 m south of the line, rough grass beside it
+  G=np.random.default_rng(1).normal(0,.12,(600,1100));r['rise']=lambda h,X,Z:h+np.where(np.abs(Z-261)>4.5,G[Z.astype(int)%600,X.astype(int)],0)
 def nocredit(r):r['index']['credits']=['someone else']
 def main():
   f,_=go();assert not f,f
-  T=dict(off_road=move(300,500,8),bike_path=path,one_way=oneway,sideways=bump,grade=step,ground=lift,bank=bank,water_course=lake,water_road=lake_road,seam=seam,kink=loop,roundabout=circle,credits=nocredit)
+  T=dict(off_road=move(300,500,8),bike_path=path,one_way=oneway,sideways=bump,grade=step,ground=lift,asphalt=rough,bank=bank,water_course=lake,water_road=lake_road,seam=seam,kink=loop,roundabout=circle,credits=nocredit)
   for k,c in T.items():
     f,_=go(c);assert k in f,(k,f);print('finds',k)
   def drop(d):os.remove(d+'/g1/1_0.bin')
