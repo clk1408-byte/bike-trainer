@@ -99,15 +99,19 @@ const APP=(()=>{
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
   const dist=m=>{const a=Math.abs(m);return a<1000?Math.round(a)+' m':(a/1000).toFixed(1)+' km'};
-  const list=document.createElement('div');list.id='pals';list.hidden=true;$('dash').prepend(list);
-  list.onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=pals.get(b.dataset.id);if(p&&!A.riding)seek(p.d)};
-  function showPals(){const l=A.pals||[];list.hidden=!A.group;if(!A.group)return;const t=[];
-    if(!l.length)t.push('<span>'+esc(A.group)+'</span>');
-    const many=l.length>3,near=f=>{const p=pals.get(f.id);return f.key!==pick||!p?1e9:Math.abs(p.gap)},shown_=many?[...l].sort((a,b)=>near(a)-near(b)).slice(0,4):l;
-    for(const f of shown_){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
-      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?many?'':' · '+(f.w|0)+' W':' · waiting'}
-      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}if(l.length>shown_.length)t.push('<span>and '+(l.length-shown_.length)+' more</span>');
-    const h=t.join('');if(h!==list.dataset.h){list.dataset.h=h;list.innerHTML=h}}
+  const list=document.createElement('div');list.id='pals';list.hidden=true;list.setAttribute('role','status');$('dash').prepend(list);
+  /* only trouble with the group is put into words; the riders themselves are lines on the hill profile and dots on the map */
+  function showPals(){const t=A.group&&!/^Connect/.test(A.group)?A.group:'';list.hidden=!t;if(list.textContent!==t)list.textContent=t}
+  const INK=['#c2187a','#0b7a4b','#7a2fb0','#00798c','#9a4a00','#b3202a','#4a5a00','#3f51b5','#8e0f5b','#006064','#5d4037'],inks=new Map();
+  const ink=id=>{if(!inks.has(id)){const used=new Set([...inks].filter(([k])=>pals.has(k)).map(([,c])=>c));inks.set(id,INK.find(c=>!used.has(c))||INK[0])}return inks.get(id)};
+  function marks(x,w,h){const l=[...pals].filter(([,p])=>p.f).map(([id,p])=>({X:clamp(p.d/R.len*w,1.5,w-1.5),n:p.f.name,c:ink(id),on:p.f.riding})).sort((a,b)=>a.X-b.X),rows=h>60?[[],[]]:[[]];
+    for(const q of l){x.globalAlpha=q.on?1:.55;x.fillStyle=q.c;x.fillRect(q.X-1.5,0,3,h)}
+    x.globalAlpha=1;const X=clamp(st.d/R.len*w,1.5,w-1.5);x.fillStyle='#13202f';x.fillRect(X-1.5,0,3,h);
+    x.font='800 13px system-ui,sans-serif';x.textBaseline='top';x.lineJoin='round';x.lineWidth=4;x.strokeStyle='rgba(247,250,255,.94)';
+    for(const q of l){const W=x.measureText(q.n).width,a=q.X+5+W>w?q.X-5-W:q.X+5,r=rows.findIndex(o=>o.every(([b,c])=>a>c+7||a+W<b-7));if(r<0)continue;rows[r].push([a,a+W]);x.strokeText(q.n,a,3+r*16);x.fillStyle=q.c;x.fillText(q.n,a,3+r*16)}}
+  function dots(x,at){for(const[id,p]of pals){if(!p.f)continue;const[a,b]=at(p.d);x.fillStyle=ink(id);x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(a,b,4.5,0,7);x.fill();x.stroke()}}
+  /* before a ride, a tap on a friend's line takes you exactly there */
+  $('seek').addEventListener('change',()=>{if(A.riding)return;const w=$('prof').clientWidth;let m=null;for(const[,p]of pals)if(p.f&&(!m||Math.abs(p.d-st.d)<Math.abs(m.d-st.d)))m=p;if(m&&Math.abs(m.d-st.d)/R.len*w<9)seek(m.d)});
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
@@ -154,5 +158,5 @@ const APP=(()=>{
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();

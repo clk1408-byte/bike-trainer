@@ -190,6 +190,9 @@ sub("if(MAP.dem&&!MAP.dem.a){const s=atob(MAP.dem.d),n=s.length/2,a=new Int16Arr
 sub("if(d<27)y=Math.min(y,B-.45+Math.max(0,d-18)*.3);", "if(d<27)y=Math.min(y,B-.45+Math.max(0,d-18)*.3);if(MAP.fine){const w=fineW(x,z);if(w>0){let f=fineH(x,z)+sm(30,80,d)*(noise(x/60,z/60)*1.3+noise(x/19,z/19)*.6);if(d<20)f=Math.min(f,B-.5-.25*sm(16,20,d));y=mix(y,f,w)}}")
 sub("pine=h2(X+n,Z-7)<.12+.3*(noise(X/260,Z/260)>.25);", "pine=h2(X+n,Z-7)<(MAP&&MAP.fine&&fineW(X,Z)>.4?MAP.fine.pine:.12+.3*(noise(X/260,Z/260)>.25));")
 sub("  MAP=null;if(maps[k]){", "  {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){")
+# ---- friends on the hill profile and on the map
+sub("x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);", "x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);APP.marks(x,c.width/k,c.height/k);")
+sub("const[a,b]=mapT(st.d);x.fillStyle='#e2521d'", "APP.dots(x,mapT);const[a,b]=mapT(st.d);x.fillStyle='#e2521d'")
 # ---- the top of the screen holds only the choice of route and the small map; the scenery is always the real map ----
 i = s.index('<div id="sign">'); j = s.index('</div>\n <canvas id="map"', i); box = s[i:j]; pickhtml = box[box.index("<select id=\"pick\""):box.index("</select>") + 9]; osm = box[box.index('<a id="osm"'):box.index("</a>") + 4]
 s = s[:i] + '<div id="sign">' + pickhtml + '<div hidden>' + box[len('<div id="sign">'):].replace(pickhtml, "") + "</div></div>\n <div id=\"corner\"><canvas id=\"map\"" + s[j + len('</div>\n <canvas id="map"'):]
