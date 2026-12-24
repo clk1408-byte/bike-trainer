@@ -21,6 +21,11 @@ class Profiles:
         P = J(B + "profiles.json")["profiles"]; s.P = P; s.d = np.array([p["d_m"] for p in P]); s.c = np.array([p["centre"] for p in P], float); s.o = np.zeros((len(P), 2, 12)); s.h = np.zeros((len(P), 2, 12)); s.m = np.zeros((len(P), 2, 12), np.uint8)
         for i, p in enumerate(P):
             for k, w in enumerate(("left", "right")): q = np.array(p[w], float); s.o[i, k] = np.maximum.accumulate(q[:, 0]); s.h[i, k] = q[:, 1]; s.m[i, k] = [MAT.index(m) for m in p["material_" + w]]
+        # a wall never ends in one step: beside a lower place it comes down (or a drop starts) over a few metres, .8 m per metre of road
+        for _ in range(2):
+            for r in (range(1, len(P)), range(len(P) - 2, -1, -1)):
+                q = 1 if r.step < 0 else -1
+                for i in r: s.h[i, :, 1:9] = np.minimum(s.h[i, :, 1:9], s.h[i + q, :, 1:9] + s.c[i + q, 2] - s.c[i, 2] + 1 + .8 * abs(s.d[i] - s.d[i + q]))
         a, b = s.c[:-1, :2], s.c[1:, :2]; n = 6; s.dense = np.concatenate([a + (b - a) * f for f in np.arange(n) / n]); s.seg = np.tile(np.arange(len(a)), n); s.tree = cKDTree(s.dense); s.near8 = {}
         for f in os.listdir(B + "n"): k = tuple(int(v) for v in f[:-4].split("_")); s.near8[k] = grid(gzip.open(B + "n/" + f).read(), 65, 65)
         I = J(B + "index.json")["grids"]; s.g = {k: (v, *grid(gzip.open(B + k + ".bin").read(), v["rows"], v["cols"])) for k, v in I.items()}
@@ -45,7 +50,16 @@ class Profiles:
         if o > end: return g
         h = q[0] * (1 - t) + q[1] * t; f = min(1, max(0, (o - end + 6) / 6)); f = f * f * (3 - 2 * f); return h * (1 - f) + (g if g is not None else h) * f
 
-def side_roads(roads, C, W, tunnel, WID, paved_):
+def climbs(line, ground):
+    """a side road without the bits where the map takes it straight up or down a cliff: real ones do not climb more than 40%"""
+    n = max(1, round(line.length / 6)); q = np.array([line.interpolate(k / n, normalized=True).coords[0] for k in range(n + 1)]); h = np.array([v if (v := ground(*p)) is not None else np.nan for p in q]); bad = np.abs(np.diff(h)) / (line.length / n) > .4
+    if not bad.any(): return [np.array(line.coords)]
+    out = []; a = 0
+    for k in [*np.flatnonzero(bad), n]:
+        if (k - a) * line.length / n > 30: out.append(q[a:k + 1])
+        a = k + 1
+    return out
+def side_roads(roads, C, W, tunnel, WID, paved_, ground):
     """the other roads of the map, cut where the course's own surface lies, and without the bits of highway that lead into the tunnel (drawn with its mouths)"""
     from shapely.geometry import LineString; from shapely import STRtree; from shapely.ops import unary_union
     band = [LineString(C[i:i + 9]).buffer(float(W[i:i + 9].mean()) - .5, cap_style=2) for i in range(0, len(C) - 1, 8)]; T = STRtree(band); r = []; ends = [np.array(tunnel[0][:2]), np.array(tunnel[-1][:2])]
@@ -54,7 +68,7 @@ def side_roads(roads, C, W, tunnel, WID, paved_):
         if x.get("tunnel") or arc(p)[-1] < 90 and any(hyp(p - e).min() < 6 for e in ends): continue
         g = LineString(p); h = T.query(g, "intersects"); g = g.difference(unary_union([band[k] for k in h])) if len(h) else g; w = x["width_m"] or WID.get(x["kind"], 3.5)
         for q in getattr(g, "geoms", [g]):
-            if q.geom_type == "LineString" and q.length > 3: r.append([w, 0 if x["surface"] in paved_ or x["kind"] in ("trunk", "primary") else 1, x["name"] or "", [r1(v) for v in np.array(q.coords).ravel()]])
+            for q in climbs(q, ground) if q.geom_type == "LineString" and q.length > 3 else []: r.append([w, 0 if x["surface"] in paved_ or x["kind"] in ("trunk", "primary") else 1, x["name"] or "", [r1(v) for v in q.ravel()]])
     return r
 
 def build(ride, s, D, out):
@@ -69,7 +83,7 @@ def build(ride, s, D, out):
     R = {"name": s["name"], "theme": "forest", "flat": False, "version": s["version"], "scan": ride + "-scan.bin", "pts": [[round(q[0], 2), round(q[1], 2), round(q[2], 2)] for q in Q], "bank": [0] * N, "half": [int(round(q[4] * 50)) for q in Q], "andes": {"surf": surf, "keep": keep, "lines": lines, "bars": bars, "tunnel": co["tunnel"]["line"], "zones": [[z["from_m"], z["to_m"]] for z in J(B + "zones.json")["zones"]], "falls": [{**{k: f[k] for k in ("line", "width_top_m", "width_bottom_m", "threads", "flow_dry")}, "d_m": dd(f["d_m"]), "wet_road": f["wet_road"] and {"from_d_m": dd(f["wet_road"]["from_d_m"]), "to_d_m": dd(f["wet_road"]["to_d_m"]), "across": f["wet_road"]["across"]}} for f in J(B + "waterfalls.json")["waterfalls"]], "signs": [[x["type"], x["text"] or "", *x["xz"], x["height_m"], 1 if "down" in x["faces"] and "coming" not in x["faces"] else 0, 1 if x["side"] == "over the road" else 0] for x in J(B + "signs.json")]},
          "names": [[0, j, "Highway to the old road"], [j, r1(L.len) + 5, "The old road, Camino de la Muerte"]], "looks": [], "props": {"decks": [[dd(b["from_d_m"]), dd(b["to_d_m"])] for b in co["bridges"]]}}
     mp = J(B + "map.json"); WID = {"trunk": 8, "primary": 8, "secondary": 7, "tertiary": 6, "unclassified": 4.5, "residential": 4.5, "track": 3, "service": 4, "path": 1.4, "footway": 1.4}; paved_ = ("asphalt", "paved", "concrete", "paving_stones", "sett")
-    M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": side_roads(mp["roads"], C, np.array([q[4] / 2 for q in Q]), co["tunnel"]["line"], WID, paved_),
+    M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": side_roads(mp["roads"], C, np.array([q[4] / 2 for q in Q]), co["tunnel"]["line"], WID, paved_, P.ground),
          "water": [], "areas": [], "build": [], "nodes": [], "names": R["names"], "turns": [], "junctions": [], "credit": app["credit"]}
     obj = J(B + "objects.json"); bl = []
     for b in obj["buildings"]:
