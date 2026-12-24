@@ -50,9 +50,16 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const q of await c.keys()) if (!want.has(q.url)) await c.delete(q);
   await self.clients.claim();
 })()));
+/* two rides can share files (Death Road down and up): the one asked for last counts, or else the one that is complete on this device */
+let last = '';
+async function whose(ks) {
+  if (ks.length === 1) return last = ks[0]; const c = await caches.open(STORE), l = ks.includes(last) ? [last, ...ks] : ks;
+  for (const k of l) if (await c.match(here('set-' + k))) return last = k;
+  return last = l[0];
+}
 self.addEventListener('message', e => { if (e.data && RIDES[e.data.keep]) e.waitUntil(ride(e.data.keep).catch(() => 0)); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), base = new URL(self.registration.scope); if (e.request.method !== 'GET' || u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return;
-  const f = u.pathname.slice(base.pathname.length) || 'index.html', k = Object.keys(RIDES).find(k => f in RIDES[k]); if (!k && !(f in APP)) return;
-  e.respondWith((async () => { const h = k ? (await ride(k))[f] : APP[f], r = await (await caches.open(STORE)).match(key(f, h)); return r || fetch(e.request); })().catch(() => fetch(e.request)));
+  const f = u.pathname.slice(base.pathname.length) || 'index.html', ks = Object.keys(RIDES).filter(k => f in RIDES[k]); if (!ks.length && !(f in APP)) return;
+  e.respondWith((async () => { const k = ks.length ? await whose(ks) : '', h = k ? (await ride(k))[f] : APP[f], r = await (await caches.open(STORE)).match(key(f, h)); return r || fetch(e.request); })().catch(() => fetch(e.request)));
 });
