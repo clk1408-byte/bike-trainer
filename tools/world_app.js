@@ -24,20 +24,20 @@ const APP=(()=>{
   keys.onclick=ask.onclick=e=>{const p=e.target.dataset.p;if(p){App.press(p);setTimeout(poll,120)}};
   /* another lap: the bike swings round from the finish to the start instead of jumping */
   let lap=0,U=null;
-  function turnStart(){const L=R.len,at=d=>[samp(R.x,clamp(d,0,L)),samp(R.z,clamp(d,0,L))],s0=at(0),e0=at(L);st.d=0;st.k=null;if(Math.hypot(e0[0]-s0[0],e0[1]-s0[1])>400){st.yaw=null;U=null;return}
+  function turnStart(){const L=R.len,at=d=>[samp(R.x,clamp(d,0,L)),samp(R.z,clamp(d,0,L))],s0=at(0),e0=at(L);st.d=0;st.k=null;{const g=Math.hypot(e0[0]-s0[0],e0[1]-s0[1]);if(R.ring&&g<20){U=null;return}if(g>400){st.yaw=null;U=null;return}}
     // the last stretch of road that brings us back past the start
     let near=L,m=1e9;for(let d=L;d>L-600&&d>0;d-=5){const p=at(d),q=Math.hypot(p[0]-s0[0],p[1]-s0[1]);if(q<m-.5){m=q;near=d}}
     const b=at(L-8),l=Math.hypot(e0[0]-b[0],e0[1]-b[1])||1,f=[(e0[0]-b[0])/l,(e0[1]-b[1])/l],n=[f[1],-f[0]],P=[e0];
     for(let a=.25;a<=3.2;a+=.42)P.push([0,1].map(i=>e0[i]+f[i]*4.2*Math.sin(a)+n[i]*2.1*(1-Math.cos(a)))); // a tight turn to the left
     for(let d=L-9;d>near;d-=9){const p=at(d),q=at(d-4),r=Math.hypot(q[0]-p[0],q[1]-p[1])||1;P.push([p[0]-(q[1]-p[1])/r*1.2,p[1]+(q[0]-p[0])/r*1.2])}
     P.push(at(3),at(14));const c=new T.CatmullRomCurve3(P.map(p=>new T.Vector3(p[0],0,p[1])),false,'centripetal'),len=c.getLength();U={t:0,c,T:clamp(len/8,3,14),y:samp(R.y,L),d0:st.d}}
-  function turning(dt){if(!U)return null;U.t+=dt/U.T;if(U.t>=1){U=null;return null}
+  function turning(dt){if(!U)return R.fine?FARM.fine(st.d,offset(dt)):null;U.t+=dt/U.T;if(U.t>=1){U=null;return null}
     const e=t=>t<.25?t*(.55+1.8*t)/1:t,t=clamp(e(U.t),0,1),k=sm(.72,1,U.t),a=U.c.getPointAt(t),b=U.c.getPointAt(Math.min(1,t+.03)),X=mix(a.x,samp(R.x,st.d),k),Z=mix(a.z,samp(R.z,st.d),k),l=land(X,Z);
     let w=Math.atan2(b.x-a.x,b.z-a.z);if(t>.965)w=st.yaw;let h=hdg(st.d)-w;h-=Math.round(h/6.28319)*6.28319;
     return[X,l.d<5?l.b+.02:ground(X,Z)+.08,Z,w+h*k]}
   /* you, and whoever rides with you */
   let off=1.5,aside=0;const glide=(a,b,dt)=>a+clamp((b-a)*Math.min(1,dt*2.2),-1.5*dt,1.5*dt);
-  const offset=(dt,U)=>{const quiet=U||PLACES.quiet(Math.round(st.d/STEP),0),w=quiet?1.5:FARM.ride();aside=glide(aside,shift('me',st.d),dt||0);off=dt?off+(w-off)*Math.min(1,dt*.9):w;return off-aside*(quiet&&w<2?.6:1)};
+  const offset=(dt,U)=>{const quiet=U||!R.fine&&PLACES.quiet(Math.round(st.d/STEP),0),w=quiet?1.5:FARM.ride();aside=glide(aside,shift('me',st.d),dt||0);off=dt?off+(w-off)*Math.min(1,dt*.9):w;return off-aside*(quiet&&w<2?.6:1)};
   /* passing: whoever comes up faster from behind swings out to the left, goes by, and moves back in front.
      On a narrow road the other one also makes a little room. */
   const passing=new Map();
@@ -47,17 +47,17 @@ const APP=(()=>{
     for(const k of[...passing.keys()])if(!live.has(k))passing.delete(k)}
   function shift(id,d){let s=0;for(const[k,who]of passing){const[a,b]=k.split('|');if(a!==id&&b!==id)continue;if(who===id)s=Math.max(s,R&&R.road?1.7:1.35);else if(s===0&&!(R&&R.road))s=-.55}return s}
   let me=null;const pals=new Map();
-  function riders(dt,ox,y,oz){TRAFFIC.step(dt);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
-    overtakes([{id:'me',d:st.d,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-st.d)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
-    const seen=new Set(),mine=(A.lap||0)*R.len+st.d;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+    overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
+    const seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
       if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
-      const far=Math.abs(p.d-st.d),tail=st.d-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
-      const a=clamp(p.d-3,0,R.len),b=clamp(p.d+9,0,R.len),w=Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*4);
-      p.r.g.position.set(samp(R.x,p.d)-Math.cos(p.yaw)*p.o,samp(R.y,p.d),samp(R.z,p.d)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
+      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const vd=FARM.warp(p.d),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
+      if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
       const z=clamp(cam.position.distanceTo(p.r.g.position)/9,1,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3);p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}

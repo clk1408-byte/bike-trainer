@@ -18,9 +18,14 @@ def loc(x, z):
     q = O - [x, z]; i = int((q ** 2).sum(1).argmin()); a, b = max(0, i - 1), min(n - 1, i + 1)
     t = O[b] - O[a]; t /= np.hypot(*t); e = np.array([x, z]) - O[i]
     return DO[i] + e @ t, -e[0] * t[1] + e[1] * t[0]
+# The places below were measured along the first drawing of the road, which wandered a little; this turns them into metres on the straightened one.
+OLD = [[0, 0.0], [1000, 995.8], [2000, 1995.8], [3000, 2995.8], [4000, 3995.8], [5000, 4995.8], [6000, 5995.8], [7000, 6993.8], [8000, 7991.8], [9000, 8991.8], [10000, 9991.8], [11000, 10991.7], [12000, 11991.7], [13000, 12991.7], [14000, 13991.7], [15000, 14991.7], [16000, 15989.6], [17000, 16989.5]]
+new = lambda d: float(np.interp(d, [a for a, _ in OLD], [b for _, b in OLD])) if 0 <= d <= OLD[-1][0] else d if d < 0 else d + OLD[-1][1] - OLD[-1][0]
+nd = lambda d: round(new(d), 1)
 B = [(*loc(*np.array(b[2]).reshape(-1, 2).mean(0)), b) for b in m["build"]]
 def style(d, o, kind=None, **s):
     """the mapped building nearest to this place gets these colours"""
+    d = new(d)
     q = min(B, key=lambda b: math.hypot(b[0] - d, b[1] - o)); e = math.hypot(q[0] - d, q[1] - o)
     if e > 12: raise SystemExit("No building at %s, %s (nearest %.0f m)" % (d, o, e))
     del q[2][3:]; q[2].append(s)
@@ -28,23 +33,29 @@ def style(d, o, kind=None, **s):
 hide = lambda d, o: style(d, o, hide=1)
 def add(kind, d, o, along, out, **s):
     """a building the map lacks"""
+    d = new(d)
     p = [pt(d + a * along / 2, o + b * out / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     m["build"].append([kind, "", [round(float(v), 1) for q in p for v in q], s, 1])
 
 items, trees, crops, mown = [], [], [], []
-I = lambda *a: items.append(list(a)); L, R = -1, 1
-crop = lambda a, b, s, c, far=None: crops.append([a, b, s, c] + ([far] if far else []))
-t = lambda d, o, k, h, c=None: trees.append(["t", d, o, k, h] + ([c] if c else []))
-row = lambda a, b, o, k, h, st, j=.6, c=None: trees.append(["row", a, b, o, k, h, st, j] + ([c] if c else []))
-grove = lambda a, b, o0, o1, ks, h, dens: trees.append(["grove", a, b, o0, o1, ks, h, dens])
+TWO = ('fence', 'seeds', 'dash', 'lot')
+I = lambda k, d, *a: items.append([k, nd(d), nd(a[0]), *a[1:]] if k in TWO else [k, nd(d), *a]); L, R = -1, 1
+crop = lambda a, b, s, c, far=None: crops.append([nd(a), nd(b), s, c] + ([far] if far else []))
+t = lambda d, o, k, h, c=None: trees.append(["t", nd(d), o, k, h] + ([c] if c else []))
+row = lambda a, b, o, k, h, st, j=.6, c=None: trees.append(["row", nd(a), nd(b), o, k, h, st, j] + ([c] if c else []))
+grove = lambda a, b, o0, o1, ks, h, dens: trees.append(["grove", nd(a), nd(b), o0, o1, ks, h, dens])
 MAPLE, WIDE, THIN, SPRUCE, DEAD, BUSH, POPLAR, CEDAR = range(8)
 MIX = [MAPLE, WIDE, THIN, THIN, SPRUCE]
 RED = "#55262b"; GOLD = "#b5a63e"
 
 # ---- 0 to 2.7 km: the bend after Innes, the yard, French Hill ----
-I("hatch", 4, 34, 1.5, .15); I("sign", 20, 7.4, "right", 1, 0)
+I("sign", 20, 7.4, "right", 1, 0)
 crop(40, 320, L, "hay"); crop(20, 320, R, "brown"); grove(190, 300, -26, -44, [SPRUCE, CEDAR], 10, .8)
 crop(330, 1340, L, "soy"); crop(330, 1360, R, "hay"); crop(1360, 1800, R, "corn"); crop(1540, 1800, L, "corn")
+crop(-205, 0, L, "dry", 90); crop(-205, 0, R, "dry", 90); grove(-150, -30, 34, 60, [BUSH, WIDE, THIN], 7, .5); grove(-140, -20, -40, -70, [BUSH, THIN, WIDE], 8, .4); row(-95, -40, 17, BUSH, 1.8, 8, 2)
+for x, z in ((-226, -236), (-262, -226), (-298, -216), (-246, -268), (-284, -258)):  # brick townhouses across Innes Road
+    c = np.array([x, z]); u = np.array([.97, -.25]); v = np.array([.25, .97])
+    m["build"].append(["detached", "", [round(float(q), 1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)) for q in c + u * a * 14 + v * b * 5.5], dict(w="#94543f", t="#5b4a44", h=6.6), 1])
 I("sign", 420, -7.5, "v80", -1); I("street", 312, -8.5, "Cox Country Rd")
 style(1469, -49, w="#eef0ee", t="#d9dcdc", h=5, flat=1); style(1376, -39, w="#f1f1ec", t="#7d8488", h=3.2); style(1408, -48, w="#c4b295", t="#8a7f70", h=3.6, g=["#e9e4d8", 2]); hide(1443, -62)
 I("dome", 1440, -58, 14, 11, 5.4, "#eff0ec", 90); I("fence", 1490, 1532, -15, "chain")
@@ -83,8 +94,7 @@ style(5712, 62, w="#d3d6d4", t="#aeb4b6", h=8.2, flat=1); I("box", 5706, 36, 46,
 for a, b in ((5688, 5692), (5700, 5704), (5712, 5716), (5722, 5726)): I("box", (a + b) / 2, 31.4, 4, .1, 1.5, "#2e3b46", 0, 1.3)
 crop(5790, 6030, R, "corn"); I("sign", 5890, 9.5, "stopahead", 1); I("sign", 5975, 10.5, "dest", 1); I("fence", 5900, 6040, -13.5, "hay"); t(6030, -20, WIDE, 8)
 I("dash", 5985, 6040, 3.45); I("bar", 6108, .3, 3.4); I("bar", 6132, -3.4, -.3); I("stop", 6107, 8.2, 1, 0); I("stop", 6133, -8.2, -1, 0)
-I("isle", 6060, "grass", [6070, 7.4], [6104, 7.6], [6096, 36], [6092, 30]); I("isle", 6150, "grass", [6135, -7.4], [6160, -7.6], [6146, -17], [6137, -26])
-I("sign", 6074, 8.6, "hazard", 1, 0); I("sign", 6157, -8.6, "hazard", -1, 0); I("street", 6109, 9.6, "Colonial Rd")
+I("street", 6109, 9.6, "Colonial Rd")
 for d, o in ((6040, 9.6), (6102, 10.8), (6100, -12), (6138, 12), (6142, -11), (6196, -9.6)): I("lamp", d, o)
 
 # ---- 6.2 to 9.2 km: forest edge, trail, riding school, the long hill down, Huismans, McFadden ----
@@ -119,7 +129,7 @@ I("sign", 12040, 8.6, "stopahead", 1); crop(12045, 12150, R, "corn"); I("sign", 
 style(12256, 32, w="#efeee8", t="#46494c", h=3); I("fence", 12172, 12236, 11.8, "board"); row(12168, 12236, 19, SPRUCE, 11, 9, 1.5); t(12240, 20, WIDE, 11); I("car", 12243, 21, 70, "#3a3f45", 1); I("car", 12247, 21, 70, "#dfe2e2", 0)
 t(12266, 14, WIDE, 7, RED); t(12272, 24, WIDE, 6.5, RED); I("box", 12262, 24, 6.1, 2.4, 2.6, "#a8362c", 5); I("fence", 12244, 12268, 11.6, "lattice"); mown.append([12160, 12275, R])
 I("bar", 12276, .3, 3.4); I("bar", 12297, -3.4, -.3); I("stop", 12275, 8.2, 1, 1); I("stop", 12298, -8.2, -1, 1); I("street", 12278, 9.8, "Russell Rd")
-I("isle", 12262, "grass", [12240, -8.4], [12276, -7.6], [12279, -34], [12268, -22]); [I("lamp", d, o) for d, o in ((12215, -10), (12270, -11.5), (12268, 10.6), (12302, 10.6), (12304, -10.4))]; I("dash", 12215, 12268, -3.45)
+[I("lamp", d, o) for d, o in ((12215, -10), (12270, -11.5), (12268, 10.6), (12302, 10.6), (12304, -10.4))]; I("dash", 12215, 12268, -3.45)
 
 # ---- 12.3 to 14.8 km: Shaws Creek, the old farm, spruce row, woods and railway ----
 I("fence", 12328, 12432, 7.6, "beam"); I("fence", 12328, 12432, -7.6, "beam"); [row(a, b, o, BUSH, 2.4, 4, 1.4) for a, b, o in ((12335, 12372, 13), (12390, 12430, 13), (12335, 12430, -14))]
@@ -137,7 +147,7 @@ for a, b in zip(rail, rail[1:]):
     for f in np.linspace(0, 1, 400):
         d, o = loc(*(a + (b - a) * f))
         if X is None or abs(o) < abs(X[1]): X = (d, o)
-X = round(X[0], 1); print("railway at", X)
+X = round(X[0], 1); print("railway at", X); X = float(np.interp(X, [b for _, b in OLD], [a for a, _ in OLD]))
 I("gate", X, 0); [I("sign", X - s * a, s * 8.6, k, s) for s in (1, -1) for a, k in ((255, "train"), (130, "track"))]; [I("X", X - s * 105, s * 1.75) for s in (1, -1)]
 I("bar", X - 9, .3, 3.4); I("bar", X + 9, -3.4, -.3); I("sign", X - 42, 9, "note", 1); I("box", X + 12, 15, 3.4, 2.6, 2.7, "#b4babc", 0, 0, "#a2a8aa"); I("box", X - 26, 12.5, 1.3, .8, 1.5, "#a7adaf")
 I("fence", X - 30, X - 7, -12.5, "chain"); [I("silo", X - 6 + i * 5, -9.6, .07, 1.1, c, None, c) for i, c in enumerate(("#e0762a", "#efefea"))]
@@ -148,7 +158,6 @@ style(15187, -205, w="#cfd3d2", t="#e8eae8", h=5); style(15272, -196, w="#c3c8c8
 style(15305, 36, w="#8f8a80", t="#5d6062"); style(15324, 67, w="#c7c2b4"); I("lot", 15280, 15322, 5.9, 25, "#8b8983"); I("car", 15298, 17, 90, "#a8242a", 0); I("car", 15304, 17, 90, "#b9bdbf", 0)
 grove(15276, 15340, 26, 33, [WIDE, MAPLE], 12, 2.2); t(15276, 13, WIDE, 11); t(15328, 15, WIDE, 11); row(15324, 15342, 12.5, BUSH, 2.4, 3); I("sign", 15120, 8.6, "stopahead", 1)
 I("bar", 15348, .3, 3.4); I("bar", 15369, -3.4, -.3); I("stop", 15347, 8.2, 1, 1); I("stop", 15370, -8.2, -1, 1); I("street", 15349, -9.8, "Devine Rd"); I("lamp", 15346, -10.6); I("lamp", 15374, 10.6)
-for s, a in ((1, 15347), (-1, 15347), (1, 15370), (-1, 15370)): I("isle", a, "stone", [a - 7, s * 6.1], [a + 7, s * 6.1], [a + 7, s * 6.6], [a - 7, s * 6.6])
 crop(15375, 15630, L, "hay"); I("fence", 15376, 15380, -60, "wood"); crop(15378, 15650, R, "corn"); I("sign", 15620, 8.6, "curve", 1); I("sign", 15620, 8.6, "k70", 1);
 grove(15555, 15660, 16, 34, [MAPLE, THIN, WIDE], 12, .7); style(15697, 55, w="#4d5154", t="#33373a", h=3.1, b=[1.2, "#8d867b"]); mown.append([15665, 15735, R]); I("fence", 15672, 15690, 24, "wood"); I("lot", 15690, 15700, 6.5, 44, "#aaa394"); I("car", 15704, 40, 60, "#3a3f45", 2); t(15676, 30, WIDE, 12); t(15726, 34, WIDE, 11)
 grove(15638, 15765, -13.6, -40, [CEDAR, CEDAR, SPRUCE, SPRUCE], 14, 3.2); row(15638, 15765, -13, CEDAR, 12, 3.6, .8); I("mail", 15768, -8.3, "#1f3329"); mown.append([15766, 15860, L]); row(15775, 15860, -19, SPRUCE, 14, 11, 3); row(15770, 15862, -34, SPRUCE, 14, 9, 4); t(15790, -15, WIDE, 11)
@@ -160,26 +169,28 @@ crop(16430, 16590, L, "corn"); crop(16440, 16680, R, "corn"); row(16490, 16600, 
 grove(16592, 16625, -14, -40, [WIDE, WIDE, MAPLE], 15, 1.4); t(16630, -14, DEAD, 12); grove(16612, 16645, 13, 22, [THIN, WIDE], 8, 1.8); [I("rock", 16648 + i * 1.3, 13 + (i % 3), .7, "#9d968b") for i in range(7)]
 crop(16632, 16975, L, "hay"); crop(16690, 17040, R, "soy"); add("barn", 16900, 175, 26, 13, w="#8d8a84", t="#a5a29b", h=5)
 I("sign", 16800, 8.8, "notruck", 1, 0); I("sign", 16850, 8.8, "stopahead", 1); I("sign", 16920, 9, "detour", 1); t(16860, 12, THIN, 7); t(16848, 13, DEAD, 5)
-I("stop", 17276, 65, 1, 0); I("lamp", 17268, 67, 90); I("lamp", 17285, 44, -90); I("street", 17280, 66, "Rockdale Rd"); crop(17090, 17255, L, "hay"); crop(17090, 17255, R, "soy", 14)
+crop(17090, 17255, L, "hay"); crop(17090, 17170, R, "soy")
 row(16985, 17050, -14, BUSH, 3, 4, 1.5); row(16985, 17060, -20, POPLAR, 15, 9, 3); row(16990, 17060, -28, CEDAR, 8, 6, 2)
 
 for a, b in ((6040, 6190), (12200, 12330), (15310, 15400)):
     for s in (L, R): crop(a, b, s, "hay")
 
-lines = {"edge": [[0, 6180, "one"], [6180, 7500, "two"], [7500, 9820, "rumble"], [9820, 10600, "two"], [10600, 11050, "rumble"], [11050, 12245, "two"], [12245, 17200, "one"]],
-  "centre": [[0, 470, "double"], [470, 1700, "dash"], [1700, 1840, "solid"], [1840, 5700, "dash"], [5700, 5960, "mixed"], [5960, 6330, "double"], [6330, 9240, "dash"], [9240, 9560, "mixed"], [9560, 11900, "dash"], [11900, 12440, "double"], [12440, 13950, "dash"], [13950, X - 60, "mixed"], [X - 60, X + 60, "double"], [X + 60, 15100, "dash"], [15100, 15250, "mixed"], [15250, 15440, "double"], [15440, 15560, "mixed"], [15560, 16460, "double"], [16460, 16930, "dash"], [16930, 17200, "double"]],
+lines = {"edge": [[0, 6180, "one"], [6180, 7500, "two"], [7500, 9820, "rumble"], [9820, 10600, "two"], [10600, 11050, "rumble"], [11050, 12245, "two"], [12245, 17330, "one"]],
+  "centre": [[0, 470, "double"], [470, 1700, "dash"], [1700, 1840, "solid"], [1840, 5700, "dash"], [5700, 5960, "mixed"], [5960, 6330, "double"], [6330, 9240, "dash"], [9240, 9560, "mixed"], [9560, 11900, "dash"], [11900, 12440, "double"], [12440, 13950, "dash"], [13950, X - 60, "mixed"], [X - 60, X + 60, "double"], [X + 60, 15100, "dash"], [15100, 15250, "mixed"], [15250, 15440, "double"], [15440, 15560, "mixed"], [15560, 16460, "double"], [16460, 16930, "dash"], [16930, 17330, "double"]],
   "gaps": [[6111, 6129, 0], [12279, 12294, 0], [15351, 15366, 0]]}
 for d, s in ((324, L), (1810, L), (2726, R), (3041, L), (4277, L), (7975, L), (8600, R), (15932, R)): lines["gaps"].append([d - 8, d + 8, s])
 for a, b, s in ((5985, 6111, R), (6129, 6170, L), (12225, 12279, L)): lines["gaps"].append([a, b, s])
 r["road"] = lines
 b0 = r["turn"][1]
+for k in ("edge", "centre"):
+    for e in lines[k]: e[:2] = nd(e[0]), nd(e[1])
+lines["gaps"] = [[nd(a), nd(b), c] for a, b, c in lines["gaps"]] + [[END - 7, END + 50, 0]]
+lines["centre"][0][0] = lines["edge"][0][0] = -900
 P = [[0, 2731, -1], [2736, 6069, 1], [6150, 8315, -1], [8320, 8570, 1], [8575, 9526, -1], [9531, 9951, 1], [9956, 10476, -1], [10481, 11727, 1], [11732, 11981, -1], [11986, 12255, 1], [12310, 13100, 1], [13105, X - 40, -1], [X + 40, 15330, -1], [15385, 15925, 1], [15985, 16150, 1]]
+P = [[round(new(a)), round(new(b)), c] for a, b, c in P]
 m["poles"] = P + [[round(b0 + END - b), round(b0 + END - a), -s] for a, b, s in P[::-1]]
 m["nodes"] = [q for q in m["nodes"] if q[0] not in ("tower",) and not (q[0] == "stop" and abs(loc(*q[1:3])[0] - 15935) < 6)]
 m["water"] = [w for w in m["water"] if not (abs(loc(*w[1][:2])[0] - 16437) < 8 and w[0] < 5 and loc(*w[1][-2:])[1] > 200)]  # a ditch along the road, hidden by the grass
-e, f = np.array(r["pts"][-1][:2]), np.array(r["pts"][-2][:2])  # carry the road at Innes on to the end of the ride
-for w in m["roads"]:
-    if w[2] == "Frank Kenny Road" and w[3][1] < 0: w[3] = w[3][:4] + [round(float(v), 1) for v in e + (f - e) / np.hypot(*(f - e)) * 16]
 m["scene"] = {"items": items, "trees": trees, "crops": crops, "mown": mown}
 json.dump(m, open(W + "frank-kenny-map.json", "w"), ensure_ascii=False, separators=(",", ":")); json.dump(r, open(W + "frank-kenny.json", "w"), ensure_ascii=False, separators=(",", ":"))
 print(len(items), "things,", len(trees), "tree groups,", len(crops), "fields")

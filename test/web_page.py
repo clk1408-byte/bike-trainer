@@ -27,11 +27,11 @@ def until(g, js, what, t=60):
     except Exception: print("LOG", g.evaluate("App.log()")[-12:], state(g)); raise AssertionError(what)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
-    errors = []
+    errors = []; lost = []; miss = lambda r: lost.append(r.url) if r.status == 404 and "/strava/" not in r.url else None  # a group server without Strava answers 404 there, and the page copes
     def page(kind, url=URL, **kw):
         c = b.new_context(viewport={"width": 1280, "height": 720}, accept_downloads=True, **kw); c.add_init_script(BLE % json.dumps(kind)) if kind else None
         c.route("https://ride.example.ts.net/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096"))))
-        g = c.new_page(); g.on("pageerror", lambda e: errors.append(str(e))); g.on("console", lambda m: errors.append(m.text) if m.type == "error" else None); g.goto(url); g.wait_for_function("window.rideWorld&&rideWorld.scene&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("window.__hold=1"); return g # drawing stops: slow without a graphics card
+        g = c.new_page(); g.on("response", miss); g.on("pageerror", lambda e: errors.append(str(e))); g.on("console", lambda m: errors.append(m.text) if m.type == "error" else None); g.goto(url); g.wait_for_function("window.rideWorld&&rideWorld.scene&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("window.__hold=1"); return g # drawing stops: slow without a graphics card
     # each kind of trainer: connects, follows hills, and rides a workout
     for kind in ("tacx", "ftms", "wahoo"):
         print(kind, n, flush=True)
@@ -60,5 +60,5 @@ with sync_playwright() as p:
     A.evaluate("()=>{rideWorld.traffic.add(1,2800);rideWorld.traffic.add(-1,2880)}"); draw(A); A.screenshot(path=out + "/web_ride.png"); A.click("[data-p=finish]"); A.click("#s-close"); A.select_option("#pick", "tremblant"); A.wait_for_function("document.getElementById('msg').hidden&&rideWorld.R.name.includes('Tremblant')", timeout=120000); A.evaluate("rideWorld.seek(60)"); draw(A); draw(A); check("crowd at the start", A.evaluate("rideWorld.crowd.groups.size") > 5); check("no cars in the race", A.evaluate("document.getElementById('traffic').hidden")); check("in the lane", abs(A.evaluate("rideWorld.app.where().o") - 2) < .3); A.screenshot(path=out + "/web_trem.png"); A.context.close(); B.context.close()
     # without internet, and without a trainer
     g = page("tacx"); g.wait_for_function("navigator.serviceWorker.ready.then(()=>caches.keys()).then(k=>k.length===1)", timeout=60000); g.wait_for_timeout(500); srv.shutdown(); srv.server_close(); g.reload(); g.wait_for_function("window.rideWorld&&document.getElementById('msg').hidden", timeout=120000); g.evaluate("window.__hold=1"); g.click("#s-demo"); until(g, "JSON.parse(App.state()).d>5", "practice ride offline"); g.click("[data-p=finish]"); check("not kept", "not saved" in g.inner_text("#s-msg")); g.context.close()
-    bad = [e for e in errors if "ERR_" not in e]; check("no page errors", not bad, bad[:5]); b.close()
+    bad = [e for e in errors if "ERR_" not in e and "404" not in e] + lost; check("no page errors", not bad, bad[:5]); b.close()
 gs.kill(); print("Laptop page: %d checks passed" % n)

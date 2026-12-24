@@ -1,6 +1,6 @@
 /* ---------- Cars and trucks on the open farm road. Only for the eyes: they keep to their lane and stop at the all-way stops. ---------- */
 const TRAFFIC=(()=>{
-  const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6120,12287,15358],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light',loud=store.get('carsound')!==false;
+  const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6116,12278,15350],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light',loud=store.get('carsound')!==false;
   const GAP={light:[18,55],normal:[7,22]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
   const wheelS=shape([[cyl(.5,.5,.3,0,0,0,14).rotateZ(1.5708),0],[cyl(.24,.24,.32,0,0,0,10).rotateZ(1.5708),1]]);
   /* a box l long, w wide, h high, its middle a ahead of the centre */

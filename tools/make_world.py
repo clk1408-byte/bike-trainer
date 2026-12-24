@@ -167,7 +167,14 @@ sub("LOOK.valley(farMesh);scene.add(farMesh)}", "if(MAP&&MAP.dem&&useMap){runs()
 sub("function duck(x,z){if(!farMesh)return;", "function duck(x,z){if(!farMesh)return;if(runG)for(const m of runG.children){const q=m.userData.at;m.visible=Math.hypot(q[0]-x,q[1]-z)>1500}")
 sub("function buildFar(){if(farMesh){", "function buildFar(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose());runG=null}if(farMesh){")
 # you ride on the paved shoulder there
-sub("ox=x-c*1.5,oz=z+s*1.5; // ride on the right-hand side", "off=APP.offset(dt,U),ox=x-c*off,oz=z+s*off; // ride on the right-hand side, on the shoulder where there is one")
+sub("ox=x-c*1.5,oz=z+s*1.5; // ride on the right-hand side", "off=U&&U[4]?0:APP.offset(dt,U),ox=x-c*off,oz=z+s*off; // ride on the right-hand side, on the shoulder where there is one")
+# ---- Smooth turns: riders follow their own fine line, and the road is not rounded off there ----
+sub("LOOK.setSite(src.site);", "for(const k of['x','z']){const A=k==='x'?x:z;for(let i=0;i<r.n;i++){let w=0;for(const f of src.fine||[]){const d=i*STEP,e=Math.max(f[0]-d,d-f[1],0);w=Math.max(w,1-sm(35,75,e))}if(w)r[k][i]=mix(r[k][i],A[i],w)}}LOOK.setSite(src.site);")
+sub("function place(dt){\n", "function place(dt){\n  st.real=st.d;st.d=FARM.warp(st.d);\n")
+sub("Math.min(1,dt*4*Math.max(1,st.fast*.7));st.yaw+=ds;", "Math.min(1,dt*(U&&U[4]?11:4)*Math.max(1,st.fast*.7));st.yaw+=ds;")
+sub("const bendMax=d=>{", "const bendMax=d=>{for(const f of R.fine||[])if(f[2]==='u'&&d>f[0]-20&&d<f[1]+20)return 7;")
+sub("st.k=k;stream(x,z,420)}\n}", "st.k=k;stream(x,z,420)}\n  st.d=st.real;\n}")
+sub("for(const[a,b,w,d]of c.roads){", "for(const[a,b,w,d]of c.roads){if(d===2)continue; // drawn as part of an intersection\n    ")
 # separate white clouds over open country
 sub("c=mix(c,mix(b,vec3(1.),.55),smoothstep(.42,.85,cl)*smoothstep(.02,.3,n.y)*.75);", "if(fo<.5&&fo>.2){vec2 u=n.xz/(n.y+.16)*2.1+vec2(4.3,1.7);float e=0.,k=0.,m=.5;for(int i=0;i<4;i++){vec2 w=floor(u),f=fract(u);f=f*f*(3.-2.*f);float z=mix(mix(hs(w),hs(w+vec2(1.,0.)),f.x),mix(hs(w+vec2(0.,1.)),hs(w+vec2(1.,1.)),f.x),f.y);e+=m*z;if(i<2)k+=m*z;u=u*2.13+vec2(1.7,9.2);m*=.5;}float o=smoothstep(.51,.60,e)*smoothstep(.0,.1,n.y);c=mix(c,mix(vec3(1.),vec3(.70,.75,.82),smoothstep(.50,.80,e)*.75),o*.93);}else c=mix(c,mix(b,vec3(1.),.55),smoothstep(.42,.85,cl)*smoothstep(.02,.3,n.y)*.75);")
 sub("P=S[$('season').value]||S.summer;const low", "P=S[$('season').value]||S.summer;FARM.palette();const low")
