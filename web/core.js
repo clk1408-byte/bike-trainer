@@ -140,13 +140,13 @@ const CORE = (() => {
   function world(key, name, h, lim, start) {
     if (h.length < 2 || lim.length !== h.length || !h.concat(lim).every(Number.isFinite)) throw Error('Bad route');
     const STEP = 5, G = 9.81, at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
-    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
+    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
       slope() { const a = Math.max(0, w.d - 12), b = Math.min(w.length, w.d + 12); return 100 * (at(h, b) - at(h, a)) / (b - a); },
-      again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = 0; w.whole = w.d < 30; },
-      /* going on with a lap begun on another day */
-      resume(clock, work) { if (clock > 0 && w.d / clock < 25) { w.clock = clock; w.work = work; w.whole = true; } },
-      /* a whole lap from start to finish: its time in seconds and average watts, or null */
-      lap: () => w.finished() && w.whole ? { secs: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
+      again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = w.began = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = w.began = 0; w.whole = w.d < 30; },
+      /* where a ride is, to go on after a crash: written down with the ride, and read back */
+      place: () => [w.d, w.clock, w.work, w.began, w.laps, w.whole ? 1 : 0, w.key], restore(p) { w.seek(p[0]); w.clock = p[1]; w.work = p[2]; w.began = p[3]; w.laps = p[4]; w.whole = !!p[5]; },
+      /* a whole lap from start to finish: its time in seconds with the pauses, the time moving, and average watts; or null */
+      lap: now => w.finished() && w.whole ? { secs: Math.round(Math.max(w.clock, w.began ? (now - w.began) / 1000 : 0)), moving: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
       /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
       follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
       load(kg) { return w.slope() - 100 * .5 * 1.2 * .32 * w.v * w.v * w.shelter / (kg * G); },

@@ -64,6 +64,8 @@ public final class RideService extends Service implements GattLink.Listener {
     GroupRide group;                 // friends riding with you, when you joined a group
     /** The route on screen before a ride starts, so friends can see you waiting. */
     static World preview;
+    /** After a crash: the place to go on from, until the 3D view has built that route again. */
+    volatile String back;
 
     private static final String CHANNEL = "ride";
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -264,6 +266,7 @@ public final class RideService extends Service implements GattLink.Listener {
         nextWorld = null;
         if (!ready()) { message = "The trainer isn't connected yet"; return; }
         ftp = Store.ftp(this);
+        back = null;
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
         justFinished = null;
@@ -360,6 +363,7 @@ public final class RideService extends Service implements GattLink.Listener {
         release();
         closeJournal();
         phase = Phase.IDLE;
+        back = null;
         askAgain = false;
         manualPause = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
@@ -377,6 +381,7 @@ public final class RideService extends Service implements GattLink.Listener {
             if (r.samples.isEmpty() || r.finished) { justFinished = Store.finishJournal(this); return; }
             plan = r.plan;
             world = null; // the 3D view sets it again when it opens
+            back = r.place;
             ftp = r.ftp;
             Ride.Sample last = r.samples.get(r.samples.size() - 1);
             pos = last.pos + 1;
@@ -398,6 +403,20 @@ public final class RideService extends Service implements GattLink.Listener {
             message = "Couldn't read the unfinished ride";
         }
     }
+
+    /** The 3D view has built a route during a ride that has none yet. */
+    void enter(World w) {
+        if (phase == Phase.IDLE || world != null) return;
+        if (back != null && w.restore(back)) DiagLog.add("Back at " + Math.round(w.d) + " m");
+        back = null;
+        world = w;
+        if (w.finished()) { // stopped while it asked about another lap
+            if (hills()) { askAgain = true; manualPause = true; } else w.again();
+        }
+    }
+
+    /** A route ride waits for its road; a workout can go on without the view. */
+    boolean waiting() { return back != null && world == null && plan != null && plan.steps.size() == 1 && plan.steps.get(0).kind == Plan.FREE; }
 
     // ---- once a second ----
 
@@ -427,7 +446,7 @@ public final class RideService extends Service implements GattLink.Listener {
             phase = Phase.RIDING;
             still = 0;
         } else if (phase == Phase.PAUSED) {
-            if (!manualPause && pedalling) {
+            if (!manualPause && pedalling && !waiting()) {
                 phase = Phase.RIDING;
                 still = 0;
                 erg.restart();
@@ -483,6 +502,7 @@ public final class RideService extends Service implements GattLink.Listener {
         control();
         if (world != null) {
             double from = world.d;
+            if (world.began == 0) world.began = now - Math.round(dt * 1000);
             boolean done = world.finished();
             world.ride(dt, watts, Store.riderKg(this) + 10);
             distM += world.d - from;
@@ -493,8 +513,6 @@ public final class RideService extends Service implements GattLink.Listener {
                 if (hills()) { askAgain = true; pause(true); }
                 else world.again(); // the workout isn't over, so keep the scenery going
             }
-            Store.prefs(this).edit().putFloat("at_" + world.key, world.finished() ? 0 : (float) world.d)
-                    .putString("lap_" + world.key, world.whole && !world.finished() && !demo ? world.d + " " + world.clock + " " + world.work : "").apply();
         } else {
             distM += kmh / 3.6 * dt;
             kmhShown = kmh;
@@ -505,6 +523,7 @@ public final class RideService extends Service implements GattLink.Listener {
         s.target = target(); s.pos = Math.min(pos, plan.total);
         if (hills()) s.alt = world.height();
         write(Ride.line(s));
+        if (world != null) write("W," + world.place());
         if (pos < trace.length) trace[pos] = s.watts;
         movingS++;
         if (pos < plan.total) pos++;

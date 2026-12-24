@@ -13,7 +13,8 @@ final class World {
     final double length;
     double d, v;
     double shelter;                     // share of the air drag saved behind another rider, 0 to MAX_SHELTER
-    double clock, work;                 // seconds and joules since the start line
+    double clock, work;                 // seconds moving and joules since the start line
+    long began;                         // when this lap began, ms; pauses count towards the lap time
     boolean whole;                      // nothing was skipped since then
     int laps;                           // times the route was started again
 
@@ -28,12 +29,29 @@ final class World {
     }
 
     /** Back to the start for another lap, still rolling. */
-    void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; whole = true; }
+    void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; began = 0; whole = true; }
 
-    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; shelter = 0; clock = work = 0; whole = d < 30; }
+    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; shelter = 0; clock = work = 0; began = 0; whole = d < 30; }
 
-    /** Going on with a lap begun on another day. */
-    void resume(double seconds, double joules) { if (seconds > 0 && d / seconds < 25) { clock = seconds; work = joules; whole = true; } }
+    /** Where the ride is, to go on after a crash. The key comes last: it may hold commas. */
+    String place() { return d + "," + clock + "," + work + "," + began + "," + laps + "," + (whole ? 1 : 0) + "," + key; }
+
+    /** Goes on from a place written by {@link #place}. False when it isn't on this route. */
+    boolean restore(String place) {
+        String[] p = place.split(",", 7);
+        if (p.length != 7 || !p[6].equals(key)) return false;
+        try {
+            double to = Double.parseDouble(p[0]), c = Double.parseDouble(p[1]), j = Double.parseDouble(p[2]);
+            long b = Long.parseLong(p[3]);
+            int n = Integer.parseInt(p[4]);
+            seek(to);
+            clock = c; work = j; began = b; laps = n; whole = p[5].equals("1");
+            return true;
+        } catch (NumberFormatException e) { return false; }
+    }
+
+    /** Seconds since this lap began, pauses included. */
+    int lapSeconds(long now) { return (int) Math.round(Math.max(clock, began == 0 ? 0 : (now - began) / 1000.0)); }
 
     /** Average watts of the lap so far. */
     int lapWatts() { return (int) Math.round(work / Math.max(1, clock)); }

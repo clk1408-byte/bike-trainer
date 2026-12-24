@@ -29,8 +29,9 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
 - Mont-Tremblant 70.3 (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
-- Mont-Tremblant, autoroute 15/117 (`km` 13.8 to 18.1 and back at 49.8 to 54.0): two carriageways, rock cuts, guardrails, the exit and signs, from a scenery note (see `credits/tremblant.md`). `cliff` is a rock face, `barrier` a concrete wall; `fine` in the map file holds finer ground heights there.
+- Mont-Tremblant, Route 117 (`km` 13.8 to 18.1 and back at 49.8 to 54.0): two carriageways, rock cuts, guardrails, the exit and signs, from a scenery note (see `credits/tremblant.md`). `cliff` is a rock face, `barrier` a concrete wall; `fine` in the map file holds finer ground heights there.
 - Ride photos: `photo()` in `tools/world_app.js`. The app takes a few by itself and there is a Photo button. The laptop keeps them with the ride; the phone puts them in the gallery (Pictures/GPX Ride World). Strava doesn't let small apps upload photos, so adding them there is done by hand.
+- After a crash: the place on the route is written down with the ride (every second on the phone, every five on the laptop). Next time the app offers to continue there. A ride that was finished opens at the start line again.
 - Drafting: a rider less than 12 m behind another saves up to 30% of the air drag, on the road (`World.ride`) and in the slope sent to the trainer (`World.load`). Off in the Options menu.
 - `tools/world_crowd.js`: spectators on the Tremblant course: signs with the names of whoever is riding (from the app, never in this repository), cheering and cowbells made in the page. `lane` in a route file puts riders in the lane instead of on the shoulder.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
@@ -41,7 +42,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
 ## Group rides
-Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it.
+Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it. Up to 12 riders in a group.
 
 On a Raspberry Pi that already runs Tailscale:
 ```
@@ -53,7 +54,7 @@ The last command prints the public address (`https://….ts.net:8443`). In the a
 
 ### Leaderboard
 
-`server/ride_board.py` keeps each rider's best whole lap of each built-in route, per group, in one small file on the Pi (name, outfit, speed, time, average watts, date). The apps show the top ten, and your own place when you are further down. A lap counts when the route was ridden from start to finish without skipping; pauses don't count, and a lap may be finished on another day. Without a group, or when the Pi is off, the app shows your own ten best laps. Speeds come from each app's own watts, weight and drafting, so it is a friendly contest and not a judged one.
+`server/ride_board.py` keeps each rider's best whole lap of each built-in route, per group, in one small file on the Pi (name, outfit, speed, time, average watts, date). The apps show the top ten, and your own place when you are further down. A lap counts when the route was ridden from start to finish without skipping. The clock runs from the start line, pauses included. Without a group, or when the Pi is off, the app shows your own ten best laps. Speeds come from each app's own watts, weight and drafting, so it is a friendly contest and not a judged one.
 
 An older Pi needs the newer server: run the first two commands above again. Strava settings are kept.
 

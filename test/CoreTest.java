@@ -95,10 +95,14 @@ public final class CoreTest {
         check("a whole lap", w.whole && w.lapWatts() == 200 && w.clock > 150 && w.clock < 450);
         w.seek(500);
         check("a lap from half way doesn't count", !w.whole);
-        w.resume(60, 12000);
-        check("going on with a lap", w.whole && w.lapWatts() == 200);
-        w.resume(1, 200); // faster than possible: ignored
-        check("no cheating", w.clock == 60);
+        w.seek(0);
+        w.began = 1000000;
+        for (int i = 0; i < 60; i++) w.ride(1, 200, 85);
+        World again = route(-6, 5);
+        check("back after a crash", again.restore(w.place()) && again.d == w.d && again.whole && again.lapWatts() == 200 && again.began == 1000000);
+        check("pauses count", again.lapSeconds(1000000 + 90000) == 90 && Math.abs(again.clock - 60) < .01);
+        check("not on another route", !again.restore("5,1,1,1,0,1,other") && !again.restore("5,x,1,1,0,1,k") && again.d == w.d);
+        w.seek(500);
         check("seek", w.d == 500 && Math.abs(w.height() - 70) < 0.01);
 
         // A hilly ride keeps its altitude and climbing through the journal and the Strava file

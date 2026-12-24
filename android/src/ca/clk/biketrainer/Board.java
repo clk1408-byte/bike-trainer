@@ -37,9 +37,9 @@ final class Board {
         last = null;
         if (!w.finished() || !w.whole || w.clock < 1 || RideService.demo) return;
         try {
-            int secs = (int) Math.round(w.clock);
+            int secs = w.lapSeconds(System.currentTimeMillis());
             JSONObject r = new JSONObject().put("name", name(c)).put("kit", Store.kit(c)).put("kmh", Math.round(w.length / secs * 360) / 100.0)
-                    .put("secs", secs).put("len", w.length).put("w", w.lapWatts()).put("at", System.currentTimeMillis() / 1000);
+                    .put("secs", secs).put("moving", Math.round(w.clock)).put("len", w.length).put("w", w.lapWatts()).put("at", System.currentTimeMillis() / 1000);
             last = r;
             JSONArray old = mine(c, w), all = new JSONArray();
             List<JSONObject> l = new ArrayList<>();

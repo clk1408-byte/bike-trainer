@@ -1,6 +1,6 @@
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
-  let A={},at=0,shown='';
+  let A={},at=0,shown='',rode=false;
   const keys=document.createElement('div');keys.id='keys';
   keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
@@ -43,11 +43,12 @@ const APP=(()=>{
   function showBoard(){if(lb.hidden)return;const b=A.board&&A.board.key===pick?A.board:{top:[],note:'Loading…'},s=JSON.stringify(b)+R.name;if(s===lbs)return;lbs=s;
     lb.innerHTML='<div class="mh"><b>'+esc(R.name)+'</b><button>Close</button></div><p>'+esc(b.note||(b.shared?'Top ten in your group, by average speed':'Your ten best laps on this '+(window.LAPTOP?'laptop':'phone')))+'</p>'
       +(b.top.length?'<table><thead><tr><th></th><th>Rider</th><th>km/h</th><th>Time</th><th>Watts</th><th>Date</th></tr></thead><tbody>'+b.top.map((r,i)=>'<tr'+(r.me&&b.shared?' class="me"':'')+'><td>'+(r.place||i+1)+'</td><td>'+esc(r.name)+'</td><td><b>'+(+r.kmh).toFixed(1)+'</b></td><td>'+time(r.secs|0)+'</td><td>'+(r.w|0)+'</td><td>'+day(r.at)+'</td></tr>').join('')+'</tbody></table>':b.note?'':'<p>Nobody has finished this route yet. The first place is free.</p>')
-      +'<p class="s">Ride the whole route, start to finish, to get on it. You can stop and go on another day; pauses are not counted. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
+      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
   const openBoard=on=>{lb.hidden=!on;if(on){lbs='';if(App.board)App.board(pick);showBoard();setTimeout(()=>{poll();const b=lb.querySelector('button');if(b)b.focus()},150)}else $('lb').focus({preventScroll:true})};
   $('lb').onclick=()=>openBoard(true);lb.onclick=e=>{if(e.target.tagName==='BUTTON')openBoard(false)};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden){openBoard(false);e.stopImmediatePropagation()}},true);
-  function askText(){const l=A.last,b=A.board,m=l&&b&&b.shared&&b.key===pick&&!b.note&&b.top.find(r=>r.me);return l?time(l.secs)+' at '+(+l.kmh).toFixed(1)+' km/h'+(m?'. You are '+nth(m.place)+' on the leaderboard.':'.')+' Ride it again?':'Ride it again?'}
+  function askText(){const l=A.last,b=A.board,m=l&&b&&b.shared&&b.key===pick&&!b.note&&b.top.find(r=>r.me);if(!l)return'Ride it again?';const p=l.secs-(l.moving??l.secs)>4?' with your pauses':'',on=m&&(m.place<11?nth(m.place)+' on the leaderboard':nth(m.place)+', just outside the top ten');
+    return time(l.secs)+p+', '+(+l.kmh).toFixed(1)+' km/h. '+(!m?'':m.kmh>l.kmh+.02?'Your best lap is still '+time(m.secs)+', '+on+'. ':'You are '+on+'! ')+'Ride it again?'}
   /* the title, for a moment when the app or the 3D view opens */
   const title=document.createElement('div');title.id='splash';title.innerHTML='<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#2d68ad" d="M0 520 210 400 380 480 610 300 830 470 1040 350 1290 500 1600 380V900H0z"/><path fill="#1c4f8f" d="M0 640 260 540 520 640 800 520 1080 630 1340 560 1600 640V900H0z"/><path fill="#0b2748" d="M0 760 400 690 800 660 1200 690 1600 760V900H0z"/><path fill="#dfe8f4" d="M560 900C700 800 900 770 820 720 770 690 700 680 792 660L808 660C740 680 850 690 900 720 980 780 960 820 1010 900z"/></svg><h1>GPX Ride World</h1>';
   document.body.append(title);let gone=0;const splash=()=>{clearTimeout(gone);if(A.riding){title.hidden=true;return}title.hidden=false;title.classList.remove('out');gone=setTimeout(()=>{title.classList.add('out');gone=setTimeout(()=>title.hidden=true,450)},2200)};title.onclick=()=>{clearTimeout(gone);title.hidden=true};window.splash=splash;splash();
@@ -85,16 +86,16 @@ const APP=(()=>{
   let me=null;const pals=new Map();
   function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
-    const seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
+    const crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
       if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
-      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
-      const vd=FARM.warp(p.d),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
+      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if((A.pals||[]).length>1&&Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
       if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
-      const z=clamp(cam.position.distanceTo(p.r.g.position)/9,1,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3);p.t.write(f.name+(far>25?' '+dist(gap):''))}
+      const cd=cam.position.distanceTo(p.r.g.position),z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5;p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
   const dist=m=>{const a=Math.abs(m);return a<1000?Math.round(a)+' m':(a/1000).toFixed(1)+' km'};
@@ -102,15 +103,16 @@ const APP=(()=>{
   list.onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=pals.get(b.dataset.id);if(p&&!A.riding)seek(p.d)};
   function showPals(){const l=A.pals||[];list.hidden=!A.group;if(!A.group)return;const t=[];
     if(!l.length)t.push('<span>'+esc(A.group)+'</span>');
-    for(const f of l){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
-      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?' · '+(f.w|0)+' W':' · waiting'}
-      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}
+    const many=l.length>3,near=f=>{const p=pals.get(f.id);return f.key!==pick||!p?1e9:Math.abs(p.gap)},shown_=many?[...l].sort((a,b)=>near(a)-near(b)).slice(0,4):l;
+    for(const f of shown_){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
+      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?many?'':' · '+(f.w|0)+' W':' · waiting'}
+      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}if(l.length>shown_.length)t.push('<span>and '+(l.length-shown_.length)+' more</span>');
     const h=t.join('');if(h!==list.dataset.h){list.dataset.h=h;list.innerHTML=h}}
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();
-    const on=!!A.riding;document.body.classList.toggle('riding',on);
+    const on=!!A.riding;if(rode&&!on&&R)seek(0);rode=on;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
     if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
@@ -148,7 +150,7 @@ const APP=(()=>{
       await tx('readwrite',o=>o.put(p,p.name));await choose(addPack(p),0);say('')}catch(e){say(e instanceof SyntaxError?'That file could not be read.':e.message);setTimeout(()=>say(''),4500)}}
   async function begin(s){
     try{for(const p of await tx('readonly',o=>o.getAll()))addPack(p)}catch(e){console.warn('Saved rides: '+e)}
-    poll();const have=k=>[...$('pick').options].some(o=>o.value===k),k=A.key&&have(A.key)?A.key:have(s.pick)?s.pick:'champlain';
+    if(App.before)await App.before;poll();const have=k=>[...$('pick').options].some(o=>o.value===k),k=A.key&&have(A.key)?A.key:have(s.pick)?s.pick:'champlain';
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }

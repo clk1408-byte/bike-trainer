@@ -15,6 +15,7 @@ import java.util.Locale;
  * Journal (one line per second, written as you ride, so a crash loses at most a second):
  *   H,startMs,ftp,name|note|workout text
  *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond[,altitude]    (-1 = no value)
+ *   W,place on the route (see World.place), so a ride can go on after a crash
  *   E,timeMs
  */
 public final class Ride {
@@ -31,6 +32,7 @@ public final class Ride {
     public int ftp;
     public Plan plan = Plan.freeRide();
     public boolean finished;
+    public String place;             // last place on a virtual route, or null
     public final List<Sample> samples = new ArrayList<>();
 
     // Summary
@@ -71,6 +73,8 @@ public final class Ride {
                     s.pos = Integer.parseInt(p[8].trim());
                     if (p.length == 10) s.alt = Double.parseDouble(p[9]);
                     r.samples.add(s);
+                } else if (line.startsWith("W,")) {
+                    if (line.split(",", 8).length == 8) r.place = line.substring(2);
                 } else if (line.startsWith("E,")) {
                     r.endMs = Long.parseLong(line.substring(2).trim());
                     r.finished = true;

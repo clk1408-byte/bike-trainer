@@ -173,8 +173,9 @@ public final class MainActivity extends Activity {
         try { r = Ride.load(j); } catch (Exception e) { j.delete(); return; }
         if (r.samples.size() < 10) { j.delete(); return; }
         new AlertDialog.Builder(this).setTitle("Unfinished ride found").setCancelable(false)
-                .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + " was saved before the app stopped.")
-                .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); showLive(); })
+                .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + ", " + Ride.km(r.distM) + " km. The app stopped before you finished."
+                        + (r.place == null ? "" : " Continue takes you back to the same place on the route."))
+                .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); if (r.place != null) showWorld(); else showLive(); })
                 .setNeutralButton("Save it", (d, x) -> { File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
                 .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
                         .setCancelable(false)
@@ -194,7 +195,7 @@ public final class MainActivity extends Activity {
                     uploadStatus = "";
                     showSummary(f, true);
                 } else if (riding() && screen == Screen.HOME) {
-                    showLive();
+                    if (s.back != null) showWorld(); else showLive();
                 } else if (!riding() && screen == Screen.LIVE && s.plan != null && RideService.nextPlan == null) {
                     if (!s.message.isEmpty()) toast(s.message);
                     showHome();
@@ -794,7 +795,7 @@ public final class MainActivity extends Activity {
     }
 
     /** The ten riders. Their pictures are made by tools/rider_pictures.py. */
-    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"ruby", "Ruby"}, {"sunny", "Sunny"}, {"forest", "Forest"},
+    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Ruby"}, {"sunny", "Sunny"}, {"forest", "Forest"},
             {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}, {"sky", "Sky"}};
 
     private static String riderName(String key) {

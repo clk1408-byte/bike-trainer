@@ -148,8 +148,14 @@ final class WorldView extends WebView {
                 j.put("paused", s.manualPause);
                 j.put("message", !s.ready() ? "Trainer disconnected. Reconnecting…"
                         : s.phase == RideService.Phase.ARMED ? "Start pedalling"
+                        : s.waiting() ? "Finding your place on the route…"
                         : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : "Paused. Pedal to continue.")
                         : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
+                String back = s.back;
+                if (s.world == null && back != null) { // after a crash: the page opens this route at this place
+                    String[] p = back.split(",", 7);
+                    j.put("key", p[6]).put("d", Double.parseDouble(p[0])).put("lap", Integer.parseInt(p[4])).put("v", 0).put("age", 0);
+                }
                 if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
@@ -171,8 +177,8 @@ final class WorldView extends WebView {
             if (route != null && (s == null || s.phase == RideService.Phase.IDLE)) route.seek(d);
         }); }
 
-        /** Where you were on this route last time. */
-        @JavascriptInterface public double saved(String key) { return Store.prefs(getContext()).getFloat("at_" + key, 0); }
+        /** A route opens at its start line. A ride that goes on after a crash gives its place in state(). */
+        @JavascriptInterface public double saved(String key) { return 0; }
 
         @JavascriptInterface public void route(String json) {
             World w;
@@ -183,16 +189,12 @@ final class WorldView extends WebView {
                 DiagLog.add("Route: " + e);
                 return;
             }
-            try {
-                String[] l = Store.prefs(getContext()).getString("lap_" + w.key, "").split(" ");
-                if (l.length == 3 && Math.abs(Double.parseDouble(l[0]) - w.d) < 2) w.resume(Double.parseDouble(l[1]), Double.parseDouble(l[2]));
-            } catch (NumberFormatException ignored) { }
             ui(() -> {
                 route = w;
                 RideService.preview = w;
                 RideService s = RideService.instance;
                 // Opened during a ride that has no route yet: start moving through this one.
-                if (s != null && s.phase != RideService.Phase.IDLE && s.world == null) s.world = w;
+                if (s != null) s.enter(w);
             });
         }
 

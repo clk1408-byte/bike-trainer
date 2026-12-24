@@ -44,6 +44,11 @@ press finish; sleep 4; shot 14-world-summary
 # A workout seen in the 3D view
 tap Done; tap "Tempo 4 x 8 min"; tap Start; sleep 5
 press world; sleep 50; shot 15-world-erg
+press finish; sleep 4; tap Done
+# The app is killed in the middle of a virtual ride, and goes on at the same place
+press world; sleep 60; press start; sleep 40; shot 19-before-crash
+adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity --ez demo true; sleep 5; shot 20-after-crash
+tap Continue; sleep 75; shot 21-continued
 press finish; sleep 4; tap Done; tap Settings
 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt

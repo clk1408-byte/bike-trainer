@@ -94,6 +94,7 @@ body.app{-webkit-user-select:none;user-select:none}
 
 #photos{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padding:20px 22px;width:min(1000px,94vw);max-width:none;max-height:94vh;overflow:auto;background:var(--paper);color:var(--ink);font:inherit;font-size:17px}#photos::backdrop{background:rgba(8,26,54,.6)}#photos header{display:flex;justify-content:space-between;align-items:center}#photos h2{margin:0;font-size:25px;font-weight:800}#photos button{background:#dfe8f4}#photos .act{display:flex;gap:18px;align-items:center;margin:0 0 14px}#photos .act .main{background:#174a8c;color:#fff;font-weight:800}#photos a{color:#174a8c}
 #photos .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}#photos .g button{padding:0 0 8px;display:grid;gap:6px;overflow:hidden;font-weight:700;border-radius:10px}#photos .g img{width:100%;aspect-ratio:16/9;object-fit:cover}
+#s-back{background:#dfeafb;border-radius:8px;padding:14px;margin:12px 0;display:grid;gap:10px}#s-back[hidden]{display:none}#s-back b{font-weight:800}#s-back button{margin-right:10px}#setup #s-back button:not(.main){background:#fff}
 </style></head><body class="app">
 <canvas id="view" aria-label="3D view of the ride"></canvas>
 <div id="top">
@@ -266,13 +267,13 @@ const CORE = (() => {
   function world(key, name, h, lim, start) {
     if (h.length < 2 || lim.length !== h.length || !h.concat(lim).every(Number.isFinite)) throw Error('Bad route');
     const STEP = 5, G = 9.81, at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
-    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
+    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
       slope() { const a = Math.max(0, w.d - 12), b = Math.min(w.length, w.d + 12); return 100 * (at(h, b) - at(h, a)) / (b - a); },
-      again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = 0; w.whole = w.d < 30; },
-      /* going on with a lap begun on another day */
-      resume(clock, work) { if (clock > 0 && w.d / clock < 25) { w.clock = clock; w.work = work; w.whole = true; } },
-      /* a whole lap from start to finish: its time in seconds and average watts, or null */
-      lap: () => w.finished() && w.whole ? { secs: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
+      again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = w.began = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = w.began = 0; w.whole = w.d < 30; },
+      /* where a ride is, to go on after a crash: written down with the ride, and read back */
+      place: () => [w.d, w.clock, w.work, w.began, w.laps, w.whole ? 1 : 0, w.key], restore(p) { w.seek(p[0]); w.clock = p[1]; w.work = p[2]; w.began = p[3]; w.laps = p[4]; w.whole = !!p[5]; },
+      /* a whole lap from start to finish: its time in seconds with the pauses, the time moving, and average watts; or null */
+      lap: now => w.finished() && w.whole ? { secs: Math.round(Math.max(w.clock, w.began ? (now - w.began) / 1000 : 0)), moving: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
       /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
       follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
       load(kg) { return w.slope() - 100 * .5 * 1.2 * .32 * w.v * w.v * w.shelter / (kg * G); },
@@ -351,7 +352,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const places = read('places'), laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant'];
+  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant'];
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -408,7 +409,7 @@ const App = (() => {
   function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
 
   // ---- the ride ----
-  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, tickAt: 0, last: 0, step: -1, demo: DEMO };
+  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, last: 0, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + 10;
   const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
   function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
@@ -422,14 +423,15 @@ const App = (() => {
   }
   function start() {
     if (S.phase !== 'idle' || !S.route) return;
+    if (S.back) { S.demo = DEMO; openSetup('First continue your unfinished ride, or save it.'); return; }
     if (!ready()) { openSetup('Connect your trainer first, or try a ride without one.'); return; }
-    S.plan = C.plan(...C.LIBRARY[cfg.plan]); S.world = S.route; S.world.laps = 0; S.world.v = 0; if (S.world.finished()) S.world.seek(0);
+    S.plan = C.plan(...C.LIBRARY[cfg.plan]); S.world = S.route; S.world.laps = 0; S.world.seek(S.world.finished() ? 0 : S.world.d);
     Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); S.erg.restart(); release(); awake(true); closeSetup();
   }
   function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
-    if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.v = 0;
+    if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
     const p = S.plan, x = S.samples, demo = S.demo; S.message = ''; if (demo) { if (!DEMO) S.demo = false; S.watts = S.cadence = S.hr = -1; openSetup('Practice ride finished. Practice rides are not saved.'); return; }
     if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
     const ride = { start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x, photos: S.photos }; let ok = true; try { await flush(); await rides.add(ride); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
@@ -450,9 +452,9 @@ const App = (() => {
   function ahead(now) { let best = 0; const w = S.world; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000) - w.d; if (g > .5 && g < 60 && (!best || g < best)) best = g; } return best; }
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
-    w.follow(cfg.draft ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
-    if (!was && w.finished()) { beep(1); board.lap(w); if (hills()) { S.ask = true; pause(true); } else w.again(); }
-    places[w.key] = w.finished() ? 0 : Math.round(w.d); places[w.key + ':lap'] = w.whole && !w.finished() && !S.demo ? [w.d, w.clock, w.work] : 0; if (S.moving % 5 === 0) write('places', places); S.tickAt = now;
+    w.follow(cfg.draft ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
+    if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
+    S.tickAt = now;
     const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), hills() || S.ask ? +w.height().toFixed(2) : null];
     S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
     S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); }
@@ -469,9 +471,26 @@ const App = (() => {
     return { all: () => run('rides', 'readonly', o => o.getAll()), add: r => run('rides', 'readwrite', o => o.put(r)), remove: k => run('rides', 'readwrite', o => o.delete(k)), begin(h) { if (!S.demo) run('active', 'readwrite', o => { o.clear(); return o.add(h); }).catch(bad); }, more: s => run('active', 'readwrite', o => o.add(s)), clearActive: () => run('active', 'readwrite', o => o.clear()), active: () => run('active', 'readonly', o => o.getAll()) };
   })();
   const bad = e => { note('storage: ' + e); S.message = 'This laptop is not storing the ride. Keep this page open until you have finished.'; };
-  async function flush() { const l = S.unsaved || []; if (!l.length || S.demo) return; S.unsaved = []; try { await rides.more(l); } catch (e) { S.unsaved = l.concat(S.unsaved); bad(e); } }
+  async function flush() { const l = S.unsaved || []; if (!l.length || S.demo) return; S.unsaved = []; try { await rides.more(l); if (S.world) await rides.more({ place: S.world.place() }); } catch (e) { S.unsaved = l.concat(S.unsaved); bad(e); } }
   /* a ride left behind by a crash or a closed page */
-  async function rescue() { try { const a = await rides.active(); if (!a.length) return; const s = a.slice(1).flat(); if (s.length >= 10) { await rides.add(Object.assign({ start: s[0][0], samples: s }, a[0])); openSetup('Your last ride was cut short. It is saved below.'); } await rides.clearActive(); } catch (e) { note('rescue: ' + e); } }
+  async function rescue() {
+    try {
+      const a = await rides.active(); if (!a.length) return; const s = a.slice(1).filter(Array.isArray).flat(), p = a.filter(x => x.place).pop(); if (s.length < 10) return rides.clearActive();
+      S.back = { head: a[0], samples: s, place: p && p.place, photos: a.filter(x => x.photo).map(x => x.photo) };
+    } catch (e) { note('rescue: ' + e); }
+  }
+  function offerBack() { const b = S.back, e = $id('s-back'); if (!e) return; e.hidden = !b; if (!b) return; const m = C.summary(b.samples); $id('s-bt').textContent = 'Your last ride was cut short: ' + b.head.name + ', ' + (m.distM / 1000).toFixed(1) + ' km, ' + C.hms(m.movingS) + '.' + (b.place ? ' Continue takes you back to the same place.' : ''); $id('s-bc').hidden = !b.place; }
+  async function saveBack() { const b = S.back; if (!b) return; try { await rides.add(Object.assign({ start: b.samples[0][0], samples: b.samples, photos: b.photos }, b.head)); await rides.clearActive(); S.back = null; if (S.route) $id('pick').dispatchEvent(new Event('change')); offerBack(); openSetup('Ride saved on this laptop.'); } catch (e) { bad(e); say2('The ride could not be saved. ' + e.message); } }
+  /* back on the road where the ride stopped; the recording goes on in the same ride */
+  async function goBack() {
+    const b = S.back; if (!b || S.phase !== 'idle' || b.busy) return; if (!ready()) return say2('Connect your trainer first, then press Continue.'); b.busy = true;
+    try {
+      const key = b.place[6]; if (!S.route || S.route.key !== key) { const q = $id('pick'); say2('Opening the route…'); q.value = key; if (q.value !== key) throw Error('That route is no longer on this laptop. You can still save the ride.'); q.dispatchEvent(new Event('change')); for (let i = 0; !(S.route && S.route.key === key); i++) { if (i > 300) throw Error('The route did not open. Try again.'); await new Promise(k => setTimeout(k, 200)); } }
+      const last = b.samples[b.samples.length - 1]; S.demo = DEMO; S.plan = C.plan(...b.head.plan); S.world = S.route; S.world.restore(b.place); const pos = Math.min(last[7] + 1, S.plan.total);
+      Object.assign(S, { pos, scale: 1, slope: 1, feel: 1, dist: last[4], moving: b.samples.length, still: 0, step: S.plan.indexAt(pos), manual: false, ask: false, message: '', last: null, photos: b.photos, samples: b.samples, unsaved: [], sent: '', phase: 'paused', pausedAt: Date.now(), back: null });
+      if (S.world.finished()) { if (hills()) S.ask = S.manual = true; else S.world.again(); } S.erg.restart(); release(); awake(true); offerBack(); say2(''); closeSetup(); note('back at ' + Math.round(S.world.d) + ' m');
+    } catch (e) { b.busy = false; say2(e.message); }
+  }
   const when = t => new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   function download(r) {
     const d = new Date(r.start), p = n => String(n).padStart(2, '0'), a = document.createElement('a'), url = URL.createObjectURL(new Blob([C.fit(r, -d.getTimezoneOffset() * 60)], { type: 'application/octet-stream' }));
@@ -486,7 +505,7 @@ const App = (() => {
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
         if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
-        this.pals = j.riders.slice(0, 8).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+        this.pals = j.riders.slice(0, 11).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
       } catch (e) { if (++this.fails === 1) note('group: ' + e); if (this.fails >= 3) { this.status = e.message === 'full' ? 'This group is full' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
       finally { this.busy = false; showGroup(); }
     } };
@@ -494,7 +513,7 @@ const App = (() => {
   // ---- the leaderboard: your best laps are kept here, and the group's on the Pi. Sending the best one again does no harm, so nothing is lost while the Pi is off ----
   const board = { now: null, asked: 0,
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
-    lap(w) { const l = w.lap(); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
+    lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
     async look(key) {
       const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key)) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
@@ -537,9 +556,11 @@ const App = (() => {
     if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected); $id('s-sv').textContent = !cfg.group ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !cfg.group; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
   }
 
+  const before = rescue(); // the page waits for this, to open the route where a cut-short ride stopped
+
   // ---- setup screen ----
   const panel = document.createElement('div'); panel.id = 'setup'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Setup'); panel.hidden = true;
-  panel.innerHTML = `<div class="in"><header><h2>GPX Ride World</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><button id="s-ftp" class="main" hidden></button>
+  panel.innerHTML = `<div class="in"><header><h2>GPX Ride World</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><div id="s-back" hidden><b id="s-bt"></b><div><button id="s-bc" class="main">Continue ride</button><button id="s-bs">End it and save</button></div></div><button id="s-ftp" class="main" hidden></button>
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
@@ -566,14 +587,14 @@ const App = (() => {
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'gpx-ride-world-report.txt'; a.click(); };
     if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer.'; } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
-    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; rescue(); paint();
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(offerBack); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
   });
   const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
-  // the ten riders; the pictures are made by tools/rider_pictures.py
-  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['ruby', 'Ruby'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
+  // the riders; the pictures are made by tools/rider_pictures.py
+  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['olive', 'Olive'], ['ruby', 'Ruby'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
   const showRider = () => { const k = RIDERS.find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
   function chooseRider() {
     const d = document.createElement('dialog'); d.id = 'riders'; d.setAttribute('aria-label', 'Choose your rider'); d.innerHTML = '<header><h2>Choose your rider</h2><button>Close</button></header><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); $id('s-kit').focus(); }; d.onclick = e => { if (e.target === d) d.close(); };
@@ -620,6 +641,7 @@ const App = (() => {
     state() {
       const on = S.phase !== 'idle', now = Date.now(), j = { name: cfg.name, riding: on, ready: ready(), kit: cfg.kit, watts: S.watts, cadence: S.cadence, hr: S.hr, draft: cfg.draft, photos: cfg.photos, demo: S.demo, board: board.now };
       if (cfg.group) { j.group = group.status; j.pals = group.pals.map(p => Object.assign({}, p, { age: now - p.at })); }
+      if (S.back && S.back.place) { j.key = S.back.place[6]; j.d = S.back.place[0]; }
       if (on) {
         const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
         Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
@@ -627,11 +649,11 @@ const App = (() => {
       }
       return JSON.stringify(j);
     },
-    press, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, saved: k => places[k] || 0,
-    route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); const l = places[j.key + ':lap']; if (l && Math.abs(l[0] - S.route.d) < 2) S.route.resume(l[1], l[2]); } catch (e) { note('route: ' + e); } },
+    press, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, before, saved: k => S.back && S.back.place && S.back.place[6] === k ? S.back.place[0] : 0, // otherwise at the start line
+    route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); } catch (e) { note('route: ' + e); } },
     option(k, on) { if (k === 'draft' || k === 'photos') { cfg[k] = !!on; save(); } },
     board(key) { board.look(key); },
-    photo(url, text, self) { fetch(url).then(r => r.blob()).then(blob => { if (S.demo || S.phase === 'idle') { if (!self) saveJpg(blob, 'GPX Ride World ' + text); } else if (S.photos.length < 30) S.photos.push({ blob, text }); }); },
+    photo(url, text, self) { fetch(url).then(r => r.blob()).then(blob => { if (S.demo || S.phase === 'idle') { if (!self) saveJpg(blob, 'GPX Ride World ' + text); } else if (S.photos.length < 30) { S.photos.push({ blob, text }); rides.more({ photo: { blob, text } }).catch(e => note('photo: ' + e)); } }); },
     log: () => log
   };
 })();
@@ -1066,10 +1088,11 @@ const PLACES=(()=>{
 
 /* ---------- Riders: outfits by colour only ---------- */
 const RIDER=(()=>{
-  const base={band:null,glove:null,lens:'#2b2f33',shorts:'#141518',sock:'#f0f0ec',shoe:'#1a1b1e',fork:'#15161a',vent:'#26292d',w:1};
-  /* ten riders; the words are what the picker shows */
+  const base={band:null,glove:null,lens:'#2b2f33',shorts:'#141518',sock:'#f0f0ec',shoe:'#1a1b1e',fork:'#15161a',vent:'#26292d',w:1,sh:1,limb:1,wall:'#33363a'};
+  /* eleven riders; the words are what the picker shows */
   const KITS={navy:{label:'Navy',jersey:'#1c2a47',trim:'#141d31',helmet:'#17191c',vent:'#3a3f45',lens:'#e8641b',sock:'#17181b',frame:'#17181b',fork:'#17181b',skin:'#c98f6b',hair:'#3a2a20'},
     grey:{label:'Grey',jersey:'#6f7076',trim:'#5a5b61',band:'#17181b',helmet:'#f1f1ee',lens:'#2f8fc4',sock:'#25455e',shoe:'#c3191f',glove:'#2a2b2f',frame:'#1b3fa8',skin:'#dca888',hair:'#6b4630'},
+    olive:{label:'Olive',jersey:'#41463a',trim:'#15161a',cuff:'#e0604f',helmet:'#f4f4f2',vent:'#1d1f22',lens:'#30363c',shorts:'#131417',sock:'#f3f3f1',shoe:'#17181b',frame:'#435a62',fork:'#a9bf3c',wall:'#b98b5e',watch:'#17181b',skin:'#d3a07e',hair:'#17120f',beard:'#17120f',full:1,w:1.24,sh:1.09,limb:1.17},
     ruby:{label:'Ruby',jersey:'#b3182b',trim:'#7d0f1e',band:'#f3efe8',helmet:'#f4f2ee',lens:'#7d2fae',frame:'#f1f1ee',shoe:'#f1f1ee',skin:'#e0ae8d',hair:'#5a2f1a',pony:1,w:.9},
     sunny:{label:'Sunny',jersey:'#f2c21a',trim:'#1d1f22',helmet:'#1b1c1f',lens:'#1c1d20',sock:'#f2c21a',glove:'#1d1f22',frame:'#e3b412',skin:'#7a4a30',hair:'#191412'},
     forest:{label:'Forest',jersey:'#23583d',trim:'#173b29',band:'#d9c78e',helmet:'#d9c78e',vent:'#4b4a3d',lens:'#8a5a1f',frame:'#23583d',sock:'#d9c78e',skin:'#dba888',hair:'#a9a49b',beard:'#b9b5ac',w:1.08},
@@ -1098,18 +1121,19 @@ const RIDER=(()=>{
     B.loft([[[0,.955,-.37],.075,.022,dk],[[0,.962,-.28],.07,.022,dk],[[0,.955,-.17],.03,.018,dk],[[0,.948,-.1],.014,.012,dk]],10);B.loft([[[0,.37,.02],.035,.035,'#e9ecee'],[[0,.52,.12],.035,.035,'#e9ecee'],[[0,.54,.135],.018,.018,dk],[[0,.565,.15],.016,.016,dk]],10);
     B.loft([[[.045,.28,-.06],.095,.095,'#2b2d31'],[[.055,.28,-.06],.095,.095,'#2b2d31']],20,[0,1,0]);
     // torso along the spine, leaning onto the bars
-    const J=k.jersey,b=k.band||J,h=k.hoop||J,W=k.w,arm=k.long?J:k.skin,U=new Mesh3();U.loft([[[0,.93,-.24],.13*W,.12*W,k.shorts],[[0,1.0,-.2],.15*W,.125*W,k.shorts],[[0,1.055,-.15],.142*W,.115*W,J],[[0,1.1,-.108],.141*W,.114*W,h],[[0,1.15,-.06],.14*W,.112*W,J],[[0,1.195,-.005],.149*W,.114*W,h],[[0,1.235,.05],.158*W,.115,b],[[0,1.27,.1],.167,.113,h],[[0,1.3,.14],.175,.112,J],[[0,1.35,.21],.172,.095,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
+    const J=k.jersey,b=k.band||J,h=k.hoop||J,W=k.w,Q=k.sh,E=k.limb,arm=k.long?J:k.skin,U=new Mesh3();U.loft([[[0,.93,-.24],.13*W,.12*W,k.shorts],[[0,1.0,-.2],.15*W,.125*W,k.shorts],[[0,1.055,-.15],.142*W,.115*W,J],[[0,1.1,-.108],.141*W,.114*W,h],[[0,1.15,-.06],.14*W,.112*W,J],[[0,1.195,-.005],.149*W,.114*W,h],[[0,1.235,.05],.158*Math.max(Q,Math.min(W,1.16*Q)),.115*Q,b],[[0,1.27,.1],.167*Q,.113*Q,h],[[0,1.3,.14],.175*Q,.112*Q,J],[[0,1.35,.21],.172*Q,.095*Q,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
     U.loft([[[0,1.4,.27],.05,.052,k.skin],[[0,1.5,.35],.048,.052,k.skin]],12);
-    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055,.07,J],[[.185*s,1.33,.235],.062,.066,J],[[.225*s,1.24,.3],.052,.054,k.trim],[[.232*s,1.215,.315],.043,.045,arm],[[.245*s,1.14,.36],.036,.038,arm],[[.235*s,1.07,.45],.034,.034,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
+    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055*E,.07*E,J],[[.185*s*Q,1.33,.235],.062*E,.066*E,J],[[.225*s*Q,1.24,.3],.052*E,.054*E,k.trim],...(k.cuff?[[[.2275*s*Q,1.231,.3055],.0515*E,.0535*E,k.cuff],[[.2295*s*Q,1.224,.3095],.051*E,.053*E,k.trim]]:[]),[[.232*s*Q,1.215,.315],.043*E,.045*E,arm],[[.245*s*Q,1.14,.36],.036*E,.038*E,arm],[[.235*s,1.07,.45],.034*E,.034*E,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
+    if(k.watch)U.rod([.2195,1.031,.499],[.2165,1.019,.513],.0315,k.watch,0,12);
     // head: face, hair, glasses, helmet with vents
-    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
+    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard&&!k.full)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.full){U.ball([0,hy-.068,hz+.034],[.058,.042,.052],k.beard).ball([0,hy-.036,hz+.006],[.0775,.05,.062],k.beard);U.ball([0,hy-.03,hz+.09],[.017,.026,.02],k.skin);for(const s of[-1,1])U.ball([.036*s,hy-.024,hz+.053],[.03,.02,.024],k.skin);U.loft([[[-.032,hy-.056,hz+.083],.006,.007,k.beard],[[0,hy-.049,hz+.094],.007,.009,k.beard],[[.032,hy-.056,hz+.083],.006,.007,k.beard]],8,[0,1,0]);U.ball([0,hy-.067,hz+.0845],[.024,.0065,.009],'#e9ddd4')}if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
     U.ball([0,hy+.052,hz-.012],[.098,.088,.142],k.helmet,[.16,0],p=>p[1]>-.024-.12*p[2]*0);for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
     const bm=B.mesh(),um=U.mesh();g.add(bm,um);
     // wheels
-    const wh=[-.5,.5].map(z=>{const W=new Mesh3(),h=new T.Group(),N=28;for(let i=0;i<N;i++){const a=i/N*6.2832,c=(i+1)/N*6.2832,q=(t,r)=>[0,Math.cos(t)*r,Math.sin(t)*r];W.rod(q(a,.327),q(c,.327),.0135,'#141416',0,6);W.rod(q(a,.304),q(c,.304),.009,'#33363a',0,5)}for(let i=0;i<20;i++){const a=i/20*6.2832,s=i%2?.022:-.022;W.rod([s,Math.cos(a+.25)*.02,Math.sin(a+.25)*.02],[0,Math.cos(a)*.3,Math.sin(a)*.3],.0016,'#9aa0a5',0,3)}W.rod([-.045,0,0],[.045,0,0],.02,dk);W.rod([-.04,0,0],[-.036,0,0],.075,'#8b9095',0,18);h.add(W.mesh());h.position.set(0,.34,z);g.add(h);return h});
+    const wh=[-.5,.5].map(z=>{const W=new Mesh3(),h=new T.Group(),N=28;for(let i=0;i<N;i++){const a=i/N*6.2832,c=(i+1)/N*6.2832,q=(t,r)=>[0,Math.cos(t)*r,Math.sin(t)*r];W.rod(q(a,.327),q(c,.327),.0135,'#141416',0,6);W.rod(q(a,.304),q(c,.304),.009,k.wall,0,5)}for(let i=0;i<20;i++){const a=i/20*6.2832,s=i%2?.022:-.022;W.rod([s,Math.cos(a+.25)*.02,Math.sin(a+.25)*.02],[0,Math.cos(a)*.3,Math.sin(a)*.3],.0016,'#9aa0a5',0,3)}W.rod([-.045,0,0],[.045,0,0],.02,dk);W.rod([-.04,0,0],[-.036,0,0],.075,'#8b9095',0,18);h.add(W.mesh());h.position.set(0,.34,z);g.add(h);return h});
     // legs: unit-length pieces, posed every frame
     const piece=(rs)=>{const q=new Mesh3().loft(rs.map(r=>[[0,r[0]-.5,0],r[1],r[2]||r[1],r[3]]),12).mesh();g.add(q);return q};
-    const L=[-1,1].map(s=>({s,th:piece([[0,.085,.09,k.shorts],[.3,.084,.09,k.shorts],[.62,.07,.074,k.skin],[.64,.066,.07,k.skin],[.97,.053,.056,k.skin],[1.03,.047,.05,k.skin],[1.07,.026,.028,k.skin]]),sh:piece([[-.05,.03,.032,k.skin],[-.01,.05,.053,k.skin],[.25,.052,.06,k.skin],[.66,.035,.037,k.sock],[.68,.036,.038,k.sock],[1,.031,.034,k.sock]]),ft:(()=>{const q=new Mesh3().loft([[[0,.03,-.11],.03,.035,k.shoe],[[0,.02,-.05],.042,.05,k.shoe],[[0,.0,.05],.046,.035,k.shoe],[[0,-.01,.13],.038,.024,k.shoe],[[0,-.012,.165],.018,.014,k.shoe]],12).mesh();g.add(q);return q})(),cr:piece([[0,.014,.014,'#2b2d31'],[1,.011,.011,'#2b2d31']])}));
+    const L=[-1,1].map(s=>({s,th:piece([[0,.085*E,.09*E,k.shorts],[.3,.084*E,.09*E,k.shorts],[.62,.07*E,.074*E,k.skin],[.64,.066*E,.07*E,k.skin],[.97,.053*E,.056*E,k.skin],[1.03,.047,.05,k.skin],[1.07,.026,.028,k.skin]]),sh:piece([[-.05,.03,.032,k.skin],[-.01,.05*E,.053*E,k.skin],[.25,.052*E,.06*E,k.skin],[.66,.035*E,.037*E,k.sock],[.68,.036*E,.038*E,k.sock],[1,.031,.034,k.sock]]),ft:(()=>{const q=new Mesh3().loft([[[0,.03,-.11],.03,.035,k.shoe],[[0,.02,-.05],.042,.05,k.shoe],[[0,.0,.05],.046,.035,k.shoe],[[0,-.01,.13],.038,.024,k.shoe],[[0,-.012,.165],.018,.014,k.shoe]],12).mesh();g.add(q);return q})(),cr:piece([[0,.014,.014,'#2b2d31'],[1,.011,.011,'#2b2d31']])}));
     const lay=(o,a,b)=>{t0.subVectors(b,a);const l=t0.length();o.position.addVectors(a,b).multiplyScalar(.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,t0.normalize())};
     const pose=(cr,roll)=>{wh.forEach(w=>w.rotation.x=roll%6.28318);for(const l of L){const a=cr+(l.s>0?Math.PI:0),px=.115*l.s,pd=V3(px,BBr[1]+Math.cos(a)*.17,BBr[2]+Math.sin(a)*.17),an=V3(px*.98,pd.y+.1,pd.z-.075),h=V3(.085*l.s,.985,-.2),A=.43,D=.43,d=Math.min(h.distanceTo(an),.858),q=(A*A-D*D+d*d)/(2*d),r=Math.sqrt(Math.max(0,A*A-q*q)),u=an.clone().sub(h).normalize(),f=V3(0,-u.z,u.y);if(f.z<0)f.negate();const kn=h.clone().addScaledVector(u,q).addScaledVector(f,r);
       lay(l.th,h,kn);lay(l.sh,kn,an);l.ft.position.set(px,pd.y+.035,pd.z-.02);l.ft.rotation.x=.12+.25*Math.sin(a);lay(l.cr,V3(.06*l.s,BBr[1],BBr[2]),V3(.075*l.s,pd.y,pd.z))}};
@@ -1211,6 +1235,9 @@ const FARM=(()=>{
     slip:[256,256,1.05,2.4,x=>{tri(x);x.fillRect(96,74,64,34);x.fillRect(84,96,88,26);x.lineWidth=8;for(const X of[98,158]){x.beginPath();x.moveTo(X,132);x.bezierCurveTo(X-26,150,X+26,166,X,190);x.stroke()}}],
     nouturn:[200,280,.75,2.2,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle='#17181a';x.lineWidth=15;x.beginPath();x.moveTo(124,150);x.lineTo(124,92);x.arc(100,92,24,0,Math.PI,true);x.lineTo(76,120);x.stroke();x.fillStyle='#17181a';x.beginPath();x.moveTo(56,116);x.lineTo(96,116);x.lineTo(76,146);x.fill();x.strokeStyle='#c4161c';x.lineWidth=13;x.beginPath();x.arc(100,102,80,0,7);x.moveTo(44,46);x.lineTo(156,158);x.stroke();text(x,'Excepté',100,212,30,'#17181a');text(x,'véhicules autorisés',100,248,20,'#17181a')}],
     km125:[90,220,.36,1.5,(x,w,h)=>{x.fillStyle='#0c5b41';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10);text(x,'km',45,40,30,'#fff');['1','2','5'].forEach((c,i)=>text(x,c,45,88+i*46,46,'#fff'))}],
+    course:[180,250,.75,2.2,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#f4f3ee';x.beginPath();x.moveTo(12,8);x.lineTo(168,8);x.lineTo(168,120);x.quadraticCurveTo(160,168,90,182);x.quadraticCurveTo(20,168,12,120);x.fill();x.fillStyle='#0b6b45';x.fillRect(12,8,156,34);x.fillStyle='#c4202b';x.beginPath();x.arc(90,106,38,0,7);x.fill();x.fillStyle='#0b6b45';x.fillRect(40,194,100,50);x.strokeStyle='#fff';x.lineWidth=7;x.beginPath();x.moveTo(90,236);x.lineTo(90,204);x.moveTo(78,216);x.lineTo(90,203);x.lineTo(102,216);x.stroke()}],
+    lanes:[260,260,1.3,2.2,(x,w,h)=>{x.fillStyle='#15171a';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=7;x.strokeRect(8,8,w-16,h-16);x.lineWidth=13;const ar=(X,b)=>{x.beginPath();x.moveTo(X,215);if(b){x.lineTo(X,130);x.quadraticCurveTo(X,95,X+26,78)}else x.lineTo(X,62);x.stroke();x.beginPath();x.fillStyle='#fff';if(b){x.moveTo(X+44,62);x.lineTo(X+36,98);x.lineTo(X+10,64)}else{x.moveTo(X,36);x.lineTo(X+22,72);x.lineTo(X-22,72)}x.fill()};ar(62);ar(120);ar(176,1)}],
+    avendre:[320,220,2,1.9,(x,w,h)=>{x.fillStyle='#f1efe8';x.fillRect(0,0,w,h);x.fillStyle='#b8242c';x.fillRect(0,0,w,58);text(x,'À VENDRE',160,104,56,'#23262a');x.fillStyle='#8b8b86';for(let i=0;i<3;i++)x.fillRect(40,146+i*24,240-i*40,9)}],
     r117:[200,260,.8,2.3,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(10,4,180,176);x.fillStyle='#0b6b45';x.fillRect(18,12,164,160);x.fillStyle='#fff';x.beginPath();x.moveTo(34,56);x.lineTo(166,56);x.lineTo(166,110);x.quadraticCurveTo(160,150,100,162);x.quadraticCurveTo(40,150,34,110);x.fill();text(x,'117',100,104,58,'#0b6b45');x.fillStyle='#0b6b45';x.fillRect(30,196,140,54);text(x,'km',100,224,34,'#fff')}],
     exit126:[760,430,4.6,4.2,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.fillStyle='#0c5b41';x.fillRect(9,9,w-18,h-18);x.fillStyle='#f3b61f';x.fillRect(w-196,26,164,84);text(x,'126',w-114,70,66,'#17181a');x.textAlign='left';x.fillStyle='#fff';x.font='700 76px Arial,sans-serif';x.fillText('La Conception',44,178);x.fillText('Rte des Tulipes',44,284);x.strokeStyle='#fff';x.lineWidth=24;x.beginPath();x.moveTo(w-150,388);x.lineTo(w-72,310);x.stroke();x.fillStyle='#fff';x.beginPath();x.moveTo(w-40,278);x.lineTo(w-104,290);x.lineTo(w-52,342);x.fill()}],
     gore126:[320,420,1.6,2.2,(x,w,h)=>{x.fillStyle='#17181a';x.fillRect(0,0,w,h);x.fillStyle='#f3b61f';x.fillRect(7,7,w-14,h-14);text(x,'126',160,74,104,'#17181a');x.strokeStyle='#17181a';x.lineWidth=26;x.beginPath();x.moveTo(110,250);x.lineTo(190,170);x.stroke();x.fillStyle='#17181a';x.beginPath();x.moveTo(228,134);x.lineTo(152,150);x.lineTo(212,210);x.fill();for(let i=-1;i<6;i++){x.beginPath();x.moveTo(i*64,300);x.lineTo(i*64+34,300);x.lineTo(i*64+90,356);x.lineTo(i*64+34,412);x.lineTo(i*64,412);x.lineTo(i*64+56,356);x.fill()}}],
@@ -1263,9 +1290,9 @@ const FARM=(()=>{
     const L=[];for(const e of[-1,1])for(const s of[-1,1]){L.push(e*7.6,5.2,s*.7,e*11.5,-.4,s*6.5)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(L,3));A.add(new T.LineSegments(g,ropeM));G.add(A)}
 
   /* ---- blasted rock beside a highway: a rough face, darker or paler toward the foot, with ground laid over the top ---- */
-  let rockM=null;function cliff(G,fl,a,b,[,A,B,o,h,c1,c2]){if(!rockM){rockM=PLACES.cliffM.clone();rockM.vertexColors=true;rockM.color=C('#fff').clone();rockM.needsUpdate=true}
+  let rockM=null;function cliff(G,fl,a,b,[,A,B,o,h,c1,c2,u0,u1]){if(!rockM){rockM=PLACES.cliffM.clone();rockM.vertexColors=true;rockM.color=C('#fff').clone();rockM.needsUpdate=true}
     const s=Math.sign(o),st=1.7,rows=7,n=Math.max(1,Math.ceil((b-a)/st)),tone=c=>{const q=C(c).clone(),l=q.r*.3+q.g*.55+q.b*.15;return q.lerp(new T.Color(l,l,l),.38).multiplyScalar(.95+.2/(l+.03))},hi=tone(c1),lo=tone(c2),V=[],pos=[],uv=[],col=[],e=Math.min(15,(B-A)/3);
-    for(let i=0;i<=n;i++){const d=a+(b-a)*i/n,H=h*sm(A,A+e,d)*(1-sm(B-e,B,d))*(.93+.2*noise(d/11,h+3))+.1,base=P3(d,o)[1]-.7,r=[];
+    for(let i=0;i<=n;i++){const d=a+(b-a)*i/n,H=(u0?Math.min(mix(u0[0],h,clamp((d-A)/Math.min(u0[1],(B-A)/2),0,1)),mix(u1[0],h,clamp((B-d)/Math.min(u1[1],(B-A)/2),0,1))):h*sm(A,A+e,d)*(1-sm(B-e,B,d)))*(.93+.2*noise(d/11,h+3))+.1,base=P3(d,o)[1]-.7,r=[];
       for(let j=0;j<=rows;j++){const f=j/rows,shelf=Math.floor(f*3+.3*noise(d/7,2))/3,out=(noise(d/2.6,f*3+7)*.62+noise(d/.95+4,f*7)*.24)*Math.sin(Math.PI*Math.min(1,f+.12)),q=pt(d+noise(f*4,d/3)*.3,o+s*(shelf*h*.13+f*.25+out)),k=.78+.42*(noise(d/4.4,f*4+1)*.5+.5);r.push([q[0],base+f*(H+.7),q[1],d/3.8,f*H/3.8,hi.clone().lerp(lo,sm(.75,.2,f+noise(d/6,5)*.2)).multiplyScalar(k*2.1)])}V.push(r)}
     for(let i=0;i<n;i++)for(let j=0;j<rows;j++){const p=V[i][j],q=V[i+1][j],u=V[i+1][j+1],v=V[i][j+1];for(const w of(i+j)%2?[p,q,u,p,u,v]:[p,q,v,q,u,v]){pos.push(w[0],w[1],w[2]);uv.push(w[3],w[4]);col.push(w[5].r,w[5].g,w[5].b)}}
     const g=new T.BufferGeometry();for(const[k,l,m]of[['position',pos,3],['uv',uv,2],['color',col,3]])g.setAttribute(k,new T.Float32BufferAttribute(l,m));g.computeVertexNormals();const m=new T.Mesh(g,rockM);m.castShadow=m.receiveShadow=true;G.add(m);
@@ -1793,7 +1820,7 @@ function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math
   if(st.on)for(let k=0;k<st.fast;k++)if(st.on)physics(dt);place(dt);if(queue.length)popChunk();if(queue.length&&dt<.03)popChunk();ren.render(scene,cam);if(!(tick++%6))hud();if(!(tick%300))save()}
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
-  let A={},at=0,shown='';
+  let A={},at=0,shown='',rode=false;
   const keys=document.createElement('div');keys.id='keys';
   keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
@@ -1836,11 +1863,12 @@ const APP=(()=>{
   function showBoard(){if(lb.hidden)return;const b=A.board&&A.board.key===pick?A.board:{top:[],note:'Loading…'},s=JSON.stringify(b)+R.name;if(s===lbs)return;lbs=s;
     lb.innerHTML='<div class="mh"><b>'+esc(R.name)+'</b><button>Close</button></div><p>'+esc(b.note||(b.shared?'Top ten in your group, by average speed':'Your ten best laps on this '+(window.LAPTOP?'laptop':'phone')))+'</p>'
       +(b.top.length?'<table><thead><tr><th></th><th>Rider</th><th>km/h</th><th>Time</th><th>Watts</th><th>Date</th></tr></thead><tbody>'+b.top.map((r,i)=>'<tr'+(r.me&&b.shared?' class="me"':'')+'><td>'+(r.place||i+1)+'</td><td>'+esc(r.name)+'</td><td><b>'+(+r.kmh).toFixed(1)+'</b></td><td>'+time(r.secs|0)+'</td><td>'+(r.w|0)+'</td><td>'+day(r.at)+'</td></tr>').join('')+'</tbody></table>':b.note?'':'<p>Nobody has finished this route yet. The first place is free.</p>')
-      +'<p class="s">Ride the whole route, start to finish, to get on it. You can stop and go on another day; pauses are not counted. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
+      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
   const openBoard=on=>{lb.hidden=!on;if(on){lbs='';if(App.board)App.board(pick);showBoard();setTimeout(()=>{poll();const b=lb.querySelector('button');if(b)b.focus()},150)}else $('lb').focus({preventScroll:true})};
   $('lb').onclick=()=>openBoard(true);lb.onclick=e=>{if(e.target.tagName==='BUTTON')openBoard(false)};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden){openBoard(false);e.stopImmediatePropagation()}},true);
-  function askText(){const l=A.last,b=A.board,m=l&&b&&b.shared&&b.key===pick&&!b.note&&b.top.find(r=>r.me);return l?time(l.secs)+' at '+(+l.kmh).toFixed(1)+' km/h'+(m?'. You are '+nth(m.place)+' on the leaderboard.':'.')+' Ride it again?':'Ride it again?'}
+  function askText(){const l=A.last,b=A.board,m=l&&b&&b.shared&&b.key===pick&&!b.note&&b.top.find(r=>r.me);if(!l)return'Ride it again?';const p=l.secs-(l.moving??l.secs)>4?' with your pauses':'',on=m&&(m.place<11?nth(m.place)+' on the leaderboard':nth(m.place)+', just outside the top ten');
+    return time(l.secs)+p+', '+(+l.kmh).toFixed(1)+' km/h. '+(!m?'':m.kmh>l.kmh+.02?'Your best lap is still '+time(m.secs)+', '+on+'. ':'You are '+on+'! ')+'Ride it again?'}
   /* the title, for a moment when the app or the 3D view opens */
   const title=document.createElement('div');title.id='splash';title.innerHTML='<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#2d68ad" d="M0 520 210 400 380 480 610 300 830 470 1040 350 1290 500 1600 380V900H0z"/><path fill="#1c4f8f" d="M0 640 260 540 520 640 800 520 1080 630 1340 560 1600 640V900H0z"/><path fill="#0b2748" d="M0 760 400 690 800 660 1200 690 1600 760V900H0z"/><path fill="#dfe8f4" d="M560 900C700 800 900 770 820 720 770 690 700 680 792 660L808 660C740 680 850 690 900 720 980 780 960 820 1010 900z"/></svg><h1>GPX Ride World</h1>';
   document.body.append(title);let gone=0;const splash=()=>{clearTimeout(gone);if(A.riding){title.hidden=true;return}title.hidden=false;title.classList.remove('out');gone=setTimeout(()=>{title.classList.add('out');gone=setTimeout(()=>title.hidden=true,450)},2200)};title.onclick=()=>{clearTimeout(gone);title.hidden=true};window.splash=splash;splash();
@@ -1878,16 +1906,16 @@ const APP=(()=>{
   let me=null;const pals=new Map();
   function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
-    const seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
+    const crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
       if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
-      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
-      const vd=FARM.warp(p.d),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
+      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if((A.pals||[]).length>1&&Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
       if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
-      const z=clamp(cam.position.distanceTo(p.r.g.position)/9,1,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3);p.t.write(f.name+(far>25?' '+dist(gap):''))}
+      const cd=cam.position.distanceTo(p.r.g.position),z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5;p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
   const dist=m=>{const a=Math.abs(m);return a<1000?Math.round(a)+' m':(a/1000).toFixed(1)+' km'};
@@ -1895,15 +1923,16 @@ const APP=(()=>{
   list.onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=pals.get(b.dataset.id);if(p&&!A.riding)seek(p.d)};
   function showPals(){const l=A.pals||[];list.hidden=!A.group;if(!A.group)return;const t=[];
     if(!l.length)t.push('<span>'+esc(A.group)+'</span>');
-    for(const f of l){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
-      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?' · '+(f.w|0)+' W':' · waiting'}
-      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}
+    const many=l.length>3,near=f=>{const p=pals.get(f.id);return f.key!==pick||!p?1e9:Math.abs(p.gap)},shown_=many?[...l].sort((a,b)=>near(a)-near(b)).slice(0,4):l;
+    for(const f of shown_){const p=pals.get(f.id),g=p&&p.gap;let s='<span><b>'+esc(f.name)+'</b> ';
+      if(f.key!==pick)s+=f.key?'on another route':'connected';else if(p){s+=Math.abs(g)<2.5?'beside you':dist(g)+(g>0?' ahead':' behind');s+=f.riding?many?'':' · '+(f.w|0)+' W':' · waiting'}
+      s+='</span>';if(!A.riding&&p&&Math.abs(g)>=8)s+='<button data-id="'+esc(f.id)+'">Go to '+esc(f.name)+'</button>';t.push(s)}if(l.length>shown_.length)t.push('<span>and '+(l.length-shown_.length)+' more</span>');
     const h=t.join('');if(h!==list.dataset.h){list.dataset.h=h;list.innerHTML=h}}
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();
-    const on=!!A.riding;document.body.classList.toggle('riding',on);
+    const on=!!A.riding;if(rode&&!on&&R)seek(0);rode=on;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
     if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
@@ -1941,7 +1970,7 @@ const APP=(()=>{
       await tx('readwrite',o=>o.put(p,p.name));await choose(addPack(p),0);say('')}catch(e){say(e instanceof SyntaxError?'That file could not be read.':e.message);setTimeout(()=>say(''),4500)}}
   async function begin(s){
     try{for(const p of await tx('readonly',o=>o.getAll()))addPack(p)}catch(e){console.warn('Saved rides: '+e)}
-    poll();const have=k=>[...$('pick').options].some(o=>o.value===k),k=A.key&&have(A.key)?A.key:have(s.pick)?s.pick:'champlain';
+    if(App.before)await App.before;poll();const have=k=>[...$('pick').options].some(o=>o.value===k),k=A.key&&have(A.key)?A.key:have(s.pick)?s.pick:'champlain';
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }

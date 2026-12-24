@@ -126,7 +126,7 @@ final class GroupRide {
         JSONArray a = new JSONObject(s).getJSONArray("riders");
         List<Pal> l = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (int i = 0; i < a.length() && i < 8; i++) {
+        for (int i = 0; i < a.length() && i < 11; i++) {
             JSONObject j = a.getJSONObject(i);
             Pal p = new Pal();
             p.id = j.getString("id");
