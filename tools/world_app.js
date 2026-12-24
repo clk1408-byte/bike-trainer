@@ -28,7 +28,7 @@ const APP=(()=>{
     if(from!=='screen'){cam.position.copy(p);cam.quaternion.copy(q);me.upper.visible=up;cam.view=v||null;cam.updateProjectionMatrix();cam.updateMatrixWorld();ren.render(scene,cam)}
     const l=g.createLinearGradient(0,H-120*u,0,H);l.addColorStop(0,'rgba(8,26,54,0)');l.addColorStop(1,'rgba(8,26,54,.8)');g.fillStyle=l;g.fillRect(0,H-120*u,W,120*u);g.fillStyle='#fff';g.textBaseline='alphabetic';
     g.font='800 '+27*u+'px system-ui,sans-serif';g.fillText(text||R.name,22*u,H-48*u,W-44*u);g.font='600 '+18*u+'px system-ui,sans-serif';g.fillText((text?R.name+' · ':'')+(st.d/1000).toFixed(1)+' km · '+Math.round(st.v*3.6)+' km/h',22*u,H-22*u,W*.6);
-    g.font='500 '+11*u+'px system-ui,sans-serif';g.textAlign='right';const cr=$('osm').hidden?'':$('osm').textContent;g.fillText('GPX Ride World'+(cr?' · '+cr:''),W-14*u,H-10*u,W*.6);
+    g.font='500 '+11*u+'px system-ui,sans-serif';g.textAlign='right';g.fillText('GPX Ride World',W-14*u,H-10*u,W*.6);
     App.photo(c.toDataURL('image/jpeg',.88),text||R.name,!!self);toast(self?'Photo taken: '+(text||R.name):'Photo taken')}
   $('shot').onclick=()=>photo('screen','',false);
   /* the app takes a few by itself: early on, half way, at the highest point, beside an animal, and at the finish */

@@ -192,8 +192,8 @@ sub("pine=h2(X+n,Z-7)<.12+.3*(noise(X/260,Z/260)>.25);", "pine=h2(X+n,Z-7)<(MAP&
 sub("  MAP=null;if(maps[k]){", "  {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){")
 # ---- the top of the screen holds only the choice of route and the small map; the scenery is always the real map ----
 i = s.index('<div id="sign">'); j = s.index('</div>\n <canvas id="map"', i); box = s[i:j]; pickhtml = box[box.index("<select id=\"pick\""):box.index("</select>") + 9]; osm = box[box.index('<a id="osm"'):box.index("</a>") + 4]
-s = s[:i] + '<div id="sign">' + pickhtml + '<div hidden>' + box[len('<div id="sign">'):].replace(pickhtml, "").replace(osm, "") + "</div></div>\n <div id=\"corner\"><canvas id=\"map\"" + s[j + len('</div>\n <canvas id="map"'):]
-k = s.index("</canvas>", s.index('id="corner"')) + 9; s = s[:k] + osm + "</div>" + s[k:]
+s = s[:i] + '<div id="sign">' + pickhtml + '<div hidden>' + box[len('<div id="sign">'):].replace(pickhtml, "") + "</div></div>\n <div id=\"corner\"><canvas id=\"map\"" + s[j + len('</div>\n <canvas id="map"'):]
+k = s.index("</canvas>", s.index('id="corner"')) + 9; s = s[:k] + "</div>" + s[k:]
 sub("realMap(store.get('real')!==false)}", "realMap(true)}")
 i = s.index("addEventListener('dragover'"); j = s.index("\n", i); s = s[:i] + "for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());" + s[j:]
 # ---- blue throughout the interface; road signs in the scenery keep their own colours ----
