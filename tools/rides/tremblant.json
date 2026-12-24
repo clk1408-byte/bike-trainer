@@ -1,0 +1,272 @@
+{
+ "ride": "tremblant",
+ "name": "Mont-Tremblant 70.3",
+ "version": 2,
+ "length_km": 90.0,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "laurentians",
+ "season": "summer",
+ "line": {
+  "gpx": "tremblant-exit119.gpx",
+  "place_by": "scan"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "HRDEM 1 m lidar (Natural Resources Canada)",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2",
+  "crops": "AAFC crop inventory 2025",
+  "photos": "Mapillary",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [
+  {
+   "name": "exit 119 ramp to Route 117 North",
+   "at": {
+    "lat": 46.1284,
+    "lon": -74.609883
+   },
+   "shape": "half circle, about 14 m wide"
+  },
+  {
+   "name": "Labelle, km 143",
+   "at": {
+    "lat": 46.278764,
+    "lon": -74.749565
+   },
+   "shape": "U-turn across the median"
+  },
+  {
+   "name": "Mont-Tremblant town",
+   "at": {
+    "lat": 46.119578,
+    "lon": -74.607459
+   },
+   "shape": "U-turn to the service road"
+  },
+  {
+   "name": "Chemin Duplessis",
+   "at": {
+    "lat": 46.209569,
+    "lon": -74.516195
+   },
+   "shape": "U-turn on a two-way road"
+  }
+ ],
+ "against_traffic": [
+  {
+   "why": "closed road: service road and exit 119 ramp are ridden against the arrows",
+   "from": {
+    "lat": 46.133127,
+    "lon": -74.613661
+   },
+   "to": {
+    "lat": 46.128585,
+    "lon": -74.609839
+   }
+  },
+  {
+   "why": "closed road at the start",
+   "from": {
+    "lat": 46.209524,
+    "lon": -74.586119
+   },
+   "to": {
+    "lat": 46.209261,
+    "lon": -74.584952
+   }
+  }
+ ],
+ "stretches": [
+  {
+   "type": "two_way",
+   "from": {
+    "lat": 46.209524,
+    "lon": -74.586119
+   },
+   "to": {
+    "lat": 46.133366,
+    "lon": -74.613764
+   }
+  },
+  {
+   "type": "one_way",
+   "note": "service road and ramp",
+   "from": {
+    "lat": 46.133127,
+    "lon": -74.613661
+   },
+   "to": {
+    "lat": 46.128585,
+    "lon": -74.609839
+   }
+  },
+  {
+   "type": "divided",
+   "note": "Route 117, own carriageway",
+   "from": {
+    "lat": 46.128687,
+    "lon": -74.610039
+   },
+   "to": {
+    "lat": 46.120052,
+    "lon": -74.60776
+   }
+  },
+  {
+   "type": "one_way",
+   "note": "service road back to Montee Ryan",
+   "from": {
+    "lat": 46.119977,
+    "lon": -74.607305
+   },
+   "to": {
+    "lat": 46.132745,
+    "lon": -74.61312,
+    "pass": 4
+   }
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": 46.132984,
+    "lon": -74.613658,
+    "pass": 3
+   },
+   "to": {
+    "lat": 46.209504,
+    "lon": -74.585937,
+    "pass": "last"
+   }
+  }
+ ],
+ "pins": [
+  {
+   "name": "Chemin des Voyageurs",
+   "at": {
+    "lat": 46.209398,
+    "lon": -74.585431
+   }
+  },
+  {
+   "name": "Chemin Clément",
+   "at": {
+    "lat": 46.164509,
+    "lon": -74.606669
+   }
+  },
+  {
+   "name": "Chemin du Lac-Duhamel",
+   "at": {
+    "lat": 46.135378,
+    "lon": -74.623802
+   }
+  },
+  {
+   "name": "Route des Tulipes",
+   "at": {
+    "lat": 46.157187,
+    "lon": -74.690251
+   }
+  },
+  {
+   "name": "Chemin des Pivoines",
+   "at": {
+    "lat": 46.203852,
+    "lon": -74.717599
+   }
+  },
+  {
+   "name": "Boulevard du Curé-Labelle",
+   "at": {
+    "lat": 46.256906,
+    "lon": -74.724115
+   }
+  },
+  {
+   "name": "Chemin des Genévriers",
+   "at": {
+    "lat": 46.22561,
+    "lon": -74.713307,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Chemin Sarrazin",
+   "at": {
+    "lat": 46.167025,
+    "lon": -74.71394,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Chemin Clermont-Dubois",
+   "at": {
+    "lat": 46.139169,
+    "lon": -74.645569,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Route 117",
+   "at": {
+    "lat": 46.133028,
+    "lon": -74.613663,
+    "pass": 3
+   }
+  },
+  {
+   "name": "Chemin de la Mansarde",
+   "at": {
+    "lat": 46.185356,
+    "lon": -74.597262,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Impasse d'Argentière",
+   "at": {
+    "lat": 46.208872,
+    "lon": -74.515393
+   }
+  },
+  {
+   "name": "Chemin du Versant-Soleil",
+   "at": {
+    "lat": 46.19864,
+    "lon": -74.574986,
+    "pass": 2
+   }
+  }
+ ],
+ "accepted": [
+  {
+   "check": "one_way",
+   "lat": 46.132899,
+   "lon": -74.61347,
+   "radius_m": 60,
+   "why": "closed road on race day"
+  },
+  {
+   "check": "one_way",
+   "lat": 46.209503,
+   "lon": -74.585927,
+   "radius_m": 60,
+   "why": "closed road at the start"
+  },
+  {
+   "check": "grade",
+   "lat": 46.278764,
+   "lon": -74.749565,
+   "radius_m": 40,
+   "why": "U-turn across the ditch in the median"
+  }
+ ],
+ "limits": {
+  "length_tolerance_km": 0.05
+ },
+ "credits_extra": [
+  "Roadside notes on Chemin Duplessis from \"Ironman Mont Tremblant bike course - Lac Superieur section\" by geodee, YouTube, CC BY"
+ ]
+}

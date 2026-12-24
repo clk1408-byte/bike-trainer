@@ -1,0 +1,81 @@
+{
+ "ride": "champlain",
+ "name": "Champlain Lookout",
+ "version": 2,
+ "length_km": 20.97,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "gatineau",
+ "season": "summer",
+ "line": {
+  "gpx": "champlain.gpx",
+  "place_by": "scan"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "HRDEM 1 m lidar (Natural Resources Canada)",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2",
+  "crops": "AAFC crop inventory 2025",
+  "photos": "Mapillary",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [
+  {
+   "type": "two_way",
+   "from": {
+    "lat": 45.509854,
+    "lon": -75.824043
+   },
+   "to": {
+    "lat": 45.50989,
+    "lon": -75.824636,
+    "pass": "last"
+   }
+  }
+ ],
+ "pins": [
+  {
+   "name": "Chemin du Lac-Meech",
+   "at": {
+    "lat": 45.521277,
+    "lon": -75.850446
+   }
+  },
+  {
+   "name": "Promenade Champlain",
+   "at": {
+    "lat": 45.502924,
+    "lon": -75.8864
+   }
+  },
+  {
+   "name": "Promenade Champlain",
+   "at": {
+    "lat": 45.502919,
+    "lon": -75.886423,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Chemin Dunlop",
+   "at": {
+    "lat": 45.519233,
+    "lon": -75.852876,
+    "pass": 2
+   }
+  }
+ ],
+ "accepted": [
+  {
+   "check": "sideways",
+   "lat": 45.518553,
+   "lon": -75.828812,
+   "radius_m": 50,
+   "why": "the pavement widens at a side road; the line follows its middle"
+  }
+ ],
+ "limits": {}
+}
