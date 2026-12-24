@@ -17,11 +17,20 @@ src = open(HERE + "pack_farm_scan.py", encoding="utf-8").read(); exec(src[src.in
 r1 = lambda v: round(float(v), 1)
 
 # ---- course: the scan's points, heights and lean as they are
-P = np.array(course["points"], float); C = P[:, :2]; N = len(P); kd = arc(P); L = kd[-1]; tnew = cKDTree(C); at_d = lambda d: int(np.clip(np.searchsorted(kd, d), 0, N - 1))
+P = np.array(course["points"], float); sys.path.insert(0, HERE); from reroute import splice
+# where the scan's line leaves the road (it cut two corners, took a bulge, and went round the fountain clockwise) it goes back onto the mapped one
+for l in sides["lines"]:   # one piece of that ring has no one-way mark on the map
+    q = np.array(l["line"], float)
+    if l["kind"] == "primary" and not l["oneway"] and l["name"] is None and hyp(q - [-150, 320]).min() < 45: l["ring"] = True
+P, was = splice(P, sides["lines"], [(235, 385), (525, 665), (1262, 1352), (69750, 69875), (89415, 89490), (89612, 89765)], ground)
+at_old = np.full(len(course["points"]), -1); at_old[was[was >= 0]] = np.where(was >= 0)[0]; NI = lambda i: int(at_old[i]) if at_old[i] >= 0 else int(np.argmin(np.where(was >= 0, abs(was - i), 1e9))); pick = lambda v: [v[i] if i >= 0 else None for i in was]
+for k in ("left_m", "right_m", "lean"): edges[k] = pick(edges[k])
+for b in course["bridges"]: b["from_point"], b["to_point"] = NI(b["from_point"]), NI(b["to_point"])
+C = P[:, :2]; N = len(P); kd = arc(P); L = kd[-1]; tnew = cKDTree(C); at_d = lambda d: int(np.clip(np.searchsorted(kd, d), 0, N - 1))
 nrm = np.gradient(C, axis=0); nrm = np.c_[-nrm[:, 1], nrm[:, 0]] / np.maximum(hyp(nrm), 1e-6)[:, None]
 fill = lambda v: np.interp(np.arange(N), np.where(np.isfinite(v))[0], v[np.isfinite(v)]); smooth = lambda v, n: np.convolve(np.pad(v, n, "edge"), np.hanning(2 * n + 3)[1:-1] / np.hanning(2 * n + 3)[1:-1].sum(), "valid")
 lean = smooth(np.array([v or 0 for v in edges["lean"]], float), 3)
-turn = [(33735, 33815), (59095, 59150)]; tip = float(kd[15967]); hair = (tip - 6, tip + 6)   # two turns across the median, and the one on the road itself
+turn = [tuple(float(kd[NI(v // 5)]) for v in t) for t in ((33729, 33808), (59082, 59137))]; v_ = np.diff(C, axis=0); tip = next(float(kd[i]) for i in range(15800, 16200) if v_[i] @ v_[i - 1] < -.6 * hyp(v_[i]) * hyp(v_[i - 1])); hair = (tip - 6, tip + 6)   # two turns across the median, and the one on the road itself
 # how wide the firm road is: both edges, a running middle value; narrow where the course is a single lane (ramps, roundabouts, the turns)
 wd = np.array([np.nan if a is None or b is None else (a + b) / 2 for a, b in zip(edges["left_m"], edges["right_m"])]); wd = np.array([np.nanmedian(wd[max(0, i - 8):i + 9]) if np.isfinite(wd[max(0, i - 8):i + 9]).any() else np.nan for i in range(N)])
 wide = np.clip(fill(wd), 5.3, 6.9)

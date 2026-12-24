@@ -132,14 +132,15 @@ sub("else{col=C(P.verge);row=1.06}}", "else{col=C(P.verge);row=1.06}if(k<2||k===
 sub("if(k===2&&dm>7)for(let n=0;n<(far?1:2);n++){if(h2(X+n,Z+n*3)>(far?.6:n?.5:.95))continue;", "if(k===2&&R.road&&dm>9&&dm<34)for(let n=0;n<4;n++){const bx=X+h2(X+n,Z)*Q,bz=Z+h2(Z+n,X)*Q,c=C(P.leaf[(h2(X+n,Z-n)*97|0)%5]);if(land(bx,bz).d>12&&!nearRoad(bx,bz,2))g.stamp(PROP.bush,bx,ground(bx,bz)-.2,bz,1.1+h2(n,X),1.1+1.2*h2(n,Z),n,[c,c])}if(k===2&&dm>7)for(let n=0;n<(far?1:R.road&&dm<60?3:2);n++){if(h2(X+n,Z+n*3)>(far?R.road?.9:.6:n?R.road?.75:.5:.95))continue;")
 # side roads meet the wider road at its edge
 sub("return[x,roadY(x,z)+o,z]},t=w<3", "return[x,roadY(x,z)+o-(R.road?.046*(1-sm(8,14,land(x,z).d)):0),z]},t=w<3")
-sub("if(la<3.4&&lb<3.4)continue;", "const tail=R.road&&Math.hypot(b[0]-R.x[R.n-1],b[1]-R.z[R.n-1])<26&&(b[0]-R.x[R.n-1])*(R.x[R.n-1]-R.x[R.n-4])+(b[1]-R.z[R.n-1])*(R.z[R.n-1]-R.z[R.n-4])>-30;if(la<3.4&&lb<3.4&&!tail)continue;")
+sub("if(la<3.4&&lb<3.4)continue;", "const tail=MAP.joined||R.road&&Math.hypot(b[0]-R.x[R.n-1],b[1]-R.z[R.n-1])<26&&(b[0]-R.x[R.n-1])*(R.x[R.n-1]-R.x[R.n-4])+(b[1]-R.z[R.n-1])*(R.z[R.n-1]-R.z[R.n-4])>-30;if(la<3.4&&lb<3.4&&!tail)continue;")
+sub("for(const[a,b,w,d]of c.roads){if(LOOK", "for(const[a,b,w,d]of c.roads){if(LOOK") if 0 else None
 sub("if(la<4.6&&lb<4.6&&w>5)continue;", "if(la<4.6&&lb<4.6&&w>5&&!tail||R.road&&la<6.2&&lb<6.2&&!tail)continue;")
 sub("sm(4.6,17,l.d))};", "sm(R.road?7:4.6,R.road?20:17,l.d))};")
 sub("d?dirt:w<2?walk:tar,k)", "d?R.road&&w>5?C(snow?'#cfd2d4':'#8b8780'):dirt:w<2?walk:tar,k)")
 sub("(d||w<2?g:g.RD).quad", "((d&&!(R.road&&w>5))||w<2?g:g.RD).quad")
 sub("else if(k==='stop')g.stamp(STOP,", "else if(k==='stop'&&R.road)g.stamp(STOP,X,Math.max(y,ground(X,Z)-.1),Z,1,1,ry,[steel,C('#c3202b')]);else if(k==='stop')g.stamp(STOP,")
 sub("for(let i=a;i<b;i++)if(MAP.rails.has(i))for", "for(let i=a;i<b;i++)if(MAP.rails.has(i)&&!R.road)for")
-sub("for(const s of[-1,1])g.quad(E(a,s*h,t),E(a,s*(h+.9),-.7),E(b,s*(h+.9),-.7),E(b,s*h,t),sho,.95)}", "for(const s of[-1,1])if(R.road&&w>4){const v=C(P.verge);if(Math.min(la,lb)<9){g.RD.quad(E(a,s*h,t),E(a,s*(h+.8),t-.02),E(b,s*(h+.8),t-.02),E(b,s*h,t),C(snow?'#d6dbe1':'#8f8d89'),1);continue}g.RD.quad(E(a,s*h,t),E(a,s*(h+.8),t-.05),E(b,s*(h+.8),t-.05),E(b,s*h,t),C(snow?'#d6dbe1':'#8f8d89'),1);(g.VG=g.VG||new LOOK.Land()).quad(E(a,s*(h+.8),t-.05),E(a,s*(h+3.4),-.8),E(b,s*(h+3.4),-.8),E(b,s*(h+.8),t-.05),v,1)}else g.quad(E(a,s*h,t),E(a,s*(h+.9),-.7),E(b,s*(h+.9),-.7),E(b,s*h,t),sho,.95)}")
+sub("for(const s of[-1,1])g.quad(E(a,s*h,t),E(a,s*(h+.9),-.7),E(b,s*(h+.9),-.7),E(b,s*h,t),sho,.95)}", "for(const s of[-1,1])if(R.road&&w>4){const v=C(P.verge),gv=R.scan&&!R.turn&&!snow?C(P.road).clone().multiplyScalar(1.07):C(snow?'#d6dbe1':'#8f8d89');if(Math.min(la,lb)<9){g.RD.quad(E(a,s*h,t),E(a,s*(h+.8),t-.02),E(b,s*(h+.8),t-.02),E(b,s*h,t),gv,1);continue}g.RD.quad(E(a,s*h,t),E(a,s*(h+.8),t-.05),E(b,s*(h+.8),t-.05),E(b,s*h,t),gv,1);(g.VG=g.VG||new LOOK.Land()).quad(E(a,s*(h+.8),t-.05),E(a,s*(h+3.4),-.8),E(b,s*(h+3.4),-.8),E(b,s*(h+.8),t-.05),v,1)}else g.quad(E(a,s*h,t),E(a,s*(h+.9),-.7),E(b,s*(h+.9),-.7),E(b,s*h,t),sho,.95)}")
 sub("LOOK.finish(m,GR,WA,g.RD,g.TR,ci,cj);", "LOOK.finish(m,GR,WA,g.RD,g.TR,ci,cj);if(g.VG)m.add(g.VG.mesh(LOOK.groundM));")
 # buildings with their own colours
 sub("const[kind,name,p]=b,n=p.length/2,", "const sy=b[3]||{};if(sy.hide)return;const[kind,name,p]=b,n=p.length/2,")
