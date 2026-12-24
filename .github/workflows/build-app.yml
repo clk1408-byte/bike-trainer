@@ -1,4 +1,6 @@
 name: Build Android app
+# On main: tests, builds and publishes apk/BikeTrainer.apk. On every other branch: tests and builds only;
+# the app is kept with the run as a download ("BikeTrainer-test") and nothing is committed.
 
 on:
   workflow_dispatch:        # "Run workflow" button in the Actions tab
@@ -14,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-app
+  group: build-app-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,8 +32,18 @@ jobs:
           BIKETRAINER_KEYSTORE_B64: ${{ secrets.BIKETRAINER_KEYSTORE_B64 }}
           BIKETRAINER_KEYSTORE_PASS: ${{ secrets.BIKETRAINER_KEYSTORE_PASS }}
         run: bash android/build.sh 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
-      - name: Save the app (or the error log) to the repo
-        if: always()
+      - name: Keep the test app with this run
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BikeTrainer-test
+          path: |
+            apk/BikeTrainer.apk
+            test-log.txt
+            build-log.txt
+          retention-days: 30
+      - name: Publish the app (or the error log), from main only
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           mkdir -p apk
           cat test-log.txt build-log.txt > apk/build-log.txt 2>/dev/null || true
