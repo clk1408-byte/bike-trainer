@@ -93,6 +93,18 @@ public final class MainActivity extends Activity {
         handleStrava(getIntent());
         if (!hasPermissions()) requestPermissions(NEEDED, 1);
         showHome();
+        if (state == null && getIntent().getData() == null) splash();
+    }
+
+    /** The opening picture, for a moment, over the home screen that is already there. It never blocks a tap. */
+    private void splash() {
+        final android.widget.ImageView v = new android.widget.ImageView(this);
+        v.setImageResource(R.drawable.splash);
+        v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        final android.view.ViewGroup all = (android.view.ViewGroup) getWindow().getDecorView();
+        all.addView(v, new android.view.ViewGroup.LayoutParams(-1, -1));
+        v.animate().alpha(0).setStartDelay(1500).setDuration(350).withEndAction(() -> all.removeView(v));
     }
 
     @Override protected void onNewIntent(Intent i) {

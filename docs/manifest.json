@@ -4,18 +4,24 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#cfdde0",
+ "background_color": "#1a407e",
  "theme_color": "#174a8c",
  "icons": [
   {
-   "src": "icon-192.png",
+   "src": "ride-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "icon-512.png",
+   "src": "ride-512.png",
    "sizes": "512x512",
    "type": "image/png"
+  },
+  {
+   "src": "ride-mask-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
   }
  ]
 }

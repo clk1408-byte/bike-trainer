@@ -16,7 +16,7 @@
         android:label="GPX Ride World"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@style/App">
         <activity
             android:name=".MainActivity"
             android:exported="true"
