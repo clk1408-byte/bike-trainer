@@ -98,6 +98,8 @@ def build(ride, s, D, out):
     mp = {**J(B + "map.json"), "roads": list(mr.values())}; WID = {"trunk": 8, "primary": 8, "secondary": 7, "tertiary": 6, "unclassified": 4.5, "residential": 4.5, "track": 3, "service": 4, "path": 1.4, "footway": 1.4}; paved_ = ("asphalt", "paved", "concrete", "paving_stones", "sett")
     M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": side_roads(mp["roads"], C, np.array([q[4] / 2 for q in Q]), co["tunnel"]["line"], WID, paved_, P.ground),
          "water": [], "areas": [], "build": [], "nodes": [], "names": R["names"], "turns": [], "junctions": [], "credit": app["credit"]}
+    R["andes"]["streams"] = [[w["width_m"], [r1(v) for q in w["line"] for v in q[:2]]] for w in mp["water"] if w["kind"] in ("stream", "river") and min(hyp(C - q[:2]).min() for q in w["line"]) < 350]
+    R["andes"]["beds"] = [[r1(v) for q in a["outline"] for v in q[:2]] for a in mp.get("river_areas", []) if min(hyp(C - q[:2]).min() for q in a["outline"]) < 900]; print("streams %d, river beds %d" % (len(R["andes"]["streams"]), len(R["andes"]["beds"])))
     obj = J(B + "objects.json"); bl = []
     for b in obj["buildings"]:
         e = b["eave"] or b["base"] + (b.get("height_m") or 2.8); bl.append({"id": b["id"], "outline": b["outline"], "base": b["base"], "eave": round(e, 2), "ridge": round(b["ridge"] or e + .9, 2), "roof": "shed" if b["roof"] == "unknown" else b["roof"], "ridge_line": b.get("ridge_line"), "use": b["use"], "colour": b.get("roof_colour")})
