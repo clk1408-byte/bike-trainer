@@ -9,7 +9,7 @@ FK = [[201.54, 46.98, 87.41], [7159.91, 14381.62, 74.61], [3435.78, 7652.18, 68.
 JS = """checks=>{const W=rideWorld,R=W.R,S=W.scan,o={len:R.len,up:R.up,trees:S.S.trees.length,bad:0,buried:0,looked:0,off:0};
       for(const[x,z,h]of checks)o.off=Math.max(o.off,Math.abs(S.height(x,z)-h));
       for(const t of S.S.trees)if(t.w!==undefined&&!isFinite(t.y+t.w+t[2])||!isFinite(t.y))o.bad++;
-      const T=W.scene.constructor;for(let d=100;d<R.len;d+=R.len/14){W.seek(d);S.flush();const near=[];W.scene.traverse(m=>{const a=m.geometry&&m.geometry.attributes;if(m.visible&&a&&a.kind&&a.kind.itemSize===4)near.push(m)});
+      const T=W.scene.constructor;const D=[];for(let d=100;d<R.len;d+=R.len/14)D.push(d);for(const[a,b]of S.S.props.decks||[])D.push(a+20,b-20);for(const d of D){W.seek(d);S.flush();const near=[];W.scene.traverse(m=>{const a=m.geometry&&m.geometry.attributes;if(m.visible&&a&&a.kind&&a.kind.itemSize===4)near.push(m)});
         for(let k=-8;k<=20;k++){const i=Math.round(d/5)+k;if(i<0||i>=R.n)continue;for(const m of near){const a=m.geometry.attributes.position.array;const n=33;const x0=a[0],z0=a[2],s=(a[(n-1)*3]-x0)/(n-1),u=(R.x[i]-x0)/s,v=(R.z[i]-z0)/s;if(u<0||v<0||u>=n-1||v>=n-1)continue;const c=u|0,q=v|0,f=u-c,e=v-q,y=j=>a[j*3+1],K=q*n+c,h=(y(K)*(1-f)+y(K+1)*f)*(1-e)+(y(K+n)*(1-f)+y(K+n+1)*f)*e;o.looked++;if(h>R.y[i]-.02)o.buried++}}}
       o.held=S.stat().held;return JSON.stringify(o)}"""
 with sync_playwright() as p:

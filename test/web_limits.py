@@ -9,8 +9,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=DOCS)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 RIDES = sys.argv[2:] or sorted(f[:-5] for f in os.listdir(ROOT + "tools/rides") if f.endswith(".json"))
-KNOWN = {"champlain": {"calls with 11 riders": 285}, "frank-kenny": {"calls": 325, "triangles with 11 riders": 400000, "calls with 11 riders": 350},
-         "tremblant": {"triangles": 430000, "calls": 425, "memory": 330, "triangles with 11 riders": 495000, "calls with 11 riders": 505, "download": 15.6}}
+KNOWN = {"tremblant": {"calls": 290, "triangles with 11 riders": 415000, "calls with 11 riders": 355, "download": 15.6}}
 GROUP = """()=>{if(window.__st)return;window.__n=0;window.__st=App.state.bind(App);App.state=()=>{const s=JSON.parse(window.__st());if(window.__n){const K=['navy','coral','forest','ember'],d=rideWorld.st.d;s.pals=[...Array(window.__n)].map((_,i)=>({id:'t'+i,name:'Rider '+i,key:rideWorld.app.key(),kit:K[i%4],d:Math.min(rideWorld.R.len-2,d+3+i*2.5),v:7,w:200,lap:0,age:0,riding:true,hr:0,cad:85}))}return JSON.stringify(s)}}"""
 bad = []
 with sync_playwright() as p:

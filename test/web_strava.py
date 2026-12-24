@@ -6,7 +6,7 @@ src = open(here + "/web_page.py").read(); exec(src[:src.index("with sync_playwri
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]); c = b.new_context(viewport={"width": 1280, "height": 900}); c.add_init_script(BLE % '"tacx"'); c.add_init_script("window.__hold=1")
-        c.route("https://ride.example.ts.net/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096"))))
+        c.route("https://ride.example.ts.net/**", to_pi)
         def consent(r):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(r.request.url).query)); asked.append(q); r.fulfill(status=302, headers={"Location": q["redirect_uri"] + "?" + urllib.parse.urlencode({"state": q["state"], "code": "good", "scope": "read,activity:write"})})
         c.route("https://www.strava.com/oauth/authorize**", consent); g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)))

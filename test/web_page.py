@@ -17,6 +17,11 @@ function device(kind,name){const d=new EventTarget();d.name=name;let up=false,ti
  return d}
 window.__dev={};window.BluetoothUUID={canonicalUUID:U};Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true,async requestDevice(o){__open.push(JSON.stringify(o));const hr=JSON.stringify(o).includes(U(0x180D))||(o.optionalServices||[]).includes(0x180D),k=hr?'strap':K;return __dev[k]=device(k,hr?'HRM-Dual':k==='tacx'?'Tacx Neo 2T':'KICKR 1234')}}})})()"""
 n = 0
+def to_pi(r):   # a request that is cut off when a page closes is no fault
+    try: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096")))
+    except Exception:
+        try: r.abort()
+        except Exception: pass
 def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
@@ -30,7 +35,7 @@ with sync_playwright() as p:
     errors = []; lost = []; miss = lambda r: lost.append(r.url) if r.status == 404 and "/strava/" not in r.url else None  # a group server without Strava answers 404 there, and the page copes
     def page(kind, url=URL, **kw):
         c = b.new_context(viewport={"width": 1280, "height": 720}, accept_downloads=True, **kw); c.add_init_script(BLE % json.dumps(kind)) if kind else None
-        c.route("https://ride.example.ts.net/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096"))))
+        c.route("https://ride.example.ts.net/**", to_pi)
         g = c.new_page(); g.on("response", miss); g.on("pageerror", lambda e: errors.append(str(e))); g.on("console", lambda m: errors.append(m.text) if m.type == "error" else None); g.goto(url); g.wait_for_function("window.rideWorld&&rideWorld.scene&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("window.__hold=1"); return g # drawing stops: slow without a graphics card
     # each kind of trainer: connects, follows hills, and rides a workout
     for kind in ("tacx", "ftms", "wahoo"):
