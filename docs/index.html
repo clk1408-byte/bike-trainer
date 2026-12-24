@@ -1615,24 +1615,48 @@ const SEASONS=S;
 const SCAN=(()=>{
   const K=LOOK.kit,packs=new Map(),ND=-32768;let S=null; // S: the scan in use
   const inflate=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  /* the same, but at once: for ground needed before it was brought in ahead of the rider. o: the size that comes out */
+  const unzip=(()=>{const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LX=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DX=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13],CO=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+    // every possible next 15 (or fewer) bits -> symbol*16 + length
+    const table=(l,a,n)=>{let m=0;const c=new Uint16Array(16),f=new Uint16Array(16);for(let i=0;i<n;i++){const v=l[a+i];c[v]++;if(v>m)m=v}c[0]=0;for(let i=1,k=0;i<16;i++){k=k+c[i-1]<<1;f[i]=k}const t=new Uint16Array(1<<m);for(let i=0;i<n;i++){const v=l[a+i];if(!v)continue;let k=f[v]++,r=0;for(let b=0;b<v;b++){r=r<<1|k&1;k>>=1}for(;r<t.length;r+=1<<v)t[r]=i<<4|v}t.m=t.length-1;return t};
+    let F=null;const fixed=()=>{if(F)return F;const l=new Uint8Array(320);l.fill(8,0,144);l.fill(9,144,256);l.fill(7,256,280);l.fill(8,280,288);l.fill(5,288);return F=[table(l,0,288),table(l,288,32)]};
+    return(s,size)=>{const o=new Uint8Array(size);let p=10,w=0,n=0,q=0;const need=k=>{while(n<k){w|=s[p++]<<n;n+=8}},bits=k=>{need(k);const v=w&(1<<k)-1;w>>>=k;n-=k;return v};if(s[3]&4)p+=2+(s[p]|s[p+1]<<8);if(s[3]&8)while(s[p++]);
+      for(let last=0;!last;){last=bits(1);const kind=bits(2);if(kind===0){p-=n>>3;w=n=0;const k=s[p]|s[p+1]<<8;p+=4;o.set(s.subarray(p,p+k),q);q+=k;p+=k;continue}
+        let L,D;if(kind===1)[L,D]=fixed();else{const a=bits(5)+257,b=bits(5)+1,c=bits(4)+4,l=new Uint8Array(320),z=new Uint8Array(19);for(let i=0;i<c;i++)z[CO[i]]=bits(3);const T0=table(z,0,19);for(let i=0;i<a+b;){need(14);const e=T0[w&T0.m],v=e>>4;w>>>=e&15;n-=e&15;if(v<16)l[i++]=v;else{let k,u=0;if(v===16){u=l[i-1];k=3+bits(2)}else k=v===17?3+bits(3):11+bits(7);while(k--)l[i++]=u}}L=table(l,0,a);D=table(l,a,b)}
+        for(;;){while(n<15){w|=s[p++]<<n;n+=8}let e=L[w&L.m],v=e>>4;w>>>=e&15;n-=e&15;if(v<256){o[q++]=v;continue}if(v===256)break;v-=257;const len=LB[v]+(LX[v]?bits(LX[v]):0);while(n<15){w|=s[p++]<<n;n+=8}e=D[w&D.m];v=e>>4;w>>>=e&15;n-=e&15;const from=q-DB[v]-(DX[v]?bits(DX[v]):0);if(from+len<=q&&len>24){o.copyWithin(q,from,from+len);q+=len}else for(let i=0;i<len;i++,q++)o[q]=o[from+i]}}
+      return o}})();
   const tk=(i,j)=>(i+2048)*4096+j+2048;
   /* heights: differences both ways, low bytes, high bytes, then one bit for "no data" */
   function grid(b,w,h){const n=w*h,o=new Int16Array(n);for(let r=0,k=0;r<h;r++){let run=0;for(let c=0;c<w;c++,k++){run=run+(b[k]|b[k+n]<<8)&65535;o[k]=r?o[k-w]+run:run}}const m=2*n;for(let k=0;k<n;k++)if(b[m+(k>>3)]>>(k&7)&1)o[k]=ND;return o}
-  async function open(name){
-    if(packs.has(name))return packs.get(name);const buf=await(await fetch(name)).arrayBuffer(),n=new DataView(buf).getUint32(4,true);if(new TextDecoder().decode(new Uint8Array(buf,0,4))!=='SCN1')throw Error('Not a scan file');
-    const H=JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(buf,8,n))));let p=8+n;const cut=l=>{const b=new Uint8Array(buf,p,l);p+=l;return b},D={tiles:new Map(),water:H.water,build:H.build,trees:[]},jobs=[];
-    for(const t of H.tiles){const q={x:t.x,z:t.z};D.tiles.set(tk(t.x,t.z),q);for(const[g,w]of[['g8',65],['g2',257],['g1',513]])if(t[g]){const b=cut(t[g]);jobs.push(async()=>{const r=await inflate(b);q[g]=grid(r,w,w);if(g==='g8')q.can=r.slice(-w*w)})}
-      if(t.t){const b=cut(t.t);jobs.push(async()=>{const r=await inflate(b),v=new DataView(r.buffer),m=v.getUint32(0,true);for(let i=0,a=4;i<m;i++){D.trees.push([t.x*512+v.getUint16(a+i*2,true)/10,t.z*512+v.getUint16(a+m*2+i*2,true)/10,r[a+m*4+i]/4,r[a+m*5+i]/10,r[a+m*6+i]])}})}
-      if(t.w){const b=cut(t.w);jobs.push(async()=>{q.wet=await inflate(b)})}}
-    for(const f of['far40','far120']){const e=H.far[f],b=cut(e.n);D[f]=e;jobs.push(async()=>{const r=await inflate(b);e.h=grid(r,e.cols,e.rows);if(f==='far40')e.cov=r.slice(-e.cols*e.rows)});if(e.c){const b2=cut(e.c);jobs.push(async()=>{e.cov=await inflate(b2)})}}
-    if(H.crop){D.crop=H.crop;const b=cut(H.crop.n);jobs.push(async()=>{D.crop.a=await inflate(b)})}
-    for(let i=0;i<jobs.length;i+=12)await Promise.all(jobs.slice(i,i+12).map(j=>j()));packs.set(name,D);return D}
+  /* The fine ground (1 and 2 m) of a whole ride is up to 80 MB, so it stays packed, and only the squares near the rider are unpacked.
+     While a ride opens each square is unpacked once, for the heights of its trees and lake shores, and let go again unless the ride starts there. */
+  const SIDE={g1:513,g2:257},NEAR=1900,GONE=2600,count={early:0,late:0,freed:0};
+  const far=(t,x,z)=>Math.hypot(Math.max(t.x*512-x,0,x-t.x*512-512),Math.max(t.z*512-z,0,z-t.z*512-512));
+  async function open(name,at){
+    if(packs.has(name))return packs.get(name);packs.clear();const buf=await(await fetch(name)).arrayBuffer(),n=new DataView(buf).getUint32(4,true);if(new TextDecoder().decode(new Uint8Array(buf,0,4))!=='SCN1')throw Error('Not a scan file');
+    const H=JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(buf,8,n))));let p=8+n;const cut=l=>{const b=new Uint8Array(buf,p,l);p+=l;return b},D={tiles:new Map(),water:H.water,build:H.build,trees:[]},jobs=[],first=[],shore=new Map();
+    D.shore=D.water.map(([y,o],i)=>{if(y!==null)return null;o.forEach((q,j)=>push(shore,tk(Math.floor(q[0]/512),Math.floor(q[1]/512)),[i,j]));return new Array(o.length).fill(NaN)});
+    for(const t of H.tiles){const k=tk(t.x,t.z),q={x:t.x,z:t.z},b={};D.tiles.set(k,q);for(const g of['g8','g2','g1','t','w'])if(t[g])b[g]=cut(t[g]);q.z1=b.g1;q.z2=b.g2;
+      jobs.push(async()=>{const[a,g2,g1,tr,w]=await Promise.all(['g8','g2','g1','t','w'].map(g=>b[g]&&inflate(b[g])));if(a){q.g8=grid(a,65,65);q.can=a.slice(-4225)}if(g2)q.g2=grid(g2,257,257);if(g1)q.g1=grid(g1,513,513);if(w)q.wet=w;
+        const h=(x,z)=>{if(Math.floor(x/512)!==t.x||Math.floor(z/512)!==t.z)return NaN;const h=inTile(q,x,z,1);if(h===h)return h;const f=farAt(D.far40,x,z);return f===f?f:farAt(D.far120,x,z)};
+        if(tr){const v=new DataView(tr.buffer),m=v.getUint32(0,true);for(let i=0,a=4;i<m;i++){const x=t.x*512+v.getUint16(a+i*2,true)/10,z=t.z*512+v.getUint16(a+m*2+i*2,true)/10,e=[x,z,tr[a+m*4+i]/4,tr[a+m*5+i]/10,tr[a+m*6+i]];e.y=h(x,z);D.trees.push(e)}}
+        for(const[i,j]of shore.get(k)||[])D.shore[i][j]=h(...D.water[i][1][j]);
+        if(!at||far(q,at[0],at[1])>NEAR)q.g1=q.g2=undefined})}
+    for(const f of['far40','far120']){const e=H.far[f],b=cut(e.n);D[f]=e;first.push(async()=>{const r=await inflate(b);e.h=grid(r,e.cols,e.rows);if(f==='far40')e.cov=r.slice(-e.cols*e.rows)});if(e.c){const b2=cut(e.c);first.push(async()=>{e.cov=await inflate(b2)})}}
+    if(H.crop){D.crop=H.crop;const b=cut(H.crop.n);first.push(async()=>{D.crop.a=await inflate(b)})}
+    await Promise.all(first.map(j=>j()));for(let i=0;i<jobs.length;i+=8)await Promise.all(jobs.slice(i,i+8).map(j=>j()));packs.set(name,D);return D}
+  /* unpack ahead of the rider, one square after the other, and let go of what lies behind */
+  let bx=1e9,bz=1e9,busy=null;
+  function bring(x,z){if(Math.hypot(x-bx,z-bz)<100)return;bx=x;bz=z;const l=[];for(const t of S.tiles.values()){if(!t.z1&&!t.z2)continue;const d=far(t,x,z);if(d<NEAR)l.push([d,t]);else if(d>GONE&&(t.g1||t.g2)){t.g1=t.g2=undefined;count.freed++}}
+    l.sort((a,b)=>a[0]-b[0]);const D=S,me=busy={};(async()=>{for(const[,t]of l)for(const[g,b]of[['g1',t.z1],['g2',t.z2]]){if(!b||t[g])continue;const r=await inflate(b);if(busy!==me||S!==D)return;if(!t[g]){t[g]=grid(r,SIDE[g],SIDE[g]);count.early++}}})().catch(e=>console.warn('Ground: '+e))}
+  const fine=(t,g)=>{const w=SIDE[g],b=g==='g1'?t.z1:t.z2;count.late++;return t[g]=grid(unzip(b,new DataView(b.buffer,b.byteOffset+b.length-4,4).getUint32(0,true)),w,w)};
 
   const bil=(A,w,h,u,v)=>{const i=Math.min(u|0,w-2),j=Math.min(v|0,h-2),k=j*w+i,p=A[k],q=A[k+1],r=A[k+w],s=A[k+w+1];if(p===ND||q===ND||r===ND||s===ND)return NaN;const a=u-i,b=v-j;return(p+(q-p)*a)*(1-b)+(r+(s-r)*a)*b};
   let lk=-1,lt=null;const tile=(x,z)=>{const k=tk(Math.floor(x/512),Math.floor(z/512));if(k!==lk){lk=k;lt=S.tiles.get(k)||null}return lt};
   const farAt=(f,x,z)=>{const u=(x-f.x0)/f.step,v=(z-f.z0)/f.step;return u<0||v<0||u>f.cols-1||v>f.rows-1?NaN:bil(f.h,f.cols,f.rows,u,v)*.25};
   /* the finest height the scan has for a spot */
-  function height(x,z,lev=1){const t=tile(x,z);let h=NaN;if(t){const u=x-t.x*512,v=z-t.z*512;if(t.g1&&lev<3)h=bil(t.g1,513,513,u,v);if(h!==h&&t.g2&&lev<6)h=bil(t.g2,257,257,u/2,v/2);if(h!==h&&t.g8)h=bil(t.g8,65,65,u/8,v/8);if(h===h)return h*.05}
+  const inTile=(t,x,z,lev)=>{const u=x-t.x*512,v=z-t.z*512;let h=NaN;if(t.z1&&lev<3)h=bil(t.g1||fine(t,'g1'),513,513,u,v);if(h!==h&&t.z2&&lev<6)h=bil(t.g2||fine(t,'g2'),257,257,u/2,v/2);if(h!==h&&t.g8)h=bil(t.g8,65,65,u/8,v/8);return h*.05};
+  function height(x,z,lev=1){const t=tile(x,z);let h=NaN;if(t){h=inTile(t,x,z,lev);if(h===h)return h}
     h=farAt(S.far40,x,z);if(h!==h)h=farAt(S.far120,x,z);return h===h?h:S.floor}
   function canopy(x,z){const t=tile(x,z);if(t&&t.can){const u=(x-t.x*512)/8,v=(z-t.z*512)/8,i=Math.min(u|0,63),j=Math.min(v|0,63),k=j*65+i,a=u-i,b=v-j,A=t.can;if(t.g8[k]!==ND)return((A[k]+(A[k+1]-A[k])*a)*(1-b)+(A[k+65]+(A[k+66]-A[k+65])*a)*b)*.25}
     const c=cover(x,z);return c===1?11:0}
@@ -1649,11 +1673,11 @@ const SCAN=(()=>{
   const onto=(x,z)=>{const n=nearest(x,z);if(!n||n.d>n.w+8)return height(x,z)+.07;const i=Math.round(n.i);if(R.deck&&R.deck[i]>1)return height(x,z)+.07;return n.d<n.w+.55?n.y-.03:mix(n.y-.03,height(x,z)+.07,sm(n.w+.55,n.w+6,n.d))};
   const tilt=(d,o)=>S&&R.scan?samp(R.bank,d)*o-CR*Math.abs(o):0;
 
-  function setup(src){S=packs.get(src.scan);lk=-1;HW=R.road?6:3.5;SH=R.road?7:3.85;CR=R.road?.018:0;R.bank=new Float32Array(R.n);WD=new Float32Array(R.n).fill(SH);if(src.half){const l=src.half.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*l,l-.001),k=u|0;WD[i]=mix(src.half[k],src.half[k+1],u-k)/100}}const L=src.bank.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*L,L-.001),k=u|0;R.bank[i]=mix(src.bank[k],src.bank[k+1],u-k)/1000}
+  function setup(src){S=packs.get(src.scan);lk=-1;bx=1e9;HW=R.road?6:3.5;SH=R.road?7:3.85;CR=R.road?.018:0;R.bank=new Float32Array(R.n);WD=new Float32Array(R.n).fill(SH);if(src.half){const l=src.half.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*l,l-.001),k=u|0;WD[i]=mix(src.half[k],src.half[k+1],u-k)/100}}const L=src.bank.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*L,L-.001),k=u|0;R.bank[i]=mix(src.bank[k],src.bank[k+1],u-k)/1000}
     S.props=src.props||{};S.half=!!src.half;R.deck=new Uint8Array(R.n);for(const[a,b]of S.props.decks||[])for(let i=Math.floor(a/STEP)-1;i<=Math.ceil(b/STEP)+1;i++)R.deck[i]=1;for(let i=0;i<R.n;i++)if(R.deck[i]&&height(R.x[i],R.z[i])<R.y[i]-1)R.deck[i]=2;S.floor=R.y.reduce((a,b)=>Math.min(a,b),1e9)-60;
     {const x0=Math.floor(R.box[0]/16)*16-1600,z0=Math.floor(R.box[2]/16)*16-1600,w=Math.ceil((R.box[1]-x0+1600)/16),h=Math.ceil((R.box[3]-z0+1600)/16),a=new Float32Array(w*h).fill(999);for(let i=0;i<R.n;i++)a[Math.round((R.z[i]-z0)/16)*w+Math.round((R.x[i]-x0)/16)]=0;S.df={x0,z0,w,h,a:spread(w,h,a)}}
-    if(!S.lv){S.lv=S.water.map(([y,o])=>{if(y!==null)return y;const l=o.map(q=>height(q[0],q[1])).sort((a,b)=>a-b);return l[l.length*.8|0]-l[0]>1.6?null:l[l.length*.25|0]+.05})}
-    if(!S.sown){S.sown=true;for(const t of S.trees){const[x,z,h,r,k]=t;t.y=height(x,z)-.12;t.q=h2(x*7|0,z*7|0)}}
+    if(!S.lv){S.lv=S.water.map(([y,o],i)=>{if(y!==null)return y;const l=o.map((q,j)=>{const h=S.shore[i][j];return h===h?h:height(q[0],q[1])}).sort((a,b)=>a-b);return l[l.length*.8|0]-l[0]>1.6?null:l[l.length*.25|0]+.05})}
+    if(!S.sown){S.sown=true;for(const t of S.trees){const[x,z,h,r,k]=t;t.y=(t.y===t.y?t.y:height(x,z))-.12;t.q=h2(x*7|0,z*7|0)}}
     if(!S.near){S.near=new Set();for(const t of S.trees)for(const a of[-9,9])for(const b of[-9,9])S.near.add(Math.floor((t[0]+a)/24)*8192+Math.floor((t[1]+b)/24))}}
   const counted=(x,z)=>S.near.has(Math.floor(x/24)*8192+Math.floor(z/24));
 
@@ -1674,7 +1698,7 @@ if(vK.w>.01){float b=texture2D(ta,p*.011).g+texture2D(ta,p.yx*.0037).g;c=mix(c,d
 if(vK.z>.01){vec2 q=vec2(p.x*.9004+p.y*.4350,p.y*.9004-p.x*.4350);q.x+=90.*mod(floor(q.y/310.),2.);vec2 w=floor(q/vec2(185.,310.)),f=fract(q/vec2(185.,310.));float r=hs(w);vec3 a=r<.3?fc[0]:r<.55?fc[1]:r<.8?fc[2]:fc[3];float e=min(min(f.x,1.-f.x)*185.,min(f.y,1.-f.y)*310.),fw=max(fwidth(p.x),fwidth(p.y));a=mix(a,fc[1]*.45,(1.-smoothstep(4.,9.+fw,e))*step(.45,hs(w+3.))*clamp(14./(fw+14.),0.,1.));c=mix(c,a*mix(.85,1.15,n2*2.-.5),vK.z);}
 diffuseColor.rgb=c;}`)};
   const fc=[0,1,2,3].map(()=>new T.Vector3());
-  const has=(x,z,n)=>{if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.g1?32:t.g2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
+  const has=(x,z,n)=>{if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.z1?32:t.z2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
   const sharp=()=>[1,1.15,1.3,1.45,1.6][K.paintLevel()];
   function build(x0,z0,n){const s=n/G,W=G+3,H=new Float32Array(W*W),C2=new Float32Array(W*W),L=new Float32Array(W*W),P0=new Float32Array((NV+4*(G+1))*3),N=new Float32Array(P0.length),Cc=new Float32Array(P0.length),Kd=new Float32Array((NV+4*(G+1))*4);
     // heights, with the woods beyond the counted trees drawn as one leafy surface
@@ -1813,8 +1837,8 @@ diffuseColor.rgb=c;}`)};
     root=[];const x0=Math.floor((R.box[0]-15000)/8192)*8192,z0=Math.floor((R.box[2]-15000)/8192)*8192;for(let x=x0;x<R.box[1]+15000;x+=8192)for(let z=z0;z<R.box[3]+15000;z+=8192)root.push([x,z]);
     lastX=lastZ=tx=tz=1e9;brushAt=-1e9;road();water();buildings();signs();rails();walls();sides();above();wires();plant()}
   /* called every frame */
-  function step(x,z,all){if(!R.scan||!group)return;if(all||Math.hypot(x-lastX,z-lastZ)>7){lastX=x;lastZ=z;plan();for(const f of fixed)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;for(const q of parts)if(q.l)for(const f of q.l)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;reach(all);trees(all)}else if(todo.length)raise(todo.pop()[1]);const i=Math.round(st.d/STEP);if(Math.abs(i-brushAt)>=(R.road?16:8))verge(i);make(all?1e9:3)}
-  return{open,setup,land,onto,paved,height,tilt,dressed,step,flush:()=>make(1e9),canopy,at,half:d=>WD?samp(WD,d):9,get S(){return S},stat:()=>({nodes:[...nodes.values()].filter(q=>q.o&&q.o.visible).length,built:nodes.size,wait:want.length})};
+  function step(x,z,all){if(!R.scan||!group)return;if(all||Math.hypot(x-lastX,z-lastZ)>7){lastX=x;lastZ=z;bring(x,z);plan();for(const f of fixed)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;for(const q of parts)if(q.l)for(const f of q.l)f.o.visible=Math.hypot(f.x-x,f.z-z)<f.r;reach(all);trees(all)}else if(todo.length)raise(todo.pop()[1]);const i=Math.round(st.d/STEP);if(Math.abs(i-brushAt)>=(R.road?16:8))verge(i);make(all?1e9:3)}
+  return{open,setup,land,onto,paved,height,tilt,dressed,step,flush:()=>make(1e9),canopy,at,half:d=>WD?samp(WD,d):9,get S(){return S},stat:()=>({nodes:[...nodes.values()].filter(q=>q.o&&q.o.visible).length,built:nodes.size,wait:want.length,...count,held:S?[...S.tiles.values()].reduce((n,t)=>n+(t.g1?526338:0)+(t.g2?132098:0),0):0})};
 })();
 
 /* fields: an angled patchwork of farm lots */
@@ -2033,9 +2057,9 @@ async function openFile(f){if(!f)return;if(/\.json$/i.test(f.name))return APP.im
 $('real').onclick=()=>{realMap(!useMap);store.set('real',useMap);dress();drawStatic();place(0);hud()};
 $('jump').onclick=()=>{if(!useMap)$('real').click();seek(41900);run(true);save()};
 let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json'};
-async function choose(k,d){pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await(await fetch(k+'.json')).json());
+async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(maps[o])maps[o]=o+'-map.json'}pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await(await fetch(k+'.json')).json());
   {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await(await fetch(maps[k])).json()}catch(e){console.warn('No map file, using invented scenery')}if(typeof maps[k]==='object')MAP=maps[k]}
-  if(src.scan)await SCAN.open(src.scan);load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save()}
+  if(src.scan)await SCAN.open(src.scan,src.pts[0]);load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save()}
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
 $('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');await new Promise(r=>setTimeout(r,40));try{await choose(k);say('');run(true)}catch(x){console.error(x);say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}};
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};

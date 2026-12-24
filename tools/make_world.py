@@ -200,7 +200,7 @@ sub("LOOK.bake();if(R){buildFar();", "LOOK.bake();cam.far=16000;cam.updateProjec
 sub("function seek(d){", "function seek(d){st.near=0;")
 sub("LOOK.near(x,z);PLACES.near(x,z);", "LOOK.near(x,z);PLACES.near(x,z);if(R.scan)SCAN.step(x,z);")
 sub("bike.position.set(ox,y,oz);", "bike.position.set(ox,y+SCAN.tilt(st.d,off),oz);")
-sub("  load(src,d??App.saved(k));save()}", "  if(src.scan)await SCAN.open(src.scan);load(src,d??App.saved(k));save()}")
+sub("  load(src,d??App.saved(k));save()}", "  if(src.scan)await SCAN.open(src.scan,src.pts[0]);load(src,d??App.saved(k));save()}")
 sub("rideWorld={cam,scene,ren,", "rideWorld={cam,scene,ren,scan:SCAN,")
 sub("||R.forest||!inBox(...b.m))continue;", "||R.forest||R.scan||!inBox(...b.m))continue;") # no guessed garden trees where the scan counted the real ones
 sub("rise=church?Wd*.75:clamp(", "rise=sy.r!=null?sy.r:church?Wd*.75:clamp(")
@@ -223,6 +223,7 @@ def blue(t):
     return t
 s = blue(s[:i]) + s[i:]
 sub("load(src,d??App.saved(k))", "load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)))")   # a start place can depend on the course's version
+sub("async function choose(k,d){pick=k;", "async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(maps[o])maps[o]=o+'-map.json'}pick=k;")   # one ride in memory at a time; the files stay on the device
 i = s.index("/* ---------- Dashboard ---------- */"); j = s.index("function realMap", i); s = s[:i] + blue(s[i:j]).replace("#6b8f78", "#7e97b5").replace("#3f83ad", "#2f86d6") + s[j:]
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s)
 open(here + "/../android/assets/world/index.html", "w", encoding="utf-8").write(s)
