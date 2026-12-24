@@ -14,7 +14,7 @@ const FARM=(()=>{
   const head=d=>{const n=nrm(d);return Math.atan2(n[1],-n[0])}; // the way out points along (n1,-n0)
   const top=(d,o,x,z)=>{if(fix)return paveY(x,z);const a=Math.abs(o),y=samp(R.y,R.ring&&d<0?d+R.len:d);if(a<TAR)return y;const g=ground(x,z);if(R.scan)return a<TAR+1&&(!R.lane||land(x,z).d<SCAN.half(d)+.2)?y-.02:g;return a<OUT?Math.max(y-.04-.72*Math.max(0,a-GRAV)/(OUT-GRAV),g):g};
   const P3=(d,o,h=0)=>{const q=pt(d,o);return[q[0],top(d,o,q[0],q[1])+h,q[1]]};
-  const ride=()=>R&&R.lane?R.scan?Math.min(R.lane,Math.max(.5,SCAN.half(st.d)-2.6)):R.lane:R&&R.road?4.6:1.5; // on the shoulder where cars drive, in the lane where the road is closed
+  const ride=()=>R&&R.andes?ANDES.ride():R&&R.lane?R.scan?Math.min(R.lane,Math.max(.5,SCAN.half(st.d)-2.6)):R.lane:R&&R.road?4.6:1.5; // on the shoulder where cars drive, in the lane where the road is closed
 
   /* ---- drawn textures ---- */
   const cornDraw=(solid)=>(x,w,h)=>{if(solid){const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7c9048');g.addColorStop(.35,'#57733a');g.addColorStop(1,'#36481f');x.fillStyle=g;x.fillRect(0,0,w,h)}
