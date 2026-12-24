@@ -222,6 +222,7 @@ def blue(t):
     for a, b in BLUE: t = t.replace(a, b)
     return t
 s = blue(s[:i]) + s[i:]
+sub("load(src,d??App.saved(k))", "load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)))")   # a start place can depend on the course's version
 i = s.index("/* ---------- Dashboard ---------- */"); j = s.index("function realMap", i); s = s[:i] + blue(s[i:j]).replace("#6b8f78", "#7e97b5").replace("#3f83ad", "#2f86d6") + s[j:]
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s)
 open(here + "/../android/assets/world/index.html", "w", encoding="utf-8").write(s)

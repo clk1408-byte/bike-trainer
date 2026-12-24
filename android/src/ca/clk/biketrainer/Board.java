@@ -57,7 +57,7 @@ final class Board {
         JSONArray mine = mine(c, w);
         String link = Store.prefs(c).getString("group", ""), key = w.key;
         int n = ++asked;
-        if (link.isEmpty() || !SHARED.contains(key)) { now = list(key, false, mine, ""); return; }
+        if (link.isEmpty() || !SHARED.contains(key.replaceFirst("\\.[0-9]+$", ""))) { now = list(key, false, mine, ""); return; }
         now = list(key, true, new JSONArray(), "Loading…");
         JSONObject b = new JSONObject();
         try {

@@ -140,7 +140,7 @@ const App = (() => {
   async function goBack() {
     const b = S.back; if (!b || S.phase !== 'idle' || b.busy) return; if (!ready()) return say2('Connect your trainer first, then press Continue.'); b.busy = true;
     try {
-      const key = b.place[6]; if (!S.route || S.route.key !== key) { const q = $id('pick'); say2('Opening the route…'); q.value = key; if (q.value !== key) throw Error('That route is no longer on this laptop. You can still save the ride.'); q.dispatchEvent(new Event('change')); for (let i = 0; !(S.route && S.route.key === key); i++) { if (i > 300) throw Error('The route did not open. Try again.'); await new Promise(k => setTimeout(k, 200)); } }
+      const key = b.place[6], base = s => s.replace(/\.\d+$/, ''); if (!S.route || S.route.key !== key) { const q = $id('pick'), has = [...q.options].some(o => o.value === key), pick = has ? key : base(key); say2('Opening the route…'); q.value = pick; if (q.value !== pick) throw Error('That route is no longer on this laptop. You can still save the ride.'); q.dispatchEvent(new Event('change')); for (let i = 0; !(S.route && S.route.key === key); i++) { if (S.route && base(S.route.key) === pick) throw Error('That route has changed since you rode it. You can still save the ride.'); if (i > 300) throw Error('The route did not open. Try again.'); await new Promise(k => setTimeout(k, 200)); } }
       const last = b.samples[b.samples.length - 1]; S.demo = DEMO; S.plan = C.plan(...b.head.plan); S.world = S.route; S.world.restore(b.place); const pos = Math.min(last[7] + 1, S.plan.total);
       Object.assign(S, { pos, scale: 1, slope: 1, feel: 1, dist: last[4], moving: b.samples.length, still: 0, step: S.plan.indexAt(pos), manual: false, ask: false, message: '', last: null, photos: b.photos, samples: b.samples, unsaved: [], sent: '', phase: 'paused', pausedAt: Date.now(), back: null });
       if (S.world.finished()) { if (hills()) S.ask = S.manual = true; else S.world.again(); } S.erg.restart(); release(); awake(true); offerBack(); say2(''); closeSetup(); note('back at ' + Math.round(S.world.d) + ' m');
@@ -170,7 +170,7 @@ const App = (() => {
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
     lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
     async look(key) {
-      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key)) { this.now = { key, top: mine }; return; }
+      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key.replace(/\.\d+$/, ''))) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });

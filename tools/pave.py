@@ -325,5 +325,6 @@ if lots:
             if q.geom_type == "LineString" and q.length > 2.5: cut.append([*r_[:3], [round(float(v), 1) for v in np.array(q.coords).ravel()]])
     roads = cut; print("  paths cut off parking lots", nc)
 M["roads"] = roads; M["junctions"] = keepj + joins; M["joined"] = 1
+R["version"] = J(HERE + "/ride_versions.json")[ride]["version"]   # raised when the course line changes: see tools/ride_versions.py
 for f, d in (("", R), ("-map", M)): json.dump(d, open(OUT + ride + f + ".json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("  gaps", len(gaps), "paint cells", len(cells), "map file", os.path.getsize(OUT + ride + "-map.json") // 1024, "KB")
