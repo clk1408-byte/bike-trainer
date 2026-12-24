@@ -4,11 +4,12 @@ App core: 71 checks passed
 Strava file: all checks passed
 Virtual ride file: all checks passed
 Group ride server: 27 checks passed
+----------------------------------------
 Strava on the Pi: 29 checks passed
 Laptop core: 7239 checks passed, same as the Android app
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 18
+version: 19
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -21,4 +22,4 @@ WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLi
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
--rw-r--r-- 1 runner runner 877856 Dec 24 01:12 ../apk/BikeTrainer.apk
+-rw-r--r-- 1 runner runner 1087500 Dec 24 01:50 ../apk/BikeTrainer.apk
