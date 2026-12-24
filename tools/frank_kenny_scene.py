@@ -19,7 +19,7 @@ def loc(x, z):
     t = O[b] - O[a]; t /= np.hypot(*t); e = np.array([x, z]) - O[i]
     return DO[i] + e @ t, -e[0] * t[1] + e[1] * t[0]
 # The places below were measured along the first drawing of the road, which wandered a little; this turns them into metres on the straightened one.
-OLD = [[0, 0.0], [1000, 995.8], [2000, 1995.8], [3000, 2995.8], [4000, 3995.8], [5000, 4995.8], [6000, 5995.8], [7000, 6993.8], [8000, 7991.8], [9000, 8991.8], [10000, 9991.8], [11000, 10991.7], [12000, 11991.7], [13000, 12991.7], [14000, 13991.7], [15000, 14991.7], [16000, 15989.6], [17000, 16989.5]]
+OLD = [[0, 0.0], [1000, 995.5], [2000, 1995.5], [3000, 2995.5], [4000, 3995.5], [5000, 4995.5], [6000, 5995.5], [7000, 6991.5], [8000, 7991.5], [9000, 8991.5], [10000, 9991.5], [11000, 10991.5], [12000, 11991.4], [13000, 12991.4], [14000, 13991.4], [15000, 14991.4], [16000, 15993.2], [17000, 17000.9]]
 new = lambda d: float(np.interp(d, [a for a, _ in OLD], [b for _, b in OLD])) if 0 <= d <= OLD[-1][0] else d if d < 0 else d + OLD[-1][1] - OLD[-1][0]
 nd = lambda d: round(new(d), 1)
 B = [(*loc(*np.array(b[2]).reshape(-1, 2).mean(0)), b) for b in m["build"]]
@@ -53,9 +53,11 @@ I("sign", 20, 7.4, "right", 1, 0)
 crop(40, 320, L, "hay"); crop(20, 320, R, "brown"); grove(190, 300, -26, -44, [SPRUCE, CEDAR], 10, .8)
 crop(330, 1340, L, "soy"); crop(330, 1360, R, "hay"); crop(1360, 1800, R, "corn"); crop(1540, 1800, L, "corn")
 crop(-205, 0, L, "dry", 90); crop(-205, 0, R, "dry", 90); grove(-150, -30, 34, 60, [BUSH, WIDE, THIN], 7, .5); grove(-140, -20, -40, -70, [BUSH, THIN, WIDE], 8, .4); row(-95, -40, 17, BUSH, 1.8, 8, 2)
-for x, z in ((-226, -236), (-262, -226), (-298, -216), (-246, -268), (-284, -258)):  # brick townhouses across Innes Road
-    c = np.array([x, z]); u = np.array([.97, -.25]); v = np.array([.25, .97])
-    m["build"].append(["detached", "", [round(float(q), 1) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)) for q in c + u * a * 14 + v * b * 5.5], dict(w="#94543f", t="#5b4a44", h=6.6), 1])
+# the real footprints across Innes Road (City of Ottawa open data): four brick rows and the houses behind them
+def brick(p, **k): m["build"].append(["detached", "", [round(float(v), 1) for q in p for v in q], dict(w="#8f5f4c", t="#5b4a44", h=6.6, **k), 1])
+for p in [[[-215.0, -202.4], [-198.7, -207.5], [-206.7, -235.4], [-223.6, -230.5]], [[-222.2, -241.9], [-212.0, -252.2], [-227.2, -271.5], [-238.3, -260.2]], [[-243.7, -260.1], [-235.0, -273.6], [-265.7, -292.9], [-273.9, -280.1]], [[-276.4, -282.4], [-269.9, -296.0], [-338.5, -328.9], [-344.7, -315.4]]]: brick(p)
+u, v = np.array([.96, -.28]), np.array([.28, .96])
+for c in ([[-255.0, -217.7], [-264.8, -214.7], [-276.2, -209.8], [-285.7, -208.4], [-297.4, -205.0], [-307.1, -202.2], [-318.7, -198.9], [-328.2, -195.9], [-339.9, -192.2], [-349.7, -189.4], [-361.2, -186.2]]): brick([np.array(c) + u * a * 4.4 + v * b * 6.4 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 I("sign", 420, -7.5, "v80", -1); I("street", 312, -8.5, "Cox Country Rd")
 style(1469, -49, w="#eef0ee", t="#d9dcdc", h=5, flat=1); style(1376, -39, w="#f1f1ec", t="#7d8488", h=3.2); style(1408, -48, w="#c4b295", t="#8a7f70", h=3.6, g=["#e9e4d8", 2]); hide(1443, -62)
 I("dome", 1440, -58, 14, 11, 5.4, "#eff0ec", 90); I("fence", 1490, 1532, -15, "chain")
@@ -172,6 +174,9 @@ I("sign", 16800, 8.8, "notruck", 1, 0); I("sign", 16850, 8.8, "stopahead", 1); I
 crop(17090, 17255, L, "hay"); crop(17090, 17170, R, "soy")
 row(16985, 17050, -14, BUSH, 3, 4, 1.5); row(16985, 17060, -20, POPLAR, 15, 9, 3); row(16990, 17060, -28, CEDAR, 8, 6, 2)
 
+for b in m["build"]:
+    if "Fire Station" in b[1]: b[3:] = [dict(w="#d5d2c9", t="#f0f1ef", h=6.2, flat=1)]
+grove(17190, 17255, -15, -32, [MAPLE, SPRUCE, WIDE, CEDAR], 11, 2.2); grove(17085, 17185, -15, -30, [WIDE, MAPLE, BUSH, THIN], 9, 2)
 for a, b in ((6040, 6190), (12200, 12330), (15310, 15400)):
     for s in (L, R): crop(a, b, s, "hay")
 

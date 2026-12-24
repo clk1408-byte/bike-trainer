@@ -83,6 +83,8 @@ def cross(X,t,cx,slips,half=4.3,reach=95,fk=6.05,r=7,tee=False,taper=()):
         for N,u,v in((nose,t*st,n*sc),(nose2,dr(sc),t*st)):
             tip=N+u*7.5
             for e in(-1,1): j.poly([tip-u*.0+v*e*.0,tip-u*1.1,N+u*1.2+v*e*1.75-u*.0,N+u*2.3+v*e*1.9][:4] if 0 else [tip,tip-u*1.3,N+u*1.6+v*e*1.6,N+u*2.6+v*e*1.75])
+        for a_ in (() if tee else np.arange(11,dm-26,4.2)): # white hatching between the lane and the island
+            j.poly([at(st*a_,0)+n*sc*3.7,at(st*(a_+.45),0)+n*sc*3.7,at(st*(a_+2.6),0)+n*sc*6.0,at(st*(a_+2.15),0)+n*sc*6.0])
         j.keep.append((nose,nose2,t*st,dr(sc)))
     j.pave=[close(unary_union(pv),4)]
     # the other road: double yellow, white edges, stop bars

@@ -106,11 +106,11 @@ sub("gl_FragColor=vec4(c,1.);\\n#include <encodings_fragment>", "if(fo>.5){float
 sub("hillMat.color.copy(C(P.hill))", "sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:0;hillMat.color.copy(C(P.hill))")
 sub("float d=max(dot(n,s),0.);", "vec2 q=n.xz/(n.y+.14)*1.1;float cl=0.,am=.5;for(int i=0;i<4;i++){vec2 w=floor(q),f=fract(q);f=f*f*(3.-2.*f);cl+=am*mix(mix(hs(w),hs(w+vec2(1.,0.)),f.x),mix(hs(w+vec2(0.,1.)),hs(w+vec2(1.,1.)),f.x),f.y);q=q*2.1+vec2(3.7,1.3);am*=.5;}c=mix(c,mix(b,vec3(1.),.55),smoothstep(.42,.85,cl)*smoothstep(.02,.3,n.y)*.75);float d=max(dot(n,s),0.);")
 sub("fragmentShader:'uniform vec3 a,b,s,g;varying vec3 v;void main(){", "fragmentShader:'uniform vec3 a,b,s,g,fl;uniform float fo;varying vec3 v;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}void main(){")
-s = s.replace("/*LOOK*/", open(here + "/world_look.js", encoding="utf-8").read().replace("nearG(", "near(") + open(here + "/world_places.js", encoding="utf-8").read() + open(here + "/world_farm.js", encoding="utf-8").read() + open(here + "/world_traffic.js", encoding="utf-8").read() + open(here + "/world_crowd.js", encoding="utf-8").read())
+s = s.replace("/*LOOK*/", open(here + "/world_look.js", encoding="utf-8").read().replace("nearG(", "near(") + open(here + "/world_places.js", encoding="utf-8").read() + open(here + "/world_farm.js", encoding="utf-8").read() + open(here + "/world_traffic.js", encoding="utf-8").read() + open(here + "/world_crowd.js", encoding="utf-8").read() + open(here + "/world_wildlife.js", encoding="utf-8").read())
 # ---- Open farm roads (Frank Kenny Road): see world_farm.js ----
 sub('<option value="winter">Winter</option></select>', '<option value="winter">Winter</option></select>\n   <select id="traffic" aria-label="Traffic" hidden><option value="off">Traffic: off</option><option value="light">Traffic: light</option><option value="normal">Traffic: more</option></select><button id="carsound" hidden>Car sound: on</button>')
 sub("site:src.site,picnic:src.picnic};", "site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};")
-sub("PLACES.build()}st.k=null", "PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show()}st.k=null")
+sub("PLACES.build()}st.k=null", "PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WILD.clear()}st.k=null")
 sub("PLACES.near(x,z);const k=", "PLACES.near(x,z);FARM.near();const k=")
 sub("strip(RD,-3.5,0,3.5,0,road,1);const lot=s", "strip(RD,-3.5,0,3.5,0,road,1);if(R.road){for(const s of[-1,1]){strip(RD,3.5*s,0,FARM.TAR*s,-.01,C(P===S.winter?'#8a8d92':'#83827f'));strip(RD,FARM.TAR*s,-.01,FARM.GRAV*s,-.05,C(P===S.winter?'#d6dbe1':'#8f8d89'));strip(g,FARM.GRAV*s,-.05,FARM.OUT*s,-.76,ver)}FARM.lines(d,i,at,strip,yel,wht);if(!i||i%200)continue}const lot=s")
 sub("for(const s of[-1,1]){if(lot(s))continue;const w=R.forest", "for(const s of[-1,1]){if(R.road||lot(s))continue;const w=R.forest")
@@ -183,7 +183,21 @@ sub("if(fo>.5){float az", "if(fo>.2){float az")
 sub("sky.material.uniforms.fo.value=R&&R.forest?1:0;", "sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;")
 sub("</style></head><body>", open(here + "/world_app.css", encoding="utf-8").read() + '</style></head><body class="app">')
 sub('<div id="nums">\n', '<div id="nums">\n' + open(here + "/world_app.html", encoding="utf-8").read())
-sub("window.rideWorld={", open(here + "/world_app.js", encoding="utf-8").read() + "window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,traffic:TRAFFIC,")
+sub("window.rideWorld={", open(here + "/world_app.js", encoding="utf-8").read() + "window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,")
+# ---- the top of the screen holds only the choice of route and the small map; the scenery is always the real map ----
+i = s.index('<div id="sign">'); j = s.index('</div>\n <canvas id="map"', i); box = s[i:j]; pickhtml = box[box.index("<select id=\"pick\""):box.index("</select>") + 9]; osm = box[box.index('<a id="osm"'):box.index("</a>") + 4]
+s = s[:i] + '<div id="sign">' + pickhtml + '<div hidden>' + box[len('<div id="sign">'):].replace(pickhtml, "").replace(osm, "") + "</div></div>\n <div id=\"corner\"><canvas id=\"map\"" + s[j + len('</div>\n <canvas id="map"'):]
+k = s.index("</canvas>", s.index('id="corner"')) + 9; s = s[:k] + osm + "</div>" + s[k:]
+sub("realMap(store.get('real')!==false)}", "realMap(true)}")
+i = s.index("addEventListener('dragover'"); j = s.index("\n", i); s = s[:i] + "for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());" + s[j:]
+# ---- blue throughout the interface; road signs in the scenery keep their own colours ----
+BLUE = [("#0a5a3c", "#174a8c"), ("#0b7a4b", "#0f62c9"), ("#fffdf6", "#f7faff"), ("#e9e6d8", "#dfe8f4"), ("#14201c", "#13202f"), ("255,253,246", "247,250,255"), ("244,241,230", "240,246,254"), ("20,32,28", "19,32,47"), ("120,240,170", "130,190,255"), ("10,90,60", "20,70,140")]
+i = s.index("</style>")
+def blue(t):
+    for a, b in BLUE: t = t.replace(a, b)
+    return t
+s = blue(s[:i]) + s[i:]
+i = s.index("/* ---------- Dashboard ---------- */"); j = s.index("function realMap", i); s = s[:i] + blue(s[i:j]).replace("#6b8f78", "#7e97b5").replace("#3f83ad", "#2f86d6") + s[j:]
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s)
 open(here + "/../android/assets/world/index.html", "w", encoding="utf-8").write(s)
 print("World page:", len(s) // 1024, "KB")

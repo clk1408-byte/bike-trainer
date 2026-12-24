@@ -17,6 +17,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -38,10 +40,9 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -50,6 +51,8 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -60,8 +63,8 @@ import java.util.TimeZone;
 
 @SuppressLint({"MissingPermission", "SetTextI18n"})
 public final class MainActivity extends Activity {
-    static final int BG = 0xFF101214, CARD = 0xFF1C2026, TEXT = 0xFFF2F4F5, DIM = 0xFF9AA3AB;
-    static final int GREEN = 0xFF2BB673, ORANGE = 0xFFFC4C02, RED = 0xFFE5484D, BLUE = 0xFF3B82F6, GREY = 0xFF2E343B;
+    static final int BG = 0xFF0D1420, CARD = 0xFF18222F, TEXT = 0xFFF2F4F5, DIM = 0xFF9AA3AB;
+    static final int GREEN = 0xFF2F7DE1, ORANGE = 0xFFFC4C02, RED = 0xFFE5484D, BLUE = 0xFF1F5FB8, GREY = 0xFF2B394B;
     private static final String[] NEEDED = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.POST_NOTIFICATIONS};
 
@@ -743,28 +746,25 @@ public final class MainActivity extends Activity {
         LinearLayout you = card(col, "You");
         EditText name = input(p.getString("rider_name", ""), "Your first name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         you.addView(name);
-        final String[] kits = {"navy", "grey"}, labels = {"Navy jersey, black helmet, black bike", "Grey jersey, white helmet, blue bike"};
         final String[] kit = {Store.kit(this)};
-        RadioGroup outfit = new RadioGroup(this);
-        for (int i = 0; i < kits.length; i++) {
-            RadioButton b = new RadioButton(this);
-            b.setId(i + 1);
-            b.setText(labels[i]);
-            b.setTextColor(TEXT);
-            b.setTextSize(16);
-            b.setMinHeight(dp(48));
-            outfit.addView(b);
-            if (kits[i].equals(kit[0])) outfit.check(i + 1);
-        }
-        outfit.setOnCheckedChangeListener((g, i) -> { if (i > 0) kit[0] = kits[i - 1]; });
-        you.addView(outfit);
+        ImageView face = new ImageView(this);
+        TextView who = text("", 17, TEXT, true);
+        LinearLayout rider = hbox();
+        rider.setGravity(Gravity.CENTER_VERTICAL);
+        rider.addView(face, new LinearLayout.LayoutParams(dp(84), dp(84)));
+        who.setPadding(dp(14), 0, dp(8), 0);
+        rider.addView(who, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Runnable show = () -> { face.setImageBitmap(riderPicture(kit[0])); who.setText(riderName(kit[0])); };
+        rider.addView(button("Choose Rider", GREEN, v -> chooseRider(kit[0], k -> { kit[0] = k; p.edit().putString("kit", k).apply(); show.run(); })));
+        show.run();
+        you.addView(rider, matchWrap(dp(8)));
 
         LinearLayout g = card(col, "Group");
         String now = p.getString("group", "");
         g.addView(text("Paste your friend's invite link. To start a new group, enter only your server's address, for example https://homepi.example.ts.net", 15, DIM, false));
         EditText link = input(now, "https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         g.addView(link);
-        g.addView(text("Friends see your name, outfit, route, position, speed and watts. Heart rate is not shared.", 13, DIM, false));
+        g.addView(text("Friends see your name, rider, route, position, speed and watts. Heart rate is not shared.", 13, DIM, false));
         g.addView(button(now.isEmpty() ? "Join" : "Save", GREEN, v -> {
             String n = name.getText().toString().trim(), invite = GroupRide.invite(link.getText().toString());
             if (n.isEmpty()) { toast("Enter your first name."); return; }
@@ -785,11 +785,62 @@ public final class MainActivity extends Activity {
             st.setText(s == null || s.group == null ? "" : s.group.status);
         };
         updater.run();
-        if (now.isEmpty()) col.addView(button("Save my name and outfit only", GREY, v -> {
+        if (now.isEmpty()) col.addView(button("Save my name", GREY, v -> {
             p.edit().putString("rider_name", name.getText().toString().trim()).putString("kit", kit[0]).apply();
             toast("Saved");
         }), matchWrap(dp(12)));
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
+    }
+
+    /** The ten riders. Their pictures are made by tools/rider_pictures.py. */
+    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"ruby", "Ruby"}, {"sunny", "Sunny"}, {"forest", "Forest"},
+            {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}, {"sky", "Sky"}};
+
+    private static String riderName(String key) {
+        for (String[] r : RIDERS) if (r[0].equals(key)) return r[1];
+        return RIDERS[0][1];
+    }
+
+    private Bitmap riderPicture(String key) {
+        try (InputStream in = getAssets().open("world/riders/" + key + ".jpg")) {
+            return BitmapFactory.decodeStream(in);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private interface Picked { void rider(String key); }
+
+    private void chooseRider(String now, Picked done) {
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(12), dp(12), dp(12), dp(12));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Choose your rider").setView(scroll).setNegativeButton("Cancel", null).create();
+        for (int i = 0; i < RIDERS.length; i += 2) {
+            LinearLayout row = hbox();
+            for (int k = i; k < i + 2; k++) {
+                String[] r = RIDERS[k];
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.setPadding(dp(8), dp(8), dp(8), dp(8));
+                cell.setBackground(rounded(r[0].equals(now) ? GREEN : GREY));
+                ImageView picture = new ImageView(this);
+                picture.setImageBitmap(riderPicture(r[0]));
+                picture.setAdjustViewBounds(true);
+                cell.addView(picture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                TextView name = text(r[1], 16, TEXT, true);
+                name.setGravity(Gravity.CENTER);
+                cell.addView(name, matchWrap(dp(6)));
+                cell.setContentDescription(r[1] + (r[0].equals(now) ? ", chosen" : ""));
+                cell.setOnClickListener(v -> { d.dismiss(); done.rider(r[0]); });
+                row.addView(cell, weight(dp(5)));
+            }
+            list.addView(row);
+        }
+        d.show();
     }
 
     // ---- SETTINGS ----
@@ -807,12 +858,30 @@ public final class MainActivity extends Activity {
         beeps.setChecked(p.getBoolean("beeps", true));
         beeps.setOnCheckedChangeListener((b, on) -> p.edit().putBoolean("beeps", on).apply());
         ride.addView(beeps);
-        EditText kg = number(String.valueOf(Store.riderKg(this)));
-        ride.addView(field("Weight (kg)", kg));
+        final boolean[] lb = {p.getBoolean("lbs", false)};
+        EditText kg = input("", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        LinearLayout units = hbox();
+        Runnable paint = () -> {
+            units.removeAllViews();
+            for (boolean u : new boolean[]{false, true}) units.addView(button(u ? "lbs" : "kg", lb[0] == u ? GREEN : GREY, v -> {
+                if (lb[0] == u) return;
+                double n = parseDouble(kg.getText().toString());
+                lb[0] = u;
+                p.edit().putBoolean("lbs", u).apply();
+                if (n > 0) kg.setText(u ? String.valueOf(Math.round(n * LB)) : oneDecimal(n / LB));
+                ((Runnable) units.getTag()).run();
+            }), weight(dp(2)));
+        };
+        units.setTag(paint);
+        kg.setText(String.valueOf(lb[0] ? Math.round(Store.riderKg(this) * LB) : Store.riderKg(this)));
+        paint.run();
+        ride.addView(field("Weight", kg));
+        ride.addView(units);
         ride.addView(text("Used for speed on virtual rides and for road feel when ERG is off.", 13, DIM, false));
         ride.addView(button("Save weight", GREY, v -> {
-            int n = parseInt(kg.getText().toString(), 0);
-            if (n < 30 || n > 200) { toast("Enter a weight between 30 and 200 kg."); return; }
+            double typed = parseDouble(kg.getText().toString());
+            int n = (int) Math.round(lb[0] ? typed / LB : typed);
+            if (n < 30 || n > 200) { toast(lb[0] ? "Enter a weight between 66 and 440 lbs." : "Enter a weight between 30 and 200 kg."); return; }
             p.edit().putInt("weight", n).apply();
             toast("Saved");
         }), matchWrap(dp(8)));
@@ -1087,6 +1156,16 @@ public final class MainActivity extends Activity {
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    private static final double LB = 2.20462;
+
+    private static double parseDouble(String s) {
+        try { return Double.parseDouble(s.trim().replace(',', '.')); } catch (Exception e) { return 0; }
+    }
+
+    private static String oneDecimal(double v) {
+        return Math.abs(v - Math.round(v)) < 0.05 ? String.valueOf(Math.round(v)) : String.format(Locale.US, "%.1f", v);
+    }
 
     private static int parseInt(String s, int or) {
         try { return Integer.parseInt(s.trim()); } catch (Exception e) { return or; }

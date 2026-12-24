@@ -96,8 +96,19 @@ const PLACES=(()=>{
 
 /* ---------- Riders: outfits by colour only ---------- */
 const RIDER=(()=>{
-  const KITS={navy:{jersey:'#1c2a47',trim:'#141d31',band:null,helmet:'#17191c',vent:'#3a3f45',lens:'#e8641b',shorts:'#141518',sock:'#17181b',shoe:'#1a1b1e',glove:null,frame:'#17181b',fork:'#17181b',skin:'#c98f6b',hair:'#3a2a20'},
-    grey:{jersey:'#6f7076',trim:'#5a5b61',band:'#17181b',helmet:'#f1f1ee',vent:'#26292d',lens:'#2f8fc4',shorts:'#141518',sock:'#25455e',shoe:'#c3191f',glove:'#2a2b2f',frame:'#1b3fa8',fork:'#15161a',skin:'#dca888',hair:'#6b4630'}};
+  const base={band:null,glove:null,lens:'#2b2f33',shorts:'#141518',sock:'#f0f0ec',shoe:'#1a1b1e',fork:'#15161a',vent:'#26292d',w:1};
+  /* ten riders; the words are what the picker shows */
+  const KITS={navy:{label:'Navy',jersey:'#1c2a47',trim:'#141d31',helmet:'#17191c',vent:'#3a3f45',lens:'#e8641b',sock:'#17181b',frame:'#17181b',fork:'#17181b',skin:'#c98f6b',hair:'#3a2a20'},
+    grey:{label:'Grey',jersey:'#6f7076',trim:'#5a5b61',band:'#17181b',helmet:'#f1f1ee',lens:'#2f8fc4',sock:'#25455e',shoe:'#c3191f',glove:'#2a2b2f',frame:'#1b3fa8',skin:'#dca888',hair:'#6b4630'},
+    ruby:{label:'Ruby',jersey:'#b3182b',trim:'#7d0f1e',band:'#f3efe8',helmet:'#f4f2ee',lens:'#7d2fae',frame:'#f1f1ee',shoe:'#f1f1ee',skin:'#e0ae8d',hair:'#5a2f1a',pony:1,w:.9},
+    sunny:{label:'Sunny',jersey:'#f2c21a',trim:'#1d1f22',helmet:'#1b1c1f',lens:'#1c1d20',sock:'#f2c21a',glove:'#1d1f22',frame:'#e3b412',skin:'#7a4a30',hair:'#191412'},
+    forest:{label:'Forest',jersey:'#23583d',trim:'#173b29',band:'#d9c78e',helmet:'#d9c78e',vent:'#4b4a3d',lens:'#8a5a1f',frame:'#23583d',sock:'#d9c78e',skin:'#dba888',hair:'#a9a49b',beard:'#b9b5ac',w:1.08},
+    coral:{label:'Coral',jersey:'#ef6f5e',trim:'#3a3e57',band:'#f9d6c4',helmet:'#3a3e57',lens:'#ef6f5e',shorts:'#2b2e42',frame:'#ef6f5e',skin:'#8d5a3c',hair:'#1d1614',pony:1,w:.9},
+    stripe:{label:'Stripes',jersey:'#f3f2ee',trim:'#17181b',hoop:'#17181b',helmet:'#f3f2ee',lens:'#c3191f',sock:'#17181b',shoe:'#f3f2ee',frame:'#c3191f',skin:'#e3b797',hair:'#c9994f',long:1},
+    ember:{label:'Ember',jersey:'#e0701c',trim:'#22252b',hoop:'#c4540f',helmet:'#e0701c',lens:'#22252b',glove:'#22252b',frame:'#22252b',skin:'#b97c55',hair:'#23180f',beard:'#2a1c13',w:1.05},
+    violet:{label:'Violet',jersey:'#5b3a9c',trim:'#39226a',band:'#4fc3c0',helmet:'#4fc3c0',lens:'#39226a',sock:'#4fc3c0',frame:'#5b3a9c',skin:'#e6b99b',hair:'#8c3b1c',pony:1,w:.92},
+    sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1}};
+  for(const k in KITS)KITS[k]={...base,...KITS[k]};
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414});
   class Mesh3{constructor(){this.p=[];this.n=[];this.c=[]}
     v(p,n,c){this.p.push(...p);this.n.push(...n);this.c.push(c.r,c.g,c.b)}
@@ -117,11 +128,11 @@ const RIDER=(()=>{
     B.loft([[[0,.955,-.37],.075,.022,dk],[[0,.962,-.28],.07,.022,dk],[[0,.955,-.17],.03,.018,dk],[[0,.948,-.1],.014,.012,dk]],10);B.loft([[[0,.37,.02],.035,.035,'#e9ecee'],[[0,.52,.12],.035,.035,'#e9ecee'],[[0,.54,.135],.018,.018,dk],[[0,.565,.15],.016,.016,dk]],10);
     B.loft([[[.045,.28,-.06],.095,.095,'#2b2d31'],[[.055,.28,-.06],.095,.095,'#2b2d31']],20,[0,1,0]);
     // torso along the spine, leaning onto the bars
-    const J=k.jersey,b=k.band||J,U=new Mesh3();U.loft([[[0,.93,-.24],.13,.12,k.shorts],[[0,1.0,-.2],.15,.125,k.shorts],[[0,1.055,-.15],.142,.115,J],[[0,1.15,-.06],.14,.112,J],[[0,1.235,.05],.158,.115,b],[[0,1.3,.14],.175,.112,J],[[0,1.35,.21],.172,.095,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
+    const J=k.jersey,b=k.band||J,h=k.hoop||J,W=k.w,arm=k.long?J:k.skin,U=new Mesh3();U.loft([[[0,.93,-.24],.13*W,.12*W,k.shorts],[[0,1.0,-.2],.15*W,.125*W,k.shorts],[[0,1.055,-.15],.142*W,.115*W,J],[[0,1.1,-.108],.141*W,.114*W,h],[[0,1.15,-.06],.14*W,.112*W,J],[[0,1.195,-.005],.149*W,.114*W,h],[[0,1.235,.05],.158*W,.115,b],[[0,1.27,.1],.167,.113,h],[[0,1.3,.14],.175,.112,J],[[0,1.35,.21],.172,.095,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
     U.loft([[[0,1.4,.27],.05,.052,k.skin],[[0,1.5,.35],.048,.052,k.skin]],12);
-    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055,.07,J],[[.185*s,1.33,.235],.062,.066,J],[[.225*s,1.24,.3],.052,.054,k.trim],[[.232*s,1.215,.315],.043,.045,k.skin],[[.245*s,1.14,.36],.036,.038,k.skin],[[.235*s,1.07,.45],.034,.034,k.skin],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
+    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055,.07,J],[[.185*s,1.33,.235],.062,.066,J],[[.225*s,1.24,.3],.052,.054,k.trim],[[.232*s,1.215,.315],.043,.045,arm],[[.245*s,1.14,.36],.036,.038,arm],[[.235*s,1.07,.45],.034,.034,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
     // head: face, hair, glasses, helmet with vents
-    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
+    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
     U.ball([0,hy+.052,hz-.012],[.098,.088,.142],k.helmet,[.16,0],p=>p[1]>-.024-.12*p[2]*0);for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
     const bm=B.mesh(),um=U.mesh();g.add(bm,um);
     // wheels
@@ -135,5 +146,5 @@ const RIDER=(()=>{
     pose(0,0);return{g,pose,upper:um,key}}
   /* a name above another rider */
   function tag(){const c=document.createElement('canvas');c.width=512;c.height=128;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,fog:false,toneMapped:false}));s.renderOrder=9;let was='';s.write=(a)=>{if(a===was)return;was=a;const x=c.getContext('2d');x.clearRect(0,0,512,128);x.font='800 62px system-ui,sans-serif';const w=Math.min(500,x.measureText(a).width+56),l=(512-w)/2;x.fillStyle='rgba(16,24,28,.8)';x.beginPath();x.moveTo(l+30,14);x.arcTo(l+w,14,l+w,114,30);x.arcTo(l+w,114,l,114,30);x.arcTo(l,114,l,14,30);x.arcTo(l,14,l+w,14,30);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(a,256,67,w-30);t.needsUpdate=true};return s}
-  return{make,tag,KITS};
+  return{make,tag,KITS,Mesh3};
 })();

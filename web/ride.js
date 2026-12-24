@@ -184,9 +184,9 @@ const App = (() => {
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
-   <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight in kg <input id="s-kg" type="number" min="35" max="160" step="0.5"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><label>Outfit <select id="s-kit"><option value="navy">Navy jersey, black helmet</option><option value="grey">Grey jersey</option></select></label></section>
+   <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit" class="main">Choose Rider</button></div></section>
    <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
-   <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, outfit, route, place, speed and watts. Never your heart rate.</p></section></div>
+   <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts. Never your heart rate.</p></section></div>
    <section><h3>Strava</h3><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section>
    <section><h3>Saved rides</h3><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
    <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p></div>`;
@@ -194,10 +194,10 @@ const App = (() => {
     document.body.append(panel); const q = $id('s-plan'); C.LIBRARY.forEach((p, i) => q.add(new Option(p[0], i)));
     if (!C.LIBRARY[cfg.plan]) cfg.plan = 0;
     const join = location.hash.startsWith('#join='); if (join) { const l = C.invite(location.href, rnd); history.replaceState(null, '', location.pathname + location.search); if (l) { if (!cfg.group && !cfg.name) cfg.kit = 'grey'; cfg.group = l; save(); } else cfg.badlink = 1; }
-    $id('s-name').value = cfg.name; $id('s-kg').value = cfg.kg; $id('s-w').value = cfg.ftp; $id('s-kit').value = cfg.kit; q.value = cfg.plan; planNote();
+    $id('s-name').value = cfg.name; showKg(); $id('s-w').value = cfg.ftp; showRider(); q.value = cfg.plan; planNote();
     $id('s-name').onchange = e => { cfg.name = e.target.value.trim(); save(); };
-    const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; num('s-kg', 'kg', 35, 160); num('s-w', 'ftp', 60, 500);
-    $id('s-kit').onchange = e => { cfg.kit = e.target.value; save(); }; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
+    const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; $id('s-kg').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg.kg = C.clamp(cfg.unit === 'lb' ? Math.round(v / LB * 100) / 100 : v, 35, 160); showKg(); save(); }; for (const u of ['kg', 'lb']) $id('s-u' + u).onclick = () => { cfg.unit = u; showKg(); save(); }; num('s-w', 'ftp', 60, 500);
+    $id('s-kit').onclick = chooseRider; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
@@ -212,6 +212,15 @@ const App = (() => {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
   });
+  const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
+  // the ten riders; the pictures are made by tools/rider_pictures.py
+  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['ruby', 'Ruby'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
+  const showRider = () => { const k = RIDERS.find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
+  function chooseRider() {
+    const d = document.createElement('dialog'); d.id = 'riders'; d.setAttribute('aria-label', 'Choose your rider'); d.innerHTML = '<header><h2>Choose your rider</h2><button>Close</button></header><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); $id('s-kit').focus(); }; d.onclick = e => { if (e.target === d) d.close(); };
+    for (const [k, n] of RIDERS) { const b = document.createElement('button'), i = document.createElement('img'); i.src = 'riders/' + k + '.jpg'; i.alt = ''; b.append(i, n); b.dataset.kit = k; b.setAttribute('aria-pressed', k === cfg.kit); b.onclick = () => { cfg.kit = k; save(); showRider(); d.close(); }; d.lastChild.append(b); }
+    document.body.append(d); d.showModal(); (d.querySelector('[aria-pressed=true]') || d.querySelector('.g button')).focus();
+  }
   const planNote = () => { const l = C.LIBRARY[cfg.plan], p = C.plan(...l); $id('s-pn').textContent = l[1] + (cfg.plan ? ' ' + C.hms(p.total) + ' in total.' : ''); };
   const say2 = t => { $id('s-msg').textContent = t; $id('s-msg').hidden = !t; };
   function openSetup(t, ftp) { say2(t || ''); const b = $id('s-ftp'); b.hidden = !ftp; if (ftp) { b.textContent = 'Use ' + ftp + ' W as your new FTP'; b.onclick = () => { cfg.ftp = C.clamp(ftp, 60, 500); $id('s-w').value = cfg.ftp; save(); b.hidden = true; }; } panel.hidden = false; showRides(); }
@@ -227,7 +236,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('riders')) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Bike Trainer</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0a5a3c"><meta name="referrer" content="no-referrer">
+<html lang="en"><head><meta charset="utf-8"><title>Bike Trainer</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#174a8c"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--ink:#14201c;--paper:#fffdf6;--sign:#0a5a3c;--hot:#e2521d;color-scheme:light}
+:root{--ink:#13202f;--paper:#f7faff;--sign:#174a8c;--hot:#e2521d;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:#cfdde0;color:var(--ink);font:600 16px/1.35 Overpass,"Trebuchet MS",sans-serif;overflow:hidden}
@@ -17,14 +17,14 @@ button:hover,select:hover{background:#fff}
 #sign h1{font-size:23px;line-height:1.1;margin:0 0 3px;font-weight:800;overflow-wrap:anywhere}
 #sign p{margin:0 0 9px;font-size:15px}
 #sign button,#pick{color:var(--ink)}#pick{width:100%;font-weight:800;font-size:18px;margin-bottom:7px;padding:4px 10px}#sign #where{font-weight:800;margin-bottom:9px}#btns{display:flex;flex-wrap:wrap;gap:6px}#btns button{padding:4px 11px;font-size:15px}#osm{display:block;color:#fff;font-size:13px;margin-top:8px}
-#map{width:170px;height:170px;border-radius:10px;background:rgba(255,253,246,.9);display:block}
-#dash{position:fixed;left:16px;right:16px;bottom:16px;background:rgba(255,253,246,.94);border-radius:12px;padding:12px 16px}
+#map{width:170px;height:170px;border-radius:10px;background:rgba(247,250,255,.9);display:block}
+#dash{position:fixed;left:16px;right:16px;bottom:16px;background:rgba(247,250,255,.94);border-radius:12px;padding:12px 16px}
 #nums{display:flex;gap:6px 22px;flex-wrap:wrap;align-items:flex-end}
 #nums div{font-size:14px;line-height:1.1}
 #nums b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
 #nums small{font-size:15px;font-weight:600}
 #ctl{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
-#ctl button,#ctl select{background:#e9e6d8}
+#ctl button,#ctl select{background:#dfe8f4}
 #ctl #go{background:var(--hot);color:#fff;min-width:92px;background:#c4410f}
 #pw{display:flex;align-items:center;gap:8px;font-size:15px}
 #pw input{width:130px;height:44px;accent-color:#c4410f}
@@ -33,7 +33,7 @@ button:hover,select:hover{background:#fff}
 #prof input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 #prof input:focus-visible+i{outline:3px solid var(--hot)}#prof i{position:absolute;inset:0;pointer-events:none;border-radius:4px}
 #msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:16px 22px;font-size:18px;text-align:center;max-width:min(420px,88vw)}
-body.drag::after{content:"Drop your .gpx to ride it";position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,90,60,.85);color:#fff;font-size:34px;font-weight:800}
+body.drag::after{content:"Drop your .gpx to ride it";position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,70,140,.85);color:#fff;font-size:34px;font-weight:800}
 @media(max-width:760px){#top{left:10px;right:10px;top:10px}#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:10px 12px}#map{width:104px;height:104px}#sign h1{font-size:18px}#sign p{font-size:14px}#sign{max-width:calc(100vw - 136px);padding:9px 12px 8px}#sign #sub{display:none}#pick{font-size:16px}#sign #where{margin-bottom:6px}#btns{gap:5px}#btns button{padding:2px 8px;font-size:14px}#osm{margin-top:5px;font-size:13px}#nums{gap:6px 16px}#nums b{font-size:23px}#ctl{margin-left:0;gap:6px}#ctl button,#ctl select{padding:4px 10px}#prof{height:52px}#pw input{width:96px}}
 /* ---- inside the app ---- */
 body.app{-webkit-user-select:none;user-select:none}
@@ -42,43 +42,53 @@ body.app{-webkit-user-select:none;user-select:none}
 .riding #seek{pointer-events:none}
 #dash{padding-bottom:max(12px,env(safe-area-inset-bottom))}
 #keys{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
-#keys button{background:#e9e6d8;flex:1 1 auto;min-height:48px}
-#keys .main{background:#0a5a3c;color:#fff;font-weight:800;font-size:18px}
+#keys button{background:#dfe8f4;flex:1 1 auto;min-height:48px}
+#keys .main{background:#174a8c;color:#fff;font-weight:800;font-size:18px}
 #keys .stop{background:#b3202a;color:#fff}
 #keys #level{min-width:86px;text-align:center}
 #stepline{flex-basis:100%;font-size:16px!important}
 #nw small{font-weight:600}
 #note{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:14px 20px;font-size:20px;font-weight:800;text-align:center;max-width:88vw}
 #ask{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:14px;padding:20px 22px;font-size:19px;text-align:center;width:min(380px,90vw);display:grid;gap:8px;box-shadow:0 8px 40px rgba(0,0,0,.3)}
-#ask b{font-size:23px;font-weight:800}#ask div{display:flex;gap:10px;margin-top:8px}#ask button{flex:1;min-height:54px;background:#e9e6d8;font-weight:800}#ask .main{background:#0a5a3c;color:#fff}
+#ask b{font-size:23px;font-weight:800}#ask div{display:flex;gap:10px;margin-top:8px}#ask button{flex:1;min-height:54px;background:#dfe8f4;font-weight:800}#ask .main{background:#174a8c;color:#fff}
 @media(max-width:760px){.riding #ctl{display:none}#nums div{font-size:13px}}
 @media(max-height:480px){#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:6px 14px 8px}#prof{height:34px;margin-top:4px}#nums b{font-size:22px}#nums{gap:4px 16px}#keys{margin-top:4px;gap:6px}#keys button{min-height:44px;padding:2px 10px}#stepline{flex-basis:auto}.riding #ctl{display:none}#top{top:8px;left:10px;right:10px}#map{width:92px;height:92px}#sign{padding:8px 12px 6px}#sign p{margin-bottom:4px}}
-#pals{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:17px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(20,32,28,.15)}#pals b{font-weight:800}#pals button{min-height:44px;margin-left:10px;background:#0a5a3c;color:#fff}
+#pals{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:17px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(19,32,47,.15)}#pals b{font-weight:800}#pals button{min-height:44px;margin-left:10px;background:#174a8c;color:#fff}
 @media(max-height:480px){#pals{font-size:15px;margin:0 0 2px;padding:0;border:0}}
 #ctl{display:none!important}#opt{white-space:nowrap}
 #menu{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:4;background:var(--paper);border-radius:14px;padding:12px;display:grid;gap:8px;width:min(270px,80vw);max-height:92vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.35)}#menu[hidden]{display:none}
-#menu .mh{display:flex;justify-content:space-between;align-items:center;font-size:19px;padding-left:4px}#menu .mh b{font-weight:800}#menu button,#menu select{background:#e9e6d8;min-height:46px;width:100%;text-align:left;padding:4px 14px}#menu .mh button{width:auto;background:#0a5a3c;color:#fff}#menu [hidden]{display:none}
-#zone{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(244,241,230,.94);color:#14201c;border-radius:12px;padding:8px 18px 10px;display:grid;grid-template-columns:auto auto;gap:2px 12px;align-items:baseline;font-size:17px;z-index:2}#zone[hidden]{display:none}#zone b{font-weight:800;font-size:21px}
-#zone i{grid-column:1/3;height:6px;border-radius:3px;background:rgba(20,32,28,.18);overflow:hidden}#zone u{display:block;height:100%;width:0;background:#0a5a3c;transition:width .6s}#zone.in{background:#0b7a4b;color:#fff;box-shadow:0 0 0 4px rgba(120,240,170,.55)}#zone.in i{background:rgba(255,255,255,.3)}#zone.in u{background:#fff}
+#menu .mh{display:flex;justify-content:space-between;align-items:center;font-size:19px;padding-left:4px}#menu .mh b{font-weight:800}#menu button,#menu select{background:#dfe8f4;min-height:46px;width:100%;text-align:left;padding:4px 14px}#menu .mh button{width:auto;background:#174a8c;color:#fff}#menu [hidden]{display:none}
+#zone{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(240,246,254,.94);color:#13202f;border-radius:12px;padding:8px 18px 10px;display:grid;grid-template-columns:auto auto;gap:2px 12px;align-items:baseline;font-size:17px;z-index:2}#zone[hidden]{display:none}#zone b{font-weight:800;font-size:21px}
+#zone i{grid-column:1/3;height:6px;border-radius:3px;background:rgba(19,32,47,.18);overflow:hidden}#zone u{display:block;height:100%;width:0;background:#174a8c;transition:width .6s}#zone.in{background:#0f62c9;color:#fff;box-shadow:0 0 0 4px rgba(130,190,255,.55)}#zone.in i{background:rgba(255,255,255,.3)}#zone.in u{background:#fff}
+
+#sign{background:none;box-shadow:none;padding:0;border-radius:0;max-width:min(340px,58vw)}#sign #pick{margin:0;min-height:48px;box-shadow:0 2px 10px rgba(19,32,47,.28);border:2px solid #174a8c}
+#corner{display:grid;gap:4px;justify-items:end}#osm{justify-self:end;color:#13202f;background:rgba(247,250,255,.85);border-radius:6px;padding:2px 7px;font-size:11.5px;line-height:1.25;margin:0;max-width:230px;text-align:right}
+@media(max-width:760px),(max-height:480px){#osm{max-width:150px;font-size:10.5px}}
 /* ---- laptop version ---- */
-#setup{position:fixed;inset:0;overflow:auto;background:rgba(10,40,30,.55);padding:24px;z-index:5}
+#setup{position:fixed;inset:0;overflow:auto;background:rgba(8,26,54,.55);padding:24px;z-index:5}
 #setup .in{max-width:1000px;margin:auto;background:var(--paper);border-radius:14px;padding:22px 26px;font-size:17px}
 #setup header{display:flex;justify-content:space-between;align-items:center;gap:12px}#setup h2{margin:0;font-size:27px;font-weight:800}#setup h3{margin:0 0 8px;font-size:19px;font-weight:800}
-#setup .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:4px 34px}#setup section{padding:16px 0;border-top:1px solid rgba(20,32,28,.18);margin-top:12px}
-#setup button{background:#e9e6d8}#setup button.main{background:#0a5a3c;color:#fff;font-weight:800}#setup button.txt{min-height:0;background:none;padding:0 2px;text-decoration:underline;color:#0a5a3c}
-#setup .dev{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:7px 0}#setup .dev b{font-weight:800}#setup .dev span{grid-row:2;font-size:15px}#setup .dev button{grid-row:1/3;grid-column:2;min-width:112px}#setup .ok{color:#0a5a3c;font-weight:800}
-#setup label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:7px 0}#setup input,#setup select{font:inherit;color:inherit;min-height:44px;border:1px solid #8c948e;border-radius:8px;padding:4px 10px;background:#fff;width:100%}
-#setup .hint{font-size:15px;margin:6px 0;color:#3d4a45}#setup a{color:#0a5a3c}#s-msg{background:#e3efe4;border-radius:8px;padding:12px 14px;font-weight:800}.warn{background:#fbe3d6;border-radius:8px;padding:12px 14px;font-weight:800}
+#setup .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:4px 34px}#setup section{padding:16px 0;border-top:1px solid rgba(19,32,47,.18);margin-top:12px}
+#setup button{background:#dfe8f4}#setup button.main{background:#174a8c;color:#fff;font-weight:800}#setup button.txt{min-height:0;background:none;padding:0 2px;text-decoration:underline;color:#174a8c}
+#setup .dev{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:7px 0}#setup .dev b{font-weight:800}#setup .dev span{grid-row:2;font-size:15px}#setup .dev button{grid-row:1/3;grid-column:2;min-width:112px}#setup .ok{color:#174a8c;font-weight:800}
+#setup label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:7px 0}#setup input,#setup select{font:inherit;color:inherit;min-height:44px;border:1px solid #8896a8;border-radius:8px;padding:4px 10px;background:#fff;width:100%}
+#setup .hint{font-size:15px;margin:6px 0;color:#3c4a5c}#setup a{color:#174a8c}#s-msg{background:#dfeafb;border-radius:8px;padding:12px 14px;font-weight:800}.warn{background:#fbe3d6;border-radius:8px;padding:12px 14px;font-weight:800}
 #s-out button,#s-inn button{margin:4px 8px 4px 0}#s-rides{list-style:none;margin:0;padding:0}#s-rides li{display:flex;gap:8px;align-items:center;padding:6px 0;flex-wrap:wrap}#setup .tick{display:flex;grid-template-columns:none;gap:10px;font-size:16px}#setup .tick input{width:22px;min-height:22px}#s-rides a{font-weight:800}#s-rides [hidden],#setup .dev [hidden]{display:none}#s-rides span{flex:1 1 300px}
 @media(min-width:761px){#pals{font-size:19px}}
 @media(max-width:760px){#setup{padding:8px}#setup .in{padding:16px}#setup label{grid-template-columns:1fr;gap:2px}#setup .cols{grid-template-columns:1fr}}
 /* while riding the road gets the room */
 @media(min-width:900px){.riding #dash{padding:8px 14px}.riding #pals{margin:0 0 4px;padding:0;border:0}.riding #nums{flex-wrap:nowrap;gap:4px 20px}.riding #nums b{font-size:27px}.riding #season{display:none}.riding #ctl{flex-wrap:nowrap;gap:6px}.riding #ctl button,.riding #ctl select,.riding #keys button{min-height:38px;font-size:15px;padding:2px 11px}.riding #prof{height:34px;margin-top:5px}.riding #keys{margin-top:6px;gap:6px}.riding #stepline{flex-basis:auto;align-self:center;max-width:190px}}
+/* choosing a rider, and kg or lbs */
+#s-rider{display:flex;align-items:center;gap:12px;margin:10px 0}#s-rider img{width:74px;height:74px;border-radius:10px;background:#cfe0f3;object-fit:cover}#s-rider span{font-weight:800}
+#setup .kg{display:flex;gap:8px}#setup .kg input{flex:1}.seg{display:flex;border:1px solid #8896a8;border-radius:8px;overflow:hidden}#setup .seg button{border-radius:0;min-width:52px;background:#fff}#setup .seg button[aria-pressed=true]{background:#174a8c;color:#fff;font-weight:800}
+#riders{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padding:20px 22px;width:min(940px,94vw);max-width:none;max-height:94vh;overflow:auto;background:var(--paper);color:var(--ink);font:inherit}#riders::backdrop{background:rgba(8,26,54,.6)}
+#riders header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}#riders h2{margin:0;font-size:25px;font-weight:800}#riders header button{background:#dfe8f4}
+#riders .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#riders .g button{padding:0 0 8px;background:#cfe0f3;display:grid;gap:6px;justify-items:center;overflow:hidden;font-weight:800;border:4px solid transparent;border-radius:12px}#riders .g button:hover{background:#bcd4ee}#riders .g button[aria-pressed=true]{border-color:#174a8c;background:#fff}#riders img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 </style></head><body class="app">
 <canvas id="view" aria-label="3D view of the ride"></canvas>
 <div id="top">
- <div id="sign"><select id="pick" aria-label="Choose a ride"><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option></select><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div>
- <canvas id="map" aria-label="Route map, north up"></canvas>
+ <div id="sign"><select id="pick" aria-label="Choose a ride"><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><input id="file" type="file" hidden></div></div>
+ <div id="corner"><canvas id="map" aria-label="Route map, north up"></canvas><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a></div>
 </div>
 <div id="msg" role="status">Building the road…</div>
 <div id="dash">
@@ -504,9 +514,9 @@ const App = (() => {
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
-   <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight in kg <input id="s-kg" type="number" min="35" max="160" step="0.5"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><label>Outfit <select id="s-kit"><option value="navy">Navy jersey, black helmet</option><option value="grey">Grey jersey</option></select></label></section>
+   <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit" class="main">Choose Rider</button></div></section>
    <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
-   <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, outfit, route, place, speed and watts. Never your heart rate.</p></section></div>
+   <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts. Never your heart rate.</p></section></div>
    <section><h3>Strava</h3><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section>
    <section><h3>Saved rides</h3><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
    <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p></div>`;
@@ -514,10 +524,10 @@ const App = (() => {
     document.body.append(panel); const q = $id('s-plan'); C.LIBRARY.forEach((p, i) => q.add(new Option(p[0], i)));
     if (!C.LIBRARY[cfg.plan]) cfg.plan = 0;
     const join = location.hash.startsWith('#join='); if (join) { const l = C.invite(location.href, rnd); history.replaceState(null, '', location.pathname + location.search); if (l) { if (!cfg.group && !cfg.name) cfg.kit = 'grey'; cfg.group = l; save(); } else cfg.badlink = 1; }
-    $id('s-name').value = cfg.name; $id('s-kg').value = cfg.kg; $id('s-w').value = cfg.ftp; $id('s-kit').value = cfg.kit; q.value = cfg.plan; planNote();
+    $id('s-name').value = cfg.name; showKg(); $id('s-w').value = cfg.ftp; showRider(); q.value = cfg.plan; planNote();
     $id('s-name').onchange = e => { cfg.name = e.target.value.trim(); save(); };
-    const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; num('s-kg', 'kg', 35, 160); num('s-w', 'ftp', 60, 500);
-    $id('s-kit').onchange = e => { cfg.kit = e.target.value; save(); }; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
+    const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; $id('s-kg').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg.kg = C.clamp(cfg.unit === 'lb' ? Math.round(v / LB * 100) / 100 : v, 35, 160); showKg(); save(); }; for (const u of ['kg', 'lb']) $id('s-u' + u).onclick = () => { cfg.unit = u; showKg(); save(); }; num('s-w', 'ftp', 60, 500);
+    $id('s-kit').onclick = chooseRider; q.onchange = e => { cfg.plan = +e.target.value; planNote(); save(); };
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
@@ -532,6 +542,15 @@ const App = (() => {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
   });
+  const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
+  // the ten riders; the pictures are made by tools/rider_pictures.py
+  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['ruby', 'Ruby'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
+  const showRider = () => { const k = RIDERS.find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
+  function chooseRider() {
+    const d = document.createElement('dialog'); d.id = 'riders'; d.setAttribute('aria-label', 'Choose your rider'); d.innerHTML = '<header><h2>Choose your rider</h2><button>Close</button></header><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); $id('s-kit').focus(); }; d.onclick = e => { if (e.target === d) d.close(); };
+    for (const [k, n] of RIDERS) { const b = document.createElement('button'), i = document.createElement('img'); i.src = 'riders/' + k + '.jpg'; i.alt = ''; b.append(i, n); b.dataset.kit = k; b.setAttribute('aria-pressed', k === cfg.kit); b.onclick = () => { cfg.kit = k; save(); showRider(); d.close(); }; d.lastChild.append(b); }
+    document.body.append(d); d.showModal(); (d.querySelector('[aria-pressed=true]') || d.querySelector('.g button')).focus();
+  }
   const planNote = () => { const l = C.LIBRARY[cfg.plan], p = C.plan(...l); $id('s-pn').textContent = l[1] + (cfg.plan ? ' ' + C.hms(p.total) + ' in total.' : ''); };
   const say2 = t => { $id('s-msg').textContent = t; $id('s-msg').hidden = !t; };
   function openSetup(t, ftp) { say2(t || ''); const b = $id('s-ftp'); b.hidden = !ftp; if (ftp) { b.textContent = 'Use ' + ftp + ' W as your new FTP'; b.onclick = () => { cfg.ftp = C.clamp(ftp, 60, 500); $id('s-w').value = cfg.ftp; save(); b.hidden = true; }; } panel.hidden = false; showRides(); }
@@ -547,7 +566,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('riders')) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
@@ -1007,8 +1026,19 @@ const PLACES=(()=>{
 
 /* ---------- Riders: outfits by colour only ---------- */
 const RIDER=(()=>{
-  const KITS={navy:{jersey:'#1c2a47',trim:'#141d31',band:null,helmet:'#17191c',vent:'#3a3f45',lens:'#e8641b',shorts:'#141518',sock:'#17181b',shoe:'#1a1b1e',glove:null,frame:'#17181b',fork:'#17181b',skin:'#c98f6b',hair:'#3a2a20'},
-    grey:{jersey:'#6f7076',trim:'#5a5b61',band:'#17181b',helmet:'#f1f1ee',vent:'#26292d',lens:'#2f8fc4',shorts:'#141518',sock:'#25455e',shoe:'#c3191f',glove:'#2a2b2f',frame:'#1b3fa8',fork:'#15161a',skin:'#dca888',hair:'#6b4630'}};
+  const base={band:null,glove:null,lens:'#2b2f33',shorts:'#141518',sock:'#f0f0ec',shoe:'#1a1b1e',fork:'#15161a',vent:'#26292d',w:1};
+  /* ten riders; the words are what the picker shows */
+  const KITS={navy:{label:'Navy',jersey:'#1c2a47',trim:'#141d31',helmet:'#17191c',vent:'#3a3f45',lens:'#e8641b',sock:'#17181b',frame:'#17181b',fork:'#17181b',skin:'#c98f6b',hair:'#3a2a20'},
+    grey:{label:'Grey',jersey:'#6f7076',trim:'#5a5b61',band:'#17181b',helmet:'#f1f1ee',lens:'#2f8fc4',sock:'#25455e',shoe:'#c3191f',glove:'#2a2b2f',frame:'#1b3fa8',skin:'#dca888',hair:'#6b4630'},
+    ruby:{label:'Ruby',jersey:'#b3182b',trim:'#7d0f1e',band:'#f3efe8',helmet:'#f4f2ee',lens:'#7d2fae',frame:'#f1f1ee',shoe:'#f1f1ee',skin:'#e0ae8d',hair:'#5a2f1a',pony:1,w:.9},
+    sunny:{label:'Sunny',jersey:'#f2c21a',trim:'#1d1f22',helmet:'#1b1c1f',lens:'#1c1d20',sock:'#f2c21a',glove:'#1d1f22',frame:'#e3b412',skin:'#7a4a30',hair:'#191412'},
+    forest:{label:'Forest',jersey:'#23583d',trim:'#173b29',band:'#d9c78e',helmet:'#d9c78e',vent:'#4b4a3d',lens:'#8a5a1f',frame:'#23583d',sock:'#d9c78e',skin:'#dba888',hair:'#a9a49b',beard:'#b9b5ac',w:1.08},
+    coral:{label:'Coral',jersey:'#ef6f5e',trim:'#3a3e57',band:'#f9d6c4',helmet:'#3a3e57',lens:'#ef6f5e',shorts:'#2b2e42',frame:'#ef6f5e',skin:'#8d5a3c',hair:'#1d1614',pony:1,w:.9},
+    stripe:{label:'Stripes',jersey:'#f3f2ee',trim:'#17181b',hoop:'#17181b',helmet:'#f3f2ee',lens:'#c3191f',sock:'#17181b',shoe:'#f3f2ee',frame:'#c3191f',skin:'#e3b797',hair:'#c9994f',long:1},
+    ember:{label:'Ember',jersey:'#e0701c',trim:'#22252b',hoop:'#c4540f',helmet:'#e0701c',lens:'#22252b',glove:'#22252b',frame:'#22252b',skin:'#b97c55',hair:'#23180f',beard:'#2a1c13',w:1.05},
+    violet:{label:'Violet',jersey:'#5b3a9c',trim:'#39226a',band:'#4fc3c0',helmet:'#4fc3c0',lens:'#39226a',sock:'#4fc3c0',frame:'#5b3a9c',skin:'#e6b99b',hair:'#8c3b1c',pony:1,w:.92},
+    sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1}};
+  for(const k in KITS)KITS[k]={...base,...KITS[k]};
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414});
   class Mesh3{constructor(){this.p=[];this.n=[];this.c=[]}
     v(p,n,c){this.p.push(...p);this.n.push(...n);this.c.push(c.r,c.g,c.b)}
@@ -1028,11 +1058,11 @@ const RIDER=(()=>{
     B.loft([[[0,.955,-.37],.075,.022,dk],[[0,.962,-.28],.07,.022,dk],[[0,.955,-.17],.03,.018,dk],[[0,.948,-.1],.014,.012,dk]],10);B.loft([[[0,.37,.02],.035,.035,'#e9ecee'],[[0,.52,.12],.035,.035,'#e9ecee'],[[0,.54,.135],.018,.018,dk],[[0,.565,.15],.016,.016,dk]],10);
     B.loft([[[.045,.28,-.06],.095,.095,'#2b2d31'],[[.055,.28,-.06],.095,.095,'#2b2d31']],20,[0,1,0]);
     // torso along the spine, leaning onto the bars
-    const J=k.jersey,b=k.band||J,U=new Mesh3();U.loft([[[0,.93,-.24],.13,.12,k.shorts],[[0,1.0,-.2],.15,.125,k.shorts],[[0,1.055,-.15],.142,.115,J],[[0,1.15,-.06],.14,.112,J],[[0,1.235,.05],.158,.115,b],[[0,1.3,.14],.175,.112,J],[[0,1.35,.21],.172,.095,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
+    const J=k.jersey,b=k.band||J,h=k.hoop||J,W=k.w,arm=k.long?J:k.skin,U=new Mesh3();U.loft([[[0,.93,-.24],.13*W,.12*W,k.shorts],[[0,1.0,-.2],.15*W,.125*W,k.shorts],[[0,1.055,-.15],.142*W,.115*W,J],[[0,1.1,-.108],.141*W,.114*W,h],[[0,1.15,-.06],.14*W,.112*W,J],[[0,1.195,-.005],.149*W,.114*W,h],[[0,1.235,.05],.158*W,.115,b],[[0,1.27,.1],.167,.113,h],[[0,1.3,.14],.175,.112,J],[[0,1.35,.21],.172,.095,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
     U.loft([[[0,1.4,.27],.05,.052,k.skin],[[0,1.5,.35],.048,.052,k.skin]],12);
-    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055,.07,J],[[.185*s,1.33,.235],.062,.066,J],[[.225*s,1.24,.3],.052,.054,k.trim],[[.232*s,1.215,.315],.043,.045,k.skin],[[.245*s,1.14,.36],.036,.038,k.skin],[[.235*s,1.07,.45],.034,.034,k.skin],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
+    for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055,.07,J],[[.185*s,1.33,.235],.062,.066,J],[[.225*s,1.24,.3],.052,.054,k.trim],[[.232*s,1.215,.315],.043,.045,arm],[[.245*s,1.14,.36],.036,.038,arm],[[.235*s,1.07,.45],.034,.034,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
     // head: face, hair, glasses, helmet with vents
-    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
+    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
     U.ball([0,hy+.052,hz-.012],[.098,.088,.142],k.helmet,[.16,0],p=>p[1]>-.024-.12*p[2]*0);for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
     const bm=B.mesh(),um=U.mesh();g.add(bm,um);
     // wheels
@@ -1046,7 +1076,7 @@ const RIDER=(()=>{
     pose(0,0);return{g,pose,upper:um,key}}
   /* a name above another rider */
   function tag(){const c=document.createElement('canvas');c.width=512;c.height=128;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,fog:false,toneMapped:false}));s.renderOrder=9;let was='';s.write=(a)=>{if(a===was)return;was=a;const x=c.getContext('2d');x.clearRect(0,0,512,128);x.font='800 62px system-ui,sans-serif';const w=Math.min(500,x.measureText(a).width+56),l=(512-w)/2;x.fillStyle='rgba(16,24,28,.8)';x.beginPath();x.moveTo(l+30,14);x.arcTo(l+w,14,l+w,114,30);x.arcTo(l+w,114,l,114,30);x.arcTo(l,114,l,14,30);x.arcTo(l,14,l+w,14,30);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(a,256,67,w-30);t.needsUpdate=true};return s}
-  return{make,tag,KITS};
+  return{make,tag,KITS,Mesh3};
 })();
 /* ---------- Open farm roads: paved shoulders, standing crops, ditches, fences, signs and yards.
    Positions come from the route's own scene list (tools/frank_kenny_scene.py); everything is drawn here. ---------- */
@@ -1397,6 +1427,75 @@ const CROWD=(()=>{
   const show=()=>{clear();sel.hidden=!(FARM.on()&&MAP.scene.crowd)};
   return{step,show,sel,groups};
 })();
+/* ---------- Animals of the Gatineau hills: a rare surprise on the Champlain climb, never a regular sight.
+   Deer, a fox, squirrels and now and then a few wolves between the trees. ---------- */
+const WILD=(()=>{
+  const {rr}=LOOK.kit,M3=RIDER.Mesh3;let live=[],wait=rr(100,320),last='';
+  const SPEC={ // sizes in metres
+    buck:{H:1.02,L:1.34,r:.215,leg:.028,c:['#97623a','#7c6750'],belly:'#d9c9b1',neck:[.43,.33],head:[.075,.085,.15],ear:.13,tail:'deer',antler:1,hoof:'#2a211b'},
+    doe:{H:.92,L:1.2,r:.185,leg:.024,c:['#a56f45','#86705a'],belly:'#dccdb6',neck:[.38,.28],head:[.066,.075,.135],ear:.14,tail:'deer',hoof:'#2a211b'},
+    fox:{H:.4,L:.62,r:.095,leg:.017,c:['#c65f22','#c0642c'],belly:'#efe6d8',neck:[.09,.15],head:[.062,.055,.07],ear:.075,tail:'brush',sock:'#241c18',snout:.075},
+    wolf:{H:.8,L:1.12,r:.165,leg:.033,c:['#8b8479','#96918a'],belly:'#cfc8ba',neck:[.16,.26],head:[.095,.09,.11],ear:.09,tail:'brush',back:'#4c4842',snout:.12},
+    squirrel:{H:.12,L:.23,r:.052,leg:.012,c:['#5f5a54','#5f5a54'],belly:'#cfc8bc',neck:[.035,.05],head:[.036,.034,.045],ear:.03,tail:'plume'}};
+  function make(kind,col){const s=SPEC[kind],c=col||s.c[P===S.summer?0:1],g=new T.Group(),B=new M3(),h=s.H,l=s.L/2,r=s.r,y=h-r*.75,back=s.back||c;
+    // body: rump, belly, chest; a lighter underside
+    B.loft([[[0,y+.0,-l],r*.45,r*.5,c],[[0,y+r*.05,-l*.82],r*.86,r*.95,c],[[0,y,-l*.4],r*.95,r*1.02,c],[[0,y-r*.05,l*.1],r*.92,r*1.03,c],[[0,y,l*.55],r*.9,r*1.12,c],[[0,y+r*.12,l*.86],r*.6,r*.8,c],[[0,y+r*.2,l*1.0],r*.3,r*.4,c]],14);if(s.back)B.loft([[[0,y+r*.5,-l*.8],r*.3,r*.3,back],[[0,y+r*.5,-l*.3],r*.62,r*.6,back],[[0,y+r*.5,l*.3],r*.64,r*.66,back],[[0,y+r*.6,l*.72],r*.3,r*.34,back]],10);
+    B.loft([[[0,y-r*.42,-l*.6],r*.55,r*.55,s.belly],[[0,y-r*.5,0],r*.68,r*.62,s.belly],[[0,y-r*.45,l*.62],r*.5,r*.6,s.belly]],10);
+    if(s.tail==='deer'){B.loft([[[0,y+r*.55,-l*.98],.035,.03,c],[[0,y+r*.1,-l-.09],.055,.03,c],[[0,y-r*.55,-l-.08],.02,.015,c]],8);B.loft([[[0,y+r*.35,-l*.99],.04,.02,'#f4f1ea'],[[0,y-r*.5,-l-.03],.035,.02,'#f4f1ea']],8)}
+    else if(s.tail==='brush')B.loft([[[0,y+r*.3,-l*.95],r*.28,r*.28,c],[[0,y-r*.1,-l-h*.28],r*.55,r*.55,c],[[0,y-r*.7,-l-h*.62],r*.6,r*.6,c],[[0,y-r*1.05,-l-h*.85],r*.36,r*.36,kind==='fox'?'#f2ece0':back],[[0,y-r*1.2,-l-h*.98],r*.08,r*.08,back]],10);
+    else B.loft([[[0,y,-l*.95],.02,.02,c],[[0,y+.02,-l-.045],.033,.036,c],[[0,y+.07,-l-.08],.044,.048,c],[[0,y+.12,-l-.09],.05,.05,c],[[0,y+.17,-l-.08],.05,.05,c],[[0,y+.21,-l-.052],.045,.045,c],[[0,y+.235,-l-.01],.034,.034,c],[[0,y+.235,-l+.03],.012,.012,c]],10);
+    g.add(B.mesh());
+    // neck and head turn together
+    const N=new T.Group(),H=new M3(),[ny,nz]=s.neck,hd=s.head,q=[0,ny,nz];N.position.set(0,y+r*.2,l*.72);
+    H.loft([[[0,-r*.35,-r*.3],r*.6,r*.82,c],[[0,ny*.45,nz*.4],r*.42,r*.5,c],[[0,ny*.92,nz*.86],hd[0]*.85,hd[1]*.9,c]],12);H.ball(q,hd,c,[.25,0]);
+    const sn=s.snout||hd[2]*.95,sy=ny-hd[1]*.45;H.loft([[[0,sy+hd[1]*.2,nz+hd[2]*.45],hd[0]*.66,hd[1]*.62,c],[[0,sy-hd[1]*.12,nz+hd[2]*.6+sn*.75],hd[0]*.42,hd[1]*.4,s.belly],[[0,sy-hd[1]*.16,nz+hd[2]*.6+sn],hd[0]*.3,hd[1]*.28,'#1c1816']],10).ball([0,sy-hd[1]*.12,nz+hd[2]*.6+sn],[hd[0]*.34,hd[1]*.32,hd[0]*.3],'#1c1816');
+    for(const e of[-1,1]){H.loft([[[e*hd[0]*.55,ny+hd[1]*.62,nz-hd[2]*.35],s.ear*.26,s.ear*.13,c],[[e*(hd[0]*.75+s.ear*(s.tail==='deer'?.5:.12)),ny+hd[1]*.75+s.ear*.6,nz-hd[2]*.42],s.ear*.27,s.ear*.1,c],[[e*(hd[0]*.8+s.ear*(s.tail==='deer'?.8:.16)),ny+hd[1]*.8+s.ear,nz-hd[2]*.45],s.ear*.04,s.ear*.03,s.sock||c]],8);H.ball([e*hd[0]*.8,ny+hd[1]*.22,nz+hd[2]*.42],[hd[0]*.16,hd[0]*.18,hd[0]*.16],'#15110f')}
+    if(s.antler)for(const e of[-1,1]){const a='#c9b48c',P=[[e*.035,ny+.075,nz-.05],[e*.12,ny+.2,nz-.12],[e*.22,ny+.34,nz-.08],[e*.22,ny+.47,nz+.05]];H.path(P,.013,a);for(const[i,d]of[[1,[0,.13,.07]],[2,[e*.03,.16,-.02]],[2,[-e*.05,.13,.1]]])H.rod(P[i],P[i].map((v,k)=>v+d[k]),.011,a,.004)}
+    N.add(H.mesh());g.add(N);
+    // legs: an upper and a lower part
+    const top=y-r*.25,leg=[];for(const[x,z,f]of[[-1,1,1],[1,1,1],[-1,-1,0],[1,-1,0]]){const A=new T.Group(),K=new T.Group(),u=top*.5,U=new M3(),D=new M3(),w=s.leg;A.position.set(x*r*.55,top,z*l*(f?.62:.72));
+      U.loft([[[0,r*.3,0],w*(f?2.4:3.4),w*(f?3:4.4),c],[[0,-u*.45,0],w*1.7,w*2.1,c],[[0,-u,0],w,w*1.15,c]],9);D.loft([[[0,.01,0],w,w*1.15,s.sock||c],[[0,-u*.85,0],w*.75,w*.8,s.sock||c],[[0,-u*.93,.01],w*1.05,w*1.3,s.hoof||s.sock||c],[[0,-u,.015],w*1.05,w*1.4,s.hoof||s.sock||c]],8);
+      K.position.y=-u;K.add(D.mesh());A.add(U.mesh(),K);g.add(A);leg.push({A,K,f,x})}
+    const pose=(t,run,down,look)=>{ // t: stride, run: 0 standing, .5 walking, 1 bounding
+      leg.forEach((q,i)=>{const ph=run>.7?(q.f?0:2.4)+q.x*.35:[0,3.14,3.14,0][i],a=Math.sin(t+ph)*(run>.7?.85:.42)*Math.min(1,run*2);q.A.rotation.x=a;q.K.rotation.x=(q.f?1:-1)*0+Math.max(0,Math.cos(t+ph))*(run>.7?1.15:.6)*Math.min(1,run*2)*(q.f?1:1)});
+      g.children[0].rotation.x=run>.7?Math.sin(t+1)*.09:0;N.rotation.set(mix(run>.7?.35:0,kind==='squirrel'?.7:1.75,down),look||0,0,'YXZ');return run>.7?Math.max(0,Math.sin(t+.9))*h*.32:0};
+    pose(0,0,0);return{g,pose}}
+  const at=(d,o)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.z,d)+x/l*o,Math.atan2(x,z)]};
+  const level=(x,z,d)=>{const l=land(x,z);return l.d<4.6?samp(R.y,d)+.01:ground(x,z)-.02};
+  /* open ground beside the road: not a lookout, a building, a lake or another road */
+  function clear1(d,o){if(d<60||d>R.len-60)return false;for(const s of[.6,1,1.8]){const p=at(d,o*s);if(PLACES.keep(p[0],p[1])||Math.abs(o*s)>8&&nearRoad(p[0],p[1],1)||useMap&&near(MAP.wd,p[0],p[1])<1.2)return false;const y=ground(p[0],p[1])-samp(R.y,d);if(y>5||y<-5)return false}const p=at(d,o),i0=Math.floor(p[0]/CH),j0=Math.floor(p[1]/CH);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const c=MAP.ch&&MAP.ch.get(i+','+j);if(c)for(const b of c.build)if(Math.hypot(b.m[0]-p[0],b.m[1]-p[1])<22)return false}return true}
+  function add(kind,d,o,act,col){const a=make(kind,col),k=rr(.93,1.07)*(kind==='squirrel'?1.35:1);a.g.scale.setScalar(k);scene.add(a.g);const q={...a,kind,d,o,act,t:rr(0,6),v:0,yaw:rr(-3,3),want:null,down:act==='graze'?1:0,look:0,s:Math.sign(o),mode:'calm',pause:0};live.push(q);place1(q,0);return q}
+  function drop(q){scene.remove(q.g);q.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
+  function clear(){live.forEach(drop);live=[]}
+  function start(kind){const me=st.real??st.d,ahead=kind==='squirrel'?55:kind==='fox'?95:125;for(let i=0;i<14;i++){const d=me+ahead+rr(0,60),s=rr(0,1)<.5?-1:1,o=s*(kind==='wolf'?rr(10.5,14):kind==='squirrel'?5.6:kind==='fox'?6.4:rr(7,9.5));if(!clear1(d,o))continue;
+      if(kind==='deer'){const n=1+(rr(0,1)<.6)+(rr(0,1)<.25),cross=rr(0,1)<.35;for(let k=0;k<n;k++)add(k===0&&rr(0,1)<.5?'buck':'doe',d+k*rr(2.5,4.5),o+s*rr(0,2.5),k===0&&cross?'cross':'graze')}
+      else if(kind==='wolf'){const n=2+(rr(0,1)<.5);for(let k=0;k<n;k++)add('wolf',d+k*rr(3,6),o+s*rr(0,4),k===1?'stand':'prowl')}
+      else if(kind==='fox')add('fox',d,o,rr(0,1)<.5?'cross':'trot');
+      else{const c=['#5f5a54','#1d1b1a','#9a4f25'][rr(0,3)|0];add('squirrel',d,o,'dash',c);if(rr(0,1)<.3)add('squirrel',d+rr(1.5,3),o+s*.8,'dash',c)}
+      last=kind;return true}return false}
+  function place1(q,dt){const p=at(q.d,q.o),hop=q.pose(q.t,q.run||0,q.down,q.look);q.g.position.set(p[0],level(p[0],p[1],q.d)+hop,p[1]);q.g.rotation.y=p[2]+q.yaw}
+  /* yaw is measured from the direction of the road: 0 along it, plus and minus a quarter turn across it */
+  const turn=(q,w,k)=>{let e=w-q.yaw;e-=Math.round(e/6.28319)*6.28319;q.yaw+=e*Math.min(1,k)};
+  function step(dt){if(pick!=='champlain'||!R||!useMap){if(live.length)clear();return}if(!dt)return;dt=Math.min(dt,.1);const me=st.real??st.d;
+    if(st.v>1&&!live.length&&(wait-=dt)<0){const x=rr(0,1),k=x<.4?'squirrel':x<.62?'fox':x<.9?'deer':'wolf';wait=k!==last&&start(k)?rr(330,780):6}
+    for(const q of live){const gap=q.d-me,out=q.s*-Math.PI/2; // out: straight away from the road on its own side
+      let v=0,run=0,down=q.act==='graze'?1:0,look=0,go=null;
+      if(q.act==='graze'||q.act==='cross'){if(gap<62){down=0;look=clamp(-q.s*.9,-.9,.9)}else look=0;if(q.act==='graze'&&gap<27)q.mode='flee';if(q.act==='cross'&&gap<48&&q.mode==='calm')q.mode='over'}
+      if(q.act==='trot'){go=0;v=2.4;run=.5;if(gap<30)q.mode='flee'}
+      if(q.kind==='fox'&&q.act==='cross'&&gap>=48)down=0;
+      if(q.act==='dash'&&gap<30&&q.mode==='calm')q.mode='over';
+      if(q.act==='prowl'){go=0;v=.9;run=.4;look=-q.s*1.1}if(q.act==='stand'){look=clamp(-q.s*1.2,-1.2,1.2);go=0}
+      if((q.act==='prowl'||q.act==='stand')&&gap<16)q.mode='slip';
+      if(q.mode==='flee'){go=out;v=q.kind==='fox'?6:8.5;run=1;look=0;down=0}
+      if(q.mode==='slip'){go=out;v=1.6;run=.5;look=0}
+      if(q.mode==='over'){go=-out;v=q.kind==='squirrel'?4.6:q.kind==='fox'?5:7.5;run=1;look=0;down=0;if(q.kind==='squirrel'&&!q.paused&&q.o*q.s<1&&q.pause<.55){q.pause+=dt;v=0;run=0;if(q.pause>=.55)q.paused=1}if(q.o*q.s<-6)q.far=1}
+      if(go!==null)turn(q,go,dt*(q.kind==='squirrel'?14:7));else if(q.act==='graze'&&q.mode==='calm')turn(q,q.home??(q.home=q.yaw),dt);
+      q.v+=(v-q.v)*Math.min(1,dt*(q.kind==='squirrel'?14:5));q.run=(q.run||0)+(run-(q.run||0))*Math.min(1,dt*6);q.down+=(down-q.down)*Math.min(1,dt*4);q.look+=(look-q.look)*Math.min(1,dt*3);
+      const stride=q.kind==='squirrel'?.42:q.kind==='fox'?1.1:q.kind==='wolf'?1.5:run>.7?3.4:1.5;q.t+=q.v*dt/stride*6.2832;q.d+=Math.cos(q.yaw)*q.v*dt;q.o-=Math.sin(q.yaw)*q.v*dt;
+      place1(q,dt);q.gone=gap<-45||Math.abs(q.o)>48||q.d<5||q.d>R.len-5}
+    for(const q of live)if(q.gone)drop(q);live=live.filter(q=>!q.gone)}
+  return{make,step,clear,start,get live(){return live}};
+})();
 
 /* fields: an angled patchwork of farm lots */
 const A0=.45,ca=Math.cos(A0),sa=Math.sin(A0);
@@ -1582,21 +1681,21 @@ function place(dt){
 }
 const SUN=V(-.62,.5,.6).normalize();
 function dress(){P=S[$('season').value]||S.summer;FARM.palette();const low=C(P.low);scene.fog.color.copy(low);sky.material.uniforms.a.value.copy(C(P.top));sky.material.uniforms.b.value.copy(low);sky.material.uniforms.s.value.copy(SUN);sky.material.uniforms.g.value.copy(C(P.sun));sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;hillMat.color.copy(C(P.hill)).lerp(low,.45);hemi.color.copy(C(P.sky));hemi.groundColor.copy(C(P.gnd));sun.color.copy(C(P.sun));sun.intensity=P.si;
-  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();LOOK.bake();if(R){buildFar();LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show()}st.k=null;roadAt=-1e9}
+  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();LOOK.bake();if(R){buildFar();LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WILD.clear()}st.k=null;roadAt=-1e9}
 
 /* ---------- Dashboard ---------- */
-const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#6b8f78':'#3f83ad';
+const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#7e97b5':'#2f86d6';
 function fit(c){const r=c.getBoundingClientRect(),k=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,r.width*k);c.height=Math.max(1,r.height*k);const g=c.getContext('2d');g.scale(k,k);return[g,r.width,r.height]}
 let profImg,mapImg,mapT;const layer=c=>{const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);return o};
 function drawStatic(){if(!R)return;const pc=$('prof').firstElementChild;let[g,w,h]=fit(pc);const rg=Math.max(R.hi-R.lo,30);
-  for(let i=0;i<w;i+=2){const d=i/w*R.len,y=h-6-(samp(R.y,d)-R.lo)/rg*(h-14),a=Math.max(0,d-150),b=Math.min(R.len,d+150);g.fillStyle=GC((samp(R.y,b)-samp(R.y,a))/(b-a));g.fillRect(i,y,2.4,h-y)}if(useMap){g.fillStyle='#0a5a3c';for(const[a,b]of MAP.spans)g.fillRect(a/R.len*w,0,(b-a)/R.len*w,4)}profImg=layer(pc);
+  for(let i=0;i<w;i+=2){const d=i/w*R.len,y=h-6-(samp(R.y,d)-R.lo)/rg*(h-14),a=Math.max(0,d-150),b=Math.min(R.len,d+150);g.fillStyle=GC((samp(R.y,b)-samp(R.y,a))/(b-a));g.fillRect(i,y,2.4,h-y)}if(useMap){g.fillStyle='#174a8c';for(const[a,b]of MAP.spans)g.fillRect(a/R.len*w,0,(b-a)/R.len*w,4)}profImg=layer(pc);
   const mc=$('map');[g,w,h]=fit(mc);const[x0,x1,z0,z1]=R.box,k=Math.min((w-24)/Math.max(x1-x0,1),(h-24)/Math.max(z1-z0,1));mapT=d=>[w/2+(samp(R.x,d)-(x0+x1)/2)*k,h/2+(samp(R.z,d)-(z0+z1)/2)*k];
-  g.lineWidth=3;g.lineJoin='round';g.strokeStyle='#0a5a3c';g.beginPath();for(let i=0;i<=600;i++)g.lineTo(...mapT(i/600*R.len));g.stroke();g.fillStyle='#14201c';g.font='600 13px Overpass,sans-serif';g.fillText('N ↑',8,18);mapImg=layer(mc);hud()}
+  g.lineWidth=3;g.lineJoin='round';g.strokeStyle='#174a8c';g.beginPath();for(let i=0;i<=600;i++)g.lineTo(...mapT(i/600*R.len));g.stroke();g.fillStyle='#13202f';g.font='600 13px Overpass,sans-serif';g.fillText('N ↑',8,18);mapImg=layer(mc);hud()}
 function hud(){const t=st.t|0,p2=n=>String(n).padStart(2,'0'),g=slope(st.d)*100;$('nv').textContent=(st.v*3.6).toFixed(1);$('ng').textContent=(Math.abs(g)<.05?0:g).toFixed(1);$('nd').textContent=(st.d/1000).toFixed(1);$('nt').textContent='/ '+(R.len/1000).toFixed(1)+' km';$('ne').textContent=Math.round(samp(R.y,st.d));if(!APP.on())$('nc').textContent=(t>=3600?(t/3600|0)+':'+p2((t/60|0)%60):(t/60|0))+':'+p2(t%60);
   if(document.activeElement!==$('seek')||!seeking)$('seek').value=st.d/R.len*1000;
   let wh='';{const n=R.names.find(n=>st.d>=n[0]&&st.d<n[1]);if(n)wh=n[2]}if(useMap){const n=MAP.names.find(n=>st.d>=n[0]&&st.d<n[1]);wh=n?n[2]:MAP.spans.some(s=>st.d>=s[0]&&st.d<=s[1])?'On the real map':'Invented scenery here'}if($('where').textContent!==wh)$('where').textContent=wh;$('where').hidden=!wh;
   if(!profImg)return;let c=$('prof').firstElementChild,x=c.getContext('2d'),k=Math.min(devicePixelRatio||1,2);const blit=(c,i,x)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.drawImage(i,0,0);x.scale(k,k)};
-  blit(c,profImg,x);const X=st.d/R.len*c.width/k;x.fillStyle='rgba(255,253,246,.5)';x.fillRect(X,0,c.width,c.height);x.fillStyle='#14201c';x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);
+  blit(c,profImg,x);const X=st.d/R.len*c.width/k;x.fillStyle='rgba(247,250,255,.5)';x.fillRect(X,0,c.width,c.height);x.fillStyle='#13202f';x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);
   c=$('map');x=c.getContext('2d');blit(c,mapImg,x);const[a,b]=mapT(st.d);x.fillStyle='#e2521d';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(a,b,6,0,7);x.fill();x.stroke()}
 let seeking=false;
 const run=on=>{st.on=on;$('go').textContent=on?'Pause':'Ride'};
@@ -1606,7 +1705,7 @@ function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMa
 function load(src,d){const mine=!!MAP;useMap=false;buildRoute(src);PLACES.setup(src);st.d=0;$('real').hidden=!mine;$('jump').hidden=!(mine&&src.home);
   if(mine){useMap=true;if(!MAP.ch){prepMap();MAP.spans=[];MAP.rails=new Set();let o=-1;for(let i=0;i<=R.n;i++){const k=i<R.n&&inBox(R.x[i],R.z[i]);if(k&&o<0)o=i;if(!k&&o>=0){MAP.spans.push([o*STEP,(i-1)*STEP]);o=-1}}
       for(const[w,p]of MAP.water)if(w>5)for(const q of line(p,3))for(let i=0;i<R.n;i++)if(Math.abs(R.x[i]-q[0])<4&&Math.abs(R.z[i]-q[1])<4)for(let k=-3;k<=3;k++)MAP.rails.add(i+k)}
-    realMap(store.get('real')!==false)}else realMap(false);
+    realMap(true)}else realMap(false);
   placeFarms();$('name').textContent=R.name;$('sub').textContent=(R.len/1000).toFixed(1)+' km, '+(R.flat?'no elevation in this file':Math.round(R.up)+' m of climbing');st.t=0;st.v=5;dress();drawStatic();seek(d||0);APP.loaded()}
 const save=()=>{if(R)store.set('pos',{...(store.get('pos')||{}),[pick]:st.d});if(R)store.set('state',{pick,d:st.d,w:st.w,view:st.view,season:$('season').value,t:st.t})};
 async function openFile(f){if(!f)return;if(/\.json$/i.test(f.name))return APP.importPack(f);say('Building the road…');await new Promise(r=>setTimeout(r,60));try{const s=parseGpx(await f.text());if(!s.name)s.name=f.name.replace(/\.gpx$/i,'');pick='own';MAP=null;load(s,0);ownOption(s.name);$('pick').value='own';store.set('route',{name:s.name,flat:s.flat,pts:s.pts.map(p=>p.map(v=>Math.round(v*10)/10))});save()}catch(e){say(e.message||'That file could not be read.');setTimeout(()=>say(''),4500)}}
@@ -1619,7 +1718,7 @@ async function choose(k,d){pick=k;$('pick').value=k;let src;if(k==='own')src=sto
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
 $('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');await new Promise(r=>setTimeout(r,40));try{await choose(k);say('');run(true)}catch(x){console.error(x);say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}};
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
-addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');openFile(e.dataTransfer.files[0])});
+for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());
 $('go').onclick=()=>{if(!st.on&&st.d>=R.len)seek(0);run(!st.on)};$('watts').oninput=e=>watts(+e.target.value);
 const setView=v=>{st.view=v%3;$('cam').textContent='View: '+VIEWS[st.view]};$('cam').onclick=()=>setView(st.view+1);
 $('season').onchange=()=>{dress();place(0);save()};$('fast').onchange=e=>st.fast=+e.target.value;
@@ -1679,14 +1778,14 @@ const APP=(()=>{
     for(const k of[...passing.keys()])if(!live.has(k))passing.delete(k)}
   function shift(id,d){let s=0;for(const[k,who]of passing){const[a,b]=k.split('|');if(a!==id&&b!==id)continue;if(who===id)s=Math.max(s,R&&R.road?1.7:1.35);else if(s===0&&!(R&&R.road))s=-.55}return s}
   let me=null;const pals=new Map();
-  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===pick).map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const seen=new Set(),mine=(A.lap||0)*R.len+me0;let k=0,side=1.5;for(const f of A.pals||[]){if(f.key!==pick)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
       if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
-      const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
+      const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
       const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;p.r.g.visible=far<900;if(!p.r.g.visible)continue;
       const vd=FARM.warp(p.d),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
       if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');p.r.pose(p.cr,p.roll);
@@ -1725,7 +1824,7 @@ const APP=(()=>{
     if(Math.abs(goal-st.d)>60){st.d=clamp(goal,0,R.len);st.yaw=null;st.k=null}
     st.v+=(A.v-st.v)*Math.min(1,dt*3);
     const was=st.d;st.d=clamp(st.d+Math.max(0,st.v*dt+(goal-st.d)*Math.min(1,dt*1.5)),0,R.len);
-    if(A.cadence>0&&A.watts>0)st.crank+=dt*A.cadence/60*6.2832;st.wheel+=(st.d-was)/.34;st.t=A.time||0;
+    if(A.cadence>0&&A.watts>0&&!A.paused&&A.moving!==false)st.crank+=dt*A.cadence/60*6.2832;st.wheel+=(st.d-was)/.34;st.t=A.time||0;
   }
   function loaded(){
     const y=[],vmax=[];for(let i=0;i<R.n;i++){y.push(+R.y[i].toFixed(2));vmax.push(+Math.min(25,bendMax(i*STEP)).toFixed(1))}
@@ -1750,7 +1849,7 @@ const APP=(()=>{
   }
   return{passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,traffic:TRAFFIC,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
+window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(frame)}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);
