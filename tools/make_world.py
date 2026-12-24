@@ -204,7 +204,10 @@ sub("LOOK.near(x,z);PLACES.near(x,z);", "LOOK.near(x,z);PLACES.near(x,z);if(R.sc
 sub("bike.position.set(ox,y,oz);", "bike.position.set(ox,y+SCAN.tilt(st.d,off),oz);")
 sub("  load(src,d??App.saved(k));save()}", "  if(src.scan)await SCAN.open(src.scan);load(src,d??App.saved(k));save()}")
 sub("rideWorld={cam,scene,ren,", "rideWorld={cam,scene,ren,scan:SCAN,")
-s = s.replace("C(P.road)", "C(roadC())"); sub("function land(x,z){if(R.scan)", "const roadC=()=>R&&R.scan&&P===SEASONS.summer?'#7c7b7c':P.road;\nfunction land(x,z){if(R.scan)")
+sub("||R.forest||!inBox(...b.m))continue;", "||R.forest||R.scan||!inBox(...b.m))continue;") # no guessed garden trees where the scan counted the real ones
+sub("rise=church?Wd*.75:clamp(", "rise=sy.r!=null?sy.r:church?Wd*.75:clamp(")
+sub("y=ground(mx,mz)-.05,lo=y-1.2;", "y=(sy.y!=null?sy.y:ground(mx,mz))-.05,lo=y-1.2;")
+s = s.replace("C(P.road)", "C(roadC())"); sub("function land(x,z){if(R.scan)", "const roadC=()=>R&&R.scan&&!R.road&&P===SEASONS.summer?'#7c7b7c':P.road;\nfunction land(x,z){if(R.scan)")
 # ---- friends on the hill profile and on the map
 sub("x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);", "x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);APP.marks(x,c.width/k,c.height/k);")
 sub("const[a,b]=mapT(st.d);x.fillStyle='#e2521d'", "APP.dots(x,mapT);const[a,b]=mapT(st.d);x.fillStyle='#e2521d'")

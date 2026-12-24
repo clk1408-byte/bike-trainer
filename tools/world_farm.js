@@ -12,7 +12,7 @@ const FARM=(()=>{
   const nrm=d=>{if(fix)return fix.n;if(R.ring&&d<0)d+=R.len;if(far(d)&&d<R.turn[1]+400)d=R.turn[0]-6;const a=clamp(d-4,0,R.len),b=clamp(d+4,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[-z/l,x/l]};
   const pt=(d,o)=>{const n=nrm(d);if(fix)return[fix.x+n[0]*o+n[1]*d,fix.z+n[1]*o-n[0]*d];if(R.ring&&d<0)return[samp(R.x,d+R.len)+n[0]*o,samp(R.z,d+R.len)+n[1]*o];const e=far(d);d-=e;return[samp(R.x,d)+n[0]*o+n[1]*e,samp(R.z,d)+n[1]*o-n[0]*e]};
   const head=d=>{const n=nrm(d);return Math.atan2(n[1],-n[0])}; // the way out points along (n1,-n0)
-  const top=(d,o,x,z)=>{if(fix)return paveY(x,z);const a=Math.abs(o),y=samp(R.y,R.ring&&d<0?d+R.len:d);if(a<TAR)return y;const g=ground(x,z);return a<OUT?Math.max(y-.04-.72*Math.max(0,a-GRAV)/(OUT-GRAV),g):g};
+  const top=(d,o,x,z)=>{if(fix)return paveY(x,z);const a=Math.abs(o),y=samp(R.y,R.ring&&d<0?d+R.len:d);if(a<TAR)return y;const g=ground(x,z);if(R.scan)return a<TAR+1?y-.02:g;return a<OUT?Math.max(y-.04-.72*Math.max(0,a-GRAV)/(OUT-GRAV),g):g};
   const P3=(d,o,h=0)=>{const q=pt(d,o);return[q[0],top(d,o,q[0],q[1])+h,q[1]]};
   const ride=()=>R&&R.lane||(R&&R.road?4.6:1.5); // on the shoulder where cars drive, in the lane where the road is closed
 
@@ -46,7 +46,7 @@ const FARM=(()=>{
 
   /* ---- crops with height: a block with leafy walls and a field-coloured top, and single plants at its edge ---- */
   const BAND=[12.4,17,25,38,60,95,150];
-  const blocked=(x,z)=>{const k=MAP.cls(x,z);if(k===2||k===3||k===6||k===7||k===8||k===12||k===14)return true;if(nearRoad(x,z,4))return true;for(const b of near2(x,z))if(Math.hypot(b.m[0]-x,b.m[1]-z)<24)return true;return carve(x,z)>.35};
+  const blocked=(x,z)=>{const k=MAP.cls(x,z);if(k===2||k===3||k===6||k===7||k===8||k===12||k===14)return true;if(R.scan&&(SCAN.canopy(x,z)>1.8||paved(x,z)||[[7,0],[-7,0],[0,7],[0,-7]].some(e=>paved(x+e[0],z+e[1]))))return true;if(nearRoad(x,z,4))return true;for(const b of near2(x,z))if(Math.hypot(b.m[0]-x,b.m[1]-z)<24)return true;return carve(x,z)>.35};
   function crops(G,s0,s1){if(P===S.winter)return;const st=5,land0=new Land(),wp=[],wu=[],wc=[],wn=[],nearL={},farL={};let any=false;const memo=new Map();
     const crop=(d,s)=>{for(const c of scene0.crops)if(d>=c[0]&&d<c[1]&&c[2]===s)return c;return null};
     const has=(i,b,s)=>{const k=i*20+b*2+(s>0?1:0);if(memo.has(k))return memo.get(k);const d=(i+.5)*st,c=crop(d,s);let v=null;if(b>=0&&b<BAND.length-1&&c&&CROP[c[3]].h&&BAND[b+1]<=(c[4]||999)){const o=(BAND[b]+BAND[b+1])/2*s,q=pt(d,o);v=blocked(q[0],q[1])||land(q[0],q[1]).d<10.5?null:CROP[c[3]]}memo.set(k,v);return v};
@@ -212,7 +212,11 @@ const FARM=(()=>{
         const p=t.slice(3).map(e=>{const v=pt(e[0],e[1]),l=land(v[0],v[1]);return[v[0],Math.max(l.d<7.4?l.b-.05:roadY(v[0],v[1])+.1,ground(v[0],v[1])),v[1]]}),c=[0,1,2].map(i=>p.reduce((a,v)=>a+v[i],0)/p.length),g=t[2]==='grass',H=.12,kb=C(snow?'#dfe2e4':'#bdb9ae');p.forEach((a,i)=>{const b=p[(i+1)%p.length],I=(v,f)=>[mix(v[0],c[0],f),v[1]+H+(f?.04:0),mix(v[2],c[2],f)],l=Math.hypot(a[0]-c[0],a[2]-c[2]),f=Math.min(.6,.3/l),up=v=>[v[0],v[1]+H,v[2]],dn=v=>[v[0],v[1]-.4,v[2]];pr.quad(dn(a),dn(b),up(b),up(a),kb,.85);pr.quad(up(a),up(b),I(b,f),I(a,f),kb,1);if(g)fl.tri(...I(a,f),...I(b,f),c[0],c[1]+H+.12,c[2],C(P.verge),1);else pr.tri(...I(a,f),...I(b,f),c[0],c[1]+H+.03,c[2],kb,.96)})}
       else if(k==='lot'){const[,a,b,o0,o1,col]=t,c=C(snow?'#cfd2d4':col),no=Math.max(2,Math.ceil(Math.abs(o1-o0)/4));for(let e=a;e<b;e+=4)for(let j=0;j<no;j++){const u=mix(o0,o1,j/no),v=mix(o0,o1,(j+1)/no),h=(d,o)=>{const q=pt(d,o),y=samp(R.y,d);return[q[0],mix(y+.004,Math.max(ground(q[0],q[1])+.09,y-.8),sm(6.5,14,Math.abs(o))),q[1]]},f=Math.min(b,e+4);(col[1]<'8'&&!snow?pr:fl).quad(h(e,u),h(e,v),h(f,v),h(f,u),c,.97+.05*h2(e|0,j))}}
     }
+    if(!L&&scene0.poles)poleRow(pr,s0,s1);
     fix=null;if(fl.p.length)G.add(fl.mesh(groundM));if(pr.p.length)G.add(pr.mesh(true));if(pa.p.length){const m=pa.mesh(false);m.material=lineMat;m.renderOrder=1;G.add(m)}scene.add(G);return G}
+  /* hydro poles where the scan found them: metres along the way out, metres to the side */
+  function poleRow(pr,s0,s1){const wood=C('#7d7466'),wire=C('#2b2b2b'),H=9.6,h=[H-.1,H-1.5,H-2.9],foot=p=>{const q=pt(p[0],p[1]);return[q[0],ground(q[0],q[1]),q[1]]};for(const row of scene0.poles)row.forEach((p,k)=>{if(p[0]<s0||p[0]>=s1)return;const a=foot(p);if(!nearRoad(a[0],a[2],1)&&!paved(a[0],a[2])){pr.stamp(poleS,a[0],a[1]-.3,a[2],1,H+.4,0,[wood]);if(h2(p[0]|0,8)<.22)pr.stamp(canS,a[0]+.02,a[1]+H-2.2,a[2],1,1,p[0],[C('#8f989c')])}
+      const n=row[k+1];if(!n||n[0]-p[0]>95)return;const e=foot(n);for(const y of h)for(let j=0;j<5;j++){const f=t=>[mix(a[0],e[0],t),mix(a[1]+y,e[1]+y,t)-2*t*(1-t),mix(a[2],e[2],t)],u=f(j/5),v=f((j+1)/5);pr.quad(u,v,[v[0],v[1]+.03,v[2]],[u[0],u[1]+.03,u[2]],wire)}})}
   /* ---- intersections and the roundabout: pavement, kerbs, islands, paths and paint as real shapes (tools/junction.py) ---- */
   let joins=[],paveM=null;
   const paved=(x,z)=>{for(const j of MAP.junctions||[]){const f=j.fill,X=x*10,Z=z*10;if(Math.abs(x-j.c[0])>160||Math.abs(z-j.c[1])>160)continue;let r=false;for(let i=0,k=f.length-2;i<f.length;k=i,i+=2)if((f[i+1]>Z)!==(f[k+1]>Z)&&X<(f[k]-f[i])*(Z-f[i+1])/(f[k+1]-f[i+1])+f[i])r=!r;if(r)return true}return false};
@@ -262,12 +266,12 @@ const FARM=(()=>{
     for(const s of[-1,1]){const w=back?-s:s;if(gap(d,w))continue;const e=LN(d,'edge')||'one';strip(G,(LINE-.06)*s,.025,(LINE+.06)*s,.025,w<0&&LN(d,'centre')==='oneway'?yel:wht);if(e!=='one'){strip(G,3.96*s,.02,4.04*s,.02,wht);if(e==='rumble')for(let k=0;k<8;k++){const f=k/8,A=at(i,3.56*s,.015),B=at(i,3.9*s,.015),A2=at(i+1,3.56*s,.015),B2=at(i+1,3.9*s,.015),L=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];G.quad(L(A,A2,f),L(B,B2,f),L(B,B2,f+.035),L(A,A2,f+.035),C('#666766'),1)}}}}
   function verge(G,a,b,at,nr,i0){const reeds=[],fl=[],low=[],pr=new Geo(),wood=C('#7d7466'),wire=C('#2b2b2b'),ball=sphere(R.x[a+b>>1],R.y[a+b>>1],R.z[a+b>>1],(b-a)*STEP*.6+30),own=o=>{o.userData.own=true;G.add(o)};
     if(P!==S.winter)for(let i=a;i<b;i++){if(PLACES.quiet(i,0))continue;const e=i-i0,n=e<-14?2:e<56?17:e<110?7:3,d=outD(i*STEP),back=isBack(i*STEP);for(const s of[-1,1]){const w=back?-s:s,mown=scene0.mown.some(m=>d>=m[0]&&d<m[1]&&m[2]===w);const wet=.5+.5*noise(d/60+w*40,3);
-        for(let k=0;k<n;k++){const q=h2(i*13+k,s*11+k*7),q2=h2(i+k*31,s*5+3),big=e<56?1:1.6,o=s*(mown?rr2(q,7.4,9.6):rr2(q,8.1,12.6)),t=q2*STEP,p=at(i,o,0),p2=at(i+1,o,0),x=mix(p[0],p2[0],q2),z=mix(p[2],p2[2],q2);if(nearRoad(x,z,.6)||paved(x,z)||land(x,z).d<7.3)continue;const ao=Math.abs(o),y=Math.max(R.y[i]-.04-.72*(ao-GRAV)/(OUT-GRAV),ground(x,z))-.07;
+        for(let k=0;k<n;k++){const q=h2(i*13+k,s*11+k*7),q2=h2(i+k*31,s*5+3),big=e<56?1:1.6,o=s*(mown?rr2(q,7.4,9.6):rr2(q,8.1,12.6)),t=q2*STEP,p=at(i,o,0),p2=at(i+1,o,0),x=mix(p[0],p2[0],q2),z=mix(p[2],p2[2],q2);if(nearRoad(x,z,.6)||paved(x,z)||land(x,z).d<7.3)continue;const ao=Math.abs(o),y=(R.scan?ground(x,z):Math.max(R.y[i]-.04-.72*(ao-GRAV)/(OUT-GRAV),ground(x,z)))-.07;
           if(mown||ao<8.6){low.push({x,y,z,w:.7*big,h:.16+.22*q2,r:q*20,c:tint.copy(C(P.verge)).multiplyScalar(1.3+.7*q).clone()});continue}
           const h=(.55+.75*wet)*(.65+.5*q2)*Math.min(1,.35+(ao-8.4)/2.4);if(h2(i*3+k,s+9)>.93){const c=['#a65fb4','#e3c23c','#f2f0e6','#e3c23c'][(q*99|0)%4];fl.push({x,y,z,w:.75*big,h:h*1.05,r:q*20,c:C(P===S.autumn&&c==='#a65fb4'?'#8d6a50':c)})}else reeds.push({x,y,z,w:(.8+.5*q)*big,h,r:q*20,c:(sea()?tint.setRGB(1.05+.4*q,.78+.2*q2,.45):tint.setRGB(.6+.34*q,.68+.2*q2,.6)).clone()})}}}
     if(reeds.length)own(inst(cross,reedM,reeds,ball));if(fl.length)own(inst(cross,flowM,fl,ball));if(low.length)own(inst(cross,LM.tuft,low,ball));
     // plain wooden poles: three wires at different heights, a transformer can here and there
-    for(let i=a;i<b;i++){if(i%9||PLACES.quiet(i,40))continue;const s=PLACES.pole(i);if(!s)continue;const po=10.6*s,p=at(i,po,-.6);if(land(p[0],p[2]).d<9||nearRoad(p[0],p[2],2))continue;const tl=(h2(i,1)-.5)*.35,H=9.6,h=[H-.1,H-1.5,H-2.9],X=p[0],Y=p[1],Z=p[2];
+    for(let i=a;i<b;i++){if(scene0.poles||i%9||PLACES.quiet(i,40))continue;const s=PLACES.pole(i);if(!s)continue;const po=10.6*s,p=at(i,po,-.6);if(land(p[0],p[2]).d<9||nearRoad(p[0],p[2],2))continue;const tl=(h2(i,1)-.5)*.35,H=9.6,h=[H-.1,H-1.5,H-2.9],X=p[0],Y=p[1],Z=p[2];
       pr.stamp(poleS,X,Y,Z,1,H+.5,0,[wood]);if(h2(i,8)<.22)pr.stamp(canS,X+.02,Y+H-2.2,Z,1,1,i,[C('#8f989c')]);
       if(i+9<b&&i+9<R.n-1&&!PLACES.quiet(i+9,40)&&PLACES.pole(i+9)===s){const e=at(i+9,po,-.6);if(land(e[0],e[2]).d>=9)for(const y of h)for(let k=0;k<5;k++){const f=t=>[mix(X,e[0],t),mix(Y+y,e[1]+y,t)-2.2*t*(1-t),mix(Z,e[2],t)],u=f(k/5),v=f((k+1)/5);pr.quad(u,v,[v[0],v[1]+.03,v[2]],[u[0],u[1]+.03,u[2]],wire)}}}
     if(pr.p.length)own(pr.mesh(true))}
