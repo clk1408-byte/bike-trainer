@@ -1,29 +1,23 @@
 #!/usr/bin/env python3
-"""Turns the "GPX Ride World" page into the version inside the app.
-Usage: tools/make_world.py path/to/index.html   ->  android/assets/world/index.html
+"""Turns tools/world_base.html (the first "GPX Ride World" page) and tools/world_*.js into the page inside the app.
+Usage: tools/make_world.py   ->  android/assets/world/index.html          (tools/build.sh builds this and the laptop page)
 Each change must match exactly once, so a changed original stops here instead of half-working."""
 import re
 import sys
 
-s = open(sys.argv[1], encoding="utf-8").read()
+import os
+s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "world_base.html"), encoding="utf-8").read()
 
 def sub(a, b):
     global s
     if s.count(a) != 1: sys.exit("Expected once, found %d: %s" % (s.count(a), a[:90]))
     s = s.replace(a, b)
 
-# Nothing from the internet, and no built-in private route
+# Nothing from the internet
 s, n = re.subn(r'<link rel="stylesheet" href="https://fonts[^>]*>\n', "", s); assert n == 1
-s, n = re.subn(r'<script type="application/json" id="route">.*?</script>\n', "", s, flags=re.S); assert n == 1
-s, n = re.subn(r'<meta name="claude:search"[^>]*>\n', "", s); assert n == 1
 sub("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "three.min.js")
-s, n = re.subn(r'<option value="home">[^<]*</option>', "", s); assert n == 1
-s, n = re.subn(r'<button id="jump" hidden>[^<]*</button>', '<button id="jump" hidden></button>', s); assert n == 1
 sub('accept=".gpx,application/gpx+xml,text/xml" ', "")
-sub("let pick='home';const extra={},maps={home:'map.json',champlain:'champlain-map.json'};", "let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json'};")
 s, n = re.subn(r'(<option value="champlain">[^<]*</option>)', r'\1<option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option>', s); assert n == 1
-sub("else if(k==='home')src={...JSON.parse($('route').textContent),home:1};", "")
-s, n = re.subn(r"  if\(s\.pick&&store\.get\('seenChamplain'\)\).*?\n.*?await choose\('home',41900\)\}\}\n", "  await APP.begin(s);\n", s, flags=re.S); assert n == 1
 sub("if(matchMedia('(prefers-reduced-motion:reduce)').matches)run(false);", "")
 
 # The app decides speed and position
