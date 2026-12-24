@@ -2,8 +2,12 @@ package ca.clk.biketrainer;
 
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -19,6 +23,10 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 /**
  * The 3D world: a page stored in the app (assets/world), with no internet access.
@@ -108,6 +116,9 @@ final class WorldView extends WebView {
         super.destroy();
     }
 
+    /** The title, for a moment, when this view is opened again. */
+    void splash() { evaluateJavascript("window.splash&&splash()", null); }
+
     /** Four times a second: the numbers the page shows. */
     void refresh() {
         RideService s = RideService.instance;
@@ -115,7 +126,8 @@ final class WorldView extends WebView {
         try {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             j.put("riding", riding).put("ready", s != null && s.ready());
-            j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true));
+            j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
+                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("board", Board.now);
             if (s != null && s.group != null) {
                 JSONArray pals = new JSONArray();
                 for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
@@ -138,7 +150,7 @@ final class WorldView extends WebView {
                         : s.phase == RideService.Phase.ARMED ? "Start pedalling"
                         : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : "Paused. Pedal to continue.")
                         : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
-                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
             }
@@ -171,6 +183,10 @@ final class WorldView extends WebView {
                 DiagLog.add("Route: " + e);
                 return;
             }
+            try {
+                String[] l = Store.prefs(getContext()).getString("lap_" + w.key, "").split(" ");
+                if (l.length == 3 && Math.abs(Double.parseDouble(l[0]) - w.d) < 2) w.resume(Double.parseDouble(l[1]), Double.parseDouble(l[2]));
+            } catch (NumberFormatException ignored) { }
             ui(() -> {
                 route = w;
                 RideService.preview = w;
@@ -181,7 +197,24 @@ final class WorldView extends WebView {
         }
 
         /** A choice made in the road view's own menu. */
-        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what)) Store.prefs(getContext()).edit().putBoolean("draft", on).apply(); }
+        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
+
+        @JavascriptInterface public void board(String key) { ui(() -> { if (route != null && route.key.equals(key)) Board.look(getContext(), route); }); }
+
+        /** A picture of the ride goes to the phone's gallery, where Strava's own app can add it to the activity. */
+        @JavascriptInterface public void photo(String url, String text, boolean self) {
+            try {
+                byte[] b = Base64.decode(url.substring(url.indexOf(',') + 1), Base64.DEFAULT);
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, "ride-" + new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US).format(new Date()) + ".jpg");
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/GPX Ride World");
+                Uri u = activity.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                try (OutputStream o = activity.getContentResolver().openOutputStream(u)) { o.write(b); }
+            } catch (Exception e) {
+                DiagLog.add("Photo: " + e);
+            }
+        }
 
         private void ui(Runnable r) { post(() -> { if (!dead) r.run(); }); }
     }

@@ -8,7 +8,7 @@ h = rd(W + "index.html")
 def sub(a, b):
     global h
     assert h.count(a) == 1, (h.count(a), a[:80]); h = h.replace(a, b)
-sub("<title>GPX Ride World</title>", '<title>Bike Trainer</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#174a8c"><meta name="referrer" content="no-referrer">')
+sub("<title>GPX Ride World</title>", '<title>GPX Ride World</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#174a8c"><meta name="referrer" content="no-referrer">')
 sub("</style>", rd("web/ride.css") + "</style>")
 sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;\n" + rd("web/core.js") + rd("web/ride.js") + '</script>\n<script src="three.min.js"></script>')
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
@@ -16,7 +16,7 @@ open(OUT + "index.html", "w", encoding="utf-8").write(h)
 files = ["three.min.js", "champlain.json", "champlain-map.json", "frank-kenny.json", "frank-kenny-map.json", "tremblant.json", "tremblant-map.json"] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
-json.dump({"name": "Bike Trainer", "short_name": "Bike Trainer", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#cfdde0", "theme_color": "#174a8c",
+json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#cfdde0", "theme_color": "#174a8c",
            "icons": [{"src": "icon-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png"} for n in (192, 512)]}, open(OUT + "manifest.json", "w"), indent=1)
 if not os.path.exists(OUT + "icon-512.png"):
     from PIL import Image, ImageDraw

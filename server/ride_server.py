@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
-Strava uploads for laptops, when set up, are in ride_strava.py.
+Strava uploads for laptops, when set up, are in ride_strava.py, and the leaderboard is in ride_board.py.
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
@@ -14,11 +14,14 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ride_board
 import ride_strava
 
 PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 8, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
 STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
+LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")
+board = ride_board.Board.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
@@ -83,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         m = STRAVA.fullmatch(self.path)
         if m: return self.strava(m.group(1))
+        m = LAPS.fullmatch(self.path)
+        if m: return self.laps(m.group(1))
         m = PATH.fullmatch(self.path)
         if not m: return self.answer(404, {"error": "not found"})
         try:
@@ -93,6 +98,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(400, {"error": "bad request"})
         others = swap(m.group(1), me)
         self.answer(*((503, {"error": "full"}) if others is None else (200, {"riders": others})))
+
+    def laps(self, code):
+        """{"id","name","kit","key"} asks for the top ten; with "secs", "len", "w" and "at" it also adds a finished lap."""
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= BODY: return self.answer(413, {"error": "too large"})
+            j = json.loads(self.rfile.read(n)); me = clean(j)
+            if "secs" in j:
+                if strava and not strava.allowed(code): return self.answer(403, {"error": "This Pi keeps the leaderboard of a different group."})
+                if not board.add(code, me, me["key"], number(j.get("len"), 0, 1e6), number(j["secs"], 0, 1e6), number(j.get("at", time.time()), 0, 4e9)): return self.answer(503, {"error": "full"})
+            self.answer(200, {"top": board.top(code, me["key"], me["id"])})
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
 
     def strava(self, code):
         if not strava: return self.answer(404, {"error": "Strava isn't set up on the Pi yet."})

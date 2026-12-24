@@ -83,7 +83,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (DiagLog.text().isEmpty()) DiagLog.add("Bike Trainer " + version() + ", " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
+        if (DiagLog.text().isEmpty()) DiagLog.add("GPX Ride World " + version() + ", " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         root = new FrameLayout(this);
@@ -227,7 +227,7 @@ public final class MainActivity extends Activity {
     private void showHome() {
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
-        col.addView(text("Bike Trainer", 28, TEXT, true));
+        col.addView(text("GPX Ride World", 28, TEXT, true));
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
@@ -406,7 +406,8 @@ public final class MainActivity extends Activity {
         WindowInsetsController c = getWindow().getInsetsController();
         c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         c.hide(WindowInsets.Type.statusBars());
-        if (world == null) world = new WorldView(this);
+        if (world == null) world = new WorldView(this); // shows the title by itself
+        else if (!riding()) world.splash();
         root.addView(world);
         world.onResume();
         updater = world::refresh;
@@ -703,10 +704,10 @@ public final class MainActivity extends Activity {
             ContentValues v = new ContentValues();
             v.put(MediaStore.Downloads.DISPLAY_NAME, name);
             v.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
-            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Bike Trainer");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GPX Ride World");
             Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(fit(r)); }
-            toast("Saved to Downloads/Bike Trainer/" + name);
+            toast("Saved to Downloads/GPX Ride World/" + name);
         } catch (Exception e) {
             toast("Couldn't save the file: " + e.getMessage());
         }

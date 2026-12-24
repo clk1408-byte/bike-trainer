@@ -2,19 +2,55 @@
 const APP=(()=>{
   let A={},at=0,shown='';
   const keys=document.createElement('div');keys.id='keys';
-  keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button>'
+  keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
-    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Setup':'Numbers')+'</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
+    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Setup':'Numbers')+'</button><button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
   $('dash').append(keys);
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
-  const draftB=document.createElement('button');draftB.id='draft';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB)}
+  const draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB,photoB)}
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
   addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){openMenu(false);e.stopImmediatePropagation()}},true);
   let draft=true;const paintDraft=()=>{draftB.textContent='Drafting: '+(draft?'on':'off');draftB.setAttribute('aria-pressed',draft)};paintDraft();
   draftB.onclick=()=>{draft=!draft;paintDraft();A.draft=draft;if(App.option)App.option('draft',draft);setTimeout(poll,120)};
+  let auto=true;const paintAuto=()=>{photoB.textContent='Ride photos: '+(auto?'on':'off');photoB.setAttribute('aria-pressed',auto)};paintAuto();
+  photoB.onclick=()=>{auto=!auto;paintAuto();A.photos=auto;if(App.option)App.option('photos',auto)};
+  /* a picture of the ride: from in front of the rider, from behind, or just as the screen shows it */
+  let shots=null,saidT=0;const tell=document.createElement('div');tell.id='tell';tell.hidden=true;tell.setAttribute('role','status');document.body.append(tell);
+  const toast=t=>{tell.textContent=t;tell.hidden=false;clearTimeout(saidT);saidT=setTimeout(()=>tell.hidden=true,2600)};
+  function photo(from,text,self){
+    if(!App.photo||!me)return;const p=cam.position.clone(),q=cam.quaternion.clone(),v=cam.view&&{...cam.view},up=me.upper.visible;
+    if(from!=='screen'){const b=bike.position,w=st.yaw??hdg(st.d),f=from==='front'?5.6:-7.2,o=from==='front'?1.7:1.3,X=b.x+Math.sin(w)*f+Math.cos(w)*o,Z=b.z+Math.cos(w)*f-Math.sin(w)*o;
+      cam.position.set(X,Math.max(b.y+(from==='front'?1.55:2.5),ground(X,Z)+.9),Z);from==='front'?cam.lookAt(b.x,b.y+1.05,b.z):cam.lookAt(b.x+Math.sin(w)*9,b.y+1.2,b.z+Math.cos(w)*9);me.upper.visible=true;cam.clearViewOffset();cam.updateMatrixWorld()}
+    ren.render(scene,cam);const s=ren.domElement,k=Math.min(1,1920/Math.max(s.width,s.height)),c=document.createElement('canvas'),W=c.width=Math.round(s.width*k),H=c.height=Math.round(s.height*k),g=c.getContext('2d'),u=Math.min(W,H)/720;g.drawImage(s,0,0,W,H);
+    if(from!=='screen'){cam.position.copy(p);cam.quaternion.copy(q);me.upper.visible=up;cam.view=v||null;cam.updateProjectionMatrix();cam.updateMatrixWorld();ren.render(scene,cam)}
+    const l=g.createLinearGradient(0,H-120*u,0,H);l.addColorStop(0,'rgba(8,26,54,0)');l.addColorStop(1,'rgba(8,26,54,.8)');g.fillStyle=l;g.fillRect(0,H-120*u,W,120*u);g.fillStyle='#fff';g.textBaseline='alphabetic';
+    g.font='800 '+27*u+'px system-ui,sans-serif';g.fillText(text||R.name,22*u,H-48*u,W-44*u);g.font='600 '+18*u+'px system-ui,sans-serif';g.fillText((text?R.name+' · ':'')+(st.d/1000).toFixed(1)+' km · '+Math.round(st.v*3.6)+' km/h',22*u,H-22*u,W*.6);
+    g.font='500 '+11*u+'px system-ui,sans-serif';g.textAlign='right';const cr=$('osm').hidden?'':$('osm').textContent;g.fillText('GPX Ride World'+(cr?' · '+cr:''),W-14*u,H-10*u,W*.6);
+    App.photo(c.toDataURL('image/jpeg',.88),text||R.name,!!self);toast(self?'Photo taken: '+(text||R.name):'Photo taken')}
+  $('shot').onclick=()=>photo('screen','',false);
+  /* the app takes a few by itself: early on, half way, at the highest point, beside an animal, and at the finish */
+  function moments(){
+    if(!A.riding){shots=null;return}if(!shots){let t=0;for(let i=0;i<R.n;i++)if(R.y[i]>R.y[t])t=i;shots={done:new Set(),d:st.d,top:R.hi-R.lo>25&&t>60&&t<R.n-60?t*STEP:-1}}
+    const was=shots.d;shots.d=st.d;if(!auto||A.demo||!A.moving&&!A.ask||document.hidden||U)return;const once=(k,from,t)=>{if(!shots.done.has(k)&&shots.done.size<8){shots.done.add(k);photo(from,t,true)}},over=x=>was<x&&st.d>=x&&st.d-was<60;
+    if(A.time>=180&&st.v>2)once('start','front','');if(over(shots.top))once('top'+A.lap,'road','Highest point: '+Math.round(R.hi)+' m');if(R.len>6000&&over(R.len/2))once('half'+A.lap,'front','Half way');
+    if(over(R.len-12))once('end'+A.lap,'front','Finish');const w=WILD.live.find(q=>q.d-st.d>8&&q.d-st.d<32&&!q.gone);if(w)once('wild','road',{deer:'A deer beside the road',fox:'A fox beside the road',wolf:'A wolf beside the road',squirrel:'A squirrel beside the road'}[w.kind]||'')}
+  /* the leaderboard */
+  const lb=document.createElement('div');lb.id='board';lb.hidden=true;lb.setAttribute('role','dialog');lb.setAttribute('aria-label','Leaderboard');document.body.append(lb);let lbs='';
+  const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th'),day=t=>new Date(t*1000).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'});
+  function showBoard(){if(lb.hidden)return;const b=A.board&&A.board.key===pick?A.board:{top:[],note:'Loading…'},s=JSON.stringify(b)+R.name;if(s===lbs)return;lbs=s;
+    lb.innerHTML='<div class="mh"><b>'+esc(R.name)+'</b><button>Close</button></div><p>'+esc(b.note||(b.shared?'Top ten in your group, by average speed':'Your ten best laps on this '+(window.LAPTOP?'laptop':'phone')))+'</p>'
+      +(b.top.length?'<table><thead><tr><th></th><th>Rider</th><th>km/h</th><th>Time</th><th>Watts</th><th>Date</th></tr></thead><tbody>'+b.top.map((r,i)=>'<tr'+(r.me&&b.shared?' class="me"':'')+'><td>'+(r.place||i+1)+'</td><td>'+esc(r.name)+'</td><td><b>'+(+r.kmh).toFixed(1)+'</b></td><td>'+time(r.secs|0)+'</td><td>'+(r.w|0)+'</td><td>'+day(r.at)+'</td></tr>').join('')+'</tbody></table>':b.note?'':'<p>Nobody has finished this route yet. The first place is free.</p>')
+      +'<p class="s">Ride the whole route, start to finish, to get on it. You can stop and go on another day; pauses are not counted. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
+  const openBoard=on=>{lb.hidden=!on;if(on){lbs='';if(App.board)App.board(pick);showBoard();setTimeout(()=>{poll();const b=lb.querySelector('button');if(b)b.focus()},150)}else $('lb').focus({preventScroll:true})};
+  $('lb').onclick=()=>openBoard(true);lb.onclick=e=>{if(e.target.tagName==='BUTTON')openBoard(false)};
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden){openBoard(false);e.stopImmediatePropagation()}},true);
+  function askText(){const l=A.last,b=A.board,m=l&&b&&b.shared&&b.key===pick&&!b.note&&b.top.find(r=>r.me);return l?time(l.secs)+' at '+(+l.kmh).toFixed(1)+' km/h'+(m?'. You are '+nth(m.place)+' on the leaderboard.':'.')+' Ride it again?':'Ride it again?'}
+  /* the title, for a moment when the app or the 3D view opens */
+  const title=document.createElement('div');title.id='splash';title.innerHTML='<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#2d68ad" d="M0 520 210 400 380 480 610 300 830 470 1040 350 1290 500 1600 380V900H0z"/><path fill="#1c4f8f" d="M0 640 260 540 520 640 800 520 1080 630 1340 560 1600 640V900H0z"/><path fill="#0b2748" d="M0 760 400 690 800 660 1200 690 1600 760V900H0z"/><path fill="#dfe8f4" d="M560 900C700 800 900 770 820 720 770 690 700 680 792 660L808 660C740 680 850 690 900 720 980 780 960 820 1010 900z"/></svg><h1>GPX Ride World</h1>';
+  document.body.append(title);let gone=0;const splash=()=>{clearTimeout(gone);if(A.riding){title.hidden=true;return}title.hidden=false;title.classList.remove('out');gone=setTimeout(()=>{title.classList.add('out');gone=setTimeout(()=>title.hidden=true,450)},2200)};title.onclick=()=>{clearTimeout(gone);title.hidden=true};window.splash=splash;splash();
   /* the drafting sign: green in the slipstream, white when it is close enough to go for */
   const zone=document.createElement('div');zone.id='zone';zone.hidden=true;zone.setAttribute('role','status');zone.innerHTML='<b></b><span></span><i><u></u></i>';document.body.append(zone);
   function showZone(){const s=A.shelter||0,g=A.ahead||0,on=A.riding&&A.draft!==false&&!A.paused&&(s>.02||g>12&&g<30);zone.hidden=!on;if(!on)return;const y=s>.02;zone.classList.toggle('in',y);zone.children[0].textContent=y?'Drafting':'Draft zone';zone.children[1].textContent=y?Math.round(s*100)+'% less wind':Math.max(1,Math.round(g-12))+' m ahead';zone.querySelector('u').style.width=Math.round(s/.3*100)+'%'}
@@ -77,18 +113,18 @@ const APP=(()=>{
     const on=!!A.riding;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
-    if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
+    if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
     if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';$('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
       $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;$('stepline').textContent=A.step+(A.left?', '+A.left+' left':'')}
     else $('stepline').hidden=true;
-    if(A.draft!==undefined&&A.draft!==draft){draft=!!A.draft;paintDraft()}showZone();
+    if(A.photos!==undefined&&A.photos!==auto){auto=!!A.photos;paintAuto()}if(A.draft!==undefined&&A.draft!==draft){draft=!!A.draft;paintDraft()}showZone();
     showPals();del.hidden=on||!pick.startsWith('pack-');
     const k=[on,!!A.step,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
   }
   /* between updates, roll on at the last known speed and close any gap gently */
   function step(dt){
-    if(!A.riding||A.d===undefined){st.v=0;return}
+    moments();if(!A.riding||A.d===undefined){st.v=0;return}
     const goal=A.d+A.v*Math.min(2,(performance.now()-at+A.age)/1000);
     if(Math.abs(goal-st.d)>60){st.d=clamp(goal,0,R.len);st.yaw=null;st.k=null}
     st.v+=(A.v-st.v)*Math.min(1,dt*3);
@@ -116,5 +152,5 @@ const APP=(()=>{
     try{await choose(k,A.key===k?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();

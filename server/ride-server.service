@@ -1,5 +1,5 @@
 [Unit]
-Description=Group rides for the Bike Trainer app
+Description=Group rides for the GPX Ride World
 After=network.target
 
 [Service]

@@ -96,8 +96,10 @@ final class GroupRide {
         }
     }
 
-    private String exchange(String body) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
+    private String exchange(String body) throws Exception { return post(link, body); }
+
+    static String post(String to, String body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(to).openConnection();
         try {
             c.setConnectTimeout(4000);
             c.setReadTimeout(4000);

@@ -1,6 +1,6 @@
 {
- "name": "Bike Trainer",
- "short_name": "Bike Trainer",
+ "name": "GPX Ride World",
+ "short_name": "Ride World",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

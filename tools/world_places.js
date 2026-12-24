@@ -91,7 +91,7 @@ const PLACES=(()=>{
   const pole=i=>{if(!useMap||!MAP.poles)return 1;const d=i*STEP;for(const[a,b,s]of MAP.poles)if(d>=a-3&&d<=b+3)return s;return R.road?0:1};
   const label=(t,x,z)=>{let m=1e9,k=0;for(let i=0;i<R.n;i+=3){const d=(R.x[i]-x)**2+(R.z[i]-z)**2;if(d<m){m=d;k=i}}return board(t,x,ground(x,z)+2,z,Math.atan2(R.x[k]-x,R.z[k]-z),.62,'#1f3b2d','#f3efdf')};
   const near=(x,z)=>{for(const g of[...(group?group.children:[]),rail])if(g)g.visible=Math.hypot(g.userData.x-x,g.userData.z-z)<(g===rail?900:750)};
-  return{quiet,setup,flat,keep,norail,lake,build,pole,label,near,spot};
+  return{cliffM,quiet,setup,flat,keep,norail,lake,build,pole,label,near,spot};
 })();
 
 /* ---------- Riders: outfits by colour only ---------- */

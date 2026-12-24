@@ -489,10 +489,12 @@ public final class RideService extends Service implements GattLink.Listener {
             kmhShown = world.v * 3.6;
             if (!done && world.finished()) {
                 beep(true);
+                Board.lap(this, world);
                 if (hills()) { askAgain = true; pause(true); }
                 else world.again(); // the workout isn't over, so keep the scenery going
             }
-            Store.prefs(this).edit().putFloat("at_" + world.key, world.finished() ? 0 : (float) world.d).apply();
+            Store.prefs(this).edit().putFloat("at_" + world.key, world.finished() ? 0 : (float) world.d)
+                    .putString("lap_" + world.key, world.whole && !world.finished() && !demo ? world.d + " " + world.clock + " " + world.work : "").apply();
         } else {
             distM += kmh / 3.6 * dt;
             kmhShown = kmh;
@@ -549,7 +551,7 @@ public final class RideService extends Service implements GattLink.Listener {
                 + " · " + Math.max(0, watts) + " W";
         else text = phase == Phase.ARMED ? "Start pedalling" : "Paused";
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notify)
-                .setContentTitle(phase == Phase.IDLE || plan == null ? "Bike Trainer" : plan.name).setContentText(text)
+                .setContentTitle(phase == Phase.IDLE || plan == null ? "GPX Ride World" : plan.name).setContentText(text)
                 .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build();
     }
 

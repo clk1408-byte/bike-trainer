@@ -13,6 +13,8 @@ final class World {
     final double length;
     double d, v;
     double shelter;                     // share of the air drag saved behind another rider, 0 to MAX_SHELTER
+    double clock, work;                 // seconds and joules since the start line
+    boolean whole;                      // nothing was skipped since then
     int laps;                           // times the route was started again
 
     World(String key, String name, float[] height, float[] limit, double start) {
@@ -26,9 +28,15 @@ final class World {
     }
 
     /** Back to the start for another lap, still rolling. */
-    void again() { d = 0; v = 4; shelter = 0; laps++; }
+    void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; whole = true; }
 
-    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; shelter = 0; }
+    void seek(double to) { d = Math.max(0, Math.min(length, to)); v = 0; shelter = 0; clock = work = 0; whole = d < 30; }
+
+    /** Going on with a lap begun on another day. */
+    void resume(double seconds, double joules) { if (seconds > 0 && d / seconds < 25) { clock = seconds; work = joules; whole = true; } }
+
+    /** Average watts of the lap so far. */
+    int lapWatts() { return (int) Math.round(work / Math.max(1, clock)); }
 
     private static double at(float[] a, double d) {
         double f = Math.max(0, Math.min(a.length - 1.001, d / STEP));
@@ -73,6 +81,8 @@ final class World {
             double m = at(limit, d + v * 1.6);
             if (v > m) v = Math.max(m, v - 3 * dt);
             d = Math.min(length, d + v * dt);
+            clock += dt;
+            work += Math.max(0, watts) * dt;
         }
         if (finished()) v = 0;
     }

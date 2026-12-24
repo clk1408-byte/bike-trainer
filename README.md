@@ -1,4 +1,4 @@
-# Bike Trainer
+# GPX Ride World
 
 A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, and for group rides you join.
 
@@ -14,6 +14,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
 - `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
 - `tools/make_web.py` builds `docs/` from these and the app's 3D page (run it after `make_world.py`). GitHub Pages serves the repository; `index.html` in the root forwards to `docs/`.
+- `test/web_extras.py` checks the title, the ride photos and the leaderboard.
 - `test/web_page.py` rides it in Chrome with made-up trainers and two riders.
 
 ## How it works
@@ -28,6 +29,8 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
 - Mont-Tremblant 70.3 (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
+- Mont-Tremblant, autoroute 15/117 (`km` 13.8 to 18.1 and back at 49.8 to 54.0): two carriageways, rock cuts, guardrails, the exit and signs, from a scenery note (see `credits/tremblant.md`). `cliff` is a rock face, `barrier` a concrete wall; `fine` in the map file holds finer ground heights there.
+- Ride photos: `photo()` in `tools/world_app.js`. The app takes a few by itself and there is a Photo button. The laptop keeps them with the ride; the phone puts them in the gallery (Pictures/GPX Ride World). Strava doesn't let small apps upload photos, so adding them there is done by hand.
 - Drafting: a rider less than 12 m behind another saves up to 30% of the air drag, on the road (`World.ride`) and in the slope sent to the trainer (`World.load`). Off in the Options menu.
 - `tools/world_crowd.js`: spectators on the Tremblant course: signs with the names of whoever is riding (from the app, never in this repository), cheering and cowbells made in the page. `lane` in a route file puts riders in the lane instead of on the shoulder.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
@@ -38,7 +41,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
 ## Group rides
-Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. It keeps everything in memory for 15 seconds and never writes them to disk. Anyone with a group's invite link can join it.
+Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it.
 
 On a Raspberry Pi that already runs Tailscale:
 ```
@@ -48,6 +51,12 @@ sudo tailscale funnel --bg --https=8443 8097
 ```
 The last command prints the public address (`https://….ts.net:8443`). In the app: Ride with friends, Join, enter that address, Join, then Send invite. Friends paste the link; they don't need Tailscale.
 
+### Leaderboard
+
+`server/ride_board.py` keeps each rider's best whole lap of each built-in route, per group, in one small file on the Pi (name, outfit, speed, time, average watts, date). The apps show the top ten, and your own place when you are further down. A lap counts when the route was ridden from start to finish without skipping; pauses don't count, and a lap may be finished on another day. Without a group, or when the Pi is off, the app shows your own ten best laps. Speeds come from each app's own watts, weight and drafting, so it is a friendly contest and not a judged one.
+
+An older Pi needs the newer server: run the first two commands above again. Strava settings are kept.
+
 To take it off the internet: `sudo tailscale funnel --https=8443 off`. To remove it: `sudo systemctl disable --now ride-server`.
 
 ### Strava uploads from laptops
@@ -56,5 +65,6 @@ A web page can't keep a Strava app's secret, so the Pi keeps it and passes each 
 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).
+- Mont-Tremblant highway scenery: notes made from street photos on [Mapillary](https://www.mapillary.com), CC BY-SA 4.0, listed in `credits/tremblant.md`. No photo is in this repository.
 - [three.js](https://threejs.org) r128, MIT licence.
 - Ground heights for Mont-Tremblant: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; Canadian data from Natural Resources Canada).

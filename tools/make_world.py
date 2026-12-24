@@ -184,6 +184,12 @@ sub("sky.material.uniforms.fo.value=R&&R.forest?1:0;", "sky.material.uniforms.fo
 sub("</style></head><body>", open(here + "/world_app.css", encoding="utf-8").read() + '</style></head><body class="app">')
 sub('<div id="nums">\n', '<div id="nums">\n' + open(here + "/world_app.html", encoding="utf-8").read())
 sub("window.rideWorld={", open(here + "/world_app.js", encoding="utf-8").read() + "window.rideWorld={cam,scene,ren,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,")
+# ---- finer ground beside a highway (Route 117), and more spruce there ----
+sub("const inBox=(x,z)=>", "const fineW=(x,z)=>{const D=MAP.fine;return D?sm(0,160,Math.min(x-D.x0,D.x0+(D.w-1)*D.c-x,z-D.z0,D.z0+(D.h-1)*D.c-z)):0},fineH=(x,z)=>{const D=MAP.fine,u=clamp((x-D.x0)/D.c,0,D.w-1.01),v=clamp((z-D.z0)/D.c,0,D.h-1.01),i=u|0,j=v|0,a=u-i,b=v-j,k=j*D.w+i,A=D.a;return mix(mix(A[k],A[k+1],a),mix(A[k+D.w],A[k+D.w+1],a),b)/16};\nconst inBox=(x,z)=>")
+sub("if(MAP.dem&&!MAP.dem.a){const s=atob(MAP.dem.d),n=s.length/2,a=new Int16Array(n);for(let i=0;i<n;i++)a[i]=s.charCodeAt(i*2)|s.charCodeAt(i*2+1)<<8;MAP.dem.a=a;MAP.dem.d=''}", "for(const D of[MAP.dem,MAP.fine])if(D&&!D.a){const s=atob(D.d),n=s.length/2,a=new Int16Array(n);for(let i=0;i<n;i++)a[i]=s.charCodeAt(i*2)|s.charCodeAt(i*2+1)<<8;D.a=a;D.d=''}")
+sub("if(d<27)y=Math.min(y,B-.45+Math.max(0,d-18)*.3);", "if(d<27)y=Math.min(y,B-.45+Math.max(0,d-18)*.3);if(MAP.fine){const w=fineW(x,z);if(w>0){let f=fineH(x,z)+sm(30,80,d)*(noise(x/60,z/60)*1.3+noise(x/19,z/19)*.6);if(d<20)f=Math.min(f,B-.5-.25*sm(16,20,d));y=mix(y,f,w)}}")
+sub("pine=h2(X+n,Z-7)<.12+.3*(noise(X/260,Z/260)>.25);", "pine=h2(X+n,Z-7)<(MAP&&MAP.fine&&fineW(X,Z)>.4?MAP.fine.pine:.12+.3*(noise(X/260,Z/260)>.25));")
+sub("  MAP=null;if(maps[k]){", "  {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){")
 # ---- the top of the screen holds only the choice of route and the small map; the scenery is always the real map ----
 i = s.index('<div id="sign">'); j = s.index('</div>\n <canvas id="map"', i); box = s[i:j]; pickhtml = box[box.index("<select id=\"pick\""):box.index("</select>") + 9]; osm = box[box.index('<a id="osm"'):box.index("</a>") + 4]
 s = s[:i] + '<div id="sign">' + pickhtml + '<div hidden>' + box[len('<div id="sign">'):].replace(pickhtml, "").replace(osm, "") + "</div></div>\n <div id=\"corner\"><canvas id=\"map\"" + s[j + len('</div>\n <canvas id="map"'):]

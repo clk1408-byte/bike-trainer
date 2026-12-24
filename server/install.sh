@@ -7,9 +7,11 @@ FROM=https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/server
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 curl -fsSL "$FROM/ride_server.py" -o "$T/ride_server.py"
 curl -fsSL "$FROM/ride_strava.py" -o "$T/ride_strava.py"
+curl -fsSL "$FROM/ride_board.py" -o "$T/ride_board.py"
 curl -fsSL "$FROM/ride-server.service" -o "$T/ride-server.service"
 install -Dm644 "$T/ride_server.py" /opt/ride-server/ride_server.py
 install -Dm644 "$T/ride_strava.py" /opt/ride-server/ride_strava.py
+install -Dm644 "$T/ride_board.py" /opt/ride-server/ride_board.py
 if [ "${1:-}" = strava ]; then
   V=$(systemctl --version | head -1 | awk '{print $2}'); [ "${V%%[!0-9]*}" -ge 247 ] || { echo "This Raspberry Pi OS is too old for the Strava part (it needs version 11 or newer). Nothing was changed."; exit 1; }
   echo "From strava.com/settings/api:"
