@@ -912,7 +912,7 @@ public final class MainActivity extends Activity {
         col.addView(text("Version " + version(), 13, DIM, false), matchWrap(dp(16)));
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
-                + "Mont-Tremblant heights: Mapzen, Natural Resources Canada; Route 117 roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+                + "Champlain ground, trees and buildings: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Champlain roadside from Mapillary contributors' photos, CC BY-SA 4.0. Mont-Tremblant heights: Mapzen, Natural Resources Canada; Route 117 roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
     }
 
     private String version() {
