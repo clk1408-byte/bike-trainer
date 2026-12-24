@@ -1,0 +1,58 @@
+/* Keeps the app on this laptop, so it opens without internet. tools/make_web.py fills in the two lists: every file with its fingerprint.
+   The app itself is fetched when it is new. A ride is fetched when it is chosen, and again only when one of its files has changed.
+   A ride always comes from one set of files: all new, or, without internet, all from the last complete set. */
+const APP = {}, RIDES = {}, STORE = 'world-files';
+const here = f => new URL(f, self.registration.scope).href, key = (f, h) => here(f) + '?is=' + h, all = Object.assign({}, APP, ...Object.values(RIDES)), jobs = {};
+const print = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)).slice(0, 6), v => v.toString(16).padStart(2, '0')).join('');
+const tell = m => self.clients.matchAll({ includeUncontrolled: true }).then(l => l.forEach(c => c.postMessage(m)));
+
+/* one file from the internet, checked against its fingerprint */
+async function get(f, h, more) {
+  for (const mode of ['no-cache', 'reload']) {
+    const r = await fetch(here(f), { cache: mode }); if (!r.ok) throw Error(f + ' ' + r.status);
+    const parts = [], reader = r.body.getReader(); for (let x; !(x = await reader.read()).done;) { parts.push(x.value); if (more) more(x.value.length); }
+    const b = await new Blob(parts).arrayBuffer(); if (await print(b) === h) return new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream' } });
+  }
+  throw Error(f + ' is not the file this version expects');
+}
+async function keep(list, more) {
+  const c = await caches.open(STORE);
+  await Promise.all(Object.entries(list).map(async ([f, h]) => { if (!await c.match(key(f, h))) await c.put(key(f, h), await get(f, h, more)); }));
+}
+/* the files of a ride: this version's, or the last complete set when there is no internet */
+const ride = k => jobs[k] = jobs[k] || (async () => {
+  const c = await caches.open(STORE), had = await c.match(here('set-' + k)), old = had && await had.json(); let n = 0, at = 0;
+  if (old && JSON.stringify(old) === JSON.stringify(RIDES[k])) return old;
+  try {
+    await keep(RIDES[k], b => { n += b; if (n - at > 3e5) { at = n; tell({ ride: k, mb: Math.round(n / 1e5) / 10 }); } });
+    await c.put(here('set-' + k), new Response(JSON.stringify(RIDES[k])));
+    for (const f in old || {}) if (old[f] !== RIDES[k][f]) await c.delete(key(f, old[f]));
+    return RIDES[k];
+  } catch (e) { if (!old) { delete jobs[k]; throw e; } setTimeout(() => delete jobs[k], 30000); return old; } // the whole old set for a while, then try again
+})();
+/* versions up to 1.30 kept everything in one store per version: take over what is there, so nothing is fetched twice */
+async function takeOver() {
+  const c = await caches.open(STORE);
+  for (const n of (await caches.keys()).filter(n => n.startsWith('ride-'))) {
+    const o = await caches.open(n);
+    for (const f in all) { if (await c.match(key(f, all[f]))) continue; const r = await o.match(here(f === 'index.html' ? './' : f)); if (r && await print(await r.clone().arrayBuffer()) === all[f]) await c.put(key(f, all[f]), r); }
+    for (const k in RIDES) { // a whole ride from the old store stays usable without internet, even if it has changed since
+      if (await c.match(here('set-' + k))) continue; const set = {}; for (const f in RIDES[k]) { const r = await o.match(here(f)); if (r) set[f] = await print(await r.clone().arrayBuffer()), await c.put(key(f, set[f]), r); }
+      if (Object.keys(set).length === Object.keys(RIDES[k]).length) await c.put(here('set-' + k), new Response(JSON.stringify(set)));
+    }
+  }
+}
+self.addEventListener('install', e => e.waitUntil(takeOver().then(() => keep(APP)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith('ride-')) await caches.delete(n);
+  const c = await caches.open(STORE), want = new Set(Object.entries(APP).map(x => key(...x)));
+  for (const k in RIDES) { const s = await c.match(here('set-' + k)); want.add(here('set-' + k)); for (const x of [RIDES[k], s ? await s.json() : {}]) for (const f in x) want.add(key(f, x[f])); }
+  for (const q of await c.keys()) if (!want.has(q.url)) await c.delete(q);
+  await self.clients.claim();
+})()));
+self.addEventListener('message', e => { if (e.data && RIDES[e.data.keep]) e.waitUntil(ride(e.data.keep).catch(() => 0)); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), base = new URL(self.registration.scope); if (e.request.method !== 'GET' || u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return;
+  const f = u.pathname.slice(base.pathname.length) || 'index.html', k = Object.keys(RIDES).find(k => f in RIDES[k]); if (!k && !(f in APP)) return;
+  e.respondWith((async () => { const h = k ? (await ride(k))[f] : APP[f], r = await (await caches.open(STORE)).match(key(f, h)); return r || fetch(e.request); })().catch(() => fetch(e.request)));
+});

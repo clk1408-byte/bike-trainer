@@ -1,0 +1,50 @@
+"""The laptop page keeps the app and the rides that were opened: what is fetched again after an update, and what opens without internet. Needs playwright."""
+import collections, functools, http.server, json, os, re, shutil, sys, tempfile, threading, hashlib
+from playwright.sync_api import sync_playwright
+here = os.path.dirname(os.path.abspath(__file__)); D = tempfile.mkdtemp() + "/site"; shutil.copytree(here + "/../docs", D); got = collections.Counter(); up = True; n = 0
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def do_GET(s):
+        if not up: s.close_connection = True; s.connection.close(); return
+        f = s.path.split("?")[0].lstrip("/") or "index.html"; super().do_GET(); got[f] += s.code == 200 and not s.path.startswith("/favicon")
+    def send_response(s, code, *a): s.code = code; super().send_response(code, *a)
+    def copyfile(s, a, b):
+        try: super().copyfile(a, b)
+        except (BrokenPipeError, ConnectionResetError): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=D)); threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = "http://127.0.0.1:%d/" % srv.server_port
+def check(what, ok, more=""):
+    global n; n += 1; assert ok, "%s %s" % (what, more)
+def change(f):
+    """a new version on the server in which one file differs"""
+    p = D + "/" + f; b = open(p, "rb").read(); old = hashlib.sha256(b).hexdigest()[:12]; b = b.replace(b'"name":"', b'"name":"New ', 1) if f.endswith(".json") else b + b"\n<!-- new -->"; open(p, "wb").write(b)
+    s = open(D + "/sw.js").read(); assert s.count(old) == 1, f; open(D + "/sw.js", "w").write(s.replace(old, hashlib.sha256(b).hexdigest()[:12]))
+rides = lambda: sorted(f for f, k in got.items() if k and re.search(r"champlain|frank|tremblant", f))
+sets = lambda k: [k + e for e in ("-map.json", "-scan.bin", ".json")]
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
+    ready = lambda: g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
+    kept = lambda k: g.wait_for_function("async k=>{const c=await caches.open('world-files');for(const q of await c.keys())if(q.url.endsWith('set-'+k))return 1}", arg=k, timeout=60000)
+    def pick(k): g.click("#s-close") if g.is_visible("#s-close") else None; g.evaluate("k=>{const q=document.getElementById('pick');q.value=k;q.dispatchEvent(new Event('change'))}", k); g.wait_for_timeout(300); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); return g.evaluate("rideWorld.R.name")
+    def update(): # what the browser does by itself now and then
+        g.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration(),t=Date.now();const was=navigator.serviceWorker.controller;await r.update();while((r.installing||r.waiting||navigator.serviceWorker.controller===was)&&Date.now()-t<30000)await new Promise(k=>setTimeout(k,100))}""")
+    g.goto(URL); ready(); kept("champlain"); check("only the first ride is fetched", rides() == sets("champlain"), rides())
+    got.clear(); g.reload(); ready(); check("nothing twice", not rides() and not got["three.min.js"] and not got["index.html"], got)
+    pick("frank-kenny"); kept("frank-kenny"); check("a chosen ride is fetched once", rides() == sets("frank-kenny") and max(got[f] for f in rides()) == 1, got)
+    got.clear(); pick("champlain"); pick("frank-kenny"); check("and then stays", not rides(), got)
+    # one ride changes on the server
+    change("champlain.json"); update(); g.reload(); ready(); check("the other ride is not fetched again", not [f for f in rides() if "frank" in f or "trembl" in f], got); check("nor the app", not got["three.min.js"], got)
+    name = pick("champlain"); check("the changed ride is new, and only its changed file came", name.startswith("New ") and [f for f in rides()] == ["champlain.json"], (name, got))
+    # the app changes, the rides do not
+    got.clear(); change("index.html"); update(); g.reload(); ready(); check("only the app", not rides() and got["index.html"] >= 1 and g.evaluate("fetch('./').then(r=>r.text()).then(t=>t.includes('<!-- new -->'))"), got)
+    # another ride changes, and then the internet is gone before it was fetched
+    pick("champlain"); change("frank-kenny.json"); update(); up = False; got.clear(); g.reload(); ready(); check("opens without internet", g.evaluate("rideWorld.R.name").startswith("New "))
+    check("a ride kept earlier opens, from its old files", pick("frank-kenny") == "Frank Kenny Road", g.evaluate("rideWorld.R.name"))
+    g.evaluate("k=>{const q=document.getElementById('pick');q.value=k;q.dispatchEvent(new Event('change'))}", "tremblant"); g.wait_for_selector("text=could not be loaded", timeout=30000); check("a ride never opened says so", True)
+    up = True; g.wait_for_timeout(300); check("and opens once there is internet", "Tremblant" in pick("tremblant")); c.close()
+    # someone coming from 1.30, whose helper kept everything in one store per version
+    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); new = open(D + "/sw.js").read(); files = ["./"] + re.findall(r'"([\w./-]+)": "[0-9a-f]{12}"', new); files.remove("index.html")
+    open(D + "/sw.js", "w").write("const V='ride-0123',F=%s;self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.open(V).then(c=>c.match(e.request)).then(r=>r||fetch(e.request))))" % json.dumps(files))
+    g.goto(URL); ready(); g.wait_for_function("caches.has('ride-0123')", timeout=30000); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000); open(D + "/sw.js", "w").write(new); got.clear(); update(); g.reload(); ready(); pick("tremblant"); check("nothing is fetched twice after 1.30", not rides() and not got["three.min.js"], got); check("the old store is gone", g.evaluate("caches.keys()") == ["world-files"])
+    check("no page errors", not bad, bad); b.close()
+print("Laptop without internet: %d checks passed" % n)

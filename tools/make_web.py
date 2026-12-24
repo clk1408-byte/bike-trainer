@@ -14,7 +14,8 @@ sub('</style></head><body class="app">', '</style></head><body class="app">\n' +
 sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;\n" + rd("web/core.js") + rd("web/ride.js") + '</script>\n<script src="three.min.js"></script>')
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
-files = ["three.min.js", "champlain.json", "champlain-map.json", "champlain-scan.bin", "frank-kenny.json", "frank-kenny-map.json", "frank-kenny-scan.bin", "tremblant-scan.bin", "tremblant.json", "tremblant-map.json"] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
+RIDES = list(json.load(open(R + "tools/ride_versions.json")))
+files = ["three.min.js"] + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
 json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1a407e", "theme_color": "#174a8c",
@@ -22,13 +23,12 @@ json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": ".
 art = sorted(os.listdir(R + "web/art"))   # icons and opening picture, from tools/make_art.py
 for f in art: shutil.copyfile(R + "web/art/" + f, OUT + f)
 files += ["index.html", "manifest.json"] + art
-v = hashlib.sha256(b"".join(open(OUT + f, "rb").read() for f in files)).hexdigest()[:12]
-open(OUT + "sw.js", "w").write("""// Keeps the whole app on this laptop: opens without internet, and fetches a new version only when there is one.
-const V='ride-%s',F=%s;
-self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ride-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
-  e.respondWith(caches.open(V).then(c=>c.match(u.pathname.endsWith('/')?'./':e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
-""" % (v, json.dumps(["./"] + [f for f in files if f != "index.html"])))
+
+def offline(out):
+    """sw.js: which files belong to the app and which to each ride, each with a fingerprint"""
+    mark = lambda f: hashlib.sha256(open(out + f, "rb").read()).hexdigest()[:12]; rides = {k: {k + e: mark(k + e) for e in (".json", "-map.json", "-scan.bin")} for k in RIDES}
+    app = {f: mark(f) for f in files if not any(f in v for v in rides.values())}; t = rd("web/sw.js"); a = "const APP = {}, RIDES = {},"; assert t.count(a) == 1
+    open(out + "sw.js", "w", encoding="utf-8").write(t.replace(a, "const APP = %s, RIDES = %s," % (json.dumps(app), json.dumps(rides)))); return hashlib.sha256(json.dumps([app, rides]).encode()).hexdigest()[:12]
+v = offline(OUT)
 open(OUT + ".nojekyll", "w").close()
 print("docs: %d KB, version %s" % (sum(os.path.getsize(OUT + f) for f in files) // 1024, v))
