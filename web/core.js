@@ -191,9 +191,9 @@ const CORE = (() => {
         r.v = Math.max(0, w.v + (g.won ? -3 : 3)); r.d = clamp(r.d + r.v * sec, 0, r.length); if (g.left <= 0) g.cancel(); return '';
       },
       text(w) {
-        if (g.state === COMING) return ['Ghost rider behind you', 'Get ready: ' + g.watts + ' W for ' + hms(g.left)];
-        if (g.state === RACE) { const m = Math.round(w.d - r.d); return ['Beat the ghost', g.watts + ' W · ' + hms(Math.ceil(g.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
-        return g.state === LEAVING ? [g.won ? 'You beat the ghost!' : 'The ghost got away', 'It will be back.'] : ['', ''];
+        if (g.state === COMING) return ['Silvio is behind you', 'Get ready: ' + g.watts + ' W for ' + hms(g.left)];
+        if (g.state === RACE) { const m = Math.round(w.d - r.d); return ['Beat Silvio', g.watts + ' W · ' + hms(Math.ceil(g.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
+        return g.state === LEAVING ? [g.won ? 'You beat Silvio!' : 'Silvio got away', 'Silvio will be back.'] : ['', ''];
       } };
     return g;
   }

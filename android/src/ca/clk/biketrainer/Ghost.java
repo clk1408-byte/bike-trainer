@@ -75,12 +75,12 @@ final class Ghost {
 
     /** What the screen says, in two parts; empty when there is no ghost. */
     String[] text(World w) {
-        if (state == COMING) return new String[]{"Ghost rider behind you", "Get ready: " + watts + " W for " + Ride.hms((int) left)};
+        if (state == COMING) return new String[]{"Silvio is behind you", "Get ready: " + watts + " W for " + Ride.hms((int) left)};
         if (state == RACE) {
             int gap = (int) Math.round(w.d - rider.d);
-            return new String[]{"Beat the ghost", watts + " W \u00b7 " + Ride.hms((int) Math.ceil(left)) + " left \u00b7 " + (gap == 0 ? "side by side" : gap > 0 ? "you lead by " + gap + " m" : -gap + " m behind")};
+            return new String[]{"Beat Silvio", watts + " W \u00b7 " + Ride.hms((int) Math.ceil(left)) + " left \u00b7 " + (gap == 0 ? "side by side" : gap > 0 ? "you lead by " + gap + " m" : -gap + " m behind")};
         }
-        if (state == LEAVING) return won ? new String[]{"You beat the ghost!", "It will be back."} : new String[]{"The ghost got away", "It will be back."};
+        if (state == LEAVING) return won ? new String[]{"You beat Silvio!", "Silvio will be back."} : new String[]{"Silvio got away", "Silvio will be back."};
         return new String[]{"", ""};
     }
 }
