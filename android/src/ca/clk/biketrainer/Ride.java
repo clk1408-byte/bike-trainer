@@ -115,7 +115,8 @@ public final class Ride {
             if (Double.isNaN(h)) continue;
             hills = true;
             double before = i == 0 ? h : samples.get(i - 1).alt;
-            if (h > before) ascentM += h - before;
+            // Back to the start of the route is no climb.
+            if (h > before && h - before <= 3 + .4 * (samples.get(i).distM - samples.get(i - 1).distM)) ascentM += h - before;
         }
         // Normalized power: 30 s rolling average, 4th-power mean
         double window = 0, sum = 0; int n = 0;
