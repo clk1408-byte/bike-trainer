@@ -6,7 +6,7 @@
 - **Map data:** © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright).
 
 ## The mountain
-Four friends take the presidents' places, all with their consent. The heads are modelled in code (`tools/carving`), as stylised stone. No photo is in this repository. The mountain stands where the real one does; the heads are nearly five times the real height, so they can be made out from far away. The two parking garages at its foot are left out, as they would hide it.
+Four friends take the presidents' places, all with their consent. The mountain stands where the real one does and has its shape, from the same laser scan, enlarged about twice so the faces can be made out from the road; the heads are a little over twice the real height. The heads are modelled in code (`tools/carving`), as stone sculptures that follow the proportions of each face. No photo and no face measurement is in this repository. The camera zooms in on the faces for a moment as you ride past. The two parking garages at its foot are left out, as they would hide it.
 
 ## Measured
 The line and height of the road, the ground, where the buildings stand, and the names of roads, shops and sights. Speed limits are from the map.
