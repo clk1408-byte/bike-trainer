@@ -23,9 +23,9 @@ lean=np.array([np.nanmedian(lean[max(0,j-4):j+5]) if np.isfinite(lean[j]) else n
 e['lean']=[None if not np.isfinite(v) else round(float(v),3) for v in lean];e['note']=e['note'].replace('across the middle 5.4 m','of the whole road, with its normal crown taken out')+' Limited to 0.12.';json.dump(e,open(A+'/edges.json','w'),separators=(',',':'));print('lean abs',np.nanpercentile(abs(lean),[50,95,100]).round(3),'crowned',crown.mean().round(2))
 # far120 cover
 z_=np.load(WORK+'far.npz');ro,tr,can,d=[z_[k] for k in('ro','tr','can','d')];w=(ro<=(.05 if BUILD.get('flat_land') else .08))&(tr<.15);lb,k=nd.label(w,np.ones((3,3)));sz=np.bincount(lb.ravel());w&=sz[lb]>=(12 if BUILD.get('flat_land') else 3)
-cv=np.where(tr>.5,1,2).astype('u1');cv[w]=3;cv[(d<4800)|(d>15000)|np.isnan(can)]=0;open(A+'/far120_cover.bin','wb').write(gzip.compress(cv.tobytes(),9,mtime=0));print('far120 cover 0-3',np.bincount(cv.ravel(),minlength=4))
+cv=np.where(tr>.5,1,2).astype('u1');cv[w]=3;cv[(d<4800)|(d>15000)|np.isnan(can)]=0;cv=np.load(WORK+'cover120.npy') if os.path.exists(WORK+'cover120.npy') else cv;open(A+'/far120_cover.bin','wb').write(gzip.compress(cv.tobytes(),9,mtime=0));print('far120 cover 0-3',np.bincount(cv.ravel(),minlength=4))
 from PIL import Image
-Image.fromarray(np.array([[40,40,40],[50,100,60],[170,180,110],[90,150,210]],'u1')[cv]).save(WORK+'cover.png')
+Image.fromarray(np.array([[40,40,40],[50,100,60],[170,180,110],[90,150,210],[0,0,0],[0,0,0],[130,130,130],[245,245,250]],'u1')[cv]).save(WORK+'cover.png')
 # level pieces for sloping water
 WL=[]
 for wi,wt in enumerate(J['water']):
