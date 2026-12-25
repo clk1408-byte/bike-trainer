@@ -77,6 +77,7 @@ def build(ride, data, out=OUT):
     W = np.full(N, float(app.get("edge_m", 6)))
     if app.get("both_ways") == "find": R["back"] = both_ways(L, C, R.get("fine") or [])
     if app.get("widths") == "measured": W, gaps = widths(sc, L, C, n, off, R, R["hwy"]); R["half"] = [int(round(v * 100)) for v in W]; R["road"]["gaps"] = gaps
+    elif isinstance(app.get("widths"), (int, float)): W = np.full(N, float(app["widths"])); R["road"]["gaps"] = []; R["half"] = [int(round(v * 100)) for v in W]
     q = np.flatnonzero(np.diff(np.r_[0, deck.astype(int), 0])).reshape(-1, 2); P["decks"] = [[r1(L.d[a]), r1(L.d[b - 1])] for a, b in q if b - a > 1]
     tn = cKDTree(C); fills = [np.array(j["fill"], float).reshape(-1, 2) / 10 for j in M.get("junctions") or []]
     if app.get("overpasses"):

@@ -1,0 +1,55 @@
+{
+ "ride": "parkway",
+ "name": "Sir George-Étienne Cartier Parkway",
+ "version": 1,
+ "length_km": 14.88,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "parkway",
+ "season": "summer",
+ "line": {
+  "file": "lines/parkway.json",
+  "gpx": "sgec.gpx",
+  "place_by": "scan"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "HRDEM 1 m lidar (Natural Resources Canada)",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2",
+  "photos": "Mapillary",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [
+  {
+   "name": "Aviation Parkway end",
+   "at": {
+    "lat": 45.45905,
+    "lon": -75.6357
+   },
+   "join_m": 30
+  }
+ ],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {},
+ "app": {
+  "widths": 4.7,
+  "tree_clear": [
+   1.6,
+   14,
+   0.8
+  ],
+  "buildings": "farm",
+  "out_and_back": false,
+  "power_lines": true,
+  "overpasses": true,
+  "parking": "map"
+ },
+ "origin": {
+  "E0": 454656,
+  "N0": 5033984
+ }
+}

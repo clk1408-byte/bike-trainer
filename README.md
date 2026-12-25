@@ -34,6 +34,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - After a crash: the place on the route is written down with the ride (every second on the phone, every five on the laptop). Next time the app offers to continue there. A ride that was finished opens at the start line again.
 - Drafting: a rider less than 12 m behind another saves up to 30% of the air drag, on the road (`World.ride`) and in the slope sent to the trainer (`World.load`). Off in the Options menu.
 - `tools/world_crowd.js`: spectators on the Tremblant course: signs with the names of whoever is riding (from the app, never in this repository), cheering and cowbells made in the page. `lane` in a route file puts riders in the lane instead of on the shoulder.
+- Sir George-Étienne Cartier Parkway, Ottawa (`parkway.json`): 14.9 km, out and back, as on a summer weekend when it is closed to cars. `tools/world_weekend.js` draws the cyclists, families, walkers, runners and inline skaters (they never slow the ride), and at both ends the sawhorses, signs and volunteers. A wide turn is `"w"` in `fine`; `apron` is the open pavement at the ends. What is measured and what is guessed: `credits/parkway.md`.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
 - `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
