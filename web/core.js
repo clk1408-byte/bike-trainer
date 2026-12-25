@@ -12,7 +12,7 @@ const CORE = (() => {
     targetPower(w) { if (!(w >= 0 && w <= MAX_WATTS)) throw Error('watts ' + w); const q = w * 4; return message(0x31, 255, 255, 255, 255, 255, q & 255, q >> 8); },
     basicResistance(r) { if (!(r >= 0 && r <= 200)) throw Error('resistance ' + r); return message(0x30, 255, 255, 255, 255, 255, 255, r); },
     rider(kg, bike) { const r = Math.round(kg * 100), b = Math.round(bike * 20); return message(0x37, r & 255, r >> 8, 255, (b & 15) << 4, b >> 4, 70, 0); },
-    wind: () => message(0x32, 255, 255, 255, 255, 51, 127, 100),
+    wind: kgm => message(0x32, 255, 255, 255, 255, Math.round(clamp(kgm, 0, 1.86) * 100), 127, 100), // the air resistance of the road on the screen, see world().wind
     slope(p) { if (!(p >= -5 && p <= 15)) throw Error('slope ' + p); const g = Math.round((p + 200) * 100); return message(0x33, 255, 255, 255, 255, g & 255, g >> 8, 80); },
     parse(b) {
       if (!b || b.length < 13 || b[0] !== 0xA4 || b[1] !== 9 || xor(b, 12) !== b[12]) return null;
@@ -25,7 +25,7 @@ const CORE = (() => {
   };
 
   // ---- standard trainers (FTMS) and Wahoo's own control ----
-  const CRR = .004, DRAG = .51, bytes = (...v) => Uint8Array.from(v, x => x & 255);
+  const CRR = .004, bytes = (...v) => Uint8Array.from(v, x => x & 255);
   const road = (kind, p, kg, crr, drag) => {
     if (kind === FTMS) { const g = Math.round(p * 100); return [bytes(0x11, 0, 0, g, g >> 8, Math.round(crr * 10000), Math.round(drag * 100))]; }
     const m = Math.round(kg * 100), r = Math.round(crr * 10000), w = Math.round(drag * 1000), g = Math.min(65535, Math.round((p / 100 + 1) * 32768));
@@ -34,7 +34,7 @@ const CORE = (() => {
   const SMART = {
     hello: kind => kind === FTMS ? [bytes(0), bytes(7)] : [bytes(0x20, 0xEE, 0xFC)],
     power(kind, w) { if (!(w >= 0 && w <= MAX_WATTS)) throw Error('watts ' + w); return [bytes(kind === FTMS ? 5 : 0x42, w, w >> 8)]; },
-    slope(kind, p, kg) { if (!(p >= -5 && p <= 15)) throw Error('slope ' + p); return road(kind, p, kg, CRR, DRAG); },
+    slope(kind, p, kg, wind) { if (!(p >= -5 && p <= 15)) throw Error('slope ' + p); return road(kind, p, kg, CRR, wind); },
     release: (kind, kg) => road(kind, 0, kg, 0, 0),
     bikeData(b) {
       if (!b || b.length < 2) return null;
@@ -137,10 +137,13 @@ const CORE = (() => {
 
   // ---- speed and place on the route, from watts and hills ----
   const shelter = gap => !(gap > .5) || gap >= 12 ? 0 : gap <= 3 ? .3 : .3 * (12 - gap) / 9;
+  const CDA = .32, WALK = 1.2, air = h => 1.225 * Math.pow(1 - 2.25577e-5 * clamp(h, 0, 6000), 4.2559), WIND = air(0) * CDA; // thinner air the higher you are
+  const race = key => /^tremblant(\.|$)/.test(key); // race mode is for the triathlon course
   function world(key, name, h, lim, start) {
     if (h.length < 2 || lim.length !== h.length || !h.concat(lim).every(Number.isFinite)) throw Error('Bad route');
     const STEP = 5, G = 9.81, at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
-    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: () => at(h, w.d),
+    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: (d = w.d) => at(h, d), wind: () => air(at(h, w.d)) * CDA,
+      twin() { const t = world(key, name, h, lim, w.d); t.v = w.v; return t; },
       slope() { const a = Math.max(0, w.d - 12), b = Math.min(w.length, w.d + 12); return 100 * (at(h, b) - at(h, a)) / (b - a); },
       again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = w.began = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = w.began = 0; w.whole = w.d < 30; },
       /* where a ride is, to go on after a crash: written down with the ride, and read back */
@@ -149,16 +152,50 @@ const CORE = (() => {
       lap: now => w.finished() && w.whole ? { secs: Math.round(Math.max(w.clock, w.began ? (now - w.began) / 1000 : 0)), moving: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
       /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
       follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
-      load(kg) { return w.slope() - 100 * .5 * 1.2 * .32 * w.v * w.v * w.shelter / (kg * G); },
+      load(kg) { return w.slope() - 100 * .5 * w.wind() * w.v * w.v * w.shelter / (kg * G); },
       ride(sec, watts, kg) {
         const dt = .1;
         for (let i = 0, n = Math.round(sec / dt); i < n && !w.finished(); i++) {
-          const push = Math.max(0, watts) * .975 / Math.max(w.v, 1.2), drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * 1.2 * .32 * w.v * w.v * (1 - w.shelter);
-          w.v = clamp(w.v + (push - drag) / kg * dt, 0, 25); const m = at(lim, w.d + w.v * 1.6); if (w.v > m) w.v = Math.max(m, w.v - 3 * dt); w.d = Math.min(w.length, w.d + w.v * dt); w.clock += dt; w.work += Math.max(0, watts) * dt;
+          w.roll(dt, watts, kg); w.clock += dt; w.work += Math.max(0, watts) * dt;
         }
         if (w.finished()) w.v = 0;
-      } };
+      },
+      roll(dt, watts, kg) {
+        const power = Math.max(0, watts) * .975, drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * w.wind() * w.v * w.v * (1 - w.shelter); let to = w.v + (power / Math.max(w.v, WALK) - drag) / kg * dt;
+        if (power < drag * WALK) to = Math.max(to, power / drag); // too steep for this power at walking pace: go on at the slower speed it can hold, instead of stopping for good
+        w.v = clamp(to, 0, 25); const m = at(lim, w.d + w.v * 1.6); if (w.v > m) w.v = Math.max(m, w.v - 3 * dt); w.d = Math.min(w.length, w.d + w.v * dt);
+      },
+      /* seconds from here to the finish at this power, riding alone; -1 when it would take longer than a day */
+      toFinish(watts, kg) { const t = w.twin(); for (let i = 0; i < 172800; i++) { if (t.finished()) return Math.floor(i / 2); t.roll(.5, watts, kg); } return -1; } };
     w.seek(start); return w;
+  }
+
+  // ---- the ghost rider: now and then it comes up from behind and rides a little harder than your average, for a minute or two (Ghost.java) ----
+  const REST = 0, COMING = 1, RACE = 2, LEAVING = 3;
+  function ghost(dice, warmUp) {
+    let clock = 0, work = 0, wait = warmUp, r = null;
+    const g = { state: REST, watts: 0, left: 0, won: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
+      cancel() { if (g.state === REST) return; if (g.state !== LEAVING) wait = 180; g.state = REST; r = null; },
+      /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or '' */
+      step(w, sec, power, kg, allowed) {
+        clock += sec; work += Math.max(0, power) * sec; wait -= sec;
+        if (!allowed || w.finished() || g.state !== REST && Math.abs(w.d - r.d) > 200) { g.cancel(); return ''; }
+        if (g.state === REST) {
+          const average = work / clock; // not near the start or finish, not down a hill, and not while you are taking it easy
+          if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return '';
+          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = w.d - 30; return 'coming';
+        }
+        if (g.state === COMING) { r.v = w.v + clamp((w.d - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < w.d - 1) return ''; r.d = w.d; r.v = w.v; g.state = RACE; return 'race'; }
+        g.left -= sec;
+        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && ahead < 40 && ahead > -60) return ''; g.won = ahead >= 0; g.state = LEAVING; g.left = 10; wait = 480 + 420 * dice(); return g.won ? 'won' : 'lost'; }
+        r.v = Math.max(0, w.v + (g.won ? -3 : 3)); r.d = clamp(r.d + r.v * sec, 0, r.length); if (g.left <= 0) g.cancel(); return '';
+      },
+      text(w) {
+        if (g.state === COMING) return ['Ghost rider behind you', 'Get ready: ' + g.watts + ' W for ' + hms(g.left)];
+        if (g.state === RACE) { const m = Math.round(w.d - r.d); return ['Beat the ghost', g.watts + ' W · ' + hms(Math.ceil(g.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
+        return g.state === LEAVING ? [g.won ? 'You beat the ghost!' : 'The ghost got away', 'It will be back.'] : ['', ''];
+      } };
+    return g;
   }
 
   // ---- a recorded ride. Sample: [time ms, watts, cadence, km/h, metres, heart rate, target, second of the workout, altitude or null] ----
@@ -213,6 +250,6 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, ghost, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

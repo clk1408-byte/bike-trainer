@@ -108,7 +108,8 @@ const RIDER=(()=>{
     stripe:{label:'Stripes',jersey:'#f3f2ee',trim:'#17181b',hoop:'#17181b',helmet:'#f3f2ee',lens:'#c3191f',sock:'#17181b',shoe:'#f3f2ee',frame:'#c3191f',skin:'#e3b797',hair:'#c9994f',long:1},
     ember:{label:'Ember',jersey:'#e0701c',trim:'#22252b',hoop:'#c4540f',helmet:'#e0701c',lens:'#22252b',glove:'#22252b',frame:'#22252b',skin:'#b97c55',hair:'#23180f',beard:'#2a1c13',w:1.05},
     violet:{label:'Violet',jersey:'#5b3a9c',trim:'#39226a',band:'#4fc3c0',helmet:'#4fc3c0',lens:'#39226a',sock:'#4fc3c0',frame:'#5b3a9c',skin:'#e6b99b',hair:'#8c3b1c',pony:1,w:.92},
-    sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1}};
+    sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1},
+    ghost:{label:'Ghost',jersey:'#eef6ff',trim:'#cfe2f5',helmet:'#ffffff',vent:'#b8d0e8',lens:'#5fa8e8',shorts:'#d5e4f3',sock:'#ffffff',shoe:'#ffffff',glove:'#ffffff',frame:'#cfe4f8',fork:'#cfe4f8',skin:'#dfeaf5',hair:'#dfeaf5',long:1}}; // not in the picker: see world_rival.js
   for(const k in KITS)KITS[k]={...base,...KITS[k]};
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414});
   let LOW=false; // the light version: fewer sides, no spokes

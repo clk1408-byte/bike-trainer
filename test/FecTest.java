@@ -38,7 +38,7 @@ public final class FecTest {
         r = Fec.parse(hex("A4094E05473105000000900100"));
         check("command result", r.lastCommand == 0x31 && r.commandStatus == 0);
         check("slope 1%", Arrays.equals(Arrays.copyOf(Fec.slope(1), 12), hex("A4094F0533FFFFFFFF844E50")));
-        check("wind", Arrays.equals(Arrays.copyOf(Fec.wind(), 12), hex("A4094F0532FFFFFFFF337F64")));
+        check("wind", Arrays.equals(Arrays.copyOf(Fec.wind(.51), 12), hex("A4094F0532FFFFFFFF337F64")));
         // 80 kg = 8000, bike 10 kg = 200
         check("rider", Arrays.equals(Arrays.copyOf(Fec.rider(80, 10), 12), hex("A4094F0537401FFF800C4600")));
         check("junk", Fec.parse(new byte[3]) == null && Fec.parse(null) == null);
