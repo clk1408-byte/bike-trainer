@@ -117,6 +117,14 @@ const App = (() => {
   let ac; function beep(big) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, l = big ? .3 : .09; o.frequency.value = big ? 990 : 740; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l); } catch (e) { } }
   let lock = null; async function awake(on) { try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } else if (!on && lock) await lock.release(); } catch (e) { note('screen lock: ' + e); } }
   document.addEventListener('visibilitychange', () => { if (S.phase !== 'idle') awake(true); });
+  /* a new version has arrived while this page was opening: open that one, once, unless somebody is already using the page. Never during a ride */
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.who && e.ports[0]) e.ports[0].postMessage(1); });
+  let touched = false; for (const e of ['pointerdown', 'keydown', 'input']) addEventListener(e, () => touched = true, true); const hadHelper = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+  function renew() {
+    if (!hadHelper || touched || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || document.querySelector('dialog[open]')) return;
+    try { if (Date.now() - (+sessionStorage.getItem('renewed') || 0) < 6e5) return; sessionStorage.setItem('renewed', Date.now()); } catch (e) { return; }
+    location.reload();
+  }
   addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
 
   // ---- rides kept on this laptop ----
@@ -246,8 +254,8 @@ const App = (() => {
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(() => {
-      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', keep); // the very first visit loads its ride before this helper is awake: it keeps that one too
-      w.addEventListener('message', e => { if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
+      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', () => { keep(); renew(); }); // the very first visit loads its ride before this helper is awake: it keeps that one too
+      w.addEventListener('message', e => { if (e.data.mb && window.rideProgress) window.rideProgress(); if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
     });
   });
   const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
