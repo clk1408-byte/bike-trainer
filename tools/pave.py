@@ -175,7 +175,7 @@ for (a, b), zs in blocks.items():
         f = list(p.exterior.simplify(.15).coords); s = f[0]
         for h in p.interiors: q = list(h.coords); f += q + [s]
         fills.append([int(round(v * 10)) for q in f for v in q])
-    joins.append({"auto": 1, "c": m.tolist(), "road": T(tris(rest, 6)), "edge": T(tris(skirt, 7)), "path": [], "kerb": 0, "isl": [], "rim": rim, "paint": {}, "fills": fills, "items": []})
+    joins.append({"auto": 1, "c": m.tolist(), "road": T(tris(rest, 2.5 if any(x["g"].intersects(cell) for x in solid if x["kind"] == "apron") else 6)), "edge": T(tris(skirt, 7)), "path": [], "kerb": 0, "isl": [], "rim": rim, "paint": {}, "fills": fills, "items": []})
 
 # ---- side roads: what the joined shapes already show is taken off them
 ZP = shapely.prepared.prep(Z); roads = []; marks = []
@@ -233,7 +233,7 @@ if farm:
 opn = []; prepU = {k: shapely.prepared.prep(u) for k, u in edgeof.items()}
 def paved_at(p): u = prepU.get((int(p[0] // CELL), int(p[1] // CELL))); return u is not None and u.intersects(Point(*p))
 for s in (1, -1):
-    f = np.array([bz(i) and not skipd(kd[i]) and paved_at(C[i] + nrm[i] * s * (OUTER[i] + .55)) for i in range(N)]); e = np.flatnonzero(np.diff(np.r_[0, f.astype(int), 0]))
+    f = np.array([bz(i) and not skipd(kd[i]) and paved_at(C[i] + nrm[i] * s * (OUTER[i] + (.2 if R.get("apron") else .55))) for i in range(N)]); e = np.flatnonzero(np.diff(np.r_[0, f.astype(int), 0]))
     for a, b in e.reshape(-1, 2): opn.append([round(kd[a] - 3, 1), round(kd[b - 1] + 3, 1), s])
 R.setdefault("props", {})["open"] = opn
 # signs, lamps and people never stand on the pavement: moved out to its edge, or left out where there is none near
@@ -315,7 +315,7 @@ for c, l in paint.items():
                     if not h.is_empty: cells.setdefault((a, b), {"w": [], "y": []})[c].append(h)
 for (a, b), pc in cells.items():
     m = [int((a + .5) * CELL), int((b + .5) * CELL)]; T = lambda t: [int(round((v - m[k % 2]) * 20)) for r in t for q in r for k, v in enumerate(q[:2])]
-    joins.append({"auto": 1, "c": m, "road": [], "edge": [], "path": [], "kerb": 0, "isl": [], "rim": [], "paint": {c: T(tris(unary_union(l), 3 if R.get("apron") else 6)) for c, l in pc.items() if l}, "fills": [], "items": []})
+    joins.append({"auto": 1, "c": m, "road": [], "edge": [], "path": [], "kerb": 0, "isl": [], "rim": [], "paint": {c: T(tris(unary_union(l), 2 if R.get("apron") else 6)) for c, l in pc.items() if l}, "fills": [], "items": []})
 # a gravel lane or path mapped across a parking lot is just the lot's own pavement there: cut away, so no tan strips lie on it
 lots = [shapely.make_valid(Polygon(np.array(a[1][0]).reshape(-1, 2))).buffer(.6) for a in M.get("areas") or [] if a[0] == "parking" and len(a[1][0]) >= 6]
 if lots:

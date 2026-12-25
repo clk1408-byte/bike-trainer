@@ -243,7 +243,7 @@ const FARM=(()=>{
     for(const[top,ring,t]of j.isl){const l=X(ring),m=l.reduce((a,v)=>[a[0]+v[0]/l.length,a[1]+v[1]/l.length],[0,0]),R1=Math.max(...l.map(v=>Math.hypot(v[0]-m[0],v[1]-m[1])));let A=0;l.forEach((v,i)=>{const w=l[(i+1)%l.length];A+=v[0]*w[1]-w[0]*v[1]});
       l.forEach((a,i)=>{const b=l[(i+1)%l.length],dx=b[0]-a[0],dz=b[1]-a[1],n=(Math.hypot(dx,dz)||1)*Math.sign(A),o=(v,t,h)=>[v[0]-dz/n*t,paveY(v[0],v[1])+h,v[1]+dx/n*t];kb.quad(o(a,0,-.1),o(b,0,-.1),o(b,0,.14),o(a,0,.14),ker,.85);kb.quad(o(a,0,.14),o(b,0,.14),o(b,.28,.15),o(a,.28,.15),ker,1)});
       all(top==='stone'?kb:gr,t,(x,z)=>paveY(x,z)+.135+(top==='mound'?.9*(1-Math.min(1,Math.hypot(x-m[0],z-m[1])/R1)**2):0),top==='stone'?(snow?'#dfe2e4':'#b5b1a7'):P.verge,top==='stone'?.97:1.12)}
-    for(const k in j.paint)all(pa,j.paint[k],(x,z)=>paveY(x,z)+(R.weekend?.06:.02),k==='y'?'#d9a02f':'#eceae2');
+    for(const k in j.paint)all(pa,j.paint[k],(x,z)=>paveY(x,z)+(R.weekend?.07:.02),k==='y'?'#d9a02f':'#eceae2');
     if(!paveM){paveM=LOOK.roadM.clone();paveM.onBeforeCompile=LOOK.roadM.onBeforeCompile;Object.assign(paveM,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})}
     if(RD.p.length)G.add(RD.mesh(paveM));if(gr.p.length)G.add(gr.mesh(groundM));if(kb.p.length)G.add(kb.mesh(false));if(pa.p.length){const m=pa.mesh(false);m.material=lineMat;m.renderOrder=1;G.add(m)}if(j.auto)scene.add(G);G.userData={x:c[0],z:c[1]};return G}
   /* a rider's own line through the turning place (a half circle about its middle) and round the roundabout */
