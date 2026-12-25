@@ -2333,36 +2333,34 @@ const CARDS=(()=>{
     L.forEach((c,i)=>{const at=clamp((up?R.len-c[0]:c[0])-40,5,R.len-60);if(seen.has(i)||was>=at||d<at)return;seen.add(i);b.textContent=c[1];p.textContent=up&&c[3]||c[2];box.classList.add('on');left=SHOW})}
   return{step,but,list:L,box};
 })();
-/* ---------- The sound of the place, on Death Road: cold wind near the pass, tyres on gravel, water that grows and fades, birds and drips in the cloud forest, insects low down, now and then a truck's horn before a blind bend.
-   Nothing is recorded: all of it is made here from noise and simple tones, so there is no file to load and nobody's recording to credit. The birds are invented, not real species. Off until somebody turns it on: Options, "Sound of the place" ---------- */
+/* ---------- The sound of the place, on Death Road: a bird now and then, drips in the cloud forest, a waterfall while you pass it, and once in a while a truck's horn before a blind bend.
+   Nothing sounds all the time. Wind, tyres and insects were tried and came across as noise (Christian, Dec 25).
+   Nothing is recorded: all of it is made here from simple tones and a little noise, so there is no file to load and nobody's recording to credit. The birds are invented, not real species. Off until somebody turns it on: Options, "Sound of the place" ---------- */
 const PLACE=(()=>{
   const rnd=Math.random;let ac=null,N=null,show=store.get('placesound')===true,tick=0,quiet=1,bird=3,drip=2,horn=90,lately=null;
   /* the instruments. ctx may also be an offline one, for the test */
   function make(ctx){const rate=ctx.sampleRate,buf=(sec,fn)=>{const b=ctx.createBuffer(1,rate*sec|0,rate),x=b.getChannelData(0);fn(x);return b},F=(type,f,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q||.7;return n},G=v=>{const n=ctx.createGain();n.gain.value=v;return n},chain=(...l)=>{l.reduce((a,b)=>(a.connect(b),b));return l[l.length-1]};
-    const hiss=buf(5,x=>{for(let i=0;i<x.length;i++)x[i]=rnd()*2-1}),
-      grit=buf(4,x=>{for(let k=0;k<4*420;k++){let i=rnd()*(x.length-400)|0;const a=(.15+.85*rnd()**3)*(rnd()<.5?1:-1),l=20+rnd()*rnd()*260;for(let j=0;j<l;j++)x[i+j]+=a*Math.exp(-5*j/l)*(rnd()*2-1)}}),
-      buzz=buf(4,x=>{for(const[f,p,r]of[[4100,38,3],[4750,45,2],[5300,52,5]])for(let i=0;i<x.length;i++){const t=i/rate;x[i]+=.3*Math.sin(6.28318*f*t)*Math.max(0,Math.sin(6.28318*p*t))**2*(.55+.45*Math.sin(6.28318*r/4*t))}});
+    const hiss=buf(5,x=>{for(let i=0;i<x.length;i++)x[i]=rnd()*2-1});
     const src=b=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.start(0,rnd()*2);return s},out=G(0),lim=ctx.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=8;chain(out,lim,ctx.destination);
-    const n=src(hiss),wind=G(0),gust=F('bandpass',420,.9),tyre=G(0),hum=G(0),water=G(0),wpan=ctx.createStereoPanner?ctx.createStereoPanner():G(1),bugs=G(0),live=G(1);
-    chain(n,gust,wind,out);chain(src(grit),F('bandpass',1500,.5),tyre,out);chain(n,F('lowpass',300),hum,out);chain(n,F('highpass',350),F('lowpass',3800),water,wpan,out);chain(src(buzz),bugs,out);live.connect(out);
+    const n=src(hiss),water=G(0),live=G(1);
+    chain(n,F('highpass',350),F('lowpass',2600),water,out);live.connect(out);
     /* one tone that slides from f0 to f1 */
     const note=(t,len,f0,f1,v,pan,type)=>{const o=ctx.createOscillator(),g=G(0),p=ctx.createStereoPanner?ctx.createStereoPanner():G(1);if(p.pan)p.pan.value=pan;o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.02,len*.3));g.gain.exponentialRampToValueAtTime(.0004,t+len);chain(o,g,p,live);o.start(t);o.stop(t+len+.02)};
     const songs=[(t,p,k)=>{for(let i=0;i<4;i++)note(t+i*.16,.12,(2600+i*140)*k,(3300-i*90)*k,.05,p)},(t,p,k)=>{note(t,.55,1900*k,1500*k,.05,p);note(t+.7,.7,1500*k,1720*k,.045,p)},(t,p,k)=>{for(let i=0;i<9;i++)note(t+i*.075,.05,3800*k,3300*k,.03,p)},(t,p,k)=>{note(t,.3,900*k,1150*k,.05,p);note(t+.42,.5,1150*k,820*k,.05,p)}];
     const low=F('lowpass',900),far=G(1);chain(low,far,out);
-    return{out,wind,gust,tyre,hum,water,wpan,bugs,sing(t){songs[rnd()*songs.length|0](t,rnd()*1.6-.8,.85+rnd()*.3)},drop(t){const f=900+rnd()*900;note(t,.07,f,f*1.9,.035,rnd()*1.6-.8)},
+    return{out,water,sing(t){songs[rnd()*songs.length|0](t,rnd()*1.6-.8,.85+rnd()*.3)},drop(t){const f=900+rnd()*900;note(t,.07,f,f*1.9,.035,rnd()*1.6-.8)},
       honk(t,v){for(const[a,l]of rnd()<.5?[[0,.9]]:[[0,.35],[.5,.8]])for(const f of[277,349]){const o=ctx.createOscillator(),g=G(0);o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(0,t+a);g.gain.linearRampToValueAtTime(v,t+a+.05);g.gain.setValueAtTime(v,t+a+l-.08);g.gain.linearRampToValueAtTime(0,t+a+l+.25);chain(o,g,low);o.start(t+a);o.stop(t+a+l+.3);/* once more, softer, from the far wall */const e=ctx.createDelay(1),q=G(.25);e.delayTime.value=.62;chain(g,e,q,low)}}}}
   const ramp=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-  /* how loud each is at a place: y height, v speed in m/s, d metres of this ride */
-  function mixAt(y,v,d){let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0,side=0;for(const f of R.andes.falls||[]){const e=Math.abs(d-f.d_m),k=Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(e/28)**2);if(k>w)w=k;side=k>.5?0:side}
-    const rough=s==='gravel'?1:s==='blocks'?.5:.12,go=clamp(v/9,0,1.4);
-    return{wind:.10*ramp(3100,4600,y)+.018+.045*clamp(v/14,0,1)**2,gust:330+260*ramp(3300,4600,y),tyre:.40*rough*Math.sqrt(go),hum:.10*go*(1-.5*rough),water:.24*w,side,bugs:.05*(1-ramp(1500,2300,y)),birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
+  /* what can be heard at a place: y height, d metres of this ride. The water only from close by */
+  function mixAt(y,d){let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0;for(const f of R.andes.falls||[])w=Math.max(w,Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(Math.abs(d-f.d_m)/22)**4));
+    return{water:w<.02?0:.016*w,birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
   function wake(){if(ac||!show||!(R&&R.andes))return;try{ac=new(window.AudioContext||window.webkitAudioContext)();N=make(ac)}catch(e){ac=null}}
   const bendAhead=d=>{const h=q=>Math.atan2(samp(R.x,Math.min(R.len,q+6))-samp(R.x,q),samp(R.z,Math.min(R.len,q+6))-samp(R.z,q));let a=Math.abs(h(d+20)-h(d+75));if(a>Math.PI)a=2*Math.PI-a;return a>1.1};
   /* with every picture; the mixing itself five times a second */
   function step(dt){tick+=dt;if(tick<.2||!ac)return;const w=tick;tick=0;const here=show&&R&&R.andes&&!document.hidden,t=ac.currentTime,S=(p,v,c)=>p.setTargetAtTime(v,t,c||.5);
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
-    if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),v,d),still=v<.5;S(N.out.gain,still?.45:.8,.6);S(N.wind.gain,m.wind*(.65+.35*Math.sin(t*.37)+.25*Math.sin(t*.91+1)),.7);S(N.gust.frequency,m.gust*(1+.25*Math.sin(t*.29)),.8);S(N.tyre.gain,still?0:m.tyre,.25);S(N.hum.gain,still?0:m.hum,.3);S(N.water.gain,m.water,.6);S(N.bugs.gain,m.bugs*(.7+.3*Math.sin(t*.21)),1);
-    if((bird-=w*m.birds)<0){bird=4+rnd()*11;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=.8+rnd()*3.5;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.05)}}
+    if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),d),still=v<.5;S(N.out.gain,(still?.45:.8)*(SURPRISE.busy()?.3:1),.6);S(N.water.gain,m.water,.6);
+    if((bird-=w*m.birds)<0){bird=4+rnd()*11;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=5+rnd()*12;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();if(!show&&!/[?&]sound\b/.test(location.search))but.style.display='none'; /* the switch shows with ?sound in the address, until Christian has listened */but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   return{step,but,make,mixAt,now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
@@ -2774,6 +2772,193 @@ function pose(cr){for(const l of legs){const a=cr+(l.s>0?Math.PI:0),px=.1*l.s,pd
   span(l.th,h,kn);span(l.sh,kn,an);span(l.ft,an,V(px,pd.y+.015,pd.z+.09));span(l.cr,V(px*.6,BB[1],BB[2]),V(px*.6,pd.y,pd.z))}}
 
 bike.clear();wheels.length=legs.length=0;
+/* ---------- SPOILERS. Surprises: now and then, rarely, something happens that has no business being there. Read no further if you ride with this app and want to be caught out.
+   Everything is drawn here and every sound is made here from tones and noise: nothing is recorded, nothing is loaded.
+   When: never in the first minutes, never soon after the last one, and in between by pure chance, so there is nothing to learn. Only for the eyes and ears: nobody here slows the ride. ---------- */
+const SURPRISE=(()=>{
+  const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),FIRST=300,GAP=480,MEAN=1200; // seconds of riding: before the first, between two, and the average wait on top of that
+  let loud=store.get('extrasound')!==false,rest=FIRST,again=0,ride=null,lastD=null,now=null,owed=false;
+
+  /* ---------- shapes ---------- */
+  /* simple solids gathered into one mesh, a few triangles each */
+  class Solid{constructor(){this.p=[];this.n=[];this.c=[]}
+    add(g,c){const q=g.index?g.toNonIndexed():g,k=C(c),n=q.attributes.position.count;for(const v of q.attributes.position.array)this.p.push(v);for(const v of q.attributes.normal.array)this.n.push(v);for(let i=0;i<n;i++)this.c.push(k.r,k.g,k.b);g.dispose();if(q!==g)q.dispose();return this}
+    ball(o,r,c,rot=[0,0,0]){return this.add(new T.SphereGeometry(1,10,7).scale(...r).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...o),c)}
+    rod(a,b,r0,r1,c,n=7){const A=V(...a),d=V(...b).sub(A),l=d.length(),g=new T.CylinderGeometry(r1,r0,l,n,1).translate(0,l/2,0);return this.add(g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize()))).translate(...a),c)}
+    path(l,r,c,n=6){for(let i=1;i<l.length;i++)this.rod(l[i-1],l[i],r,r,c,n);return this}
+    /* turned on a lathe: [radius, height] from the bottom up */
+    turn(l,c,o=[0,0,0],rot=[0,0,0],s=[1,1,1],n=14){return this.add(new T.LatheGeometry(l.map(q=>new T.Vector2(q[0],q[1])),n).scale(...s).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...o),c)}
+    sheet(pts,c){const p=[];for(let i=2;i<pts.length;i++)p.push(...pts[0],...pts[i-1],...pts[i]);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return this.add(g,c)}
+    mesh(m=mat){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));const o=new T.Mesh(g,m);o.castShadow=true;return o}}
+  const joint=(at,...kids)=>{const g=new T.Group();g.position.set(...at);g.add(...kids);return g};
+
+  /* a musician in a black suit with silver buttons and a very large hat; feet at 0, looking along +z */
+  function musician(what,skin,tie){const B=new Solid(),k='#17171b',tr='#d8b765',sv='#d5d8dc',A=(s,el,h)=>{B.rod([s*.19,1.4,0],el,.06,.052,k);B.rod(el,h,.05,.04,k);B.ball(h,[.045,.045,.045],skin)};
+    for(const s of[-1,1]){B.rod([s*.1,.92,0],[s*.13,.06,0],.1,.075,k);B.ball([s*.135,.045,.05],[.055,.05,.13],'#2a1a12');for(let i=0;i<6;i++)B.ball([s*(.19+i*.002),.82-i*.13,.01],[.014,.02,.02],sv)}
+    B.turn([[.16,.88],[.17,.98],[.19,1.2],[.21,1.36],[.15,1.46],[.05,1.5]],k,[0,0,0],[0,0,0],[1,1,.66]);B.ball([0,1.27,.09],[.07,.17,.05],'#f4f1ea');B.ball([0,1.41,.14],[.1,.035,.025],tie);for(const s of[-1,1])B.path([[s*.08,1.44,.12],[s*.1,1.2,.145],[s*.07,.95,.12]],.009,tr,5);
+    B.rod([0,1.46,0],[0,1.56,.01],.05,.05,skin);B.ball([0,1.63,.02],[.09,.115,.1],skin);B.ball([0,1.595,.115],[.05,.013,.018],'#1a1210');B.ball([0,1.625,.12],[.016,.022,.02],skin);for(const s of[-1,1])B.ball([s*.035,1.655,.105],[.012,.012,.01],'#16100e');B.ball([0,1.66,-.03],[.094,.1,.09],'#1a1210');
+    B.turn([[.1,.01],[.3,0],[.44,.035],[.47,.085],[.45,.075],[.3,.03],[.13,.03]],k,[0,1.71,0],[-.06,0,0],[1,1,1],20);B.turn([[.128,0],[.125,.1],[.09,.22],[.03,.27],[0,.275]],k,[0,1.73,0],[-.06,0,0]);B.turn([[.13,0],[.134,.025],[.127,.05]],tr,[0,1.745,0],[-.06,0,0]);B.turn([[.462,0],[.482,.008],[.462,.018]],tr,[0,1.79,0],[-.06,0,0],[1,1,1],20);
+    let arm=null;if(what==='trumpet'){A(-1,[-.31,1.24,.16],[-.05,1.55,.32]);A(1,[.31,1.24,.16],[.05,1.55,.36]);const g='#e0b23e';B.rod([0,1.585,.14],[0,1.6,.62],.011,.013,g);B.turn([[.013,0],[.02,.08],[.04,.14],[.075,.17]],g,[0,1.6,.6],[Math.PI/2,0,0]);B.path([[0,1.53,.26],[0,1.53,.48],[0,1.6,.5]],.01,g,5);for(let i=0;i<3;i++)B.rod([0,1.51,.32+i*.035],[0,1.65,.32+i*.035],.011,.011,g,5)}
+    else if(what==='violin'){A(1,[.33,1.25,.18],[.36,1.44,.42]);B.ball([.13,1.47,.16],[.075,.022,.11],'#8a3f17',[0,.75,0]);B.ball([.2,1.475,.24],[.06,.022,.08],'#8a3f17',[0,.75,0]);B.rod([.22,1.48,.26],[.39,1.5,.46],.013,.011,'#20140d',5);const a=new Solid();a.rod([0,0,0],[-.1,-.14,.18],.055,.046,k);a.rod([-.1,-.14,.18],[.12,.02,.36],.046,.036,k);a.ball([.13,.03,.37],[.042,.042,.042],skin);a.rod([.12,.05,.37],[.6,.13,.12],.006,.005,'#6b4020',4);arm=joint([-.19,1.4,0],a.mesh())}
+    else{const f=what==='bass'?1.5:.86,w='#b9742f',y=1.06;A(1,[.36,1.2,.1],[.32+.24*f,y+.2+.1*f,.26]);B.ball([-.1*f,y-.03*f,.24+.02*f],[.21*f,.19*f,.09*f],w);B.ball([.12*f,y+.06*f,.24+.02*f],[.15*f,.14*f,.08*f],w);B.ball([-.02*f,y,.24+.1*f],[.055*f,.055*f,.008],'#1d120b');B.rod([.2*f,y+.1*f,.27],[.32+.36*f,y+.2+.17*f,.27],.03,.024,'#3a2415',6);B.ball([.34+.38*f,y+.21+.18*f,.265],[.055,.045,.02],'#20140d');const a=new Solid();a.rod([0,0,0],[-.13,-.24,.12],.06,.05,k);a.rod([-.13,-.24,.12],[.06,-.32,.3+.04*f],.05,.038,k);a.ball([.07,-.33,.32+.04*f],[.045,.05,.04],skin);arm=joint([-.19,1.4,0],a.mesh())}
+    const g=new T.Group();g.add(B.mesh());if(arm)g.add(arm);return{g,arm,what}}
+
+  /* a flying reptile, 9 m from tip to tip; nose along +z */
+  function reptile(){const B=new Solid(),k='#8a5f3a',l='#d9b27c',m='#c98f55',o='#e2561f';B.turn([[.02,-1.5],[.16,-1.2],[.34,-.4],[.4,.3],[.3,.95],[.17,1.4],[.15,1.8]],k,[0,0,0],[Math.PI/2,0,0],[1,1,1],10);B.ball([0,-.1,.35],[.3,.26,.85],l);
+    B.rod([0,0,1.7],[0,.28,2.3],.17,.15,k);B.ball([0,.33,2.5],[.18,.2,.34],k);B.rod([0,.33,2.65],[0,.16,4.1],.15,.02,l,6);B.rod([0,.22,2.65],[0,.1,3.7],.1,.015,m,6);B.sheet([[0,.4,2.7],[0,.62,2.2],[0,1.02,1.25],[0,.38,2.2]],o);B.rod([0,.45,2.5],[0,1.0,1.3],.09,.02,o,5);for(const s of[-1,1]){B.ball([s*.15,.4,2.62],[.04,.05,.05],'#f3c634');B.ball([s*.178,.4,2.64],[.018,.028,.025],'#120d09');B.rod([s*.15,-.12,-1],[s*.24,-.25,-2.05],.075,.03,k,5);B.sheet([[s*.24,-.25,-2.05],[s*.12,-.25,-2.3],[s*.34,-.25,-2.35]],k)}
+    const g=new T.Group();g.add(B.mesh());const wing=[-1,1].map(s=>{const a=new Solid(),b=new Solid();a.path([[0,.05,.75],[s*.9,.1,1.0],[s*1.9,.06,.95]],.085,k,6);a.sheet([[0,.05,.75],[s*.9,.1,1.0],[s*1.9,.06,.95],[s*1.9,-.02,-.2],[s*1.0,-.05,-.55],[0,-.05,-1.0]],m);
+      b.path([[0,0,0],[s*1.3,.02,-.28],[s*2.7,0,-1.15]],.05,k,5);b.sheet([[0,0,0],[s*1.3,.02,-.28],[s*2.7,0,-1.15],[s*1.3,-.06,-.95],[0,-.08,-1.15]],m);for(let i=0;i<3;i++)b.rod([s*.04*i,0,.02],[s*(.05+i*.05),.02,.24],.025,.008,'#2a1d13',4);const B2=joint([s*1.9,.06,.95],b.mesh()),A=joint([s*.24,.08,0],a.mesh(),B2);g.add(A);return{s,A,B:B2}});return{g,wing}}
+
+  /* somebody large and shy; joints at hip, shoulder and neck */
+  function shy(){const f='#5a3d28',d='#432c1c',face='#8d6a52',tuft=(B,o,r,n)=>{for(let i=0;i<n;i++){const a=i/n*TAU+r,x=o[0]+Math.cos(a)*o[3],z=o[2]+Math.sin(a)*o[4];B.rod([x,o[1],z],[x*1.12,o[1]-.2,z*1.12],.05,.005,i%2?f:d,4)}};
+    const B=new Solid();B.turn([[.2,1.02],[.33,1.15],[.36,1.45],[.44,1.8],[.42,2.02],[.24,2.16],[.1,2.2]],f,[0,0,0],[0,0,0],[1,1,.68],11);tuft(B,[0,1.62,0,.38,.27],0,11);tuft(B,[0,1.95,0,.42,.27],.3,11);tuft(B,[0,1.3,0,.33,.24],.6,10);const g=new T.Group();g.add(B.mesh());
+    const H=new Solid();H.ball([0,.17,.02],[.17,.23,.19],f);H.ball([0,.13,.14],[.115,.15,.08],face);H.ball([0,.21,.17],[.13,.035,.05],d);H.ball([0,.07,.19],[.065,.045,.045],face);H.ball([0,.055,.225],[.045,.009,.012],'#2c1a14');H.ball([0,.13,.215],[.034,.03,.025],'#6d4f3d');for(const s of[-1,1])H.ball([s*.05,.165,.195],[.018,.016,.014],'#140d0a');tuft(H,[0,.1,0,.15,.13],0,9);const head=joint([0,2.12,.06],H.mesh());g.add(head);
+    const leg=[-1,1].map(s=>{const U=new Solid(),L=new Solid();U.rod([0,.05,0],[0,-.5,0],.19,.13,f);tuft(U,[0,-.18,0,.15,.15],s,7);L.rod([0,0,0],[0,-.5,0],.13,.095,f);tuft(L,[0,-.22,0,.11,.11],s,7);L.ball([0,-.53,.1],[.1,.065,.24],d);const k=joint([0,-.5,0],L.mesh()),h=joint([s*.17,1.1,0],U.mesh(),k);g.add(h);return{s,h,k}}),
+      arm=[-1,1].map(s=>{const U=new Solid(),L=new Solid();U.rod([0,.02,0],[0,-.56,0],.13,.1,f);tuft(U,[0,-.22,0,.1,.1],s,7);L.rod([0,0,0],[0,-.52,0],.1,.07,f);tuft(L,[0,-.2,0,.08,.08],s,7);L.ball([0,-.6,.0],[.05,.12,.085],face);const e=joint([0,-.56,0],L.mesh()),h=joint([s*.45,1.98,0],U.mesh(),e);g.add(h);return{s,h,e}});return{g,head,leg,arm}}
+
+  /* visitors, and what they came for */
+  function saucer(){const B=new Solid();B.turn([[.6,-.75],[1.9,-.62],[3.6,-.2],[4.3,.05],[3.7,.3],[2.2,.72],[1.6,.85]],'#aeb8bf',[0,0,0],[0,0,0],[1,1,1],28);B.turn([[4.28,-.02],[4.42,.06],[4.28,.14]],'#59636b',[0,0,0],[0,0,0],[1,1,1],28);const g=new T.Group(),D=new T.Mesh(new T.SphereGeometry(1.65,18,8,0,TAU,0,1.571).scale(1,.85,1).translate(0,.8,0),new T.MeshPhongMaterial({color:0x7fe0d0,emissive:0x1d5a50,transparent:true,opacity:.72,shininess:90}));
+    const P1=new Solid();P1.ball([0,1.12,.35],[.3,.38,.3],'#86c26a');P1.rod([0,.6,.35],[0,.9,.35],.14,.1,'#86c26a');for(const s of[-1,1])P1.ball([s*.13,1.16,.6],[.09,.13,.05],'#0e1210',[0,s*.4,s*.35]);const lampM=[0,1].map(()=>new T.MeshBasicMaterial({color:0xffe27a,fog:false})),lamp=[0,1].map(q=>{const L=new Solid();for(let i=q;i<14;i+=2){const a=i/14*TAU;L.ball([Math.cos(a)*3.45,-.32,Math.sin(a)*3.45],[.2,.14,.2],'#ffffff')}const o=L.mesh(lampM[q]);o.castShadow=false;return o});
+    const beam=new T.Mesh(new T.CylinderGeometry(.9,3.1,1,22,1,true).translate(0,-.5,0),new T.MeshBasicMaterial({color:0xbff7d8,transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,fog:false}));beam.position.y=-.6;g.add(B.mesh(),P1.mesh(),...lamp,D,beam);return{g,beam,lampM}}
+  function cow(){const B=new Solid(),w='#f1eee6',k='#1d1a19',p='#d9a79a';B.turn([[.1,-.85],[.36,-.72],[.42,-.2],[.41,.35],[.33,.72],[.14,.86]],w,[0,1.05,0],[Math.PI/2,0,0],[1,1,1],11);for(const[x,y,z,r]of[[.27,1.22,-.35,.24],[-.29,1.15,.15,.27],[.22,1.3,.42,.2],[-.2,1.33,-.5,.2]])B.ball([x,y,z],[.17,r*.8,r],k);B.ball([0,.72,-.4],[.16,.13,.18],p);
+    B.rod([0,1.15,.7],[0,1.42,1.05],.22,.15,w);B.ball([0,1.48,1.2],[.14,.16,.24],k,[.35,0,0]);B.ball([0,1.4,1.42],[.11,.1,.1],p);B.ball([0,1.52,1.3],[.05,.12,.16],w,[.35,0,0]);for(const s of[-1,1]){B.ball([s*.22,1.55,1.08],[.12,.05,.06],k,[0,0,s*.25]);B.rod([s*.08,1.62,1.08],[s*.16,1.76,1.1],.025,.008,'#cfc3a4',5);B.ball([s*.115,1.53,1.27],[.025,.03,.03],'#0f0c0b');for(const z of[-.6,.55])B.rod([s*.23,.85,z],[s*.27,.08,z+(z>0?.14:-.14)],.085,.06,w,6).ball([s*.27,.05,z+(z>0?.15:-.15)],[.065,.055,.075],k)}B.path([[0,1.3,-.85],[0,1.05,-1.05],[.05,.7,-1.12]],.022,w,4);B.ball([.05,.62,-1.12],[.05,.1,.05],k);return B.mesh()}
+  /* the head of somebody who belongs in the woods, over the head of a rider */
+  function antlers(){const B=new Solid(),f='#5d4330',d='#453022',a='#cdb68c';B.ball([0,1.6,.36],[.15,.17,.19],f);B.rod([0,1.6,.42],[0,1.49,.8],.125,.115,f,9);B.ball([0,1.46,.84],[.125,.12,.11],'#7a5b45');B.ball([0,1.36,.8],[.075,.04,.08],d);for(const s of[-1,1]){B.ball([s*.07,1.485,.925],[.022,.03,.018],'#17100c');B.ball([s*.13,1.66,.48],[.026,.03,.026],'#f4efe6');B.ball([s*.147,1.66,.49],[.014,.018,.018],'#120c09');B.ball([s*.23,1.68,.3],[.12,.05,.06],f,[0,s*-.3,s*.3]);
+      B.rod([s*.08,1.74,.34],[s*.34,1.86,.3],.03,.03,a,6);B.ball([s*.52,1.98,.27],[.23,.13,.035],a,[0,0,s*.55]);for(let i=0;i<5;i++)B.rod([s*(.4+i*.075),2.0+i*.035,.27],[s*(.4+i*.12),2.2+i*.045-(i>3?.06:0),.27],.026,.01,a,5)}
+    B.rod([0,1.4,.5],[0,1.2,.52],.05,.02,d,5);return B.mesh()}
+
+  /* ---------- sounds: each is played once into memory, away from the drawing, and then only turned up, down and to the side ---------- */
+  function kit(c,out){const rate=c.sampleRate,G=v=>{const n=c.createGain();n.gain.value=v;return n},F=(type,f,q=.8)=>{const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;return n},chain=(...l)=>l.reduce((a,b)=>(a.connect(b),b)),hz=m=>440*2**((m-69)/12),mem=new Map();
+    const env=(t,l)=>{const g=G(0),p=g.gain;p.setValueAtTime(0,t);for(const[d,v]of l)p.linearRampToValueAtTime(v,t+d);return g},osc=(type,t,len,l)=>{const o=c.createOscillator();if(typeof type==='string')o.type=type;else o.setPeriodicWave(type);o.frequency.setValueAtTime(l[0][1],t);for(const[d,f]of l.slice(1))o.frequency.exponentialRampToValueAtTime(f,t+d);o.start(t);o.stop(t+len);return o},
+      noise=(t,len)=>{let b=mem.get('n');if(!b){b=c.createBuffer(1,rate*2,rate);const x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;mem.set('n',b)}const s=c.createBufferSource();s.buffer=b;s.loop=true;s.start(t,Math.random());s.stop(t+len);return s},
+      shake=(p,t,len,f,by)=>{const o=osc('sine',t,len,[[0,f]]),g=G(by);o.connect(g);g.connect(p)},echo=(wet,time,back)=>{const i=G(1),d=c.createDelay(2),g=G(back),w=G(wet),l=F('lowpass',2200);d.delayTime.value=time;i.connect(out);chain(i,d,l,w,out);chain(l,g,d);return i};
+    /* a voice: a rough tone through the shape of a mouth */
+    const voice=(t,len,l,e,mouth,to,v=1)=>{const o=osc('sawtooth',t,len,l),g=env(t,e.map(([d,k])=>[d,k*v]));shake(o.frequency,t,len,5.6,l[0][1]*.012);for(const[f,q,k]of mouth)chain(o,F('bandpass',f,q),G(k),g);g.connect(to);return o};
+    /* a plucked string, worked out sample by sample */
+    const pluck=(m,len,soft)=>{const k=m+'/'+len;let b=mem.get(k);if(b)return b;const f=hz(m),n=Math.round(rate/f-.5),x=(b=c.createBuffer(1,rate*len|0,rate)).getChannelData(0),r=new Float32Array(n);let p=0;for(let i=0;i<n;i++)r[i]=p=p*soft+(Math.random()*2-1)*(1-soft);for(let i=0,j=0;i<x.length;i++){const q=(j+1)%n;x[i]=r[j];r[j]=.4985*(r[j]+r[q]);j=q}for(let i=0;i<400;i++)x[x.length-1-i]*=i/400;b.tune=f*(n+.5)/rate;mem.set(k,b);return b},play=(b,t,v,to)=>{const s=c.createBufferSource(),g=G(v);s.buffer=b;s.playbackRate.value=b.tune;chain(s,g,to);s.start(t)};
+    return{rate,G,F,chain,hz,env,osc,noise,shake,echo,voice,pluck,play,c}}
+  const MOUTH={a:[[780,5,1.6],[1250,7,1.1],[2700,8,.5]],o:[[430,5,1.9],[820,7,.9],[2500,8,.2]],m:[[230,3,2],[620,6,.6]]};
+  const screech=(K,E,list)=>{for(const[t,l,k,v]of list){const g=K.env(t,[[.04,v],[l*.7,v*.8],[l,0]]),am=K.G(.65);K.shake(am.gain,t,l,47,.42);K.chain(am,K.F('highpass',500),K.F('peaking',2300,1.2),g,E);for(const[m,q,w]of[['sawtooth',1,.4],['sawtooth',1.51,.24],['square',2.02,.1]]){const o=K.osc(m,t,l+.02,[[0,720*k*q],[l*.22,1500*k*q],[l*.6,1280*k*q],[l,560*k*q]]);K.shake(o.frequency,t,l,31,55);K.chain(o,K.G(w),am)}K.chain(K.noise(t,l),K.F('bandpass',2600*k,1.6),K.G(.5),am)}};
+  const SOUND={
+    /* a waltz of sixteen bars in D for two trumpets, violin and guitars, written for this app */
+    band:{sec:15.65,loop:1,make(K,out){const B=.326,bar=3*B,D=[2,6,9],A=[9,1,4,7],S=[7,11,2],ch=[D,D,A,A,A,A,D,D,S,S,D,D,A,A,D,D],root=[38,38,33,33,33,33,38,38,43,43,38,38,33,33,38,38],tune=[[74,1],[78,1],[81,1], [81,2],[79,.5],[78,.5], [76,1],[79,1],[76,1], [73,2.6],[0,.4], [73,1],[76,1],[79,1], [79,2],[78,.5],[76,.5], [78,1],[81,1],[78,1], [74,2],[0,1], [83,1],[83,.5],[81,.5],[79,1], [83,2],[79,1], [81,1],[81,.5],[79,.5],[78,1], [81,2.6],[0,.4], [79,1],[76,1],[73,1], [76,1],[79,.5],[78,.5],[76,1], [74,.5],[74,.5],[78,1],[73,1], [74,.8],[0,2.2]];
+      const w=K.c.createPeriodicWave(new Float32Array(14),new Float32Array([0,.75,.9,1,.85,.7,.5,.4,.28,.2,.14,.1,.07,.05])),brass=K.G(.36),wood=K.G(.42),low=K.G(.7),bow=K.G(.055);K.chain(brass,K.F('highpass',250),out);K.chain(wood,K.F('highpass',140),out);K.chain(low,K.F('highpass',55),out);K.chain(bow,K.F('lowpass',3600),out);
+      const horn=(m,t,len,v)=>{const f=K.hz(m)*(1+rr(-.002,.002)),e=K.env(t,[[.03,v],[.09,v*.78],[Math.max(.1,len-.05),v*.7],[len,0]]),l=K.F('lowpass',900,.7);l.frequency.setValueAtTime(900,t);l.frequency.linearRampToValueAtTime(6200,t+.04);l.frequency.linearRampToValueAtTime(4200,t+len);const o=K.osc(w,t,len+.02,[[0,f*.975],[.035,f]]);if(len>.4)K.shake(o.frequency,t+.18,len-.18,5.8,f*.007);K.chain(o,l,e,brass)};
+      const under=(m,q)=>{let k=m-3;while(!q.includes(k%12))k--;return k};let t=0;for(const[m,l]of tune){if(m){const q=ch[Math.min(15,t/bar+.01|0)],len=l*B*(l<1?.8:.93);horn(m,t,len,1);horn(under(m,q),t+.007,len,.75)}t+=l*B}
+      /* where the tune holds its breath the trumpets answer themselves, quick and high */
+      for(const[b,l]of[[3,[81,79,76,79,81]],[7,[78,81,86,81,78]],[11,[86,85,86,81,78]]])l.forEach((m,k)=>{const a=b*bar+B*(1+k*.4),len=k===4?B*.5:B*.32;horn(m,a,len,.75);horn(under(m,ch[b]),a+.006,len,.55)});
+      ch.forEach((q,i)=>{const at=i*bar,end=i===15;K.play(K.pluck(root[i],1.1,.72),at,.95,low);K.play(K.pluck(root[i]+12,.8,.6),at+.004,.5,low);if(!end&&i%2)K.play(K.pluck(root[i]+7,.6,.72),at+2*B,.5,low);const s=[];for(let m=57;s.length<5;m++)if(q.includes(m%12))s.push(m);for(const b of end?[0]:[1,2])for(const[h,v]of b===2?[[0,.22],[.5,.14]]:[[0,.26]])s.forEach((m,k)=>K.play(K.pluck(m,.34,.25),at+(b+h)*B+k*.008,v,wood));
+        /* the violin answers high up while the trumpets hold */
+        const line=i===3?[85,88,91]:i===7?[86,90,93]:i===11?[93,90,86]:i===15?[]:null;if(line)line.forEach((m,k)=>{const f=K.hz(m-12),o=K.osc('sawtooth',at+k*B,B,[[0,f]]);K.shake(o.frequency,at+k*B,B,6,f*.008);K.chain(o,K.env(at+k*B,[[.05,1],[B*.8,.8],[B,0]]),bow)});else if(!end)for(const m of[74,78,81,83,85].filter(m=>q.includes(m%12)).slice(0,2)){const f=K.hz(m-12),o=K.osc('sawtooth',at,bar,[[0,f]]);K.shake(o.frequency,at,bar,5.5,f*.006);K.chain(o,K.env(at,[[.12,.42],[bar-.1,.4],[bar,0]]),bow)}});
+      /* and somebody is having a wonderful time */
+      const cry=K.G(.5);cry.connect(out);for(const[a,f,l]of[[7*bar+B,560,.2],[7*bar+B*1.7,640,.2],[7*bar+B*2.4,720,.62],[14.95*bar+B,520,.18],[14.95*bar+B*1.5,620,.55]])K.voice(a,l+.05,[[0,f*.8],[.05,f*1.12],[l,f*.62]],[[.03,1],[l*.6,.8],[l,0]],MOUTH.a,cry)}},
+    /* three cries, the second the longest, and the hills give them back */
+    reptile:{sec:9,make(K,out){const E=K.echo(.4,.47,.35);screech(K,E,[[.05,.75,1,1],[1.15,1.35,1.12,1],[5.4,1.0,.94,.8]]);
+      for(let i=0;i<9;i++){const t=.3+i*.94;K.chain(K.noise(t,.5),K.F('lowpass',420),K.env(t,[[.16,.55],[.45,0]]),out)}}},
+    /* somebody whistles on a fine day, until the fine day is over */
+    snatch:{sec:18,make(K,out){const E=K.echo(.35,.43,.35),tune=[[79,.2],[83,.2],[86,.4],[84,.2],[83,.2],[81,.4],[79,.2],[81,.2],[83,.4],[79,.55],[0,.25],[79,.2],[83,.2],[86,.4],[88,.2],[86,.2],[84,.4],[83,.2],[84,.2],[86,.7]];let t=.1;for(const[m,l]of tune){if(m){const f=K.hz(m+5),o=K.osc('sine',t,l,[[0,f*.94],[.05,f]]);K.shake(o.frequency,t,l,6,f*.012);K.chain(o,K.env(t,[[.03,.55],[l*.8,.45],[l,0]]),E);K.chain(K.noise(t,l),K.F('bandpass',f,9),K.env(t,[[.03,.12],[l,0]]),E)}t+=l}
+      for(let i=0;i<70;i++){const q=i*.075;K.chain(K.noise(q,.02),K.F('bandpass',4200,3),K.env(q,[[.001,.22],[.015,0]]),out)}
+      screech(K,E,[[6.4,.8,1,.9],[7.9,1.35,1.12,1],[16,1.1,.94,.7]]);for(let i=0;i<10;i++){const q=7.4+i*.85;K.chain(K.noise(q,.5),K.F('lowpass',420),K.env(q,[[.16,.6],[.45,0]]),out)}
+      K.voice(9.6,2.5,[[0,300],[.15,520],[.8,560],[2.4,330]],[[.05,1],[1.2,.9],[2.45,0]],MOUTH.a,E,1.3);for(const q of[12.5,13.05,13.6])K.voice(q,.42,[[0,330],[.12,480],[.4,300]],[[.05,.7],[.25,.6],[.4,0]],MOUTH.a,E,.9)}},
+    /* knocks on wood from between the trees, then a long call */
+    shy:{sec:7.5,make(K,out){const E=K.echo(.45,.39,.4);for(const[t,v]of[[.05,1],[.55,.85],[1.05,1]]){for(const[f,q,k]of[[390,14,3.2],[710,16,2],[1240,14,.9]])K.chain(K.noise(t,.2),K.F('bandpass',f*rr(.98,1.02),q),K.env(t,[[.002,k*v*1.5],[.05,k*v*.35],[.18,0]]),E)}
+      K.voice(2.3,2.7,[[0,210],[.5,330],[1.2,620],[1.7,640],[2.6,260]],[[.25,.6],[1.3,1],[2.0,.8],[2.65,0]],MOUTH.o,E,1.1);K.voice(5.5,.8,[[0,330],[.25,560],[.7,300]],[[.08,.8],[.4,.8],[.75,0]],MOUTH.o,E,.9)}},
+    /* a singing saw from another world, a deep hum, and a complaint */
+    saucer:{sec:15,make(K,out){const E=K.echo(.3,.31,.3),L=14.6,o=K.osc('sine',0,L,[[0,380],[1.6,980],[3,620],[4.6,880],[6.2,560],[8,840],[10.4,600],[11.6,700],[12.1,500],[13.4,3600],[14.4,5200]]),o2=K.osc('triangle',0,L,[[0,190],[1.6,490],[3,310],[4.6,440],[6.2,280],[8,420],[10.4,300],[11.6,350],[12.1,250],[13.4,1800],[14.4,2600]]);for(const[q,by]of[[o,26],[o2,13]])K.shake(q.frequency,0,L,6.4,by);const g=K.env(0,[[.5,.5],[11.8,.45],[12.6,.6],[14.4,0]]);K.chain(o,g,E);K.chain(o2,K.G(.45),g);
+      const am=K.G(.5);K.shake(am.gain,0,12.4,7.5,.4);K.chain(K.osc('sawtooth',0,12.4,[[0,62],[12,58]]),K.F('lowpass',240),am,K.env(0,[[1.5,.55],[11.5,.55],[12.3,0]]),out);
+      for(const[t,l,k]of[[5.1,1.5,1],[8.8,1.9,1.12]]){K.voice(t,l,[[0,118*k],[l*.25,165*k],[l*.7,175*k],[l,122*k]],[[.18,.7],[l*.5,1.2],[l*.85,.8],[l,0]],MOUTH.m,out,1.7);K.voice(t+.15,l-.15,[[0,122*k],[l*.25,166*k],[l*.7,176*k],[l-.15,122*k]],[[.25,.3],[l*.45,1],[l-.15,0]],MOUTH.o,out,1)}}},
+    /* a polite bell, twice, and something that clears its throat */
+    antlers:{sec:7.5,make(K,out){for(const t0 of[.05,.6,4.3,4.75])for(let i=0;i<7;i++){const t=t0+i*.048;for(const[f,v,l]of[[2150,.3,.5],[3480,.2,.35],[5630,.12,.2]])K.chain(K.osc('sine',t,l,[[0,f]]),K.env(t,[[.002,v*(1-i*.07)],[l*.25,v*.25],[l*.95,0]]),out)}
+      for(const[t,l,f]of[[2.2,1.15,96],[5.9,.6,112]]){const o=K.voice(t,l,[[0,f],[l*.35,f*1.45],[l,f*.85]],[[.1,.9],[l*.6,1],[l,0]],[[330,4,2],[760,6,1.2],[1500,7,.3]],out,1.5);K.shake(o.frequency,t,l,23,7)}}}};
+  /* one sound, as numbers between -1 and 1 */
+  async function cook(k,rate=24000){const s=SOUND[k],O=window.OfflineAudioContext||window.webkitOfflineAudioContext,c=new O(1,s.sec*rate|0,rate),out=c.createGain();out.connect(c.destination);s.make(kit(c,out),out);const b=await c.startRendering(),x=b.getChannelData(0);let m=.001;for(let i=0;i<x.length;i++)m=Math.max(m,Math.abs(x[i]));for(let i=0;i<x.length;i++)x[i]*=.85/m;return b}
+  let ac=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  async function speaker(k){if(!loud)return null;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();const b=await cook(k);const s=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();s.buffer=b;s.loop=!!SOUND[k].loop;l.type='lowpass';l.frequency.value=9000;g.gain.value=0;s.connect(l);l.connect(g);g.connect(p);p.connect(ac.destination);await Promise.race([ac.resume().catch(()=>{}),wait(400)]);
+      return{play(){s.start()},set(v,side,far){const t=ac.currentTime;g.gain.setTargetAtTime(loud&&!document.hidden?v:0,t,.12);if(p.pan)p.pan.setTargetAtTime(clamp(side,-.8,.8),t,.12);l.frequency.setTargetAtTime(mix(9000,1400,clamp(far,0,1)),t,.2)},end(){g.gain.setTargetAtTime(0,ac.currentTime,.25);setTimeout(()=>{try{s.stop()}catch(e){}s.disconnect();p.disconnect();if(!now&&ac.state==='running')ac.suspend().catch(()=>{})},1500)}}}catch(e){console.warn('Extra sound: '+e);return null}}
+
+  /* ---------- where ---------- */
+  /* d metres along, o metres to the right of the middle of the road; and which way the road goes there */
+  const at=(d,o)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,clamp(d,0,R.len))-z/l*o,samp(R.z,clamp(d,0,R.len))+x/l*o,Math.atan2(x,z)]};
+  const floor=(x,z,d)=>land(x,z).d<4.6?samp(R.y,clamp(d,0,R.len))+.01:ground(x,z)-.02,half=d=>R.scan?SCAN.half(d):R.road?6:3.6;
+  /* open, fairly level ground beside the road, with nothing on it */
+  function free(d,o,step){if(d<80||d>R.len-80)return false;const p=at(d,o),y=ground(p[0],p[1])-samp(R.y,d);if(Math.abs(y)>step||PLACES.keep(p[0],p[1])||nearRoad(p[0],p[1],1)||useMap&&MAP&&MAP.wd&&near(MAP.wd,p[0],p[1])<1.2||R.scan&&(SCAN.canopy(p[0],p[1])>2.5||SCAN.paved(p[0],p[1])))return false;
+    const i=Math.floor(p[0]/CH),j=Math.floor(p[1]/CH);if(useMap&&MAP&&MAP.ch)for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const c=MAP.ch.get(a+','+b);if(c)for(const h of c.build)if(Math.hypot(h.m[0]-p[0],h.m[1]-p[1])<16)return false}return true}
+  /* the road comes near itself again: a hairpin, or the way back beside the way out */
+  const alone=(d,o)=>{const p=at(d,o);return!R.scan||land(p[0],p[1]).d>Math.abs(o)-1.5};
+
+  /* a smooth way through points [seconds, value, value, ...]: gives the k-th value at time t */
+  const curve=(K,t)=>{let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const u=clamp((t-K[i][0])/(K[i+1][0]-K[i][0]),0,1);return k=>{const a=K[Math.max(0,i-1)],b=K[i],c=K[i+1],d=K[Math.min(K.length-1,i+2)],m0=(c[k]-a[k])/(c[0]-a[0])*(c[0]-b[0]),m1=(d[k]-b[k])/(d[0]-b[0]||1)*(c[0]-b[0]),u2=u*u,u3=u2*u;return(2*u3-3*u2+1)*b[k]+(u3-2*u2+u)*m0+(3*u2-2*u3)*c[k]+(u3-u2)*m1};};
+  /* the reptile to its next place, nose where it is going, leaning into the turn. beat: seconds for one stroke; amp: how wide */
+  function soar(q,x,y,z,t,dt,beat,amp){const g=q.g,p=g.position,vx=x-p.x,vy=y-p.y,vz=z-p.z,l=Math.hypot(vx,vz);q.beat=(q.beat||0)+dt*TAU/beat;q.amp=mix(q.amp??amp,amp,Math.min(1,dt*3));if(l>.001&&t>.05){const w=Math.atan2(vx,vz);let e=w-(q.yaw??w);e-=Math.round(e/TAU)*TAU;q.yaw=(q.yaw??w)+e*Math.min(1,dt*3);q.roll=mix(q.roll||0,clamp(-e*2.6,-.8,.8),Math.min(1,dt*2));g.rotation.set(clamp(-Math.atan2(vy,l)*.8,-.6,.6),q.yaw,q.roll,'YXZ')}
+    p.set(x,y+.18*Math.sin(q.beat+2)*q.amp,z);for(const k of q.wing){k.A.rotation.z=k.s*(.1+.52*Math.sin(q.beat)*q.amp);k.B.rotation.z=k.s*(-.08+.48*Math.sin(q.beat-1)*q.amp)}}
+
+  /* ---------- what happens. make: the parts, one per picture so that no picture is late; go: every picture, t in seconds, gives false when it is over.
+     q.g is the group, q.vol the loudness, q.side left to right, q.far how muffled ---------- */
+  /* where the claws close, seen from the bird, and where the shoulders are, seen from the rider */
+  const CLAW=[0,-1,-.1],HOLD=[0,1.37,.2];
+  const KIND={
+    band:{long:150,find(q,me,v){for(let i=0;i<30;i++){const d=me+Math.max(125,v*14)+rr(0,170),s=rr(0,1)<.6?1:-1,o=s*(half(d)+rr(2.2,3.4));if([-2.6,-1.3,0,1.3,2.6].every(e=>free(d+e,o,.9)&&alone(d+e,o))){q.d=d;q.o=o;q.s=s;return true}}return false},
+      make:q=>{q.men=[];const L=['bass','trumpet','trumpet','violin','guitar'],skin=['#a8734f','#8f5d3f','#bb8560','#9c6a49','#b07a55'],tie=['#b3202a','#1f7a4a'][rr(0,2)|0];return L.map((w,i)=>()=>{const m=musician(w,skin[i],tie),e=(i-2)*1.25,p=at(q.d+e,q.o+q.s*(.45-Math.abs(i-2)*.28));m.g.position.set(p[0],floor(p[0],p[1],q.d+e),p[1]);m.y=m.g.position.y;m.yaw=p[2]+q.s*Math.PI/2+q.s*(i-2)*.16;m.g.rotation.y=m.yaw;m.g.scale.setScalar(rr(.96,1.05));m.ph=i;q.g.add(m.g);q.men.push(m)})},
+      go(q,t,dt,me,v){const gap=q.d-me,L=clamp(v*20,95,185),beat=t/.326*Math.PI/1.5;q.vol=.85*clamp(1-Math.abs(gap)/(gap>0?L:80),0,1)**1.4;q.far=Math.abs(gap)/110;q.side=q.s*clamp(1.1-Math.abs(gap)/60,.15,.8);
+        for(const m of q.men){m.g.position.y=m.y+.035*Math.abs(Math.sin(beat*.75+m.ph*.2));const p=m.g.position,b=bike.position;let w=Math.atan2(b.x-p.x,b.z-p.z)-m.yaw;w-=Math.round(w/TAU)*TAU;m.g.rotation.set(m.what==='trumpet'?-.1+.06*Math.sin(beat*.5):.03,m.yaw+clamp(w,-.75,.75)*clamp(1.6-Math.abs(gap)/45,0,1),.055*Math.sin(beat*.5+m.ph),'YXZ');if(m.arm)m.arm.rotation.set(m.what==='violin'?0:.16*Math.sin(beat*(m.what==='bass'?1:2)),m.what==='violin'?.22*Math.sin(beat):0,0)}
+        return gap>-90}},
+    reptile:{long:19,sky:1,find(q){q.s=rr(0,1)<.5?-1:1;q.hd=null;return true},make:q=>[()=>{Object.assign(q,reptile());q.body=q.g}],
+      go(q,t,dt,me){ // from behind, low over the rider's head, a slow turn ahead, and away
+        const s=q.s,K=[[0,-34,5,16],[2.0,-10,2,8.4],[3.2,8,.5,5.6],[5,17,-3.5,5],[7,20,3.6,5.6],[9,21,-3.8,5.2],[11,24,3.2,6.4],[13,34,-1,9],[15.5,62,-16,19],[19,140,-90,46]];const h=curve(K,t);
+        const w=hdg(st.d);if(q.hd===null)q.hd=w;let e=w-q.hd;e-=Math.round(e/TAU)*TAU;q.hd+=e*Math.min(1,dt*1.2);const a=h(1),o=h(2)*s,S=Math.sin(q.hd),Co=Math.cos(q.hd),b=bike.position,x=b.x+S*a-Co*o,z=b.z+Co*a+S*o,y=Math.max(b.y,samp(R.y,clamp(st.d+a,0,R.len)))+h(3);
+        soar(q,x,y,z,t,dt,t<4?.85:t<11.5?1.25:.8,t>4.5&&t<11?.72:1);const f=Math.hypot(a,o,h(3));q.vol=.9*clamp(1.15-f/120,0,1);q.side=o/22;q.far=f/160;return t<19}},
+    /* somebody overtakes, whistling. Then a shadow comes from behind: down, round, up and gone, bicycle and all */
+    snatch:{long:24,cross:1,find(q){q.s=rr(0,1)<.5?-1:1;q.hd=null;q.ph=q.r=0;return true},
+      make:q=>[()=>{const l=['sunny','coral','ember','sky','stripe','violet'];q.prey=RIDER.make(l[rr(0,l.length)|0]);q.extra=new T.Group();q.extra.add(q.prey.g)},()=>{Object.assign(q,reptile());q.body=q.g;const B=new Solid(),c='#2a1d13';for(const s of[-1,1]){B.rod([s*.2,-.2,-.3],[s*.18,-.84,-.1],.1,.05,'#8a5f3a',6);B.ball([s*.18,-.86,-.1],[.065,.05,.075],c);
+        for(const e of[-.055,.055])B.path([[s*.18+e*.5,-.87,-.06],[s*.18+e,-.9,.05],[s*.18+e,-1.0,.09],[s*.18+e*.8,-1.1,.04]],.026,c,5);B.path([[s*.18,-.87,-.14],[s*.18,-.9,-.24],[s*.18,-1.0,-.28],[s*.18,-1.09,-.22]],.028,c,5)}q.claws=B.mesh();q.g.add(q.claws);q.fix=V(0,0,0);q.off=V(0,0,0)}],
+      go(q,t,dt,me,v){const GRAB=9.6,UP=2.4,held=t>=GRAB,b=bike.position,A=curve([[0,-24],[3.6,.5],[6.5,8.5],[8.2,10.5],[GRAB,11],[12,11]],Math.min(t,GRAB))(1),mine=APP.where().o,o0=mine-(mine>=0?1.75:-1.75),po=mix(o0,mine,sm(5,13,A)*.6),pd=clamp(me+A,1,R.len-1),pp=at(pd,po),py=samp(R.y,pd)+(R.scan?SCAN.tilt(pd,po):0);
+        const w=hdg(st.d);if(q.hd===null)q.hd=w;let e=w-q.hd;e-=Math.round(e/TAU)*TAU;q.hd+=e*Math.min(1,dt*1.2);const s=q.s,h=curve([[0,-60,8,24],[6,-32,4,16],[7.9,0,1,7.4],[GRAB,11,0,4],[11,14,-2.2,5],[12.6,15,3.8,6],[14.4,13,-4,5.6],[16.2,20,2.5,8],[18.6,62,-14,20],[22,150,-80,52],[24,220,-140,74]],t),a=h(1),o=h(2)*s,S=Math.sin(q.hd),Co=Math.cos(q.hd),near=t<GRAB?sm(8.1,GRAB,t):1-sm(GRAB,11.4,t);
+        const x=mix(b.x+S*a-Co*o,pp[0],near),z=mix(b.z+Co*a+S*o,pp[1],near),y=mix(Math.max(b.y,samp(R.y,clamp(st.d+a,0,R.len)))+h(3),py+UP,near);q.g.position.sub(q.fix);soar(q,x,y,z,t,dt,t<7?.85:t<GRAB?1.3:t<18?.72:.8,t>7.2&&t<GRAB-.3?.45:1);q.claws.visible=t>7;
+        const g=q.prey.g;q.ph+=dt*(held?19:8.8);q.r+=(held?3:v+4)*dt/.34;q.prey.pose(q.ph,q.r);if(!held){const p2=at(Math.min(R.len,pd+8),po);g.position.set(pp[0],py,pp[1]);g.rotation.set(-Math.atan(slope(pd)),Math.atan2(p2[0]-pp[0],p2[1]-pp[1]),.03*Math.sin(q.ph),'YXZ')}
+        /* the claws close on the shoulders and stay there: the bird comes to the shoulders, and from then on rider and bicycle hang from the claws, turn and lean with them, and can only swing to and fro about them */
+        const grip=V(...CLAW).applyQuaternion(q.g.quaternion).add(q.g.position);if(!held){q.off.set(...HOLD).applyQuaternion(g.quaternion).add(g.position).sub(grip);q.fix.copy(q.off).multiplyScalar(near);q.g.position.add(q.fix);q.up=g.quaternion.clone()}
+        else{const n=t-GRAB;q.fix.copy(q.off).multiplyScalar(1-sm(0,1.2,n));q.g.position.add(q.fix);grip.add(q.fix);g.quaternion.copy(q.g.quaternion).multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),-.3*sm(0,1,n)+.24*Math.sin(n*3.4)*Math.exp(-n*.12)*sm(0,.6,n)-q.g.rotation.x));if(n<.3)g.quaternion.copy(q.up.clone().slerp(g.quaternion,sm(0,.3,n)));g.position.copy(V(...HOLD).applyQuaternion(g.quaternion).negate().add(grip));
+          q.apart=()=>{for(const o of[q.g,g])o.updateWorldMatrix(true,false);return Math.max(...[-.18,.18].map(e=>q.g.localToWorld(V(e,CLAW[1],CLAW[2])).distanceTo(g.localToWorld(V(e,HOLD[1],HOLD[2])))))}}
+        const f=Math.hypot(a,o,h(3));q.vol=.9*(held?clamp(1.15-f/130,0,1):1);q.side=held?o/22:-.35*Math.sign(mine)*clamp(1-Math.abs(A)/14,0,1);q.far=held?f/160:0;return t<23.5}},
+    shy:{long:75,cross:1,find(q,me,v){for(let i=0;i<30;i++){const d=me+clamp(v*13,85,150)+rr(0,35),s=rr(0,1)<.5?-1:1,o=s*(half(d)+rr(5.5,8));if([.45,.7,1].every(k=>alone(d,o*k))&&Math.abs(ground(...at(d,o).slice(0,2))-samp(R.y,d))<2.2&&Math.abs(ground(...at(d,-o).slice(0,2))-samp(R.y,d))<2.5&&!nearRoad(...at(d,o).slice(0,2),2)&&!(useMap&&MAP&&MAP.wd&&near(MAP.wd,...at(d,o).slice(0,2))<1.5)){q.d=d;q.s=s;q.x=o;q.v=0;q.w=0;q.ph=0;q.look=0;return true}}return false},
+      make:q=>[()=>{Object.assign(q,shy());q.body=q.g}],
+      go(q,t,dt,me,v){const gap=q.d-me,on=-q.x*q.s,mid=Math.abs(q.x)<1.1;if(q.mode===undefined)q.mode=0;if(q.mode===0&&(gap<Math.max(46,v*9)||t>25))q.mode=1; // waits beside the trees; crosses; stops, looks, waves; goes on
+        if(q.mode===1&&mid&&gap>14)q.mode=2;if(q.mode===2){q.w+=dt;if(q.w>2.6||gap<Math.max(11,v*2))q.mode=3}const go=q.mode===0||q.mode===2?0:gap<16?4.2:1.9;q.v+=(go-q.v)*Math.min(1,dt*4);q.x-=q.s*q.v*dt;q.ph+=q.v*dt*3.1;
+        const p=at(q.d,q.x),g=q.g,a=Math.min(1,q.v/1.9),want=q.mode===2||q.mode===0?1:q.mode===3&&gap>0&&on<6?.75:0;q.look+=(want-q.look)*Math.min(1,dt*4);g.position.set(p[0],floor(p[0],p[1],q.d)+.05*Math.abs(Math.sin(q.ph)),p[1]);g.rotation.y=p[2]+q.s*Math.PI/2+q.look*q.s*(q.mode===2?.75:.25);
+        q.head.rotation.y=q.look*q.s*.75;for(const l of q.leg){const f=q.ph+(l.s>0?0:Math.PI);l.h.rotation.x=-.52*Math.sin(f)*a-.1;l.k.rotation.x=.2+.6*Math.max(0,Math.cos(f))*a}for(const r of q.arm){const f=q.ph+(r.s>0?Math.PI:0),wave=q.mode===2&&r.s===1?Math.min(1,q.w*3):0;r.h.rotation.set(mix(-.6*Math.sin(f)*a,-.15,wave),0,mix(r.s*.1,r.s*2.55,wave));r.e.rotation.set(mix(-.3,0,wave),0,wave*(.25+.45*Math.sin(q.w*9)))}
+        q.vol=.9*clamp(1.25-Math.abs(gap)/170,.0,1);q.side=clamp(q.x/14,-.7,.7);q.far=.1+Math.abs(gap)/200;return gap>-25&&Math.abs(q.x)<34&&!(q.mode===3&&on>16)}},
+    saucer:{long:17,sky:1,find(q){q.s=rr(0,1)<.5?-1:1;q.hd=null;q.base=null;return true},make:q=>[()=>{Object.assign(q,saucer());q.body=q.g},()=>{q.cow=cow();const g=new T.Group();g.add(q.cow);q.cow.position.y=-1;q.extra=g}],
+      go(q,t,dt,me,v){const w=hdg(st.d);if(q.hd===null)q.hd=w;let e=w-q.hd;e-=Math.round(e/TAU)*TAU;q.hd+=e*Math.min(1,dt*1.5);const away=clamp((t-12.3)/2.4,0,1),in1=sm(0,3.4,t),a=mix(150,38,in1)+away**3*900,o=q.s*(mix(60,10,in1)+away**2*120),b=bike.position,S=Math.sin(q.hd),Co=Math.cos(q.hd),x=b.x+S*a-Co*o,z=b.z+Co*a+S*o,g0=Math.max(b.y,samp(R.y,clamp(st.d+a,0,R.len)),Math.min(land(x,z).h,b.y+14));q.base=q.base===null?g0:q.base+(g0-q.base)*Math.min(1,dt*1.5);const y=q.base+mix(60,14.5,in1)+Math.sin(t*1.7)*.5+away**2*330;
+        q.g.position.set(x,y,z);q.g.rotation.set(.1*Math.sin(t*1.3),t*.9,.12*Math.sin(t*1.9)+away*.5*q.s,'YXZ');const blink=t*5%2<1;q.lampM[0].color.setHex(blink?0xffe27a:0x7a3b1c);q.lampM[1].color.setHex(blink?0x7a3b1c:0x9dffb0);
+        const beam=sm(3.4,4.2,t)*(1-sm(11.7,12.2,t)),lift=sm(4.4,11.8,t),len=y-land(x,z).h;q.beam.visible=beam>.01;q.beam.scale.set(beam,Math.max(1,len),beam);q.beam.material.opacity=.26*beam*(.85+.15*Math.sin(t*23));const c=q.extra;c.visible=t>4.2&&t<11.9;const k=1-sm(.9,1,lift)*.75;c.scale.setScalar(1.75*k);c.position.set(x,mix(land(x,z).h+1.4,y-1.2,lift),z);c.rotation.set(.5*Math.sin(t*1.1),t*.8,.55*Math.sin(t*.9+1));
+        q.vol=.8*clamp(1.2-Math.hypot(a,y-b.y)/330,0,1);q.side=o/30;q.far=a/700;return t<15}},
+    antlers:{long:60,cross:1,find(q,me,v){q.a=-26;q.v=v+4;q.ph=0;q.r=0;q.o=null;return me>60},make:q=>[()=>{const K=RIDER.KITS;K.__guest={...K.navy,jersey:'#b3202a',trim:'#7d141c',band:'#f3f2ee',helmet:'#5d4330',vent:'#5d4330',lens:'#5d4330',skin:'#5d4330',hair:'#5d4330',shorts:'#17181b',sock:'#f3f2ee',shoe:'#2a1d13',frame:'#f2c21a',fork:'#17181b',long:1,w:1.22,sh:1.1,limb:1.15};try{q.guest=RIDER.make('__guest')}finally{delete K.__guest}q.g=q.guest.g;q.body=q.g},()=>{q.top=antlers();q.neck=new T.Group();q.neck.position.set(0,0,0);q.neck.add(q.top);q.g.add(q.neck);q.g.scale.setScalar(1.18)}],
+      go(q,t,dt,me,v){ // comes up from behind, rides alongside for a while, nods, and is simply stronger
+        const side=q.a>1&&q.a<5&&t<17,want=q.a<1?v+clamp((3-q.a)*.55,1.6,5):side?v+(3.2-q.a)*.6:v+Math.min(7,3+(q.a-4)*.25);q.v+=clamp(want-q.v,-5*dt,3.5*dt);q.a+=(q.v-v)*dt;const d=me+q.a,mine=APP.where().o,o0=mine-(mine>=0?1.75:-1.75);q.o=q.o===null?o0:q.o+(mix(o0,mine,sm(9,22,q.a))-q.o)*Math.min(1,dt*1.5);if(d>R.len-5)return false;
+        const p=at(d,q.o),p2=at(Math.min(R.len,d+8),q.o),w=Math.atan2(p2[0]-p[0],p2[1]-p[1]);let e=w-(q.yaw??w);e-=Math.round(e/TAU)*TAU;q.yaw=(q.yaw??w)+e*Math.min(1,dt*4);q.ph+=dt*8.4;q.r+=q.v*dt/.4;q.guest.pose(q.ph,q.r);q.g.position.set(p[0],samp(R.y,clamp(d,0,R.len))+(R.scan?SCAN.tilt(d,q.o):0),p[1]);q.g.rotation.set(-Math.atan(slope(clamp(d,0,R.len))),q.yaw,.03*Math.sin(q.ph),'YXZ');
+        const turn=q.a>-1&&q.a<7?1:0;q.n=mix(q.n||0,turn,Math.min(1,dt*2.5));const pv=q.neck,sgn=mine>=0?-1:1;pv.rotation.y=.5*sgn*q.n;pv.position.set(-Math.sin(pv.rotation.y)*.36,(t>8&&t<9.6?-.05*Math.abs(Math.sin((t-8)*4)):0),.36-Math.cos(pv.rotation.y)*.36);
+        q.vol=.85*clamp(1.2-Math.abs(q.a)/90,0,1);q.side=-.5*Math.sign(mine)*clamp(1-Math.abs(q.a)/30,0,1);q.far=Math.abs(q.a)/120;return q.a<170}}};
+
+  /* which of them may come here. Death Road is a place where people died: on the old road nothing of this kind happens, nor near the memorial */
+  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
+  function drop(q){if(!q)return;q.over=true;if(q.sound)q.sound.end();for(const o of[q.g,q.extra])if(o){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material!==mat)m.material.dispose()})}}
+  function clear(){drop(now);now=null}
+  /* k: which one; without it, any that suits the place, but not one of the last two */
+  function start(k,v=Math.max(st.v||0,4)){if(now||!R)return false;const me=st.d,old=store.get('extras')||[],l=k?[k]:allowed().filter(x=>!old.includes(x)).sort(()=>Math.random()-.5);
+    for(const x of l){const q={k:x,g:null,t:0,vol:0,side:0,far:0,ready:false,over:false};if(!KIND[x].find(q,me,v))continue;q.g=new T.Group();q.todo=KIND[x].make(q);now=q;const s=speaker(x).then(s=>{if(q.over){if(s)s.end();return}q.sound=s});Promise.race([s,wait(3500)]).then(()=>q.ready=true);if(!k)store.set('extras',[x,...old].slice(0,2));return true}return false}
+  /* one moment of riding: is it time? */
+  const chance=dt=>(rest-=dt)<=0&&Math.random()<dt/MEAN;
+  /* the start and the finish, where the crowds are, and other busy places are left alone; should it get crowded all the same, the shadows go first */
+  const crowded=q=>{if(q.bare||ren.info.render.triangles<345000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
+  /* with every picture, after the rider and the camera have their place */
+  function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
+    if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
+  const q=now;if(q.todo.length){q.todo.shift()();return}if(!q.ready)return;
+    if(!q.shown){q.shown=true;scene.add(q.g);if(q.extra)scene.add(q.extra);if(q.sound)q.sound.play()}q.t+=dt;if(q.t>KIND[q.k].long||!KIND[q.k].go(q,q.t,dt,me,v)){clear();return}crowded(q);if(q.sound)q.sound.set(q.vol,q.side,q.far)}
+  /* the switch only speaks of sound: a switch called "surprises" would give them away */
+  const but=document.createElement('button');but.id='extrasound';const label=()=>{but.textContent='Extra sounds: '+(loud?'on':'off');but.setAttribute('aria-pressed',loud)};label();but.onclick=()=>{loud=!loud;store.set('extrasound',loud);label()};
+  return{step,start,clear,cook,but,allowed,kinds:Object.keys(KIND),busy:()=>!!now,chance,wait:s=>rest=s,get now(){return now}};
+})();
 /* ---------- Ride ---------- */
 const st={d:0,v:0,w:180,t:0,on:true,view:0,fast:1,crank:0,wheel:0,yaw:null,lean:0};
 const samp=(A,d)=>{const f=clamp(d/STEP,0,R.n-1.001),i=f|0;return mix(A[i],A[i+1],f-i)};
@@ -2798,6 +2983,7 @@ function place(dt){
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
   if(pan){const cp=Math.cos(pan),sp=Math.sin(pan),turn=(v,cx,cz)=>{const a=v.x-cx,b=v.z-cz;v.x=cx+a*cp+b*sp;v.z=cz-a*sp+b*cp};if(st.view===1)turn(look,eye.x,eye.z);else{turn(eye,ox,oz);turn(look,ox,oz);eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6)+Math.abs(pan)*1.5;look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}
   AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
+  SURPRISE.step(dt);
   sky.position.copy(eye);hills.position.set(eye.x,y,eye.z);sun.target.position.set(ox+s*25,y,oz+c*25);sun.position.copy(sun.target.position).addScaledVector(SUN,200);
   if(Math.abs(i-roadAt)>=16)buildRoad(i);
   LOOK.near(x,z);PLACES.near(x,z);if(R.scan)SCAN.step(x,z);FARM.near();const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}
@@ -2876,7 +3062,7 @@ const RIVAL=(()=>{
   /* see-through, and fading away when it leaves. Always the light model, without a shadow: Tremblant has no room for more */
   const far=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414,transparent:true});
   function veil(p){const g=A.ghost,o=g&&g.state===3?.6*clamp(g.left/6,0,1):.6;far.opacity=o;p.l.material=far;p.l.castShadow=false;p.t.material.opacity=Math.min(1,o*1.6)}
-  paint();return{raceB,ghostB,update,veil,on};
+  paint();return{raceB,ghostB,update,veil,on,here:()=>!!A.ghost};
 })();
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
@@ -2889,6 +3075,7 @@ const APP=(()=>{
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,WEEKEND.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
+  menu.insertBefore(SURPRISE.but,speedB);
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
   addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
@@ -3049,7 +3236,7 @@ const APP=(()=>{
   }
   return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,weekend:WEEKEND,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,weekend:WEEKEND,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(frame)}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);
