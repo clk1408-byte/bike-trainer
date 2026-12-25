@@ -980,15 +980,17 @@ const LOOK=(()=>{
   /* ---- the other mapped parking lots near the route, with stalls and a few cars ---- */
   let lots=null;
   const table=()=>shape([[box(1.8,.07,.8,0,.76,0),0],[box(1.8,.06,.28,0,.45,.72),0],[box(1.8,.06,.28,0,.45,-.72),0],[box(.1,.78,1.5,-.6,.38,0),1],[box(.1,.78,1.5,.6,.38,0),1]]);
-  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const tar=C(roadC()),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
+  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const bins=new Map(),tar=C(roadC()),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
     for(const a of MAP.areas){if(a[0]!=='parking')continue;const q=a[1][0],p=[];for(let i=0;i<q.length;i+=2)p.push([q[i],q[i+1]]);const cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length;if(land(cx,cz).d>118||!inBox(cx,cz)||p.some(v=>inSite(v[0],v[1])))continue;
-      const pv=new Land(),ln=new Geo(),cr=new Geo(),x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
+      const bk=Math.floor(cx/250)+','+Math.floor(cz/250),B9=bins.get(bk)||bins.set(bk,{pv:new Land(),ln:new Geo(),cr:new Geo(),x:0,z:0,n:0}).get(bk),{pv,ln,cr}=B9,x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
       const n9=R.n-1,past=(x,z)=>(x-R.x[n9])*(R.x[n9]-R.x[n9-1])+(z-R.z[n9])*(R.z[n9]-R.z[n9-1])>0&&Math.hypot(x-R.x[n9],z-R.z[n9])<4; // the course stops inside the lot: the lot goes on
       for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st)if(inPoly(p,x+st/2,z+st/2)&&(land(x+st/2,z+st/2).d>2.6||past(x+st/2,z+st/2)))pv.quad([x,yy(x,z),z],[x,yy(x,z+st),z+st],[x+st,yy(x+st,z+st),z+st],[x+st,yy(x+st,z),z],tar,1.02);
       let n=0;const taken=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<9)continue;const u=[(B[0]-A[0])/l,(B[1]-A[1])/l];let v=[-u[1],u[0]];if(!inPoly(p,(A[0]+B[0])/2+v[0]*2,(A[1]+B[1])/2+v[1]*2))v=[-v[0],-v[1]];
         const at=(s,o)=>[A[0]+u[0]*s+v[0]*o,A[1]+u[1]*s+v[1]*o],up=(q,h)=>[q[0],yy(...q)+h,q[1]];for(let s=1.5;s+2.8<l-1;s+=2.8,n++){const m=at(s+1.4,2.7),e=at(s+1.4,5.6);if(!inPoly(p,...m)||!inPoly(p,...e)||land(...m).d<8||nearRoad(m[0],m[1],1.4)||taken.some(t=>Math.hypot(t[0]-m[0],t[1]-m[1])<4.2&&t[2]!==i))continue;taken.push([...m,i]);
           for(const k of[s,s+2.8])ln.quad(up(at(k,.3),.03),up(at(k,5),.03),up(at(k+.12,5),.03),up(at(k+.12,.3),.03),wh);const c=h2(n*3+i,cx|0);if(c<.42)car(cr,...up(m,0),Math.atan2(-v[0],-v[1])+(c<.05?Math.PI:0),cols[c*977%9|0],c*131%1<.45?1:c*131%1<.88?0:2)}}
-      const g=new T.Group();g.userData={x:cx,z:cz};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
+      B9.x+=cx;B9.z+=cz;B9.n++}
+    for(const{pv,ln,cr,x,z,n}of bins.values()){ // lots close together are one piece per material
+      const g=new T.Group();g.userData={x:x/n,z:z/n};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
     // picnic tables where the park has them
     for(const[X,Z,n]of R.picnic||[]){const g=new Geo();for(let i=0;i<n;i++){const a=h2(i,3)*6.3,r=4+i*3.1,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(land(x,z).d<6||nearRoad(x,z,2))continue;g.stamp(table(),x,ground(x,z)-.03,z,1,1,h2(i,9)*3,[C('#8a6a48'),C('#5d4733')])}if(g.p.length){const o=g.mesh(true);const q=new T.Group();q.userData={x:X,z:Z};q.add(o);lots.add(q)}}
     scene.add(lots)}
@@ -1819,9 +1821,24 @@ const BOLIVIA=(()=>{
     for(const a of me)a.stay=1;return me}
   /* ---- a tour group: guide, riders in a loose line, guide, and the van behind them ---- */
   function tour(from,v,dir){const mode=store.get('traffic')||'light',n=mode==='normal'?8+Math.random()*4|0:5+Math.random()*3|0,team=C(JACKET[Math.random()*6|0]).clone(),g={};let d=from;for(let i=0;i<n+2;i++){const lead=i===0||i===n+1;add(lead?'guide':'rider',d,0,{v:v*(.97+Math.random()*.06),dir,g,col:lead?C('#43a83a').clone():Math.random()<.85?team:C(JACKET[Math.random()*6|0]).clone(),lane:-.35+Math.random()*.7});d-=dir*(9+Math.random()*16)}add('van',d-dir*(70+Math.random()*60),0,{v:v*.98,dir,g})}
-  function drop(){live=[];scenes.clear();last=null;wait=3;gWait=25;for(const k in kinds||{})for(const m of kinds[k].mesh)if(m){m.count=0;m.visible=false}if(blobM)blobM.count=0}
-  function clear(){drop();if(group){scene.remove(group);for(const k in kinds||{}){const q=kinds[k];for(let l=0;l<2;l++)if(q.mesh[l]){q.mesh[l].dispose();q.geo[l].dispose();q.mesh[l]=null}}if(blobM){blobM.geometry.dispose();blobM.material.map.dispose();blobM.material.dispose();blobM.dispose();blobM=null}group=null}base=null}
+  function drop(){live=[];slipper=null;scenes.clear();last=null;wait=3;gWait=25;for(const k in kinds||{})for(const m of kinds[k].mesh)if(m){m.count=0;m.visible=false}if(blobM)blobM.count=0}
+  function clear(){drop();plan=null;slips=0;if(group){scene.remove(group);for(const k in kinds||{}){const q=kinds[k];for(let l=0;l<2;l++)if(q.mesh[l]){q.mesh[l].dispose();q.geo[l].dispose();q.mesh[l]=null}}if(blobM){blobM.geometry.dispose();blobM.material.map.dispose();blobM.material.dispose();blobM.dispose();blobM=null}group=null}base=null}
   const show=()=>{if(on())$('traffic').hidden=false};
+  /* ---- asked for by Christian: once or twice in a ride a careless rider misses a bend on the old road and goes over the edge. He is only seen going over; nothing is shown of what happens below ---- */
+  let plan=null,slipper=null,slipAt=0,slips=0;
+  const drops=d=>{const y=samp(R.y,d);for(const s of old(d)?[up()?1:-1]:[]){const a=pt(d,s*(half(d)+4)),b=pt(d,s*(half(d)+11));if(land(a[0],a[1]).h<y-3.5&&land(b[0],b[1]).h<y-9)return s}return 0};
+  const turnsAway=(d,s,dir)=>{const p=pt(d,0),q=pt(clamp(d+dir*24,1,R.len-1),0),r=pt(d,1);return((q[0]-p[0])*(r[0]-p[0])+(q[1]-p[1])*(r[1]-p[1]))*s<-3};
+  /* can you see that far along the road from here? the middle of the way there lies near the straight line */
+  const inSight=(a,b)=>{const p=pt(clamp(a,1,R.len-1),0),q=pt(b,0),L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;for(const f of[.3,.5,.7]){const m=pt(mix(a,b,f),0);if(Math.abs((m[0]-p[0])*(q[1]-p[1])-(m[1]-p[1])*(q[0]-p[0]))/L>2.6)return false}return true};
+  function slip(){const dir=up()?-1:1,me=st.real??st.d,v0=st.v||0,from=dir>0?me-24:me+190;if(slipper||from<30||from>R.len-300||!old(from))return false;slipper=add('rider',from,dir>0?-half(from)*.2:0,{v:dir>0?v0+4:8.5,dir,top:Math.max(8.5,v0+4.5),q:Math.random(),col:C(JACKET[Math.random()*6|0]).clone(),wild:1});return true}
+  function careless(dt,me){const w=DN(me);if(!plan||me<60){plan=[34200+Math.random()*10800];if(Math.random()<.5)plan.push(47000+Math.random()*8500);if(up())plan.reverse()}
+    if(!slipper){const k=plan[0];if(k!==undefined){const past=(w-k)*(up()?-1:1);if(past>2500)plan.shift();else if(past>0&&(st.v||0)>1.5)slip()}return}
+    const a=slipper;if(a.gone){slipper=null;return}const e=a.d-me;
+    if(!a.off&&!a.air){a.top=a.dir>0?Math.max(8.5,(st.v||0)+4.5):8.5;if(a.dir>0?e>130:e<-30){a.gone=1;return}
+      if((slipAt-=dt)<0){slipAt=.15;if((a.dir>0?e>13:e>14&&e<44)&&inSight(me-5,a.d+a.dir*7)){const at=a.d+a.dir*7,s=drops(at);if(s&&(turnsAway(at,s,a.dir)||a.dir>0&&e>45||a.dir<0&&e<30)&&!STOPS.some(q=>Math.abs(DN(q[0])-at)<70)&&!live.some(c=>c!==a&&!c.stay&&Math.abs(c.d-at)<14)){a.off=s;a.out=0;slips++;if(plan.length)plan.shift()}}}}}
+  /* off the road: he brakes, drifts out over the gravel edge, and falls free */
+  function tumble(a,dt){if(!a.air){a.v=Math.max(5.5,a.v-1.5*dt);a.out=Math.min(4.6,a.out+6*dt);a.d+=a.dir*a.v*dt;a.o+=a.off*a.out*dt;a.yaw=-a.off*a.dir*Math.atan2(a.out,a.v)*.8+Math.sin(t*17)*.09;a.run+=a.v*dt/.36;if(Math.abs(a.o)>half(a.d)+.35){const p=pt(a.d,a.o),f=p[2],k=a.dir*a.v*.75;a.air={x:p[0],y:samp(R.y,a.d),z:p[1],vx:Math.sin(f)*k-Math.cos(f)*a.off*4.2,vy:2.1,vz:Math.cos(f)*k+Math.sin(f)*a.off*4.2,yw:f+(a.dir<0?Math.PI:0)+a.yaw,rx:0,rz:0,t:0,top:samp(R.y,a.d)}}return}
+    const q=a.air;q.t+=dt;q.vy-=9.81*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.rx+=dt*1.9;q.rz+=a.off*a.dir*dt*1.2;a.run+=dt*9;const g=land(q.x,q.z).h;if(q.y<g+.1){if(q.y<q.top-4)a.gone=1;else{q.y=g+.1;q.vy=Math.abs(q.vy)*.25+.6}}if(q.y<q.top-60||q.t>5)a.gone=1;a.p=[q.x,q.y,q.z,q.yw,q.rx,q.rz]}
   /* ---- one step ---- */
   function step(dt){if(!on())return;if(!kinds){if(!loading)loading=load().catch(e=>console.warn('Bolivia models: '+e));sky2(0);return}
     if(!group){group=new T.Group();scene.add(group)}sky2(dt);
@@ -1835,7 +1852,7 @@ const BOLIVIA=(()=>{
       if((gWait-=dt)<0&&!live.some(a=>a.g)){gWait=(up()?(3000+Math.random()*1500)/clamp(v0,2.5,9):330+Math.random()*210)/(mode==='normal'?1:.7);const u=up(),ahead=u||v0>5.2,v=old(me)?u?6:v0>5.2?Math.min(7.5,v0*.72):v0+2:u?11:v0>9?Math.min(13,v0*.75):9.5,from=ahead?me+(u?420:330+Math.max(0,140)):me-150;if(from>420&&from<R.len-300&&(old(from)===old(me)))tour(from,v,u?-1:1)}
       /* one or two hikers on a whole ride */
       if(!walked&&DN(me)>33400&&DN(me)<56000&&Math.random()<dt/1500){walked=1;const from=me+260;if(half(from)>2)add('hiker',from,-(half(from)-.35),{v:1.25,dir:Math.random()<.5?1:-1})}
-      const mine=FARM.ride();for(const a of live){if(a.stay)continue;const q=kinds[a.k],e=(a.d-me),b=e*a.dir;let v=a.top;const o=old(a.d),car=q.car,W2=BIG[a.k]?1.25:a.k[0]==='m'&&a.k[1]==='o'?.45:1.05;
+      careless(dt,me);const mine=FARM.ride();for(const a of live){if(a.stay)continue;if(a.off){tumble(a,dt);continue}const q=kinds[a.k],e=(a.d-me),b=e*a.dir;let v=a.top;const o=old(a.d),car=q.car,W2=BIG[a.k]?1.25:a.k[0]==='m'&&a.k[1]==='o'?.45:1.05;
         v=Math.min(v,bendMax(clamp(a.d+a.dir*8,0,R.len))*(car?.62:.9));
         for(const c of live)if(c!==a&&!c.stay&&c.dir===a.dir&&(car?c.top<=a.top+4:!kinds[c.k].car)){const g=(c.d-a.d)*a.dir-(q.len+kinds[c.k].len)/2;if(g>-.5&&g<(car?40:5))v=Math.min(v,Math.max(0,car?(g-5)*.6:c.v*.98))}
         let want=car?lane(a.d,a.dir):a.k==='hiker'?-a.dir*(half(a.d)-.35):(o?-a.dir*Math.min(half(a.d)-.8,half(a.d)*.45):a.dir*Math.min(half(a.d)-1,2.5))+(a.lane||0)*.6;
@@ -1852,11 +1869,11 @@ const BOLIVIA=(()=>{
   /* ---- put everybody where they are: the nearest in full, the others light, and nobody who can't be seen ---- */
   const M4=new T.Matrix4(),Q4=new T.Quaternion(),E3=new T.Euler(0,0,0,'YXZ'),V1=new T.Vector3(),V2=new T.Vector3(),ONE=new T.Vector3(1,1,1),fw=new T.Vector3();
   function draw(){const near=[];cam.updateMatrixWorld();cam.getWorldDirection(fw);
-    for(const a of live){const q=kinds[a.k],e=Math.abs(a.d-st.d);if(e>(q.car?CARS:PEOPLE)+60)continue;if(!a.p||!a.stay){const p=pt(a.d,a.o);a.p=[p[0],yAt(a.d,a.o),p[1],p[2]+(a.dir<0?Math.PI:0)+a.yaw,a.stay?0:-Math.atan(slope(clamp(a.d,1,R.len-1)))*a.dir]}
+    for(const a of live){const q=kinds[a.k],e=Math.abs(a.d-st.d);if(e>(q.car?CARS:PEOPLE)+60)continue;if(!a.air&&(!a.p||!a.stay)){const p=pt(a.d,a.o);a.p=[p[0],yAt(a.d,a.o),p[1],p[2]+(a.dir<0?Math.PI:0)+a.yaw,a.stay?0:-Math.atan(slope(clamp(a.d,1,R.len-1)))*a.dir]}
       V1.set(a.p[0],a.p[1]+1,a.p[2]).sub(cam.position);const L=V1.length();if(L>(q.car?CARS:PEOPLE)||L>9&&V1.dot(fw)<L*.55-q.len)continue;near.push([L,a,q])}
     near.sort((x,y)=>x[0]-y[0]);const used=new Map();let full=0,tri=0,sh=0;const B=blob();
-    for(const[L,a,q]of near){const w=q.geo[0].attributes.position.count/3,l=L<(q.car?55:24)&&tri+w<11000?0:1;if(!l){tri+=w;full++}const m=meshOf(a.k,l),i=used.get(m)||0;if(i>=CAP)continue;used.set(m,i+1);E3.set(a.p[4],a.p[3],a.stay||q.car?0:clamp(-(bendLean(a)),-.3,.3));Q4.setFromEuler(E3);V2.set(a.p[0],a.p[1],a.p[2]);M4.compose(V2,Q4,ONE);m.setMatrixAt(i,M4);const c=a.col,g=m.geometry.attributes;g.iCol.setXYZW(i,c?c.r:0,c?c.g:0,c?c.b:0,c?1+(a.ph>2.6&&a.k!=='guide'?1:0):0);g.iRun.setXY(i,a.run%TAU,a.k==='hiker'?.42*Math.sin(a.ph):a.k==='walker'&&a.stay?.16:0);
-      if(L<90&&sh<CAP){V1.set(q.car?2.6:q.len>1?1:.8,1,q.car?q.len*1.18:Math.max(.8,q.len*1.15));V2.y+=.035;M4.compose(V2,Q4,V1);B.setMatrixAt(sh++,M4)}}
+    for(const[L,a,q]of near){const w=q.geo[0].attributes.position.count/3,l=L<(q.car?55:24)&&tri+w<11000?0:1;if(!l){tri+=w;full++}const m=meshOf(a.k,l),i=used.get(m)||0;if(i>=CAP)continue;used.set(m,i+1);E3.set(a.p[4],a.p[3],a.air?a.p[5]:a.stay||q.car?0:clamp(-(bendLean(a)),-.3,.3));Q4.setFromEuler(E3);V2.set(a.p[0],a.p[1],a.p[2]);M4.compose(V2,Q4,ONE);m.setMatrixAt(i,M4);const c=a.col,g=m.geometry.attributes;g.iCol.setXYZW(i,c?c.r:0,c?c.g:0,c?c.b:0,c?1+(a.ph>2.6&&a.k!=='guide'?1:0):0);g.iRun.setXY(i,a.run%TAU,a.k==='hiker'?.42*Math.sin(a.ph):a.k==='walker'&&a.stay?.16:0);
+      if(L<90&&sh<CAP&&!a.air){V1.set(q.car?2.6:q.len>1?1:.8,1,q.car?q.len*1.18:Math.max(.8,q.len*1.15));V2.y+=.035;M4.compose(V2,Q4,V1);B.setMatrixAt(sh++,M4)}}
     for(const k in kinds)for(const m of kinds[k].mesh)if(m){m.count=used.get(m)||0;m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.iCol.needsUpdate=m.geometry.attributes.iRun.needsUpdate=true}}
     B.count=sh;B.visible=sh>0;B.instanceMatrix.needsUpdate=true;n0=full}
   const bendLean=a=>{let q=hdg(clamp(a.d+8,0,R.len))-hdg(clamp(a.d-8,0,R.len));q-=Math.round(q/TAU)*TAU;return Math.atan(a.v*a.v*q/16/9.81)*a.dir};
@@ -1896,7 +1913,7 @@ const BOLIVIA=(()=>{
     const leafM=(t,s)=>LOOK.kit.leafy(t,s);return{3:{leaf:rib([...arch(9,.8,.17,.5,.2,.085,3,0),...arch(5,.8,.24,.3,.06,.07,2,.5)],[0,.55,0]),m:leafM(frond,.014),trunk:pole(.022,.016,.82)},4:{leaf:K.cards(umb),m:leafM(hand,.011),trunk:pole(.012,.006,.97)},7:{leaf:rib([...arch(6,.42,.5,.46,.34,.1,3,0),...arch(3,.45,.55,.2,.05,.085,2,.7)],[0,.3,0]),m:leafM(paddle,.03),trunk:pole(.035,.024,.5)}}}
   function plants(){const K=LOOK.kit.KIND;if(on()){if(!mine)mine=shapes();if(!theirs)theirs={3:K[3],4:K[4],7:K[7]};for(const i in mine)K[i]=mine[i]}else if(theirs){for(const i in theirs)K[i]=theirs[i];theirs=null}}
   const plantOf={11:[3,.5],12:[4,.42],15:[7,.48]};
-  return{on,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,add,info:()=>({live:live.length,full:n0,mist}),stops:STOPS};
+  return{on,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
 })();
 /* ---------- Scan: a ride whose ground, trees, water and buildings come from a laser scan (see tools/scan_kit.py) ---------- */
 const SCAN=(()=>{
