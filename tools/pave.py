@@ -106,6 +106,8 @@ if EXTRA:
         if t["width_m"] > 15 or len(l) < 3: continue
         br.append([round(max(1.2, t["width_m"] * 1.1), 1), [[round(float(v), 2) for v in p] for p in l]])
     R.setdefault("props", {})["brooks"] = br; print("  streams", len(br), "roundabouts", len(rings))
+for a in R.get("apron") or []:   # open pavement as the scan shows it: the scene gives its outline
+    g = Polygon(a["fill"], a.get("holes") or []).buffer(0); solid.append({"g": g, "p": np.array(a["fill"], float), "w": 8.0, "dirt": 0, "name": "", "kind": "apron", "one": True, "over": False, "under": False})
 SG = shapely.STRtree([x["g"] for x in solid])
 
 # ---- where things meet
@@ -136,10 +138,12 @@ near = np.full(N, 99.); other = np.full(N, -1)   # lanes of the course beside ea
 for i in range(N):
     k = [j for j in tree.query_ball_point(C[i], 24) if abs(kd[j] - kd[i]) > 100]
     if k: o = min(k, key=lambda j: hyp(C[j] - C[i])); near[i] = hyp(C[o] - C[i]); other[i] = o
+    if k and R.get("apron") and abs((C[o] - C[i]) @ nrm[i]) < .3: near[i] = abs((C[o] - C[i]) @ nrm[i])   # the way back on the same line, its points between those of the way out
 legs = (near > 2.4) & (near < 2 * W + 6) & ~np.array([skipd(d) for d in kd]); i = 0
 for i in np.where(legs)[0]: discs.append(Point(*C[i]).buffer(W[i] + 9, quad_segs=3))
 for a, b in R.get("turns", []) if wide else []:
     for i in np.where((kd > a - 20) & (kd < b + 20))[0]: discs.append(Point(*C[i]).buffer(24, quad_segs=3))
+discs += [x["g"].buffer(3) for x in solid if x["kind"] == "apron"]
 Z = unary_union(discs).buffer(1); print(ride, "meeting places:", len(discs), "in", len(polys(Z)), "areas")
 
 # ---- one pavement
@@ -157,10 +161,10 @@ for (a, b), zs in blocks.items():
     zc = zz.intersection(cell); cut = c.buffer(-.25); rest = U.difference(cut).difference(O.buffer(-.1)).intersection(zc); rest = unary_union([p for p in polys(rest.simplify(.04)) if p.area > .3])
     if rest.is_empty: continue
     skirt = U.buffer(3.2, quad_segs=4).difference(U).difference(core(big).buffer(2.2)).intersection(zc).simplify(.06); m = np.round(np.array(rest.centroid.coords[0])).astype(int); T = lambda t: [int(round((v - m[k % 2]) * 20)) for r in t for q in r for k, v in enumerate(q[:2])]
-    rim = []
+    rim = []; bare = core(big).buffer(.35) if R.get("apron") else None   # the course has its own edge there
     for p in polys(U):
         for ring in [p.exterior, *p.interiors]:
-            g = LineString(ring.coords).intersection(zc.buffer(3))
+            g = LineString(ring.coords).intersection(zc.buffer(3)); g = g.difference(bare) if bare is not None else g
             for s in getattr(g, "geoms", [g]):
                 if s.geom_type == "LineString" and s.length > .5:
                     q = np.array(s.simplify(.06).coords); i = len(q) // 2; d = q[i] - q[i - 1]; d = d / max(hyp(d), 1e-6)
@@ -181,6 +185,8 @@ for x in pieces:
     if paved: keep = keep.difference(Z.buffer(-.6))
     else:
         mid = [i for i in ST.query(keep.buffer(1))]; keep = keep.difference(unary_union([strips[i] for i in mid]).buffer(-.7)) if mid else keep
+        for a in solid:
+            if a["kind"] == "apron": keep = keep.difference(a["g"].buffer(-.3))
     for s in getattr(keep, "geoms", [keep]):
         if s.geom_type != "LineString" or s.length < .8: continue
         q = np.array(s.simplify(.12).coords); roads.append([round(x["w"], 1), x["dirt"], x["name"], [round(float(v), 1) for p in q for v in p]])
@@ -192,6 +198,7 @@ MO = shapely.STRtree([x["g"].buffer(2.2, cap_style=2) for x in solid if x["kind"
 mouth = lambda p: len(MO.query(Point(*p), predicate="intersects")) > 0
 def boundary(p):
     k = (int(p[0] // CELL), int(p[1] // CELL)); U = edgeof.get(k); return U.boundary.distance(Point(*p)) if U is not None else None
+own = lambda a: hyp(C - np.array(a["own"][:2])) < a["own"][2]
 gaps = []; bz = lambda i: ZP.contains(Point(*C[i])) or ZP.intersects(Point(*C[i]).buffer(W[i] + 1))
 if farm:
     back = R["back"]
@@ -218,6 +225,9 @@ if farm:
             d0, d1 = kd[a] - .1, kd[min(b, N - 1)] - .1; k = isback(kd[a] + 2.5); k2 = k; w = s
             if k: d0, d1 = sorted((k[2] - (d0 - k[0]), k2[2] - (d1 - k2[0]))); w = -s
             gaps.append([round(d0, 1), round(d1, 1)] + ([w] if s else [9]))
+    for a in R.get("apron") or []:   # near open pavement the scene paints every line itself
+        f = np.flatnonzero(own(a) & np.array([not isback(d + .1) for d in kd]))
+        for g in np.split(f, np.flatnonzero(np.diff(f) > 1) + 1) if len(f) else []: gaps.append([round(kd[g[0]] - .1, 1) if g[0] else -5, round(kd[g[-1]] + .1, 1)])
     R["road"]["gaps"] = g0 + gaps
 # where the pavement goes on beside the course, the course's own grass edge is left out
 opn = []; prepU = {k: shapely.prepared.prep(u) for k, u in edgeof.items()}
@@ -253,17 +263,18 @@ def ribbon(q, c, w=.12, on=0, off=0):
     if not on: paint[c].append(s.buffer(w / 2, cap_style=2)); return
     d = 0
     while d + on <= s.length: paint[c].append(shapely.ops.substring(s, d, d + on).buffer(w / 2, cap_style=2)); d += on + off
+mine = np.any([own(a) for a in R.get("apron") or []] or [np.zeros(N, bool)], axis=0)
 if farm and wide:
     for s, c in ((1, "w"), (-1, "y")):
         run = []
         for i in range(N):
-            o = min(3.45, W[i] - .75); p = C[i] + nrm[i] * s * o; ok = W[i] < 4.6 and near[i] > 2.9; d = (boundary(p) if boundary(p) is not None else 1.) if ok else None; ok = ok and not mouth(p) and hyp(p - C[other[i]]) > W[other[i]] - .4 and d is not None and d > .15
+            o = min(3.45, W[i] - .75); p = C[i] + nrm[i] * s * o; ok = W[i] < 4.6 and near[i] > 2.9; d = (boundary(p) if boundary(p) is not None else 1.) if ok else None; ok = ok and not mouth(p) and hyp(p - C[other[i]]) > W[other[i]] - .4 and d is not None and d > .15 and not mine[i]
             if ok: run.append(p)
             else: ribbon(run, c); run = []
         ribbon(run, c)
     run = []
     for i in range(N):   # the double line runs on until the lanes part
-        j = other[i]; ok = .6 < near[i] < 2 * W[i] + 1.2 and not hwy[i] and j > i and nrm[i] @ nrm[j] < 0
+        j = other[i]; ok = not mine[i] and .6 < near[i] < 2 * W[i] + 1.2 and not hwy[i] and j > i and nrm[i] @ nrm[j] < 0
         if ok:
             p = (C[i] + C[j]) / 2; d = boundary(p); ok = d > 1.2 if d is not None else near[i] < 2.4
         if ok: run.append(p)
@@ -272,6 +283,9 @@ if farm and wide:
                 if len(run) > 2: t = np.gradient(np.array(run), axis=0); t /= np.maximum(hyp(t), 1e-6)[:, None]; ribbon(np.array(run) + np.c_[-t[:, 1], t[:, 0]] * o, "y", .11)
             run = []
 for c, b in rings: paint["y"].append(c.buffer(b["inner_radius_m"] + .75, quad_segs=16).difference(c.buffer(b["inner_radius_m"] + .63, quad_segs=16)))
+for a in R.get("apron") or []:
+    for c, k in (("w", "white"), ("y", "yellow")):
+        for l in a.get(k) or []: ribbon(np.array(l, float), c)
 MT = shapely.STRtree([x["g"] for x in marks]) if marks else None
 CB = band(OUTER + .6); CBT = shapely.STRtree(CB)
 for n, x in enumerate(marks):
@@ -301,7 +315,7 @@ for c, l in paint.items():
                     if not h.is_empty: cells.setdefault((a, b), {"w": [], "y": []})[c].append(h)
 for (a, b), pc in cells.items():
     m = [int((a + .5) * CELL), int((b + .5) * CELL)]; T = lambda t: [int(round((v - m[k % 2]) * 20)) for r in t for q in r for k, v in enumerate(q[:2])]
-    joins.append({"auto": 1, "c": m, "road": [], "edge": [], "path": [], "kerb": 0, "isl": [], "rim": [], "paint": {c: T(tris(unary_union(l), 6)) for c, l in pc.items() if l}, "fills": [], "items": []})
+    joins.append({"auto": 1, "c": m, "road": [], "edge": [], "path": [], "kerb": 0, "isl": [], "rim": [], "paint": {c: T(tris(unary_union(l), 3 if R.get("apron") else 6)) for c, l in pc.items() if l}, "fills": [], "items": []})
 # a gravel lane or path mapped across a parking lot is just the lot's own pavement there: cut away, so no tan strips lie on it
 lots = [shapely.make_valid(Polygon(np.array(a[1][0]).reshape(-1, 2))).buffer(.6) for a in M.get("areas") or [] if a[0] == "parking" and len(a[1][0]) >= 6]
 if lots:
