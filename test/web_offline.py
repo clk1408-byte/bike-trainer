@@ -52,13 +52,19 @@ with sync_playwright() as p:
     c.close()
     # a new version opens by itself, once: from a page that knows how, and from an older page that does not. Not when somebody is already using the page
     def index(f): s = open(D + "/index.html", encoding="utf-8").read(); h = hashlib.sha256(s.encode()).hexdigest()[:12]; s = f(s); open(D + "/index.html", "w", encoding="utf-8").write(s); w = open(D + "/sw.js").read(); assert w.count(h) == 1; open(D + "/sw.js", "w").write(w.replace(h, hashlib.sha256(s.encode()).hexdigest()[:12]))
-    for how, old in (("a page of this version", lambda s: s + "<!-- v1 -->"), ("an older page", lambda s: s.replace("e.data.who", "e.data.nobody").replace("keep(); renew();", "keep();") + "<!-- v1 -->")):
-        for used in (False, True):
-            keepit = open(D + "/index.html", encoding="utf-8").read(); index(old); c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000); g.goto("about:blank"); index(lambda s: keepit + "<!-- v2 -->"); opened = [0]
-            g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); g.goto(URL)
-            if used and how.startswith("a page"): g.evaluate("dispatchEvent(new Event('pointerdown'))"); g.wait_for_timeout(12000); check("nobody is interrupted", opened[0] == 1, opened)
-            elif not used: g.wait_for_function("document.documentElement.outerHTML.includes('<!-- v2 -->')||document.childNodes[document.childNodes.length-1].data===' v2 '||[...document.querySelectorAll('body')].some(b=>b.innerHTML.includes('<!-- v2 -->'))", timeout=60000); ready(); g.wait_for_timeout(5000); check("%s opens the new version by itself, once" % how, opened[0] == 2, opened)
-            c.close(); index(lambda s: keepit)
+    old = lambda s: s + "<!-- v1 -->"; older = lambda s: re.sub(r"ask\(\); document", "document", s.replace("keep(); renew();", "keep();")) + "<!-- v1 -->" # like 1.58: does not ask, does not open again
+    for how, was in (("waiting", old), ("touched", old), ("riding", old), ("riding, older page", older), ("waiting, older page", older)):
+        keepit = open(D + "/index.html", encoding="utf-8").read(); index(was); c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000)
+        if "older" not in how and how != "riding": g.goto("about:blank"); index(lambda s: keepit + "<!-- v2 -->") # the new version comes when the page is opened, without help from this test
+        opened = [0]; g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); v2 = "[...document.childNodes,...document.body.childNodes].some(n=>n.nodeType===8&&n.data===' v2 ')"
+        if how in ("waiting", "touched"): g.goto(URL)
+        if how == "waiting": g.wait_for_function(v2, timeout=60000); ready(); g.wait_for_timeout(5000); check("a page that nobody uses opens the new version by itself, once", opened[0] == 2, opened)
+        elif how == "touched": g.evaluate("dispatchEvent(new Event('pointerdown'))"); g.wait_for_timeout(12000); check("somebody who is using the page is not interrupted", opened[0] == 1, opened)
+        else:
+            if "riding" in how: g.evaluate("document.getElementById('s-demo').click()"); g.wait_for_timeout(3000)
+            index(lambda s: keepit + "<!-- v2 -->"); g.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration(),w=navigator.serviceWorker.controller,t=Date.now();await r.update();while(navigator.serviceWorker.controller===w&&Date.now()-t<30000)await new Promise(f=>setTimeout(f,200))}"""); g.wait_for_timeout(4000)
+            check("%s: the page stays when a new version comes" % how, opened[0] == 0 and not g.evaluate(v2) and g.evaluate("navigator.serviceWorker.controller.state") == "activated", opened)
+        c.close(); index(lambda s: keepit)
     # no 3D: a plain sentence
     c = b.new_context(viewport={"width": 700, "height": 420}, service_workers="block"); c.add_init_script("HTMLCanvasElement.prototype.getContext=(f=>function(k,...a){return /webgl/.test(k)?null:f.call(this,k,...a)})(HTMLCanvasElement.prototype.getContext)"); g = c.new_page(); g.goto(URL); g.wait_for_selector("text=can't draw 3D", timeout=30000); check("says that there is no 3D", True); c.close()
     # a ride that never comes: after a while a word and a button

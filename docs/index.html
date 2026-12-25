@@ -471,10 +471,9 @@ const App = (() => {
   let lock = null; async function awake(on) { try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } else if (!on && lock) await lock.release(); } catch (e) { note('screen lock: ' + e); } }
   document.addEventListener('visibilitychange', () => { if (S.phase !== 'idle') awake(true); });
   /* a new version has arrived while this page was opening: open that one, once, unless somebody is already using the page. Never during a ride */
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.who && e.ports[0]) e.ports[0].postMessage(1); });
   let touched = false; for (const e of ['pointerdown', 'keydown', 'input']) addEventListener(e, () => touched = true, true); const hadHelper = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
   function renew() {
-    if (!hadHelper || touched || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || document.querySelector('dialog[open]')) return;
+    if (!hadHelper || touched || document.hidden || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || document.querySelector('dialog[open]')) return;
     try { if (Date.now() - (+sessionStorage.getItem('renewed') || 0) < 6e5) return; sessionStorage.setItem('renewed', Date.now()); } catch (e) { return; }
     location.reload();
   }
@@ -606,7 +605,8 @@ const App = (() => {
     openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(offerBack); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(() => {
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
+      const ask = () => { if (reg && !document.hidden && S.phase === 'idle') reg.update().catch(() => 0); }; ask(); document.addEventListener('visibilitychange', ask); // the browser itself asks for a new version only now and then
       const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', () => { keep(); renew(); }); // the very first visit loads its ride before this helper is awake: it keeps that one too
       w.addEventListener('message', e => { if (e.data.mb && window.rideProgress) window.rideProgress(); if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
     });
@@ -2114,7 +2114,7 @@ const PLACE=(()=>{
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),v,d),still=v<.5;S(N.out.gain,still?.45:.8,.6);S(N.wind.gain,m.wind*(.65+.35*Math.sin(t*.37)+.25*Math.sin(t*.91+1)),.7);S(N.gust.frequency,m.gust*(1+.25*Math.sin(t*.29)),.8);S(N.tyre.gain,still?0:m.tyre,.25);S(N.hum.gain,still?0:m.hum,.3);S(N.water.gain,m.water,.6);S(N.bugs.gain,m.bugs*(.7+.3*Math.sin(t*.21)),1);
     if((bird-=w*m.birds)<0){bird=4+rnd()*11;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=.8+rnd()*3.5;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.05)}}
-  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
+  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();if(!show&&!/[?&]sound\b/.test(location.search))but.style.display='none'; /* the switch shows with ?sound in the address, until Christian has listened */but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   return{step,but,make,mixAt,now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();

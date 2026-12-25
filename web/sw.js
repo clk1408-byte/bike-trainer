@@ -42,21 +42,14 @@ async function takeOver() {
     }
   }
 }
-/* pages up to app 1.58 don't open a new version by themselves. If one is the only page and was opened just now, open it again; a newer page answers and decides for itself */
-const born = Date.now(); let older = false;
-async function renewOld() {
-  if (Date.now() - born > 20000) return; const l = await self.clients.matchAll({ type: 'window' }); if (l.length !== 1) return;
-  const answers = await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(true); l[0].postMessage({ who: 1 }, [c.port2]); setTimeout(() => r(false), 1500); });
-  if (!answers && Date.now() - born < 22000 && (await self.clients.matchAll({ type: 'window' })).length === 1) await l[0].navigate(l[0].url).catch(() => 0);
-}
-self.addEventListener('install', e => older = !!self.registration.active);
+/* this helper never opens a page again: it can't tell whether somebody is riding. ride.js does that itself (renew) */
 self.addEventListener('install', e => e.waitUntil(takeOver().then(() => keep(APP)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const n of await caches.keys()) if (n.startsWith('ride-')) await caches.delete(n);
   const c = await caches.open(STORE), want = new Set(Object.entries(APP).map(x => key(...x)));
   for (const k in RIDES) { const s = await c.match(here('set-' + k)); want.add(here('set-' + k)); for (const x of [RIDES[k], s ? await s.json() : {}]) for (const f in x) want.add(key(f, x[f])); }
   for (const q of await c.keys()) if (!want.has(q.url)) await c.delete(q);
-  await self.clients.claim(); if (older) renewOld();
+  await self.clients.claim();
 })()));
 /* two rides can share files (Death Road down and up): the one asked for last counts, or else the one that is complete on this device */
 let last = '';

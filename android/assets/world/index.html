@@ -1537,7 +1537,7 @@ const PLACE=(()=>{
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),v,d),still=v<.5;S(N.out.gain,still?.45:.8,.6);S(N.wind.gain,m.wind*(.65+.35*Math.sin(t*.37)+.25*Math.sin(t*.91+1)),.7);S(N.gust.frequency,m.gust*(1+.25*Math.sin(t*.29)),.8);S(N.tyre.gain,still?0:m.tyre,.25);S(N.hum.gain,still?0:m.hum,.3);S(N.water.gain,m.water,.6);S(N.bugs.gain,m.bugs*(.7+.3*Math.sin(t*.21)),1);
     if((bird-=w*m.birds)<0){bird=4+rnd()*11;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=.8+rnd()*3.5;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.05)}}
-  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
+  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();if(!show&&!/[?&]sound\b/.test(location.search))but.style.display='none'; /* the switch shows with ?sound in the address, until Christian has listened */but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   return{step,but,make,mixAt,now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();

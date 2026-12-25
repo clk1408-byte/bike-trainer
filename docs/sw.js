@@ -1,7 +1,7 @@
 /* Keeps the app on this laptop, so it opens without internet. tools/make_web.py fills in the two lists: every file with its fingerprint.
    The app itself is fetched when it is new. A ride is fetched when it is chosen, and again only when one of its files has changed.
    A ride always comes from one set of files: all new, or, without internet, all from the last complete set. */
-const APP = {"three.min.js": "9274bbcec8d9", "riders/coral.jpg": "160eb34875cc", "riders/ember.jpg": "872ad5e25594", "riders/forest.jpg": "fde384ebd125", "riders/grey.jpg": "7034158d1182", "riders/navy.jpg": "7e9422b8eeeb", "riders/olive.jpg": "135cf7a5dba0", "riders/ruby.jpg": "207b556989a5", "riders/sky.jpg": "2918f10e5846", "riders/stripe.jpg": "c1b0c1e8c987", "riders/sunny.jpg": "9a6f719da58e", "riders/violet.jpg": "c5237f2fc02d", "index.html": "ce156582b276", "manifest.json": "f60b9b1e94d0", "favicon.ico": "56fa8d275628", "ride-192.png": "0a75f4492e3d", "ride-512.png": "40a042e2814f", "ride-mask-512.png": "01a4cf8ce5ce", "ride-touch-180.png": "557eeb58820f", "splash-name.webp": "7fcdd3f90a8e", "splash.webp": "a26532d12572", "tab-32.png": "c4f79e75366b", "tab-48.png": "e5d824750ba0", "tab-96.png": "a38dd8b37ed6"}, RIDES = {"bolivia": {"bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "935b0bc89118"}, "champlain": {"champlain.json": "c861cc890b2c", "champlain-map.json": "cc0325333e60", "champlain-scan.bin": "05bbf3effdd0"}, "frank-kenny": {"frank-kenny.json": "1bb2d168e594", "frank-kenny-map.json": "b3ee82eac940", "frank-kenny-scan.bin": "4389bf23dd71"}, "tremblant": {"tremblant.json": "013fe01b4fc6", "tremblant-map.json": "dd178d962ab3", "tremblant-scan.bin": "de4d147a19f2"}, "bolivia-up": {"bolivia-up.json": "bd7fa1671199", "bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "935b0bc89118"}}, STORE = 'world-files';
+const APP = {"three.min.js": "9274bbcec8d9", "riders/coral.jpg": "160eb34875cc", "riders/ember.jpg": "872ad5e25594", "riders/forest.jpg": "fde384ebd125", "riders/grey.jpg": "7034158d1182", "riders/navy.jpg": "7e9422b8eeeb", "riders/olive.jpg": "135cf7a5dba0", "riders/ruby.jpg": "207b556989a5", "riders/sky.jpg": "2918f10e5846", "riders/stripe.jpg": "c1b0c1e8c987", "riders/sunny.jpg": "9a6f719da58e", "riders/violet.jpg": "c5237f2fc02d", "index.html": "730bee368f39", "manifest.json": "f60b9b1e94d0", "favicon.ico": "56fa8d275628", "ride-192.png": "0a75f4492e3d", "ride-512.png": "40a042e2814f", "ride-mask-512.png": "01a4cf8ce5ce", "ride-touch-180.png": "557eeb58820f", "splash-name.webp": "7fcdd3f90a8e", "splash.webp": "a26532d12572", "tab-32.png": "c4f79e75366b", "tab-48.png": "e5d824750ba0", "tab-96.png": "a38dd8b37ed6"}, RIDES = {"bolivia": {"bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "935b0bc89118"}, "champlain": {"champlain.json": "c861cc890b2c", "champlain-map.json": "cc0325333e60", "champlain-scan.bin": "05bbf3effdd0"}, "frank-kenny": {"frank-kenny.json": "1bb2d168e594", "frank-kenny-map.json": "b3ee82eac940", "frank-kenny-scan.bin": "4389bf23dd71"}, "tremblant": {"tremblant.json": "013fe01b4fc6", "tremblant-map.json": "dd178d962ab3", "tremblant-scan.bin": "de4d147a19f2"}, "bolivia-up": {"bolivia-up.json": "bd7fa1671199", "bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "935b0bc89118"}}, STORE = 'world-files';
 const here = f => new URL(f, self.registration.scope).href, key = (f, h) => here(f) + '?is=' + h, all = Object.assign({}, APP, ...Object.values(RIDES)), jobs = {};
 const print = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)).slice(0, 6), v => v.toString(16).padStart(2, '0')).join('');
 const tell = m => self.clients.matchAll({ includeUncontrolled: true }).then(l => l.forEach(c => c.postMessage(m)));
@@ -42,21 +42,14 @@ async function takeOver() {
     }
   }
 }
-/* pages up to app 1.58 don't open a new version by themselves. If one is the only page and was opened just now, open it again; a newer page answers and decides for itself */
-const born = Date.now(); let older = false;
-async function renewOld() {
-  if (Date.now() - born > 20000) return; const l = await self.clients.matchAll({ type: 'window' }); if (l.length !== 1) return;
-  const answers = await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(true); l[0].postMessage({ who: 1 }, [c.port2]); setTimeout(() => r(false), 1500); });
-  if (!answers && Date.now() - born < 22000 && (await self.clients.matchAll({ type: 'window' })).length === 1) await l[0].navigate(l[0].url).catch(() => 0);
-}
-self.addEventListener('install', e => older = !!self.registration.active);
+/* this helper never opens a page again: it can't tell whether somebody is riding. ride.js does that itself (renew) */
 self.addEventListener('install', e => e.waitUntil(takeOver().then(() => keep(APP)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const n of await caches.keys()) if (n.startsWith('ride-')) await caches.delete(n);
   const c = await caches.open(STORE), want = new Set(Object.entries(APP).map(x => key(...x)));
   for (const k in RIDES) { const s = await c.match(here('set-' + k)); want.add(here('set-' + k)); for (const x of [RIDES[k], s ? await s.json() : {}]) for (const f in x) want.add(key(f, x[f])); }
   for (const q of await c.keys()) if (!want.has(q.url)) await c.delete(q);
-  await self.clients.claim(); if (older) renewOld();
+  await self.clients.claim();
 })()));
 /* two rides can share files (Death Road down and up): the one asked for last counts, or else the one that is complete on this device */
 let last = '';
