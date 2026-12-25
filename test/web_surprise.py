@@ -15,8 +15,8 @@ def check(what, ok, more=""):
 TIMES = "()=>{const S=rideWorld.surprise,all=[];for(let r=0;r<1000;r++){S.wait(300);const l=[];for(let t=0;t<3600;t+=.25)if(S.chance(.25)){l.push(t/60);S.wait(480)}all.push(l)}S.wait(300);return all}"
 # one surprise from beginning to end, in steps of a tenth of a second
 PLAY = """async([k,d,v])=>{const W=rideWorld,S=W.surprise,m0=[];W.st.on=false;W.seek(d);W.st.v=v;for(let i=0;i<8;i++)W.place(.05);W.scan.flush();W.render();const base=W.info();if(!S.start(k,v))return null;const q=S.now;while(q.todo.length)W.place(.01);m0.push(q.g,q.extra);for(let i=0;i<400&&!q.ready;i++)await new Promise(r=>setTimeout(r,20));
-  let s=0,tri=0,calls=0,vol=0,seen=0,bad=0;W.cam.updateMatrixWorld();while(S.now&&s<1800){W.st.d+=v*.1;W.st.v=v;W.place(.1);s++;const g=S.now&&S.now.g;if(g){vol=Math.max(vol,q.vol);if(![g.position.x,g.position.y,g.position.z,q.vol,q.side].every(Number.isFinite))bad++;if(s%60===20){W.scan.flush();W.render();const i=W.info();tri=Math.max(tri,i.triangles);calls=Math.max(calls,i.calls)}}}
-  return{s:s/10,tri,calls,vol,bad,sound:!!q.sound,left:m0.filter(o=>o&&o.parent).length,base:[base.triangles,base.calls]}}"""
+  let s=0,tri=0,calls=0,vol=0,seen=0,bad=0,apart=0;W.cam.updateMatrixWorld();while(S.now&&s<1800){W.st.d+=v*.1;W.st.v=v;W.place(.1);s++;const g=S.now&&S.now.g;if(g){if(q.apart)apart=Math.max(apart,q.apart());vol=Math.max(vol,q.vol);if(![g.position.x,g.position.y,g.position.z,q.vol,q.side].every(Number.isFinite))bad++;if(s%60===20){W.scan.flush();W.render();const i=W.info();tri=Math.max(tri,i.triangles);calls=Math.max(calls,i.calls)}}}
+  return{s:s/10,tri,calls,vol,bad,apart,sound:!!q.sound,left:m0.filter(o=>o&&o.parent).length,base:[base.triangles,base.calls]}}"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--mute-audio"])
     for ride in RIDES:
@@ -40,7 +40,7 @@ with sync_playwright() as p:
                 if r and r["base"][0] <= 315000 and r["base"][1] <= 225: break
                 r = None
             check("%s, number %d: finds a place" % (ride, i), r); print("  %-12s %d  %5.1f s, %7d triangles, %d calls" % (ride, i, r["s"], r["tri"], r["calls"]))
-            check("%s, number %d" % (ride, i), 10 < r["s"] < 150 and r["sound"] and r["vol"] > .5 and not r["bad"], r); check("leaves nothing behind", r["left"] == 0, r); check("inside the limits", r["tri"] <= 350000 and r["calls"] <= 260, r)
+            check("%s, number %d" % (ride, i), 10 < r["s"] < 150 and r["sound"] and r["vol"] > .5 and not r["bad"], r); check("what is held stays held", r["apart"] < .05, r); check("leaves nothing behind", r["left"] == 0, r); check("inside the limits", r["tri"] <= 350000 and r["calls"] <= 260, r)
         if ride == RIDES[0]:   # by itself, in a ride with the made-up trainer: nothing before the ride, then something when its time has come
             NOW = "()=>{const S=rideWorld.surprise,r=Math.random;S.wait(0);Math.random=()=>1e-9;try{rideWorld.app.step(.05);rideWorld.place(.05)}finally{Math.random=r}for(let i=0;i<40&&!S.busy();i++){rideWorld.app.step(.1);rideWorld.place(.5)}return S.busy()}"
             g.evaluate("d=>{rideWorld.surprise.clear();rideWorld.seek(d);rideWorld.render()}", L * .12); check("nothing before the ride", not g.evaluate(NOW)); g.evaluate("document.querySelector('#s-demo').click()"); g.wait_for_function("JSON.parse(App.state()).moving", timeout=20000); g.wait_for_function("(rideWorld.app.step(.1),rideWorld.st.v>3)", timeout=60000)
