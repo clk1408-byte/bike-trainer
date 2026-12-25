@@ -19,6 +19,7 @@ if m:
 what() { # what is on the screen, for the log
   adb shell dumpsys window | grep -m1 mCurrentFocus; see | grep -o ' text="[^"]\+"' | head -40; adb logcat -d -b crash | tail -30; adb logcat -d | grep -E 'ActivityTaskManager: START|PackageInstaller|ActivityManager: Killing' | tail -15
 }
+down() { for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 700 200; done; sleep 1; }
 version() { adb shell dumpsys package $A | grep -m1 -o 'versionName=[0-9.]*'; }
 cp apk/BikeTrainer.apk "$W/keep.apk"; [ -f apk/version.json ] && cp apk/version.json "$W/keep.json"
 build() { UPDATE_FROM=http://localhost:8099/ GITHUB_RUN_NUMBER=$1 bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }; }
@@ -39,7 +40,7 @@ tap Cancel; sleep 2; tap 'Update [(][^"]*'; sleep 4; tap Update; sleep 15
 [ "$(version)" = versionName=1.2 ]; say $? "the new version is installed"
 adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated[^"]*'; sleep 5; shot 36-update-opened
 see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
-tap 'Settings' ; sleep 1; for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 900 200; done; tap 'Check for updates|Looking…'; sleep 4
+down; tap Settings; sleep 1; down; tap 'Check for updates|Looking…'; sleep 4
 see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
 kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
