@@ -160,8 +160,8 @@ const App = (() => {
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
         if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
-        this.pals = j.riders.slice(0, 11).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
-      } catch (e) { if (++this.fails === 1) note('group: ' + e); if (this.fails >= 3) { this.status = e.message === 'full' ? 'This group is full' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
+        this.pals = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+      } catch (e) { const full = e.message === 'full'; if (++this.fails === 1) note('group: ' + e); if (full || this.fails >= 3) { this.status = full ? 'This group is full (10 riders)' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
       finally { this.busy = false; showGroup(); }
     } };
 
@@ -252,8 +252,8 @@ const App = (() => {
   });
   const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
   // the riders; the pictures are made by tools/rider_pictures.py
-  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['olive', 'Olive'], ['ruby', 'Onyx'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet'], ['sky', 'Sky']];
-  const showRider = () => { const k = RIDERS.find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
+  const RIDERS = [['navy', 'Navy'], ['grey', 'Grey'], ['olive', 'Olive'], ['ruby', 'Onyx'], ['sunny', 'Sunny'], ['forest', 'Forest'], ['coral', 'Coral'], ['stripe', 'Stripes'], ['ember', 'Ember'], ['violet', 'Violet']], OLD = [['sky', 'Sky']]; // ten to choose from; the old one is still drawn for whoever has it
+  const showRider = () => { const k = [...RIDERS, ...OLD].find(r => r[0] === cfg.kit) || RIDERS[0]; $id('s-face').src = 'riders/' + k[0] + '.jpg'; $id('s-kitn').textContent = k[1]; };
   function chooseRider() {
     const d = document.createElement('dialog'); d.id = 'riders'; d.setAttribute('aria-label', 'Choose your rider'); d.innerHTML = '<header><h2>Choose your rider</h2><button>Close</button></header><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); $id('s-kit').focus(); }; d.onclick = e => { if (e.target === d) d.close(); };
     for (const [k, n] of RIDERS) { const b = document.createElement('button'), i = document.createElement('img'); i.src = 'riders/' + k + '.jpg'; i.alt = ''; b.append(i, n); b.dataset.kit = k; b.setAttribute('aria-pressed', k === cfg.kit); b.onclick = () => { cfg.kit = k; save(); showRider(); d.close(); }; d.lastChild.append(b); }

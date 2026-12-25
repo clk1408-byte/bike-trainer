@@ -89,7 +89,8 @@ final class GroupRide {
                     status = pals.isEmpty() ? "Connected. Nobody else is here yet." : "Connected";
                 } catch (Exception e) {
                     if (++failed == 1) DiagLog.add("Group: " + e);
-                    if (failed >= 3) { status = "Can't reach the group server"; pals = Collections.emptyList(); }
+                    boolean full = String.valueOf(e.getMessage()).endsWith("answered 503");
+                    if (full || failed >= 3) { status = full ? "This group is full (10 riders)" : "Can't reach the group server"; pals = Collections.emptyList(); }
                 }
             }
             try { Thread.sleep(failed > 5 ? 5000 : me == null ? 200 : 1000); } catch (InterruptedException e) { return; }
@@ -126,7 +127,7 @@ final class GroupRide {
         JSONArray a = new JSONObject(s).getJSONArray("riders");
         List<Pal> l = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (int i = 0; i < a.length() && i < 11; i++) {
+        for (int i = 0; i < a.length() && i < 9; i++) {
             JSONObject j = a.getJSONObject(i);
             Pal p = new Pal();
             p.id = j.getString("id");

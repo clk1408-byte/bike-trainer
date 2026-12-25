@@ -806,12 +806,15 @@ public final class MainActivity extends Activity {
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
     }
 
-    /** The ten riders. Their pictures are made by tools/rider_pictures.py. */
+    /** The ten riders to choose from. Their pictures are made by tools/rider_pictures.py. */
     private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Onyx"}, {"sunny", "Sunny"}, {"forest", "Forest"},
-            {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}, {"sky", "Sky"}};
+            {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}};
+    /** No longer offered, but still shown to whoever chose it earlier. */
+    private static final String[] OLD_RIDER = {"sky", "Sky"};
 
     private static String riderName(String key) {
         for (String[] r : RIDERS) if (r[0].equals(key)) return r[1];
+        if (OLD_RIDER[0].equals(key)) return OLD_RIDER[1];
         return RIDERS[0][1];
     }
 
@@ -834,7 +837,7 @@ public final class MainActivity extends Activity {
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Choose your rider").setView(scroll).setNegativeButton("Cancel", null).create();
         for (int i = 0; i < RIDERS.length; i += 2) {
             LinearLayout row = hbox();
-            for (int k = i; k < i + 2; k++) {
+            for (int k = i; k < Math.min(i + 2, RIDERS.length); k++) {
                 String[] r = RIDERS[k];
                 LinearLayout cell = new LinearLayout(this);
                 cell.setOrientation(LinearLayout.VERTICAL);

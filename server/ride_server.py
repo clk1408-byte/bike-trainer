@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ride_board
 import ride_strava
 
-PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 12, 20, 1000
+PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 10, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
 STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
 LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")

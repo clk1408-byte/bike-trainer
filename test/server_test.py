@@ -17,12 +17,15 @@ try:
     for bad in (b"{", b"[]", b"null", {"id": "x"}, dict(A, d="far"), dict(A, v=float("nan")), dict(A, d=None)): check("refuses %r" % bad, post("/r/ABCDEFGH23", bad)[0] == 400)
     check("too large", post("/r/ABCDEFGH23", dict(A, name="x" * 2000))[0] == 413)
     s, r = post("/r/ABCDEFGH23", dict(A, name="N\n" * 40, d=1e99)); s, r = post("/r/ABCDEFGH23", B); check("trimmed", len(r["riders"][0]["name"]) == 20 and r["riders"][0]["d"] == 1e6)
-    for i in range(10): check("room", post("/r/ABCDEFGH23", dict(A, id="d%07d" % i))[0] == 200)
+    for i in range(8): check("room", post("/r/ABCDEFGH23", dict(A, id="d%07d" % i))[0] == 200)
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", "/r/BROWSER2", json.dumps(A), {"Content-Type": "text/plain", "Origin": "https://example.org"}); q = c.getresponse(); check("browsers may read it", q.status == 200 and q.getheader("Access-Control-Allow-Origin") == "*" and q.read())
     c.request("OPTIONS", "/r/BROWSER2"); q = c.getresponse(); q.read(); check("browser asks first", q.status == 204 and q.getheader("Access-Control-Allow-Methods") == "POST")
     check("full", post("/r/ABCDEFGH23", dict(A, id="eeeeeeee"))[0] == 503)
     sys.path.insert(0, here + "/../server"); import ride_server as m
     m.swap("AAAAAAAA", A, 0); check("still there", len(m.swap("AAAAAAAA", B, 14)) == 1); check("gone after 15 s", m.swap("AAAAAAAA", B, 16) == [])
+    X = [dict(A, id="f%07d" % i) for i in range(11)]; check("ten riders", all(m.swap("TTTTTTTT", x, 1) is not None for x in X[:10]) and len(m.swap("TTTTTTTT", X[0], 2)) == 9); check("not the 11th", m.swap("TTTTTTTT", X[10], 2) is None)
+    for x in X[:9]: m.swap("TTTTTTTT", x, 12)
+    check("a place is free when somebody left", len(m.swap("TTTTTTTT", X[10], 16.5)) == 9 and m.swap("TTTTTTTT", X[9], 16.5) is None); m.groups.pop("TTTTTTTT")
     for i in range(19): m.swap("G%07d" % i, A, 16)
     check("group limit", m.swap("HHHHHHHH", A, 16) is None and m.swap("HHHHHHHH", A, 40) == [])
     # the leaderboard

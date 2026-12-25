@@ -29,7 +29,9 @@ $('jump').onclick=()=>{if(!useMap)$('real').click();seek(41900);run(true);save()
 let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json',bolivia:'bolivia-map.json','bolivia-up':'bolivia-map.json'};
 /* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
 const mapFile={...maps};async function rideFile(k){const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
-async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(mapFile[o])maps[o]=mapFile[o]}pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await rideFile(k));
+/* while a ride loads the last picture stays: drawing the old ride only holds up the unpacking of the new one */
+let loadingRide=0;const choose=async(k,d)=>{loadingRide++;try{return await openRide(k,d)}finally{loadingRide--}};
+async function openRide(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(mapFile[o])maps[o]=mapFile[o]}pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await rideFile(k));
   {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await JOINTS.open(await(await fetch(maps[k])).json())}catch(e){console.warn('No map file, using invented scenery')}if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
   if(src.scan)await SCAN.open(src.scan,src.pts[0]);load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save()}
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
@@ -44,5 +46,5 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))r
 function size(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(LOOK.ratio());ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?74:60;const dh=$('dash').offsetHeight;cam.setViewOffset(w,h,0,Math.min(dh*.32,h*.12),w,h);cam.updateProjectionMatrix();drawStatic()}
 new ResizeObserver(size).observe($('dash'));addEventListener('resize',size);
 let last=0,tick=0;
-function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R)return;LOOK.pace(dt,now);
+function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R||loadingRide)return;LOOK.pace(dt,now);
   if(st.on)for(let k=0;k<st.fast;k++)if(st.on)physics(dt);place(dt);if(queue.length)popChunk();if(queue.length&&dt<.03)popChunk();ren.render(scene,cam);if(!(tick++%6))hud();if(!(tick%300))save()}
