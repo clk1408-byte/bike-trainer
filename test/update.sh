@@ -14,7 +14,10 @@ m=re.search(r"text=\"(?:%s)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"" % 
 if m:
     a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)')
     [ -n "$P" ] && { adb shell input tap $P; sleep 2; return 0; }; sleep 2
-  done; say 1 "found: $1"; shot "update-missing"; return 1
+  done; say 1 "found: $1"; shot "update-missing"; what; exit 1 # nothing after this would mean anything
+}
+what() { # what is on the screen, for the log
+  adb shell dumpsys window | grep -m1 mCurrentFocus; see | grep -o ' text="[^"]\+"' | head -40; adb logcat -d -b crash | tail -30; adb logcat -d | grep -E 'ActivityTaskManager: START|PackageInstaller|ActivityManager: Killing' | tail -15
 }
 version() { adb shell dumpsys package $A | grep -m1 -o 'versionName=[0-9.]*'; }
 cp apk/BikeTrainer.apk "$W/keep.apk"; [ -f apk/version.json ] && cp apk/version.json "$W/keep.json"
@@ -28,9 +31,9 @@ adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
 # a download that is not what was promised is refused
 mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
-tap 'Update \(.*'; shot 31-update-allow; tap Continue; sleep 2; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
+tap 'Update \(.*'; shot 31-update-allow; tap Continue; sleep 3; what; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
 see | grep -q "Try again"; say $? "a damaged download is refused"; shot 33-update-damaged; [ "$(version)" = versionName=1.1 ]; say $? "and the old version is still there"
-mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update \(.*'; sleep 4; shot 34-update-question
+mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update \(.*'; sleep 4; what; shot 34-update-question
 # Cancel, then again
 tap Cancel; sleep 2; tap 'Update \(.*'; sleep 4; tap Update; sleep 15
 [ "$(version)" = versionName=1.2 ]; say $? "the new version is installed"
@@ -40,4 +43,5 @@ tap 'Settings' ; sleep 1; for i in 1 2 3 4 5; do adb shell input swipe 500 1700 
 see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
 kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
+adb uninstall $A > /dev/null
 exit $bad
