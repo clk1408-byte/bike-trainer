@@ -36,8 +36,8 @@ const CROWD=(()=>{
   function step(dt,who){const L=list();if(!L){if(groups.size)clear();sound(0);return}
     const w=who.map(n=>String(n||'').trim().toUpperCase().slice(0,12)).filter(n=>n&&n!=='RIDER'),k=w.join('|');if(k!==stamp){stamp=k;names=w;clear()}
     time.value+=dt;const x=samp(R.x,st.d),z=samp(R.z,st.d);if(!L.places)L.places=L.map(c=>FARM.pt(c[0],0));let made=0,loud=0;
-    for(let i=0;i<L.length;i++){const e=Math.hypot(L.places[i][0]-x,L.places[i][1]-z);let G=groups.get(i);if(e>560){if(G){drop(G);groups.delete(i)}continue}if(!G&&e<480&&(!made||e<140)){G=make(i,L[i]);groups.set(i,G);made=1}if(!G)continue;loud=Math.max(loud,(1-e/110)*Math.min(1,.45+L[i][2]/22));
-      {const near=e<58,[a,b]=G.userData.two;a.visible=near;b.visible=!near;for(const q of G.userData.hold){q.visible=e<230;q.children[0].castShadow=near}}
+    for(let i=0;i<L.length;i++){const e=Math.hypot(L.places[i][0]-x,L.places[i][1]-z);let G=groups.get(i);if(e>460){if(G){drop(G);groups.delete(i)}continue}if(!G&&e<400&&(!made||e<140)){G=make(i,L[i]);groups.set(i,G);made=1}if(!G)continue;loud=Math.max(loud,(1-e/110)*Math.min(1,.45+L[i][2]/22));
+      {const near=e<58,[a,b]=G.userData.two;a.visible=near;b.visible=!near;for(const q of G.userData.hold){q.visible=e<150;q.children[0].castShadow=near}}
       if(e<200)for(const q of G.userData.hold){const a=time.value*4+q.userData.ph;q.position.y=q.userData.y+.05*Math.abs(Math.sin(a));q.rotation.z=.07*Math.sin(a*.7);q.rotation.y=q.userData.r+.1*Math.sin(a*.45)}}
     sound(A_moving()?loud:0)}
   const A_moving=()=>st.v>.5;
