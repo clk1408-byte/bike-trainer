@@ -99,4 +99,10 @@ final class Store {
     static String kit(Context c) { return prefs(c).getString("kit", "navy"); }
 
     static int riderKg(Context c) { return prefs(c).getInt("weight", 75); }
+
+    static final float BIKE_KG = 8.165f; // 18 lb
+
+    static float bikeKg(Context c) { return prefs(c).getFloat("bike_kg", BIKE_KG); }
+
+    static double totalKg(Context c) { return riderKg(c) + bikeKg(c); }
 }

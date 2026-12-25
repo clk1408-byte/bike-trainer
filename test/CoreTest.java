@@ -81,7 +81,14 @@ public final class CoreTest {
         check("8% at 200 W is about 9.9 km/h: " + steady(8, 200), Math.abs(steady(8, 200) - 9.9) < 0.4);
         check("downhill rolls without pedalling", steady(-5, 0) > 35);
         check("uphill stops without pedalling", steady(5, 0) == 0);
-        World w = route(6, 30);
+        check("steep and tired: slow, but it goes on: " + steady(14, 100), Math.abs(steady(14, 100) - 2.9) < .3);
+        check("thin air", Math.abs(World.air(0) - 1.225) < .001 && Math.abs(World.air(3000) - .909) < .005 && Math.abs(World.air(4639) - .766) < .01);
+        World w = route(0, 30);
+        int guess = w.toFinish(200, 85), took = 0;
+        for (; !w.finished(); took++) w.ride(1, 200, 85);
+        check("predicted finish " + guess + " and " + took, Math.abs(guess - took) <= 2);
+        check("race mode only on the race course", World.race("tremblant.3") && World.race("tremblant") && !World.race("champlain.2"));
+        w = route(6, 30);
         w.ride(5, 200, 85);
         check("slope", Math.abs(w.slope() - 6) < 0.05);
         w = route(-6, 5);

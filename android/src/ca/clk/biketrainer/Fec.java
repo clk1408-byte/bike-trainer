@@ -47,7 +47,8 @@ final class Fec {
         return message(0x37, r & 0xFF, r >> 8, 0xFF, (b & 0x0F) << 4, b >> 4, 70, 0); // 70 cm wheel, gear ratio not given
     }
 
-    static byte[] wind() { return message(0x32, 0xFF, 0xFF, 0xFF, 0xFF, 51, 127, 100); } // 0.51 kg/m, no wind, no draft
+    /** Air resistance in kg/m (air density times drag area), so the trainer feels the same air as the road on the screen. No wind, no draft. */
+    static byte[] wind(double kgm) { return message(0x32, 0xFF, 0xFF, 0xFF, 0xFF, (int) Math.round(Math.max(0, Math.min(1.86, kgm)) * 100), 127, 100); }
 
     static byte[] slope(double percent) {
         if (percent < -5 || percent > 15) throw new IllegalArgumentException("slope " + percent);

@@ -6,7 +6,7 @@ package ca.clk.biketrainer;
  */
 final class World {
     static final double STEP = 5; // metres between height points
-    private static final double CRR = .004, CDA = .32, RHO = 1.2, G = 9.81;
+    private static final double CRR = .004, CDA = .32, G = 9.81, WALK = 1.2;
 
     final String key, name;
     private final float[] height, limit; // metres; comfortable speed in the bends, m/s
@@ -27,6 +27,9 @@ final class World {
         length = (height.length - 1) * STEP;
         seek(start);
     }
+
+    /** Another rider at the same place and speed on this road. */
+    World twin() { World w = new World(key, name, height, limit, d); w.v = v; return w; }
 
     /** Back to the start for another lap, still rolling. */
     void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; began = 0; whole = true; }
@@ -64,6 +67,18 @@ final class World {
 
     double height() { return at(height, d); }
 
+    /** Height at another place on the route. */
+    double height(double d) { return at(height, d); }
+
+    /** Air density, kg/m3: thinner the higher you are (the standard atmosphere). */
+    static double air(double height) { return 1.225 * Math.pow(1 - 2.25577e-5 * Math.max(0, Math.min(6000, height)), 4.2559); }
+
+    /** The wind the trainer should make here, in kg/m: air density times drag area, the same as this road uses. */
+    double wind() { return air(height()) * CDA; }
+
+    /** The same for a ride without a route: near sea level. */
+    static final double WIND = air(0) * CDA;
+
     /** Gradient here, in %. */
     double slope() {
         double a = Math.max(0, d - 12), b = Math.min(length, d + 12);
@@ -86,22 +101,42 @@ final class World {
     }
 
     /** What the trainer should feel, in % slope: the hill, less the wind the rider ahead takes away. */
-    double load(double kg) { return slope() - 100 * .5 * RHO * CDA * v * v * shelter / (kg * G); }
+    double load(double kg) { return slope() - 100 * .5 * wind() * v * v * shelter / (kg * G); }
 
     boolean finished() { return d >= length; }
 
     void ride(double seconds, int watts, double kg) {
         double dt = 0.1;
         for (int i = 0, n = (int) Math.round(seconds / dt); i < n && !finished(); i++) {
-            double push = Math.max(0, watts) * .975 / Math.max(v, 1.2);
-            double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * RHO * CDA * v * v * (1 - shelter);
-            v = Math.max(0, Math.min(25, v + (push - drag) / kg * dt));
-            double m = at(limit, d + v * 1.6);
-            if (v > m) v = Math.max(m, v - 3 * dt);
-            d = Math.min(length, d + v * dt);
+            roll(dt, watts, kg);
             clock += dt;
             work += Math.max(0, watts) * dt;
         }
         if (finished()) v = 0;
     }
+
+    private void roll(double dt, int watts, double kg) {
+        double power = Math.max(0, watts) * .975;
+        double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * wind() * v * v * (1 - shelter);
+        double to = v + (power / Math.max(v, WALK) - drag) / kg * dt;
+        // Too steep for this power at walking pace: go on at the slower speed it can hold, instead of stopping for good.
+        if (power < drag * WALK) to = Math.max(to, power / drag);
+        v = Math.max(0, Math.min(25, to));
+        double m = at(limit, d + v * 1.6);
+        if (v > m) v = Math.max(m, v - 3 * dt);
+        d = Math.min(length, d + v * dt);
+    }
+
+    /** Seconds from here to the finish at this power, riding alone; -1 when it would take longer than a day. */
+    int toFinish(int watts, double kg) {
+        World w = twin();
+        for (int i = 0; i < 172800; i++) {
+            if (w.finished()) return i / 2;
+            w.roll(.5, watts, kg);
+        }
+        return -1;
+    }
+
+    /** Race mode is for the triathlon course. */
+    static boolean race(String key) { return key.equals("tremblant") || key.startsWith("tremblant."); }
 }

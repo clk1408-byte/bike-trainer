@@ -128,7 +128,7 @@ final class WorldView extends WebView {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             j.put("riding", riding).put("ready", s != null && s.ready());
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
-                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("board", Board.now);
+                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
             if (s != null && s.group != null) {
                 JSONArray pals = new JSONArray();
                 for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
@@ -160,6 +160,12 @@ final class WorldView extends WebView {
                 if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
+                if (s.world != null && s.race()) j.put("finish", s.finishAt);
+                if (s.world != null && s.ghost.state != Ghost.REST) {
+                    String[] t = s.ghost.text(s.world);
+                    j.put("ghost", new JSONObject().put("state", s.ghost.state).put("d", s.ghost.d()).put("v", s.ghost.v()).put("w", s.ghost.watts)
+                            .put("left", s.ghost.left).put("won", s.ghost.won).put("title", t[0]).put("text", t[1]));
+                }
             }
         } catch (Exception e) {
             DiagLog.add("State: " + e);
@@ -200,7 +206,7 @@ final class WorldView extends WebView {
         }
 
         /** A choice made in the road view's own menu. */
-        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
+        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what) || "race".equals(what) || "ghost".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
 
         @JavascriptInterface public void board(String key) { ui(() -> { if (route != null && route.key.equals(key)) Board.look(getContext(), route); }); }
 
