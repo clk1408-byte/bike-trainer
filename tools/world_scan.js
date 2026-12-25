@@ -84,7 +84,7 @@ vec3 gr=diffuseColor.rgb*mix(.5,1.32,n)*mix(vec3(.82,.86,.8),vec3(1.16,1.08,.92)
 vec4 l1=texture2D(tb,p*.29),l2=texture2D(tb,p.yx*.071+.2);vec3 li=mix(l1.rgb*l1.rgb,l2.rgb*l2.rgb,.45)*mix(.75,1.5,n);
 float k=smoothstep(.15,.75,clamp(vK.x+(n-.5)*.55*step(.02,vK.x)*step(vK.x,.98),0.,1.));vec3 c=mix(gr,mix(li,gr*.75,.34*smoothstep(.45,.5,big)),k);
 float s1=texture2D(ta,vec2(vW.x*.11+vW.z*.13,vW.y*.42)).g,s2=texture2D(ta,vec2(vW.x-vW.z,vW.y*2.6)*.045).g,rk=clamp((s1-.47)*2.6+(s2-.47)*3.2+.45,0.,1.);
-c=mix(c,mix(vec3(.075,.070,.066),vec3(.34,.315,.29),rk)*mix(vec3(1.),vec3(.8,.9,.66),smoothstep(.5,.62,n2)*.7),smoothstep(.25,.6,vK.y+(n-.5)*.35));
+c=mix(c,mix(vec3(.075,.070,.066),vec3(.34,.315,.29),rk)*mix(1.,.45,smoothstep(4350.,4800.,vW.y))*mix(vec3(1.),vec3(.8,.9,.66),smoothstep(.5,.62,n2)*.7),smoothstep(.25,.6,vK.y+(n-.5)*.35));
 if(vK.w>.01){float b=texture2D(ta,p*.011).g+texture2D(ta,p.yx*.0037).g;c=mix(c,diffuseColor.rgb*mix(.55,1.45,smoothstep(.82,1.1,b))*mix(.8,1.2,n2*2.-.5),vK.w);}
 if(vK.z>.01){vec2 q=vec2(p.x*.9004+p.y*.4350,p.y*.9004-p.x*.4350);q.x+=90.*mod(floor(q.y/310.),2.);vec2 w=floor(q/vec2(185.,310.)),f=fract(q/vec2(185.,310.));float r=hs(w);vec3 a=r<.3?fc[0]:r<.55?fc[1]:r<.8?fc[2]:fc[3];float e=min(min(f.x,1.-f.x)*185.,min(f.y,1.-f.y)*310.),fw=max(fwidth(p.x),fwidth(p.y));a=mix(a,fc[1]*.45,(1.-smoothstep(4.,9.+fw,e))*step(.45,hs(w+3.))*clamp(14./(fw+14.),0.,1.));c=mix(c,a*mix(.85,1.15,n2*2.-.5),vK.z);}
 diffuseColor.rgb=c;}`)};

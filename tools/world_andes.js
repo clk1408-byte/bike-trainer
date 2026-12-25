@@ -27,17 +27,17 @@ const ANDES=(()=>{
     return[H,M]}
 
   /* colours by height above the sea: bare rock and straw grass, shrubs, cloud forest, warm forest */
-  const Z=[[1150,'#4d5d30','#3e5028'],[1900,'#43552b','#374923'],[2500,'#3f5229','#344621'],[3000,'#435029','#374423'],[3400,'#50532f','#414a29'],[3650,'#655f3f','#525132'],[3900,'#79705a','#655d47'],[4300,'#80775f','#6d6553'],[5000,'#6b665e','#605c55']];let ZC=null;const c1=new T.Color(),c2=new T.Color();
+  const Z=[[1150,'#4d5d30','#3e5028'],[1900,'#43552b','#374923'],[2500,'#3f5229','#344621'],[3000,'#435029','#374423'],[3400,'#50532f','#414a29'],[3650,'#655f3f','#525132'],[3900,'#79705a','#655d47'],[4300,'#80775f','#6d6553'],[5000,'#4a4744','#45423f']];let ZC=null;const c1=new T.Color(),c2=new T.Color();
   function zone(h,forest){if(!ZC)ZC=Z.map(([y,a,b])=>[y,C(a).clone(),C(b).clone()]);let i=0;while(i<ZC.length-2&&ZC[i+1][0]<h)i++;const a=ZC[i],b=ZC[i+1],f=clamp((h-a[0])/(b[0]-a[0]),0,1),k=forest?2:1;return c1.copy(a[k]).lerp(b[k],f)}
   const MC={earth:'#6f5a44',gravel:'#9e9484',scree:'#8f8a80',rock:'#5b5751',wet_rock:'#403f3c',moss:'#46562d',asphalt:'#85817a',blocks:'#9e9c96',concrete:'#918f89'};let MCC=null;
   /* the colour of one point of the ground, and how rocky it is: [colour, rock] */
   const res=[null,0],highC=C('#625d51').clone(),earthAt=(c,h)=>c.lerp(highC,.94*sm(2950,3600,h)); // red-brown earth low down, grey-brown stone high up
 
   function paint(x,z,h,ny,mat,cv,far,rocky=0){if(!MCC){MCC=MATS.map(m=>MC[m]?C(MC[m]).clone():null)}
-    const n=noise(x/90,z/90)*.5+noise(x/17,z/17)*.35;res[1]=0;
-    if(mat&&MCC[mat]&&!(mat===8&&n>.2)){c2.copy(MCC[mat]);if(mat===5){earthAt(c2,h);if(h>3300)c2.lerp(zone(h,false),clamp(.45+n,0,1)*sm(3300,3700,h))}res[0]=c2.multiplyScalar(1+.18*n);res[1]=mat===9||mat===10||mat===11?.9:0;return res}
-    const c=zone(h+n*160,cv===1);if(cv===7||h>5150+n*260){res[0]=c2.setRGB(.86,.9,.95);return res}
-    const steep=1-sm(.52,.74,ny),bare=mat===7?0:sm(2900,3500,h)*steep+rocky*.75+(far?sm(4300,4900,h)*.5:0);res[1]=clamp(bare,0,1);res[0]=c2.copy(c).lerp(c1.setRGB(.115,.105,.094),clamp(bare,0,1)*.7).multiplyScalar(1+.16*n);return res}
+    const n=noise(x/90,z/90)*.5+noise(x/17,z/17)*.35;res[1]=0;const ice=h>4300&&!far?sm(.12,.6,noise(x/6.5,z/6.5)*.7+noise(x/1.9,z/1.9)*.45)*sm(4330,4560,h)*sm(.6,.85,ny)*.62:0; // frost in the hollows of the verge, near the pass
+    if(mat&&MCC[mat]&&!(mat===8&&n>.2)){c2.copy(MCC[mat]);if(mat===5){earthAt(c2,h);if(h>3300)c2.lerp(zone(h,false),clamp(.45+n,0,1)*sm(3300,3700,h))}res[0]=c2.multiplyScalar(1+.18*n);if(ice)c2.lerp(c1.setRGB(.80,.86,.93),ice);res[1]=mat===9||mat===10||mat===11?.9:0;return res}
+    const c=zone(h+n*160,cv===1);if(cv===7||h>5000+n*320){res[0]=c2.setRGB(.86,.9,.95);return res}
+    const steep=1-sm(.52,.74,ny),bare=mat===7?0:sm(2900,3500,h)*steep+rocky*.75+(far?sm(4300,4900,h)*.5:0);res[1]=clamp(bare,0,1);res[0]=c2.copy(c).lerp(c1.setRGB(.115,.105,.094),clamp(bare,0,1)*.7).multiplyScalar(1+.16*n);if(ice)c2.lerp(c1.setRGB(.80,.86,.93),ice);return res}
 
   /* ---- the road: asphalt, concrete slabs, paving blocks or gravel with two wheel tracks ---- */
   const surf=d=>{let r='asphalt';for(const[a,k]of R.andes.surf){if(a>d)break;r=k}return r},left=d=>{const k=R.andes.keep,f=k.length>1?sm(k[1][0]-50,k[1][0]+50,d):0;return k[0][1]==='l'?1-f:f};
