@@ -78,6 +78,7 @@ public final class MainActivity extends Activity {
     private boolean summaryFresh, uploading;
     private volatile String uploadStatus = "";
     private WorldView world;
+    private boolean updateAllowed; // sent to Android's settings to allow updates: go on when back
 
     // ---- lifecycle ----
 
@@ -130,6 +131,10 @@ public final class MainActivity extends Activity {
         checkUnfinished();
         ensureService();
         handler.post(refresh);
+        getSystemService(android.app.NotificationManager.class).cancel(UpdateReceiver.NOTE);
+        if (updateAllowed && getPackageManager().canRequestPackageInstalls()) Updater.install(this);
+        else if (!riding()) Updater.check(this, false);
+        updateAllowed = false;
     }
 
     @Override protected void onStop() {
@@ -213,6 +218,8 @@ public final class MainActivity extends Activity {
                     showHome();
                 }
             }
+            // Android's question about an update waits until nobody is riding or choosing a road
+            if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
             if (updater != null) updater.run();
             handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
         }
@@ -235,12 +242,62 @@ public final class MainActivity extends Activity {
         return col;
     }
 
+    // ---- a new version ----
+
+    private void askUpdate() {
+        Intent q = Updater.question;
+        Updater.question = null;
+        if (q == null) Updater.step = Updater.Step.READY; // the question is gone: start over
+        else startActivity(q);
+    }
+
+    private void update() {
+        switch (Updater.step) {
+            case READY:
+                if (getPackageManager().canRequestPackageInstalls()) { Updater.install(this); return; }
+                new AlertDialog.Builder(this).setTitle("Allow updates once")
+                        .setMessage("Android asks this only the first time. On the next screen, turn on \"Allow from this source\", then go back. The download starts by itself.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Continue", (d, x) -> {
+                            updateAllowed = true;
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                        }).show();
+                return;
+            case ASKING: askUpdate(); return;
+            case CHECKING: case LOADING: return;
+            default: Updater.check(this, true);
+        }
+    }
+
+    /** Says whether there is a new version, with the button. On the home screen only when there is something to do. */
+    private Runnable updateCard(LinearLayout col, boolean always) {
+        LinearLayout c = card(col, "App version");
+        TextView now = text("", 15, DIM, false);
+        c.addView(now);
+        Button b = button("", GREEN, v -> { update(); if (updater != null) updater.run(); });
+        c.addView(b, matchWrap(dp(10)));
+        return () -> {
+            Updater.Step s = Updater.step;
+            boolean busy = s == Updater.Step.CHECKING || s == Updater.Step.LOADING;
+            c.setVisibility(always || s == Updater.Step.READY || s == Updater.Step.LOADING || s == Updater.Step.ASKING || s == Updater.Step.FAILED ? View.VISIBLE : View.GONE);
+            now.setText(s == Updater.Step.NEWEST ? "You have the newest version, " + version() + "."
+                    : s == Updater.Step.READY ? "Version " + Updater.name + " is ready. You have " + version() + ". Your rides and settings stay."
+                    : s == Updater.Step.LOADING ? "Downloading version " + Updater.name + ". Keep the app open."
+                    : s == Updater.Step.ASKING ? "Version " + Updater.name + " is downloaded. The app closes while Android installs it."
+                    : s == Updater.Step.FAILED ? Updater.problem : "You have version " + version() + ".");
+            b.setText(s == Updater.Step.READY ? "Update (" + Updater.megabytes() + ")" : s == Updater.Step.LOADING ? Updater.percent + "%"
+                    : s == Updater.Step.ASKING ? "Install" : s == Updater.Step.CHECKING ? "Looking…" : s == Updater.Step.FAILED ? "Try again" : "Check for updates");
+            b.setEnabled(!busy);
+        };
+    }
+
     // ---- HOME ----
 
     private void showHome() {
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
+        Runnable version = updateCard(col, false);
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
@@ -274,6 +331,7 @@ public final class MainActivity extends Activity {
         col.addView(row, matchWrap(dp(16)));
 
         updater = () -> {
+            version.run();
             RideService s = RideService.instance;
             trainer.setText(s != null && RideService.demo ? "Simulated trainer"
                     : status("trainer", s == null ? null : s.trainer, s != null && s.watts > 0 ? s.watts + " W" : null));
@@ -934,7 +992,8 @@ public final class MainActivity extends Activity {
         LinearLayout help = card(col, "If something goes wrong");
         help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
                 .setType("text/plain").putExtra(Intent.EXTRA_TEXT, DiagLog.text()), "Share log"))));
-        col.addView(text("Version " + version(), 13, DIM, false), matchWrap(dp(16)));
+        updater = updateCard(col, true);
+        updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
                 + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "

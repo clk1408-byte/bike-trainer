@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The Update button from start to finish in a running emulator: an old app finds a newer one on this computer, downloads it,
+# Android asks, and afterwards the new version is there with the old settings. Pictures go to shots/.
+set -uo pipefail
+cd "$(dirname "$0")/.."; mkdir -p shots; A=ca.clk.biketrainer; W=$(mktemp -d); bad=0
+say() { if [ "$1" = 0 ]; then echo "  ok    $2"; else echo "  WRONG $2"; bad=1; fi | tee -a shots/update.txt; [ "$1" = 0 ] || bad=1; }
+shot() { adb exec-out screencap -p > "shots/$1.png"; }
+see() { timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml; }
+tap() { # a pattern for the whole text; waits up to a minute for it
+  for i in $(seq 20); do
+    P=$(see | T="$1" python3 -c '
+import os,re,sys
+m=re.search(r"text=\"(?:%s)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"" % os.environ["T"], sys.stdin.read())
+if m:
+    a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)')
+    [ -n "$P" ] && { adb shell input tap $P; sleep 2; return 0; }; sleep 2
+  done; say 1 "found: $1"; shot "update-missing"; return 1
+}
+version() { adb shell dumpsys package $A | grep -m1 -o 'versionName=[0-9.]*'; }
+cp apk/BikeTrainer.apk "$W/keep.apk"; [ -f apk/version.json ] && cp apk/version.json "$W/keep.json"
+build() { UPDATE_FROM=http://localhost:8099/ GITHUB_RUN_NUMBER=$1 bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }; }
+mkdir "$W/web"; build 2; cp apk/BikeTrainer.apk apk/version.json "$W/web/"; build 1
+(cd "$W/web" && exec python3 -m http.server 8099 > "$W/http.txt" 2>&1) & S=$!; trap 'kill $S' EXIT
+adb reverse tcp:8099 tcp:8099; adb uninstall $A > /dev/null; adb install apk/BikeTrainer.apk; cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
+for p in BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb shell pm grant $A android.permission.$p; done
+[ "$(version)" = versionName=1.1 ]; say $? "the old version is installed"
+adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
+tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
+# a download that is not what was promised is refused
+mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
+tap 'Update \(.*'; shot 31-update-allow; tap Continue; sleep 2; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
+see | grep -q "Try again"; say $? "a damaged download is refused"; shot 33-update-damaged; [ "$(version)" = versionName=1.1 ]; say $? "and the old version is still there"
+mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update \(.*'; sleep 4; shot 34-update-question
+# Cancel, then again
+tap Cancel; sleep 2; tap 'Update \(.*'; sleep 4; tap Update; sleep 15
+[ "$(version)" = versionName=1.2 ]; say $? "the new version is installed"
+adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated.*'; sleep 5; shot 36-update-opened
+see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
+tap 'Settings' ; sleep 1; for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 900 200; done; tap 'Check for updates|Looking…'; sleep 4
+see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
+kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
+adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
+exit $bad
