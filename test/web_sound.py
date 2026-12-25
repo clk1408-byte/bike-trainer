@@ -1,4 +1,4 @@
-"""The sound of the place on Death Road: made without files, never too loud, nothing that sounds all the time, water only near the falls, silent when switched off or hidden. Plays into a file, not a speaker. Needs playwright and numpy.
+"""The sound of the place on Death Road: made without files, never too loud, no hiss, stones under the tyres only off the pavement, water only near the falls, silent when switched off or hidden. Plays into a file, not a speaker. Needs playwright and numpy.
 test/web_sound.py [out folder]   also writes a wav per place there."""
 import base64, functools, http.server, os, sys, threading, wave
 import numpy as np
@@ -10,7 +10,7 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, dir
 def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
-PLAY = """async([y,d,ev])=>{const S=rideWorld.sound,c=new OfflineAudioContext(2,24000*8,24000),N=S.make(c),m=S.mixAt(y,d);N.out.gain.value=.8;N.water.gain.value=m.water;
+PLAY = """async([y,d,ev,v])=>{const S=rideWorld.sound,c=new OfflineAudioContext(2,24000*8,24000),N=S.make(c),m=S.mixAt(y,d,v||0);N.out.gain.value=.8;N.water.gain.value=m.water;N.tyre.gain.value=m.tyre;
 if(ev){if(m.birds>.2){N.sing(1);N.sing(4)}if(m.drips>.2){N.drop(.5);N.drop(3);N.drop(6)}if(ev>1)N.honk(5,.12)}const b=await c.startRendering(),o=new Int16Array(b.length*2);for(let k=0;k<2;k++){const x=b.getChannelData(k);for(let i=0;i<x.length;i++)o[i*2+k]=Math.max(-1,Math.min(1,x[i]))*32767}const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return[btoa(s),m]}"""
 db = lambda x: 20 * np.log10(max(float(np.sqrt((x ** 2).mean())), 1e-6))
 with sync_playwright() as p:
@@ -25,6 +25,14 @@ with sync_playwright() as p:
     back = lambda k: db(X[k][-int(24000 * .8):])   # without a bird or a horn
     for k in ("top", "gravel", "low", "horn"): check(k + ": nothing sounds all the time", back(k) < -90, back(k))
     check("birds", db(X["gravel"][24000:48000]) > -60, db(X["gravel"][24000:48000])); check("the water is there, softly", -60 < back("falls") < -44, back("falls")); check("the horn stands out", db(X["horn"][int(24000 * 5.2):int(24000 * 6)]) > back("falls") + 10)
+    # stones under the tyres: only on gravel, only when riding, very soft, and single stones instead of a hiss (a hiss has a kurtosis of 3)
+    raw, m = g.evaluate(PLAY, [2900, 35000, 0, 8]); x = np.frombuffer(base64.b64decode(raw), np.int16).reshape(-1, 2).astype(float) / 32768; k = float((x[:, 0] ** 4).mean() / (x[:, 0] ** 2).mean() ** 2); print("  tyre       %6.1f dB, peak %.3f, kurtosis %.0f" % (db(x), abs(x).max(), k))
+    check("gravel: very soft", -64 < db(x) < -50, db(x)); check("gravel: stones, not hiss", k > 12, k); check("only on gravel, only when riding", g.evaluate("[[500,8],[22000,8],[35000,0]].every(([d,v])=>rideWorld.sound.mixAt(2900,d,v).tyre===0)"))
+    # who passes: nothing from far away, a truck well above the stones, a bike softly; and the yell dies away
+    VOICE = """async([k,a])=>{const S=rideWorld.sound,c=new OfflineAudioContext(2,24000*5,24000),N=S.make(c);N.out.gain.value=.8;if(k==='yell')N.yell(.2);else{const q=S.pass([{a:{},car:k!=='bike',big:k==='truck',bike:k==='bike',e:a,o:2,v:7}],true);N.engine.gain.value=q.engine;N.motor.playbackRate.value=q.turn;N.wheels.gain.value=q.wheels;N.free.gain.value=q.free}
+    const b=await c.startRendering(),x=b.getChannelData(0),o=[];for(let i=0;i<10;i++){let e=0,m=0;for(let j=i*12000;j<(i+1)*12000;j++){e+=x[j]*x[j];m=Math.max(m,Math.abs(x[j]))}o.push([10*Math.log10(e/12000+1e-12),m])}return o}"""
+    lv = {k: g.evaluate(VOICE, [k[0], k[1]]) for k in (("truck", 2), ("truck", 40), ("truck", 95), ("car", 2), ("bike", 1), ("bike", 20), ("yell", 0))}; mid = lambda *k: lv[k][4][0]; print("  passing   ", {"%s %d m" % k: round(v[4][0]) for k, v in lv.items() if k[0] != "yell"}, "yell", [round(x[0]) for x in lv["yell", 0]])
+    check("a truck is heard coming", mid("truck", 95) < -100 and mid("truck", 2) > mid("truck", 40) + 8 and -36 < mid("truck", 2) < -16, lv); check("a car too, softer", -44 < mid("car", 2) < mid("truck", 2)); check("a bike ticks softly", -62 < mid("bike", 1) < -40 and mid("bike", 20) < -100); y = [x[0] for x in lv["yell", 0]]; check("the yell dies away", max(y[:2]) > -34 and y[4] < max(y) - 9 and y[7] < max(y) - 24 and y[9] < -60, y); check("nothing distorts", max(m for v in lv.values() for _, m in v) < .9)
     check("water only near the falls", g.evaluate("(()=>{const m=d=>rideWorld.sound.mixAt(2300,d).water; return[m(42063)>.008&&m(42063)>m(42093)&&m(42300)===0]})()")[0]); print("  water can be heard on %.0f%% of the road" % (100 * g.evaluate("(()=>{const R=rideWorld.R;let n=0,k=0;for(let d=0;d<R.len;d+=10){n++;if(rideWorld.sound.mixAt(2300,d).water>0)k++}return k/n})()")))
     # in the page: only after a touch, off with the switch, and nothing on another ride
     now = lambda: g.evaluate("rideWorld.sound.now()"); check("no sound before a touch", not now()["on"]); g.evaluate("document.querySelector('#s-close')?.click()"); g.mouse.click(450, 200); g.evaluate("()=>{for(let i=0;i<20;i++)rideWorld.place(.1)}"); check("sound after a touch", now()["on"] and now()["mix"]["birds"] >= 0, now())

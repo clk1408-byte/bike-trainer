@@ -175,5 +175,5 @@ const BOLIVIA=(()=>{
     const leafM=(t,s)=>LOOK.kit.leafy(t,s);return{3:{leaf:rib([...arch(9,.8,.17,.5,.2,.085,3,0),...arch(5,.8,.24,.3,.06,.07,2,.5)],[0,.55,0]),m:leafM(frond,.014),trunk:pole(.022,.016,.82)},4:{leaf:K.cards(umb),m:leafM(hand,.011),trunk:pole(.012,.006,.97)},7:{leaf:rib([...arch(6,.42,.5,.46,.34,.1,3,0),...arch(3,.45,.55,.2,.05,.085,2,.7)],[0,.3,0]),m:leafM(paddle,.03),trunk:pole(.035,.024,.5)}}}
   function plants(){const K=LOOK.kit.KIND;if(on()){if(!mine)mine=shapes();if(!theirs)theirs={3:K[3],4:K[4],7:K[7]};for(const i in mine)K[i]=mine[i]}else if(theirs){for(const i in theirs)K[i]=theirs[i];theirs=null}}
   const plantOf={11:[3,.5],12:[4,.42],15:[7,.48]};
-  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
+  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,/* who can be heard: everybody on the move */heard:()=>live.filter(a=>!a.stay&&kinds[a.k]).map(a=>({a,car:!!kinds[a.k].car,big:!!BIG[a.k],bike:a.k==='rider'||a.k==='guide',e:a.d-(st.real??st.d),o:a.o-FARM.ride(),v:a.v})),tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
 })();
