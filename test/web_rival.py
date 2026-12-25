@@ -26,6 +26,7 @@ with sync_playwright() as p:
     g.fill("#s-bike", "22.5"); g.press("#s-bike", "Tab"); check("kept", abs(cfg(g)["bike"] - 10.206) < .001 and g.input_value("#s-bike") == "22.5", cfg(g)); g.fill("#s-bike", "500"); g.press("#s-bike", "Tab"); check("not a car", cfg(g)["bike"] == 30); g.fill("#s-bike", "20"); g.press("#s-bike", "Tab"); g.screenshot(path=out + "/v-setup.png")
     g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close"); choose(g, "parkway"); g.evaluate("rideWorld.seek(3000)"); g.click("#opt"); check("race mode only for the race", not g.is_visible("#race") and g.inner_text("#ghosts") == "Ghost rider: on"); g.click("#menux")
     g.click("[data-p=start]"); g.wait_for_function("JSON.parse(App.state()).d>3010", timeout=60000)
+    g.wait_for_function("['a4094f0537','a4094f0532'].every(p=>__w.some(w=>w[1].startsWith(p)))", timeout=15000)  # after a hiccup of the computer the ride catches up at once, the messages go out one by one
     w = sent(g, "a4094f0537")[0]; check("the trainer knows both weights", int(w[16:17], 16) + (int(w[18:20], 16) << 4) == round(20 / 2.20462 * 20) and int(w[10:12], 16) + 256 * int(w[12:14], 16) == 7500, w)
     w = sent(g, "a4094f0532")[0]; check("and feels the air of the road", int(w[18:20], 16) == 39, w)
     # the ghost: comes from behind, races, and leaves
