@@ -52,13 +52,16 @@ with sync_playwright() as p:
     c.close()
     # a new version opens by itself, once: from a page that knows how, and from an older page that does not. Not when somebody is already using the page
     def index(f): s = open(D + "/index.html", encoding="utf-8").read(); h = hashlib.sha256(s.encode()).hexdigest()[:12]; s = f(s); open(D + "/index.html", "w", encoding="utf-8").write(s); w = open(D + "/sw.js").read(); assert w.count(h) == 1; open(D + "/sw.js", "w").write(w.replace(h, hashlib.sha256(s.encode()).hexdigest()[:12]))
-    old = lambda s: s + "<!-- v1 -->"; older = lambda s: re.sub(r"ask\(\); document", "document", s.replace("keep(); renew();", "keep();")) + "<!-- v1 -->" # like 1.58: does not ask, does not open again
+    old = lambda s: s + "<!-- v1 -->"; older = lambda s: re.sub(r"ask\(\); document", "document", s.replace("fresh = true; showNew(); renew(); });", "});")) + "<!-- v1 -->" # like 1.58: does not ask, does not open again
     for how, was in (("waiting", old), ("touched", old), ("riding", old), ("riding, older page", older), ("waiting, older page", older)):
         keepit = open(D + "/index.html", encoding="utf-8").read(); index(was); c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000)
         if "older" not in how and how != "riding": g.goto("about:blank"); index(lambda s: keepit + "<!-- v2 -->") # the new version comes when the page is opened, without help from this test
         opened = [0]; g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); v2 = "[...document.childNodes,...document.body.childNodes].some(n=>n.nodeType===8&&n.data===' v2 ')"
         if how in ("waiting", "touched"): g.goto(URL)
-        if how == "waiting": g.wait_for_function(v2, timeout=60000); ready(); g.wait_for_timeout(5000); check("a page that nobody uses opens the new version by itself, once", opened[0] == 2, opened)
+        if how == "waiting":
+            try: g.wait_for_function(v2, timeout=60000)
+            except Exception: print("  waiting:", opened, g.evaluate("navigator.serviceWorker.getRegistration().then(async r=>JSON.stringify({c:navigator.serviceWorker.controller&&navigator.serviceWorker.controller.state,i:r.installing&&r.installing.state,w:r.waiting&&r.waiting.state,ready:!!(window.rideWorld&&rideWorld.R),renewed:sessionStorage.getItem('renewed'),hidden:document.hidden,box:!document.getElementById('s-new').hidden,keys:(await(await caches.open('world-files')).keys()).filter(q=>q.url.includes('index.html')).length}))"), dict(got), flush=True); raise
+            ready(); g.wait_for_timeout(5000); check("a page that nobody uses opens the new version by itself, once", opened[0] == 2, opened)
         elif how == "touched": g.evaluate("dispatchEvent(new Event('pointerdown'))"); g.wait_for_timeout(12000); check("somebody who is using the page is not interrupted", opened[0] == 1, opened)
         else:
             if "riding" in how: g.evaluate("document.getElementById('s-demo').click()"); g.wait_for_timeout(3000)
