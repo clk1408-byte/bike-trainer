@@ -1381,6 +1381,57 @@ const AIR=(()=>{
     eye.x+=ex*.8*e-s*3*e;eye.z+=ez*.8*e-c*3*e;eye.y+=4.4*e;look.x+=(x+ex*8+s*14-look.x)*e;look.z+=(z+ez*8+c*14-look.z)*e;look.y+=(y-6-look.y)*e;eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6);return e}
   return{step,edge,but,far:()=>far,places:EDGE};
 })();
+/* ---------- Place cards: a line or two about where you are, for a few seconds, at six places on Death Road (Options, "Place cards"). Every fact has its source in credits/bolivia-cards.md ---------- */
+const CARDS=(()=>{
+  /* metres from La Cumbre, name, going down, going up when that is different */
+  const L=[[0,'La Cumbre, 4,640 m','The air here is about 40% thinner than at the sea. Before the descent many people pour a little alcohol on the ground, for Pachamama, Mother Earth.','The top. Yolosa lies 3,440 m below you, and the air here is about 40% thinner than at the sea.'],
+    [31380,'The old road, 3,150 m','Built in the 1930s, much of it by Paraguayan prisoners of war. In places it is less than 3 m wide. Traffic keeps left, so that drivers can see the edge.','The old road ends here. Since 2006 most traffic takes the new road ahead of you.'],
+    [34548,'A memorial','Crosses along this road stand where people lost their lives.'],
+    [39167,'Postcard Corner, 2,560 m','The classic photo of this road is taken here. In places the drop beside it is about 600 m.'],
+    [42400,'The falls, 2,300 m','Water comes down the cliff onto the road. Warm, damp air rises from the lowlands, cools here and turns to cloud. The forest lives on it.'],
+    [61208,'Yolosa, 1,200 m','You came down 3,440 m, from the high pass to the warm valley. The town of Coroico lies on the hill above.','La Cumbre is 61 km away and 3,440 m higher. The town of Coroico lies on the hill behind you.']];
+  const SHOW=7,box=document.createElement('div'),b=document.createElement('b'),p=document.createElement('p');box.id='card';box.setAttribute('role','status');box.append(b,p);document.body.append(box);
+  const css=document.createElement('style');css.textContent='#card{position:fixed;left:12px;top:112px;width:min(320px,calc(100vw - 24px));box-sizing:border-box;padding:10px 14px;border-radius:12px;background:rgba(16,24,32,.82);color:#fff;font-size:15px;line-height:1.35;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s;z-index:3}#card.on{opacity:1;visibility:visible}#card b{display:block;font-size:16px;margin-bottom:2px}#card p{margin:0}';document.head.append(css);
+  let show=store.get('cards')!==false,last=null,left=0,seen=new Set(),ride=null;const but=document.createElement('button');but.id='placecards';const say=()=>{but.textContent='Place cards: '+(show?'on':'off');but.setAttribute('aria-pressed',show)},hide=()=>{left=0;box.classList.remove('on')};say();but.onclick=()=>{show=!show;store.set('cards',show);if(!show)hide();say()};
+  /* called with every picture; dt in seconds. A card comes 40 m before its place, once in a ride, and only when you ride there: a jump along the course shows none */
+  function step(dt){if(R!==ride){ride=R;last=null;seen=new Set();hide()}if(left>0&&(left-=dt)<=0)hide();if(!show||!(R&&R.andes))return;const up=R.y[0]<R.y[R.n-1],d=st.d,was=last;last=d;if(was===null)return;if(Math.abs(d-was)>30){if(d<was)seen=new Set();hide();return}if(d<=was)return;
+    L.forEach((c,i)=>{const at=clamp((up?R.len-c[0]:c[0])-40,5,R.len-60);if(seen.has(i)||was>=at||d<at)return;seen.add(i);b.textContent=c[1];p.textContent=up&&c[3]||c[2];box.classList.add('on');left=SHOW})}
+  return{step,but,list:L,box};
+})();
+/* ---------- The sound of the place, on Death Road: cold wind near the pass, tyres on gravel, water that grows and fades, birds and drips in the cloud forest, insects low down, now and then a truck's horn before a blind bend.
+   Nothing is recorded: all of it is made here from noise and simple tones, so there is no file to load and nobody's recording to credit. The birds are invented, not real species. Off until somebody turns it on: Options, "Sound of the place" ---------- */
+const PLACE=(()=>{
+  const rnd=Math.random;let ac=null,N=null,show=store.get('placesound')===true,tick=0,quiet=1,bird=3,drip=2,horn=90,lately=null;
+  /* the instruments. ctx may also be an offline one, for the test */
+  function make(ctx){const rate=ctx.sampleRate,buf=(sec,fn)=>{const b=ctx.createBuffer(1,rate*sec|0,rate),x=b.getChannelData(0);fn(x);return b},F=(type,f,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q||.7;return n},G=v=>{const n=ctx.createGain();n.gain.value=v;return n},chain=(...l)=>{l.reduce((a,b)=>(a.connect(b),b));return l[l.length-1]};
+    const hiss=buf(5,x=>{for(let i=0;i<x.length;i++)x[i]=rnd()*2-1}),
+      grit=buf(4,x=>{for(let k=0;k<4*420;k++){let i=rnd()*(x.length-400)|0;const a=(.15+.85*rnd()**3)*(rnd()<.5?1:-1),l=20+rnd()*rnd()*260;for(let j=0;j<l;j++)x[i+j]+=a*Math.exp(-5*j/l)*(rnd()*2-1)}}),
+      buzz=buf(4,x=>{for(const[f,p,r]of[[4100,38,3],[4750,45,2],[5300,52,5]])for(let i=0;i<x.length;i++){const t=i/rate;x[i]+=.3*Math.sin(6.28318*f*t)*Math.max(0,Math.sin(6.28318*p*t))**2*(.55+.45*Math.sin(6.28318*r/4*t))}});
+    const src=b=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.start(0,rnd()*2);return s},out=G(0),lim=ctx.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=8;chain(out,lim,ctx.destination);
+    const n=src(hiss),wind=G(0),gust=F('bandpass',420,.9),tyre=G(0),hum=G(0),water=G(0),wpan=ctx.createStereoPanner?ctx.createStereoPanner():G(1),bugs=G(0),live=G(1);
+    chain(n,gust,wind,out);chain(src(grit),F('bandpass',1500,.5),tyre,out);chain(n,F('lowpass',300),hum,out);chain(n,F('highpass',350),F('lowpass',3800),water,wpan,out);chain(src(buzz),bugs,out);live.connect(out);
+    /* one tone that slides from f0 to f1 */
+    const note=(t,len,f0,f1,v,pan,type)=>{const o=ctx.createOscillator(),g=G(0),p=ctx.createStereoPanner?ctx.createStereoPanner():G(1);if(p.pan)p.pan.value=pan;o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.02,len*.3));g.gain.exponentialRampToValueAtTime(.0004,t+len);chain(o,g,p,live);o.start(t);o.stop(t+len+.02)};
+    const songs=[(t,p,k)=>{for(let i=0;i<4;i++)note(t+i*.16,.12,(2600+i*140)*k,(3300-i*90)*k,.05,p)},(t,p,k)=>{note(t,.55,1900*k,1500*k,.05,p);note(t+.7,.7,1500*k,1720*k,.045,p)},(t,p,k)=>{for(let i=0;i<9;i++)note(t+i*.075,.05,3800*k,3300*k,.03,p)},(t,p,k)=>{note(t,.3,900*k,1150*k,.05,p);note(t+.42,.5,1150*k,820*k,.05,p)}];
+    const low=F('lowpass',900),far=G(1);chain(low,far,out);
+    return{out,wind,gust,tyre,hum,water,wpan,bugs,sing(t){songs[rnd()*songs.length|0](t,rnd()*1.6-.8,.85+rnd()*.3)},drop(t){const f=900+rnd()*900;note(t,.07,f,f*1.9,.035,rnd()*1.6-.8)},
+      honk(t,v){for(const[a,l]of rnd()<.5?[[0,.9]]:[[0,.35],[.5,.8]])for(const f of[277,349]){const o=ctx.createOscillator(),g=G(0);o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(0,t+a);g.gain.linearRampToValueAtTime(v,t+a+.05);g.gain.setValueAtTime(v,t+a+l-.08);g.gain.linearRampToValueAtTime(0,t+a+l+.25);chain(o,g,low);o.start(t+a);o.stop(t+a+l+.3);/* once more, softer, from the far wall */const e=ctx.createDelay(1),q=G(.25);e.delayTime.value=.62;chain(g,e,q,low)}}}}
+  const ramp=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+  /* how loud each is at a place: y height, v speed in m/s, d metres of this ride */
+  function mixAt(y,v,d){let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0,side=0;for(const f of R.andes.falls||[]){const e=Math.abs(d-f.d_m),k=Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(e/28)**2);if(k>w)w=k;side=k>.5?0:side}
+    const rough=s==='gravel'?1:s==='blocks'?.5:.12,go=clamp(v/9,0,1.4);
+    return{wind:.10*ramp(3100,4600,y)+.018+.045*clamp(v/14,0,1)**2,gust:330+260*ramp(3300,4600,y),tyre:.40*rough*Math.sqrt(go),hum:.10*go*(1-.5*rough),water:.24*w,side,bugs:.05*(1-ramp(1500,2300,y)),birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
+  function wake(){if(ac||!show||!(R&&R.andes))return;try{ac=new(window.AudioContext||window.webkitAudioContext)();N=make(ac)}catch(e){ac=null}}
+  const bendAhead=d=>{const h=q=>Math.atan2(samp(R.x,Math.min(R.len,q+6))-samp(R.x,q),samp(R.z,Math.min(R.len,q+6))-samp(R.z,q));let a=Math.abs(h(d+20)-h(d+75));if(a>Math.PI)a=2*Math.PI-a;return a>1.1};
+  /* with every picture; the mixing itself five times a second */
+  function step(dt){tick+=dt;if(tick<.2||!ac)return;const w=tick;tick=0;const here=show&&R&&R.andes&&!document.hidden,t=ac.currentTime,S=(p,v,c)=>p.setTargetAtTime(v,t,c||.5);
+    if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
+    if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),v,d),still=v<.5;S(N.out.gain,still?.45:.8,.6);S(N.wind.gain,m.wind*(.65+.35*Math.sin(t*.37)+.25*Math.sin(t*.91+1)),.7);S(N.gust.frequency,m.gust*(1+.25*Math.sin(t*.29)),.8);S(N.tyre.gain,still?0:m.tyre,.25);S(N.hum.gain,still?0:m.hum,.3);S(N.water.gain,m.water,.6);S(N.bugs.gain,m.bugs*(.7+.3*Math.sin(t*.21)),1);
+    if((bird-=w*m.birds)<0){bird=4+rnd()*11;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=.8+rnd()*3.5;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.05)}}
+  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
+  addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+  return{step,but,make,mixAt,now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+})();
 /* ---------- Scan: a ride whose ground, trees, water and buildings come from a laser scan (see tools/scan_kit.py) ---------- */
 const SCAN=(()=>{
   const K=LOOK.kit,packs=new Map(),ND=-32768;let S=null; // S: the scan in use
@@ -1806,7 +1857,7 @@ function place(dt){
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
   if(pan){const cp=Math.cos(pan),sp=Math.sin(pan),turn=(v,cx,cz)=>{const a=v.x-cx,b=v.z-cz;v.x=cx+a*cp+b*sp;v.z=cz-a*sp+b*cp};if(st.view===1)turn(look,eye.x,eye.z);else{turn(eye,ox,oz);turn(look,ox,oz);eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6)+Math.abs(pan)*1.5;look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}
-  AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();
+  AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();CARDS.step(dt);PLACE.step(dt);
   sky.position.copy(eye);hills.position.set(eye.x,y,eye.z);sun.target.position.set(ox+s*25,y,oz+c*25);sun.position.copy(sun.target.position).addScaledVector(SUN,200);
   if(Math.abs(i-roadAt)>=16)buildRoad(i);
   LOOK.near(x,z);PLACES.near(x,z);if(R.scan)SCAN.step(x,z);FARM.near();const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}
@@ -1877,7 +1928,7 @@ const APP=(()=>{
   $('dash').append(keys);
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
-  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB,photoB,AIR.but,speedB)}
+  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,draftB,photoB,AIR.but,CARDS.but,PLACE.but,speedB)}
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
   addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
@@ -2038,7 +2089,7 @@ const APP=(()=>{
   }
   return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(frame)}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);
