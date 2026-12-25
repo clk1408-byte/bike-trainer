@@ -2199,9 +2199,9 @@ const SCAN=(()=>{
   const G=32,NV=(G+1)*(G+1),nodes=new Map();let root=null,want=[],lastX=1e9,lastZ=1e9,tick=0,pal=null;
   const index=(()=>{const a=[],v=(i,j)=>j*(G+1)+i;for(let j=0;j<G;j++)for(let i=0;i<G;i++)a.push(v(i,j),v(i,j+1),v(i+1,j+1),v(i,j),v(i+1,j+1),v(i+1,j));
     let s=NV;for(const f of[k=>v(k,0),k=>v(G,k),k=>v(G-k,G),k=>v(0,G-k)]){for(let k=0;k<G;k++)a.push(f(k),s+k,s+k+1,f(k),s+k+1,f(k+1));s+=G+1}return new T.BufferAttribute(new Uint16Array(a),1)})();
-  const scanM=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});scanM.onBeforeCompile=s=>{Object.assign(s.uniforms,{ta:{value:K.grassT},tb:{value:K.litterT},fc:{value:fc}});
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 kind;varying vec4 vK;varying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvK=kind;vW=position;');
-    s.fragmentShader=K.oneSide(s.fragmentShader).replace('#include <common>','#include <common>\nvarying vec4 vK;varying vec3 vW;uniform sampler2D ta,tb;uniform vec3 fc[4];float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}').replace('#include <color_fragment>',`#include <color_fragment>
+  const hang={value:0};const scanM=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});scanM.onBeforeCompile=s=>{Object.assign(s.uniforms,{ta:{value:K.grassT},tb:{value:K.litterT},fc:{value:fc},hang});
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 kind;varying vec4 vK;varying vec3 vW;varying vec3 vH;').replace('#include <begin_vertex>','#include <begin_vertex>\nvK=kind;vW=position;vH=normal;');
+    s.fragmentShader=K.oneSide(s.fragmentShader).replace('#include <common>','#include <common>\nvarying vec4 vK;varying vec3 vW;varying vec3 vH;uniform float hang;uniform sampler2D ta,tb;uniform vec3 fc[4];float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}').replace('#include <color_fragment>',`#include <color_fragment>
 {vec2 p=vW.xz;float n1=texture2D(ta,p*.37).g,n2=texture2D(ta,p.yx*.083+.3).g,big=texture2D(ta,p*.0083).g;float n=clamp((n1-.47)*1.9+(n2-.47)*2.2+.5,0.,1.);
 vec3 gr=diffuseColor.rgb*mix(.5,1.32,n)*mix(vec3(.82,.86,.8),vec3(1.16,1.08,.92),smoothstep(.43,.52,big));
 vec4 l1=texture2D(tb,p*.29),l2=texture2D(tb,p.yx*.071+.2);vec3 li=mix(l1.rgb*l1.rgb,l2.rgb*l2.rgb,.45)*mix(.75,1.5,n);
@@ -2210,6 +2210,7 @@ float s1=texture2D(ta,vec2(vW.x*.11+vW.z*.13,vW.y*.42)).g,s2=texture2D(ta,vec2(v
 c=mix(c,mix(vec3(.075,.070,.066),vec3(.34,.315,.29),rk)*mix(1.,.45,smoothstep(4350.,4800.,vW.y))*mix(vec3(1.),vec3(.8,.9,.66),smoothstep(.5,.62,n2)*.7),smoothstep(.25,.6,vK.y+(n-.5)*.35));
 if(vK.w>.01){float b=texture2D(ta,p*.011).g+texture2D(ta,p.yx*.0037).g;c=mix(c,diffuseColor.rgb*mix(.55,1.45,smoothstep(.82,1.1,b))*mix(.8,1.2,n2*2.-.5),vK.w);}
 if(vK.z>.01){vec2 q=vec2(p.x*.9004+p.y*.4350,p.y*.9004-p.x*.4350);q.x+=90.*mod(floor(q.y/310.),2.);vec2 w=floor(q/vec2(185.,310.)),f=fract(q/vec2(185.,310.));float r=hs(w);vec3 a=r<.3?fc[0]:r<.55?fc[1]:r<.8?fc[2]:fc[3];float e=min(min(f.x,1.-f.x)*185.,min(f.y,1.-f.y)*310.),fw=max(fwidth(p.x),fwidth(p.y));a=mix(a,fc[1]*.45,(1.-smoothstep(4.,9.+fw,e))*step(.45,hs(w+3.))*clamp(14./(fw+14.),0.,1.));c=mix(c,a*mix(.85,1.15,n2*2.-.5),vK.z);}
+if(hang>.5&&vK.y<.9){vec3 h=normalize(vH);float w=smoothstep(.86,.6,h.y)*(1.-vK.y);if(w>0.){vec2 e=abs(h.x)>abs(h.z)?vec2(vW.z,vW.y-sign(h.x)*vW.x):vec2(vW.x,vW.y-sign(h.z)*vW.z);float a=texture2D(ta,e*vec2(.13,.17)).g,b=texture2D(ta,e.yx*.043+.4).g,m=clamp((a-.43)*3.4+(b-.46)*3.6+.12,0.,1.);c=mix(c,mix(vec3(.05,.042,.03),diffuseColor.rgb*mix(.34,1.6,m),smoothstep(-.08,.22,m)),w);}} // hanging plants on the steep parts, instead of grass drawn from above and pulled long
 diffuseColor.rgb=c;}`)};
   const fc=[0,1,2,3].map(()=>new T.Vector3());
   const has=(x,z,n)=>{if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.z1||t.p?32:t.z2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
@@ -2350,7 +2351,7 @@ diffuseColor.rgb=c;}`)};
   function gather(){const B=new Map(),keep=[];for(const f of fixed){const l=[];let ok=f.r<1100;f.o.traverse(o=>{if(o.isGroup&&!o.isMesh)return;if(LOOK.still(o,true))l.push(o);else ok=false});if(!ok||!l.length){keep.push(f);continue}const far=Math.round((f.r-(f.o.isGroup?3:f.o.geometry.boundingSphere.radius))/50)*50;push(B,[far,Math.floor(f.x/240),Math.floor(f.z/240)].join(),{f,l,far})}
     fixed=keep;for(const q of B.values()){if(q.length<2){fixed.push(q[0].f);continue}for(const e of q)e.f.o.updateMatrixWorld(true);const M=LOOK.bundle(q.flatMap(e=>e.l),null);for(const e of q){group.remove(e.f.o);for(const o of e.l)if(o.geometry!==postGeo)o.geometry.dispose()}for(const m of M)put(m,q[0].far)}}
   /* everything again: a new ride or a new season */
-  function dressed(){clear();if(!R||!R.scan)return;group=new T.Group();scene.add(group);const sn=P===SEASONS.winter,dim=(c,k)=>c.clone().multiplyScalar(k);
+  function dressed(){clear();hang.value=S&&S.prof?1:0;if(!R||!R.scan)return;group=new T.Group();scene.add(group);const sn=P===SEASONS.winter,dim=(c,k)=>c.clone().multiplyScalar(k);
     pal={verge:C(P.verge),mud:C(sn?'#cfd9e2':'#4b4a3a'),water:C(sn?'#dbe6ee':'#5d8296'),fir:C(P.fir),pine:C(sn?P.fir:'#5c7a4c'),leaf:P.leaf.map(h=>P===SEASONS.summer&&!R.road?C(h).clone().multiply(new T.Color(.70,.84,.82)):C(h)),lit:sn?0:1,card:sn?1.15:1.12};
     pal.mean=pal.leaf.reduce((m,c)=>m.add(c),pal.fir.clone()).multiplyScalar(1/6);
     pal.crop=S.crop&&!sn?[null,...(P===SEASONS.autumn?['#a08a4a','#9a8240','#b79a55','#93a64c','#8a8644']:['#6e8a3a','#557d38','#bfa35a','#86a848','#7f9a3f']).map(h=>[C(h),0])]:null;
