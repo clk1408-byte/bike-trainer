@@ -65,7 +65,7 @@ const APP=(()=>{
   const note=document.createElement('div');note.id='note';note.hidden=true;note.setAttribute('role','status');document.body.append(note);
   const ask=document.createElement('div');ask.id='ask';ask.hidden=true;ask.setAttribute('role','dialog');ask.setAttribute('aria-labelledby','askt');
   ask.innerHTML='<b id="askt">You rode the whole route!</b><span>Ride it again?</span><div><button data-p="done">No, finish</button><button data-p="again" class="main">Yes, again</button></div>';document.body.append(ask);
-  keys.onclick=ask.onclick=e=>{const p=e.target.dataset.p;if(p){App.press(p);setTimeout(poll,120)}};
+  keys.onclick=ask.onclick=e=>{const p=e.target.dataset.p;if(p==='start'&&loadingRide){if(!early)early=setInterval(()=>{if(loadingRide)return;clearInterval(early);early=0;setTimeout(()=>{App.press('start');setTimeout(poll,120)},250)},100);say('The ride starts as soon as the road is ready.');return}if(p){App.press(p);setTimeout(poll,120)}};let early=0;
   /* another lap: the bike swings round from the finish to the start instead of jumping */
   let lap=0,U=null;
   function turnStart(){const L=R.len,at=d=>[samp(R.x,clamp(d,0,L)),samp(R.z,clamp(d,0,L))],s0=at(0),e0=at(L);st.d=0;st.k=null;{const g=Math.hypot(e0[0]-s0[0],e0[1]-s0[1]);if(R.ring&&g<20){U=null;return}if(g>400){st.yaw=null;U=null;return}}

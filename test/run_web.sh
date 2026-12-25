@@ -7,5 +7,8 @@ sh tools/build.sh > /dev/null; git diff --quiet -- docs android/assets/world || 
 python3 test/roads.py
 python3 test/test_check_course.py | tail -1
 for r in tools/rides/*.json; do python3 tools/ride_settings.py "$r"; done
-for t in web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_joints web_group web_cards web_sound web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
+python3 -c "import fitdecode" 2>/dev/null || pip install -q --break-system-packages fitdecode
+node test/steady.js tools/world_look.js
+echo "== web_update"; python3 test/web_update.py docs same
+for t in web_group web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_joints web_cards web_sound web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
 echo "All browser tests passed"

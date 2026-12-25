@@ -64,7 +64,7 @@ const App = (() => {
   function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
 
   // ---- the ride ----
-  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, last: 0, step: -1, demo: DEMO };
+  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + 10;
   const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
   function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
@@ -94,7 +94,7 @@ const App = (() => {
     else if (cfg.auto && x.length >= 120 && strava.info && strava.info.connected) strava.send(ride, t => say2('Ride saved on this laptop. ' + t));
   }
   function tick() {
-    const now = Date.now(), dt = S.last ? Math.min(3, (now - S.last) / 1000) : 1; S.last = now;
+    const now = Date.now(), dt = S.beat ? Math.min(3, (now - S.beat) / 1000) : 1; S.beat = now;
     if (S.demo) { S.goal = S.goal || 200; S.sim = (S.sim || 0) + ((S.goal || 200) - (S.sim || 0)) * .5; S.watts = Math.max(1, Math.round(S.sim + 6 * Math.sin(now / 1400))); S.cadence = 85; S.hr = 125; S.dataAt = S.hrAt = now; }
     if (now - S.dataAt > 4000) { S.watts = S.cadence = -1; S.kmh = 0; } if (now - S.hrAt > 5000) S.hr = -1;
     const go = S.watts > 0;

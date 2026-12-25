@@ -170,7 +170,7 @@ const CORE = (() => {
   }
   function summary(S) {
     const r = stats(S), last = S[S.length - 1]; r.movingS = S.length; r.distM = last[4]; r.elapsedS = Math.max(S.length, Math.floor((last[0] - S[0][0]) / 1000) + 1); r.ascentM = 0; r.hills = false;
-    S.forEach((s, i) => { if (s[8] == null) return; r.hills = true; const b = i ? S[i - 1][8] : s[8]; if (b != null && s[8] > b) r.ascentM += s[8] - b; });
+    S.forEach((s, i) => { if (s[8] == null) return; r.hills = true; const b = i ? S[i - 1][8] : s[8]; if (b != null && s[8] > b && s[8] - b <= 3 + .4 * (s[4] - S[i - 1][4])) r.ascentM += s[8] - b; /* back to the start of the route is no climb */ });
     let win = 0, sum = 0, n = 0; S.forEach((s, i) => { win += Math.max(0, s[1]); if (i >= 30) win -= Math.max(0, S[i - 30][1]); if (i >= 29) { sum += (win / 30) ** 4; n++; } });
     r.normWatts = n ? Math.round((sum / n) ** .25) : r.avgWatts; return r;
   }
