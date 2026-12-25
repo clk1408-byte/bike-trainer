@@ -67,7 +67,7 @@ const BOLIVIA=(()=>{
   /* can you see that far along the road from here? the middle of the way there lies near the straight line */
   const inSight=(a,b)=>{const p=pt(clamp(a,1,R.len-1),0),q=pt(b,0),L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;for(const f of[.3,.5,.7]){const m=pt(mix(a,b,f),0);if(Math.abs((m[0]-p[0])*(q[1]-p[1])-(m[1]-p[1])*(q[0]-p[0]))/L>2.6)return false}return true};
   function slip(){const dir=up()?-1:1,me=st.real??st.d,v0=st.v||0,from=dir>0?me-24:me+190;if(slipper||from<30||from>R.len-300||!old(from))return false;slipper=add('rider',from,dir>0?-half(from)*.2:0,{v:dir>0?v0+4:8.5,dir,top:Math.max(8.5,v0+4.5),q:Math.random(),col:C(JACKET[Math.random()*6|0]).clone(),wild:1});return true}
-  function careless(dt,me){const w=DN(me);if(!plan||me<60){plan=[34200+Math.random()*10800];if(Math.random()<.5)plan.push(47000+Math.random()*8500);if(up())plan.reverse()}
+  function careless(dt,me){const w=DN(me);if(!plan||me<60){plan=[34500+Math.random()*4800];if(Math.random()<.5)plan.push(43700+Math.random()*2300);if(up())plan.reverse()}
     if(!slipper){const k=plan[0];if(k!==undefined){const past=(w-k)*(up()?-1:1);if(past>2500)plan.shift();else if(past>0&&(st.v||0)>1.5)slip()}return}
     const a=slipper;if(a.gone){slipper=null;return}const e=a.d-me;
     if(!a.off&&!a.air){a.top=a.dir>0?Math.max(8.5,(st.v||0)+4.5):8.5;if(a.dir>0?e>130:e<-30){a.gone=1;return}
