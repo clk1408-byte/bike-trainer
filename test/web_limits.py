@@ -1,4 +1,4 @@
-"""Performance limits of every ride: triangles, draw calls, page memory (after a clean-up) and download, at places spread over the ride, and at some of them with 11 other riders in view.
+"""Performance limits of every ride: triangles, draw calls, page memory (after a clean-up) and download, at places spread over the ride, and at some of them with 9 other riders (ten in all, the most there can be) in view.
 test/web_limits.py [out folder, not used] [ride ...]   These are counts, not speeds, so no graphics card is needed.
 KNOWN lists the faults that are being worked on: they may not get worse. Take a line out when it is solved."""
 import functools, http.server, json, os, sys, threading
@@ -9,7 +9,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=DOCS)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 RIDES = sys.argv[2:] or sorted(f[:-5] for f in os.listdir(ROOT + "tools/rides") if f.endswith(".json"))
-KNOWN = {"tremblant": {"calls with 11 riders": 295}}
+KNOWN = {}
 GROUP = """()=>{if(window.__st)return;window.__n=0;window.__st=App.state.bind(App);App.state=()=>{const s=JSON.parse(window.__st());if(window.__n){const K=['navy','coral','forest','ember'],d=rideWorld.st.d;s.pals=[...Array(window.__n)].map((_,i)=>({id:'t'+i,name:'Rider '+i,key:rideWorld.app.key(),kit:K[i%4],d:Math.min(rideWorld.R.len-2,d+3+i*2.5),v:7,w:200,lap:0,age:0,riding:true,hr:0,cad:85}))}return JSON.stringify(s)}}"""
 bad = []
 with sync_playwright() as p:
@@ -22,14 +22,14 @@ with sync_playwright() as p:
         N = int(os.environ.get("SPOTS", 14))
         for k in range(N + 2):
             d = L * (k + .5) / N if k < N else (60, L - 500)[k - N]   # and the start and the finish, where the crowds are
-            for riders in ((0, 11) if k % 4 == 1 else (0,)):
+            for riders in ((0, 9) if k % 4 == 1 else (0,)):
                 if riders: g.evaluate(GROUP)
                 g.evaluate("([d,n])=>{window.__n=n;rideWorld.seek(d)}", [d, riders])
                 if riders or k % 4 == 2: g.wait_for_timeout(1300)
                 r = g.evaluate("""([d,n])=>{rideWorld.seek(d);for(let i=0;i<14;i++)rideWorld.place(.05);rideWorld.scan&&rideWorld.scan.flush();rideWorld.render();const i=rideWorld.info();return[i.triangles,i.calls]}""", [d, riders])
                 if riders and len(sys.argv) > 1 and os.path.isdir(sys.argv[1]): g.screenshot(path=os.path.join(sys.argv[1], 'riders-%s.jpg' % ride), type='jpeg', quality=80)
                 for n, v in zip(("triangles", "calls"), r):
-                    n += " with 11 riders" if riders else ""
+                    n += " with 9 others" if riders else ""
                     if v > top.get(n, 0): top[n] = v; where[n] = round(d)
             g.evaluate("gc()"); u = c.send("Runtime.getHeapUsage"); m = (u["usedSize"] + u.get("embedderHeapUsedSize", 0) + u.get("backingStorageSize", 0)) / 1e6
             if m > top["memory"]: top["memory"] = round(m); where["memory"] = round(d)

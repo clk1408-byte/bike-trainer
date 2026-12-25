@@ -163,15 +163,17 @@ const LOOK=(()=>{
   /* ---- the other mapped parking lots near the route, with stalls and a few cars ---- */
   let lots=null;
   const table=()=>shape([[box(1.8,.07,.8,0,.76,0),0],[box(1.8,.06,.28,0,.45,.72),0],[box(1.8,.06,.28,0,.45,-.72),0],[box(.1,.78,1.5,-.6,.38,0),1],[box(.1,.78,1.5,.6,.38,0),1]]);
-  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const tar=C(roadC()),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
+  function buildLots(){if(lots){scene.remove(lots);lots.traverse(o=>{if(o.geometry)o.geometry.dispose()});lots=null}if(!useMap)return;lots=new T.Group();const bins=new Map(),tar=C(roadC()),wh=C('#e4e1d7'),cols=['#a8323a','#3a3f45','#f0f1f1','#a14a3c','#cc3238','#dfe2e2','#3f5468','#8a8f93','#1f3a2c'];
     for(const a of MAP.areas){if(a[0]!=='parking')continue;const q=a[1][0],p=[];for(let i=0;i<q.length;i+=2)p.push([q[i],q[i+1]]);const cx=p.reduce((s,v)=>s+v[0],0)/p.length,cz=p.reduce((s,v)=>s+v[1],0)/p.length;if(land(cx,cz).d>118||!inBox(cx,cz)||p.some(v=>inSite(v[0],v[1])))continue;
-      const pv=new Land(),ln=new Geo(),cr=new Geo(),x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
+      const bk=Math.floor(cx/250)+','+Math.floor(cz/250),B9=bins.get(bk)||bins.set(bk,{pv:new Land(),ln:new Geo(),cr:new Geo(),x:0,z:0,n:0}).get(bk),{pv,ln,cr}=B9,x0=Math.min(...p.map(v=>v[0])),x1=Math.max(...p.map(v=>v[0])),z0=Math.min(...p.map(v=>v[1])),z1=Math.max(...p.map(v=>v[1])),st=1.6,yy=(x,z)=>roadY(x,z)+.05;
       const n9=R.n-1,past=(x,z)=>(x-R.x[n9])*(R.x[n9]-R.x[n9-1])+(z-R.z[n9])*(R.z[n9]-R.z[n9-1])>0&&Math.hypot(x-R.x[n9],z-R.z[n9])<4; // the course stops inside the lot: the lot goes on
       for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st)if(inPoly(p,x+st/2,z+st/2)&&(land(x+st/2,z+st/2).d>2.6||past(x+st/2,z+st/2)))pv.quad([x,yy(x,z),z],[x,yy(x,z+st),z+st],[x+st,yy(x+st,z+st),z+st],[x+st,yy(x+st,z),z],tar,1.02);
       let n=0;const taken=[];for(let i=0;i<p.length;i++){const A=p[i],B=p[(i+1)%p.length],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<9)continue;const u=[(B[0]-A[0])/l,(B[1]-A[1])/l];let v=[-u[1],u[0]];if(!inPoly(p,(A[0]+B[0])/2+v[0]*2,(A[1]+B[1])/2+v[1]*2))v=[-v[0],-v[1]];
         const at=(s,o)=>[A[0]+u[0]*s+v[0]*o,A[1]+u[1]*s+v[1]*o],up=(q,h)=>[q[0],yy(...q)+h,q[1]];for(let s=1.5;s+2.8<l-1;s+=2.8,n++){const m=at(s+1.4,2.7),e=at(s+1.4,5.6);if(!inPoly(p,...m)||!inPoly(p,...e)||land(...m).d<8||nearRoad(m[0],m[1],1.4)||taken.some(t=>Math.hypot(t[0]-m[0],t[1]-m[1])<4.2&&t[2]!==i))continue;taken.push([...m,i]);
           for(const k of[s,s+2.8])ln.quad(up(at(k,.3),.03),up(at(k,5),.03),up(at(k+.12,5),.03),up(at(k+.12,.3),.03),wh);const c=h2(n*3+i,cx|0);if(c<.42)car(cr,...up(m,0),Math.atan2(-v[0],-v[1])+(c<.05?Math.PI:0),cols[c*977%9|0],c*131%1<.45?1:c*131%1<.88?0:2)}}
-      const g=new T.Group();g.userData={x:cx,z:cz};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
+      B9.x+=cx;B9.z+=cz;B9.n++}
+    for(const{pv,ln,cr,x,z,n}of bins.values()){ // lots close together are one piece per material
+      const g=new T.Group();g.userData={x:x/n,z:z/n};if(pv.p.length)g.add(pv.mesh(roadM));if(ln.p.length){const o=ln.mesh(false);o.material=lineMat;g.add(o)}if(cr.p.length){const o=cr.mesh(true);o.material=glossM;g.add(o)}lots.add(g)}
     // picnic tables where the park has them
     for(const[X,Z,n]of R.picnic||[]){const g=new Geo();for(let i=0;i<n;i++){const a=h2(i,3)*6.3,r=4+i*3.1,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(land(x,z).d<6||nearRoad(x,z,2))continue;g.stamp(table(),x,ground(x,z)-.03,z,1,1,h2(i,9)*3,[C('#8a6a48'),C('#5d4733')])}if(g.p.length){const o=g.mesh(true);const q=new T.Group();q.userData={x:X,z:Z};q.add(o);lots.add(q)}}
     scene.add(lots)}

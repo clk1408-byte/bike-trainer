@@ -42,7 +42,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
 
 ## Group rides
-Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it. Up to 12 riders in a group.
+Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it. Up to 10 riders in a group, you included: as many as the Strava app may have.
 
 On a Raspberry Pi that already runs Tailscale:
 ```
