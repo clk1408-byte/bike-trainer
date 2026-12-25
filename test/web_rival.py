@@ -14,9 +14,9 @@ def choose(g, k): g.select_option("#pick", k); g.wait_for_function("k=>document.
 def sent(g, page): return [w for k, w in g.evaluate("__w") if w.startswith(page)]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); bad = []; c.add_init_script("window.__hold=1;window.__watts=200")
-    def page():
-        g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
+    bad = []
+    def page():   # each its own laptop: in the same browser the second window finds the first one's ride, saved as it goes, and rightly asks to finish that first
+        c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
     # race mode on the triathlon course, and its steepest climb at 100 W: slow, but never standing still. It rides on in its own window during the rest
     r = page(); r.click("#s-tb"); r.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); r.click("#s-close"); choose(r, "tremblant"); r.click("#opt"); check("off until you choose it", r.inner_text("#race") == "Race mode: off"); r.click("#race"); r.wait_for_timeout(400); check("no drafting, no ghost", "off in race mode" in r.inner_text("#draft") and "off in race mode" in r.inner_text("#ghosts"), r.inner_text("#menu")); check("remembered", cfg(r)["race"] is True); r.evaluate(draw); r.screenshot(path=out + "/v-menu.png"); r.click("#menux")
     r.evaluate("rideWorld.seek(72250)"); r.evaluate("window.__watts=100"); r.click("[data-p=start]"); r.wait_for_function("JSON.parse(App.state()).time>5", timeout=60000); check("no time before two minutes", r.inner_text("#fin b") == "–")
