@@ -436,15 +436,22 @@ const LOOK=(()=>{
         const s=8;for(let j=0;j<h;j+=s)for(let i=0;i<w;i+=s){const X=x0+(i+s/2)/sx,Z=z0+(j+s/2)/sz,u=e?edgeU(X,Z):-1,a=X-Z,bend=noise(a/2600,4)*600,riv=u>4900+bend&&u<6500+bend;x.globalAlpha=1;if(riv){x.fillStyle=snow?'#dbe5ec':'#a9c1cc';x.fillRect(i,j,s+.5,s+.5)}else if(u<330){for(let k=0;k<9;k++){x.fillStyle=h2(i+k,j)<.16?P.fir:P.leaf[h2(i,j+k)*5|0];x.globalAlpha=k?.9:1;x.beginPath();x.arc(i+rnd()*s,j+rnd()*s,rr(1.6,3.4),0,7);x.fill()}}}});
     const u=[],c=[];for(let i=0;i<=n;i++){u.push((pos.getX(i)-x0)*sx/N,1-(pos.getZ(i)-z0)*sz/N);c.push(1,1,1)}g.setAttribute('uv',new T.Float32BufferAttribute(u,2));g.deleteAttribute('color');g.computeVertexNormals();if(farMat){farMat.map.dispose();farMat.dispose()}farMat=m.material=new T.MeshLambertMaterial({map:t,color:C('#aab8b0')});scene.fog.near=350;scene.fog.far=15000}
 
-  /* The detail follows the device: fuller when it keeps up, less when it falls under 30 frames a second.
+  /* The detail follows the device: less when it stays under 30 frames a second, fuller again only when there is plenty of room, and never to and fro.
      Each level: sharpness, shadows, how far trees are models (m), ground fineness, and the share of the distance at which small things are drawn. */
-  const LEVELS=[[.75,0,45,.9,.55],[1,0,60,1,.75],[1,1,60,1,1],[1.25,1,75,1.15,1],[1.5,1,90,1.3,1],[1.75,1,110,1.45,1],[2,1,140,1.6,1]],TOP=LEVELS.length-1;let q=4,sum=0,cnt=0,calm=0,told=0,top=0,wait=3;
+  const LEVELS=[[.75,0,45,.9,.55],[1,0,60,1,.75],[1,1,60,1,1],[1.25,1,75,1.15,1],[1.5,1,90,1.3,1],[1.75,1,110,1.45,1],[2,1,140,1.6,1]],TOP=LEVELS.length-1,KEPT='gpxride.detail';
+  let q=4,sum=0,cnt=0,big=0,calm=0,slow=0,told=0,up=-1,upAt=0,before=0;const failed=[],shut=[]; // failed: how often a step up had to be taken back; shut: until when it is not tried again
+  try{const v=localStorage.getItem(KEPT);if(v!==null&&LEVELS[+v])q=+v}catch(e){} // where this device ended last time
+  sun.castShadow=!!LEVELS[q][1];
   const speed={now:0,mean:0,low:0,n:0,t:0,level:q+1,of:TOP+1,reset(){this.mean=this.low=this.n=this.t=0}};
   const ratio=()=>Math.min(devicePixelRatio||1,LEVELS[q][0]);
-  function level(n){if(n===q)return;q=n;speed.level=q+1;sun.castShadow=!!LEVELS[q][1];ren.setPixelRatio(ratio());size()}
-  function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;if(++cnt<(sum>4?20:75))return;const ms=sum/cnt*1000,fps=1000/ms;speed.now=fps;speed.n+=cnt;speed.t+=sum;speed.mean=speed.n/speed.t;speed.low=speed.low?Math.min(speed.low,fps):fps;sum=cnt=0;
-    if(ms>33.4){if(q>0){if(top===q)wait=Math.min(40,wait*3);level(Math.max(0,q-(ms>55?2:1)));console.log('Detail '+(q+1)+' of '+(TOP+1)+': '+fps.toFixed(0)+' frames a second was too few')}calm=0}
-    else if(ms<21&&q<TOP){if(++calm>wait){level(q+1);top=q;calm=0}}else calm=0; // a step up that had to be taken back is tried again much later
+  function level(n){if(n===q)return;q=n;speed.level=q+1;sun.castShadow=!!LEVELS[q][1];ren.setPixelRatio(ratio());size();calm=slow=0;try{localStorage.setItem(KEPT,q)}catch(e){}}
+  function pace(dt,now){wind.value=now/1000;if(dt<=0||dt>=.1&&cnt<3)return;sum+=dt;big=Math.max(big,dt);if(++cnt<(sum>4?20:75))return;
+    const fps=cnt/sum,ms=(sum-big)/(cnt-1)*1000;speed.now=fps;speed.n+=cnt;speed.t+=sum;speed.mean=speed.n/speed.t;speed.low=speed.low?Math.min(speed.low,fps):fps;sum=cnt=big=0; // one hitch doesn't count
+    if(ms>35){calm=0;if(q>0&&(ms>45||++slow>1)){ // an even 30 (33.3 ms) is fine
+      if(up===q&&now-upAt<3e5){failed[q]=(failed[q]||0)+1;shut[q]=failed[q]>1?Infinity:now+6e5}up=-1;
+      const pixels=before&&LEVELS[q][1]&&ms>before*.9; // the last step, less sharp, did not help: then it isn't the pixels, so the shadows go next
+      before=LEVELS[q][1]?ms:0;level(pixels?1:Math.max(0,q-(ms>55?2:1)));console.log('Detail '+(q+1)+' of '+(TOP+1)+': '+fps.toFixed(0)+' frames a second was too few')}}
+    else{slow=0;before=0;if(ms<21&&q<TOP&&now>=(shut[q+1]||0)){if(++calm>5){level(q+1);up=q;upAt=now}}else calm=0}
     if(!told++||told%40===0)console.log('Frame '+ms.toFixed(0)+' ms, detail '+(q+1)+' of '+(TOP+1))}
   /* many small still things that share a material become one piece, so the graphics card is asked once instead of dozens of times */
   function bundle(l,root){const B=new Map(),v=new T.Vector3(),nm=new T.Matrix3();for(const o of l){const k=[o.material.uuid,o.castShadow,o.receiveShadow,o.renderOrder,Object.keys(o.geometry.attributes).sort()].join();B.has(k)?B.get(k).push(o):B.set(k,[o])}
@@ -2020,7 +2027,7 @@ async function openRide(k,d,over){for(const o of Object.keys(extra))if(o!==k&&!/
   {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await JOINTS.open(await(await fetch(maps[k])).json())}catch(e){console.warn('No map file, using invented scenery')}if(over())return false;if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
   if(src.scan)await SCAN.open(src.scan,src.pts[0]);if(over())return false;load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save();return true}
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
-$('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');await new Promise(r=>setTimeout(r,40));try{if(await choose(k)===false)return;say('');run(true)}catch(x){console.error(x);const back=shown;if(back&&back!==k)await choose(back).catch(()=>0);if(pick===back||pick===k){say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}}}; // back to the ride that was there
+$('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');loadingRide++;await new Promise(r=>setTimeout(r,40));loadingRide--;try{if(await choose(k)===false)return;say('');run(true)}catch(x){console.error(x);const back=shown;if(back&&back!==k)await choose(back).catch(()=>0);if(pick===back||pick===k){say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}}}; // back to the ride that was there
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
 for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());
 $('go').onclick=()=>{if(!st.on&&st.d>=R.len)seek(0);run(!st.on)};$('watts').oninput=e=>watts(+e.target.value);

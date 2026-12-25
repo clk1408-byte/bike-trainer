@@ -41,8 +41,8 @@ try:
         # as a hurried rider: three rides chosen in a second, Start before the road is there, and the finish
         h = c.new_page(); h.on("pageerror", lambda e: bad.append(str(e))); h.add_init_script("window.__hold=1;window.__watts=250"); h.goto(url); h.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); choose = "k=>{const p=document.getElementById('pick');p.value=k;p.dispatchEvent(new Event('change'))}"
         h.click("#s-tb"); h.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); h.click("#s-close")
-        for ride in ("tremblant", "champlain", "bolivia-up", "bolivia"): h.evaluate(choose, ride); h.wait_for_timeout(200)
-        h.click("[data-p=start]"); check("Start waits for the road", not state(h)["riding"] and "starts as soon as" in h.inner_text("#msg"), h.inner_text("#msg")); h.wait_for_function("JSON.parse(App.state()).d>8", timeout=120000)
+        for ride in ("tremblant", "champlain", "bolivia-up"): h.evaluate(choose, ride); h.wait_for_timeout(200)
+        early = h.evaluate("(%s,document.querySelector('[data-p=start]').click(),[JSON.parse(App.state()).riding,document.getElementById('msg').textContent])" % ("(" + choose + ")('bolivia')")); check("Start waits for the road", not early[0] and "starts as soon as" in early[1], early); h.wait_for_function("JSON.parse(App.state()).d>8", timeout=120000)
         check("the last choice counts, on the screen and in the ride", h.evaluate("[document.getElementById('pick').value,rideWorld.app.key(),JSON.parse(App.state()).key,rideWorld.R.name]") == ["bolivia"] * 3 + ["Death Road, Bolivia"], h.evaluate("[document.getElementById('pick').value,rideWorld.app.key(),JSON.parse(App.state()).key,rideWorld.R.name]")); h.click("[data-p=finish]"); h.wait_for_timeout(800)
         if h.is_visible("#s-close"): h.click("#s-close")
         h.evaluate("rideWorld.seek(rideWorld.R.len-60)"); h.click("[data-p=start]"); h.wait_for_selector("#ask:not([hidden])", timeout=90000); h.wait_for_timeout(2500); said = h.inner_text("#ask"); check("the finish gives a real time and speed", "NaN" not in said and "again" in said, said)

@@ -8,4 +8,6 @@ python3 test/roads.py
 python3 test/test_check_course.py | tail -1
 for r in tools/rides/*.json; do python3 tools/ride_settings.py "$r"; done
 for t in web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_joints web_group web_cards web_sound web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
+echo "== web_update"; python3 test/web_update.py docs same
+node test/steady.js tools/world_look.js
 echo "All browser tests passed"
