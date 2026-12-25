@@ -52,6 +52,7 @@ final class WorldView extends WebView {
         getSettings().setAllowFileAccess(false);
         getSettings().setAllowContentAccess(true); // for the .gpx you pick
         getSettings().setTextZoom(100);
+        getSettings().setMediaPlaybackRequiresUserGesture(false); // the page may make sounds in a ride that was started from the other screen
         addJavascriptInterface(new Bridge(), "App");
         setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
