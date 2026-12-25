@@ -13,5 +13,5 @@ const AIR=(()=>{
   /* x, z: the rider; s, c: which way he looks. The old road has its drop on the left going down */
   function edge(eye,look,x,y,z,s,c){const k=lean();if(!k)return 0;const o=R.y[0]<R.y[R.n-1]?-1:1,ex=c*o,ez=-s*o,e=k*k*(3-2*k);
     eye.x+=ex*.8*e-s*3*e;eye.z+=ez*.8*e-c*3*e;eye.y+=4.4*e;look.x+=(x+ex*8+s*14-look.x)*e;look.z+=(z+ez*8+c*14-look.z)*e;look.y+=(y-6-look.y)*e;eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6);return e}
-  return{step,edge,but,far:()=>far,places:EDGE};
+  return{step,edge,but,far:()=>far,lit:on,places:EDGE};
 })();

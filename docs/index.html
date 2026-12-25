@@ -1659,7 +1659,9 @@ const ROUGH=(()=>{
   /* until this metre (from La Cumbre): mud, coarse stones, wet, moss, tan; 0 to 1 */
   const S=[[31801,.1,.95,.2,.85,0],[33215,.1,.8,.1,.7,0],[33338,0,.3,0,.1,0],[34045,.15,.65,.15,.35,.1],[34430,.1,.6,.3,.2,.1],[34660,.9,.65,.75,0,.4],[34816,.3,.6,.9,.1,0],[34985,.15,.6,.3,.2,0],[35065,.95,.45,1,0,.2],[35282,.3,.65,.9,.1,0],[38973,.35,.7,.5,.2,0],[39052,.25,.75,.3,.15,.2],[39122,.3,.65,1,.1,0],[39247,.05,.5,.1,.05,.1],[40429,.2,.7,.2,.15,.2],[40702,0,.35,0,0,.3],[41722,.12,.55,.15,.15,.3],[42214,.25,.75,1,.15,0],[44829,.15,.85,.2,.15,.4],[45039,.1,1,.2,0,.3],[45330,.1,.55,.1,.15,.3],[45485,.3,.85,.9,.05,.1],[46405,.1,.55,.1,.1,.3],[46670,.05,1,.1,0,.1],[47019,.1,.6,.05,.05,.6],[49261,.12,.7,.1,.1,.3],[51584,.3,.7,.2,.1,.3],[54337,.2,.5,.1,.05,.7],[55082,.05,.35,.05,.05,.7],[59441,.12,.35,.05,.05,.9],[59583,.2,.95,1,0,.2],[99999,.15,.35,.05,.05,.9]];
   const up=()=>R.y[0]<R.y[R.n-1],DN=d=>up()?R.len-d:d;
-  const kind=d=>{const w=DN(d);let i=0;while(S[i][0]<w)i++;const a=S[i],b=S[Math.min(S.length-1,i+1)],f=sm(a[0]-12,a[0]+12,w)*(a[0]-w<12?1:0),p=S[Math.max(0,i-1)],g=i?1-sm(p[0]-12,p[0]+12,w):0;const v=[1,2,3,4,5].map(k=>g>0?mix(a[k],p[k],g):mix(a[k],b[k],f)),q=slide(d);return q?[v[0]*(1-q),mix(v[1],1.35,q),v[2]*(1-.6*q),v[3]*(1-q),mix(v[4],tan(d),q)]:v};
+  const kind=d=>{const w=DN(d);let i=0;while(S[i][0]<w)i++;const a=S[i],b=S[Math.min(S.length-1,i+1)],f=sm(a[0]-12,a[0]+12,w)*(a[0]-w<12?1:0),p=S[Math.max(0,i-1)],g=i?1-sm(p[0]-12,p[0]+12,w):0;const v=[1,2,3,4,5].map(k=>g>0?mix(a[k],p[k],g):mix(a[k],b[k],f)),q=slide(d);return q?[v[0]*(1-q),mix(v[1],1.35,q),v[2]*(1-.6*q),v[3]*(1-q),mix(v[4],tan(d),q)]:ford(v,DN(d))};
+  /* the shallow river at 59.51 km (video and photos): water from edge to edge, stones showing */
+  const ford=(v,w)=>{const q=1-sm(7,14,Math.abs(w-59510));if(q>0){v[0]*=1-q;v[1]=mix(v[1],.75,q);v[2]=mix(v[2],2.7,q);v[3]*=1-q}return v};
   const sway=d=>.12*Math.sin(d*.043)+.08*Math.sin(d*.017+2);
   /* the slides, placed on the satellite picture of October 2024: middle and half length along the road, and how tan the rubble is */
   const SL=[[46448,36,.1],[46838,42,.8]],slide=d=>{const w=DN(d);let m=0;for(const[c,h]of SL)m=Math.max(m,1-sm(h-9,h+9,Math.abs(w-c)));return m},tan=d=>{const w=DN(d);for(const[c,h,t]of SL)if(Math.abs(w-c)<h+9)return t;return w<31366?.3:kind(d)[4]};
@@ -1676,11 +1678,12 @@ const ROUGH=(()=>{
     for(let i=0;i<2300;i++){const u=i/2300;stone(R1()*N|0,R1()*N|0,5+30*Math.pow(1-u,7)+3*R1(),1,8+240*R1()|0)}
     const t=new T.DataTexture(o,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return tx=t};
   /* plain random numbers: one look-up for each soft pattern, which is much lighter for a phone than working them out */
+  const damp={value:0}; // how wet the cloud makes the road, set by world_bolivia.js
   let nx=null;const nz=()=>{if(nx)return nx;const o=new Uint8Array(65536*4);for(let i=0;i<65536;i++)o[i*4]=o[i*4+1]=o[i*4+2]=h2(i&255,(i>>8)*3+1)*255,o[i*4+3]=255;const t=new T.DataTexture(o,256,256,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;return nx=t};
   const mat=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6});mat.customProgramCacheKey=()=>'roughroad';
-  mat.onBeforeCompile=s=>{s.uniforms.st={value:tex()};s.uniforms.nz={value:nz()};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rc;attribute vec4 rk;attribute vec3 rt;varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rc;vK=rk;vT=rt;vW=(modelMatrix*vec4(position,1.)).xyz;');
+  mat.onBeforeCompile=s=>{s.uniforms.st={value:tex()};s.uniforms.nz={value:nz()};s.uniforms.uW=damp;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rc;attribute vec4 rk;attribute vec3 rt;varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rc;vK=rk;vT=rt;vW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=LOOK.kit.oneSide(s.fragmentShader).replace('#include <common>',`#include <common>
-varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;uniform sampler2D st,nz;
+varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;uniform sampler2D st,nz;uniform float uW;
 float h21(vec2 p){p=mod(p,vec2(1009.,991.));vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz,(mod(i,256.)+f+.5)/256.).r;}`).replace('#include <color_fragment>',`
 float o=vR.x,d=vR.y,w=vR.z,B=vR.w,ao=abs(o),sd=sign(o);vec2 q=vec2(d,o),u=vec2(vT.z,o);float far=length(vW-cameraPosition),nr=1.-smoothstep(45.,130.,far);
@@ -1701,7 +1704,7 @@ float gl=(vn(vec2(d*.06,51.))-.5)*2.4*w+.25*(n3-.5),ga=smoothstep(.5,.62,vn(vec2
 float pc=floor(d/6.5),ph=h21(vec2(pc,3.)),px=(h21(vec2(pc,9.))-.5)*1.7*w,pd=(fract(d/6.5)-.5)*6.5+(ph-.5)*2.,pr=.22+.34*h21(vec2(pc,21.)),hd=length(vec2((o-px)/pr,pd/(pr*1.4)))+.7*(n3-.5)+.35*(n4-.5),hole=ph>.45?smoothstep(1.05,.7,hd):0.;col*=1.-.5*hole;
 /* mud, water and moss */
 float mud=smoothstep(.62,.84,n1*.5+n2*.22+vK.x*.52+.1*track+.14*(n4-.5))*(1.-.6*verge);vec3 mc=vec3(.105,.070,.040)*(.45+1.1*gv+.35*n3);col=mix(col,mc,mud*(1.-.6*pres)*.9);
-float wet=clamp(vK.z*(.45+.8*nL)*(.6+.6*n1)+.3*mud,0.,1.);col*=1.-.48*wet;
+float wet=clamp(vK.z*(.45+.8*nL)*(.6+.6*n1)+.3*mud+.6*uW*(.55+.7*n1),0.,1.);col*=1.-.48*wet;
 float pool=smoothstep(.72,.755,.36*vn(vec2(d*.62,o*.9+61.))+.22*n2+.24*max(vK.z,vK.x)+.09*track+.34*hole*max(vK.z,.45)+.1*(n3-.5)+.05*(n4-.5))*(1.-verge)*(1.-pres*.8);
 vec3 vd=normalize(cameraPosition-vW);float fr=.05+.95*pow(1.-clamp(vd.y,0.,1.),5.);col=mix(col,mix(vec3(.05,.038,.025),vec3(.21,.235,.245),clamp(fr*(.7+.8*vn(vec2(d*1.9+n4,o*5.5))),0.,.85)),pool*.92);
 float ms=smoothstep(.55,.8,.45*n2+.3*n3+.12*n4+vK.w*(.5*mid+.34)+.05*verge)*(1.-track*.9)*(1.-pool);col=mix(col,vec3(.115,.118,.030)*(.4+1.3*gv),ms*.8*(1.-.6*pres));
@@ -1732,7 +1735,7 @@ float g1=r1*.6+r2*.4,sh=(.66+.5*t1)*(.84+.32*mix(.5,t3,nf))*mix(.5,1.08,smoothst
 vec3 rc=mix(vec3(.150,.135,.118),vec3(.29,.235,.165),clamp(vK2.x+.35*(t2-.5),0.,1.));rc=mix(rc,vec3(.20,.12,.07),.45*smoothstep(.72,.9,vz(p*vec2(.22,.05)+31.))*(1.-vK2.y));rc*=sh*(1.-.5*vK2.y*(.6+.6*n5));
 if(vK2.z>.01){vec4 r1=texture2D(st2,p*.23),r2=texture2D(st2,p.yx*.071+.4);float c1=smoothstep(.3,.7,r1.a)*step(r1.b,.8);vec3 sc=mix(vec3(.20,.195,.185),vec3(.31,.265,.20),vK2.x)*mix(.35+1.1*r1.g,.1+1.5*r1.r,c1)*(.55+.8*r2.r*r2.a+.2*n6);rc=mix(rc,sc,smoothstep(.35,.65,vK2.z+.7*(n6-.5)));}
 rock=rc;k=max(k,(1.-smoothstep(3300.,3800.,p.y))*(1.-vK2.x*.6)*smoothstep(.62,.86,n6*.5+.35*n7+.3*(1.-seam)+.12*vK2.y));}`,wallHead=`varying vec4 vK2;uniform sampler2D st2,nz2;float h22(vec2 p){return texture2D(nz2,(mod(p,256.)+.5)/256.).r;}float vz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz2,(mod(i,256.)+f+.5)/256.).r;}`;
-  return{slide,tan,dip:d=>{const w=DN(d),t=w>46300&&w<46700?.58:w>44800&&w<45060?.33:.11;return up()?-t:t},wet:d=>DN(d)<31366?.1:Math.min(1,kind(d)[2]),bare,wall,wallHead,nz,tex,piece,near,rock,rockM,kind,drv}
+  return{damp,slide,tan,dip:d=>{const w=DN(d),t=w>46300&&w<46700?.58:w>44800&&w<45060?.33:.11;return up()?-t:t},wet:d=>DN(d)<31366?.1:Math.min(1,kind(d)[2]),bare,wall,wallHead,nz,tex,piece,near,rock,rockM,kind,drv}
 })();
 /* ---------- Andes: a mountain road without a laser scan. Its ground comes from cross-sections beside the road (tools/profile_kit.py) ---------- */
 const ANDES=(()=>{
@@ -1928,11 +1931,11 @@ const BOLIVIA=(()=>{
   /* ---- a tour group: guide, riders in a loose line, guide, and the van behind them ---- */
   function tour(from,v,dir){const mode=store.get('traffic')||'light',n=mode==='normal'?8+Math.random()*4|0:5+Math.random()*3|0,team=C(JACKET[Math.random()*6|0]).clone(),g={};let d=from;for(let i=0;i<n+2;i++){const lead=i===0||i===n+1;add(lead?'guide':'rider',d,0,{v:v*(.97+Math.random()*.06),dir,g,col:lead?C('#43a83a').clone():Math.random()<.85?team:C(JACKET[Math.random()*6|0]).clone(),lane:-.35+Math.random()*.7});d-=dir*(9+Math.random()*16)}add('van',d-dir*(70+Math.random()*60),0,{v:v*.98,dir,g})}
   function drop(){live=[];slipper=null;scenes.clear();last=null;wait=3;gWait=25;for(const k in kinds||{})for(const m of kinds[k].mesh)if(m){m.count=0;m.visible=false}if(blobM)blobM.count=0}
-  function clear(){drop();plan=null;slips=0;if(group){scene.remove(group);for(const k in kinds||{}){const q=kinds[k];for(let l=0;l<2;l++)if(q.mesh[l]){q.mesh[l].dispose();q.geo[l].dispose();q.mesh[l]=null}}if(blobM){blobM.geometry.dispose();blobM.material.map.dispose();blobM.material.dispose();blobM.dispose();blobM=null}group=null}base=null}
+  function clear(){drop();sky0();plan=null;slips=0;if(group){scene.remove(group);for(const k in kinds||{}){const q=kinds[k];for(let l=0;l<2;l++)if(q.mesh[l]){q.mesh[l].dispose();q.geo[l].dispose();q.mesh[l]=null}}if(blobM){blobM.geometry.dispose();blobM.material.map.dispose();blobM.material.dispose();blobM.dispose();blobM=null}group=null}base=null}
   const show=()=>{if(on())$('traffic').hidden=false};
   /* ---- asked for by Christian: once or twice in a ride a careless rider misses a bend on the old road and goes over the edge. He is only seen going over; nothing is shown of what happens below ---- */
   const QUIET=[34548]; // the memorial, and every cross: nobody is careless within a kilometre of them
-  let plan=null,slipper=null,slipAt=0,slips=0;
+  let met=null,plan=null,slipper=null,slipAt=0,slips=0;
   const drops=d=>{const y=samp(R.y,d);for(const s of old(d)?[up()?1:-1]:[]){const a=pt(d,s*(half(d)+4)),b=pt(d,s*(half(d)+11));if(land(a[0],a[1]).h<y-3.5&&land(b[0],b[1]).h<y-9)return s}return 0};
   const turnsAway=(d,s,dir)=>{const p=pt(d,0),q=pt(clamp(d+dir*24,1,R.len-1),0),r=pt(d,1);return((q[0]-p[0])*(r[0]-p[0])+(q[1]-p[1])*(r[1]-p[1]))*s<-3};
   /* can you see that far along the road from here? the middle of the way there lies near the straight line */
@@ -1957,6 +1960,8 @@ const BOLIVIA=(()=>{
         if(from>30&&from<R.len-30&&old(from)===o&&!live.some(a=>!a.stay&&a.dir===dir&&Math.abs(a.d-from)<40)&&(o?half(from)>1.9:true))add(k,from,lane(from,dir),{v,dir,hwy:!o})}}
       /* a tour group every eight to twelve minutes when riding down; riding up every group of the day comes towards you, one about every 3 to 4.5 km */
       if((gWait-=dt)<0&&!live.some(a=>a.g)){gWait=(up()?(3000+Math.random()*1500)/clamp(v0,2.5,9):330+Math.random()*210)/(mode==='normal'?1:.7);const u=up(),ahead=u||v0>5.2,v=old(me)?u?6:v0>5.2?Math.min(7.5,v0*.72):v0+2:u?11:v0>9?Math.min(13,v0*.75):9.5,from=ahead?me+(u?420:330+Math.max(0,140)):me-150;if(from>420&&from<R.len-300&&(old(from)===old(me)))tour(from,v,u?-1:1)}
+      /* the rule of the outer edge: going down you pass on the outside. Twice a truck comes up just where the road is wide enough: the viewpoint at 35.83 km and the clearing at 40.56 km */
+      if(!met||met.r!==R||me<60)met={r:R,l:[35829,40560]};if(old(me)&&v0>1.5)met.l=met.l.filter(w=>{const left=(DN(w)-me)/v0;if(left<0)return left>-30;if(left>42||left<34||live.filter(a=>kinds[a.k].car&&!a.stay).length>4)return true;const from=DN(w)+4*left;if(from>R.len-60||half(from)<1.9)return true;add('stake',from,lane(from,-1),{v:4,dir:-1});return false});
       /* one or two hikers on a whole ride */
       if(!walked&&DN(me)>33400&&DN(me)<56000&&Math.random()<dt/1500){walked=1;const from=me+260;if(half(from)>2)add('hiker',from,-(half(from)-.35),{v:1.25,dir:Math.random()<.5?1:-1})}
       careless(dt,me);const mine=FARM.ride();for(const a of live){if(a.stay)continue;if(a.off){tumble(a,dt);continue}const q=kinds[a.k],e=(a.d-me),b=e*a.dir;let v=a.top;const o=old(a.d),car=q.car,W2=BIG[a.k]?1.25:a.k[0]==='m'&&a.k[1]==='o'?.45:1.05;
@@ -1985,7 +1990,30 @@ const BOLIVIA=(()=>{
     B.count=sh;B.visible=sh>0;B.instanceMatrix.needsUpdate=true;n0=full}
   const bendLean=a=>{let q=hdg(clamp(a.d+8,0,R.len))-hdg(clamp(a.d-8,0,R.len));q-=Math.round(q/TAU)*TAU;return Math.atan(a.v*a.v*q/16/9.81)*a.dir};
   /* ---- cloud: the forest between 3,300 and 2,000 m makes its own. It comes and goes over a few minutes ---- */
-  let base=null,mist=null;function sky2(dt){const f=scene.fog;if(!base)base=[f.near,f.far];const y=samp(R.y,st.d),belt=sm(3650,3150,y)*sm(1750,2350,y),w=.5+.5*Math.sin((t+(st.d*.35))/97+1.3)*Math.sin((t+st.d*.2)/41+.4),want=belt*(.25+.75*w);mist=mist===null||!dt?want:mist+(want-mist)*Math.min(1,dt*.25);f.near=mix(base[0]*AIR.far(),35,mist);f.far=Math.exp(mix(Math.log(base[1]*AIR.far()),Math.log(1500),mist))}
+  /* how thick it is at a place, 0 to 1: haze in the whole belt, and banks of 200 to 600 m that drift along the road. Open where the view is the point; a thick bank stands just before Postcard Corner */
+  const OPEN=[[34420,260],[34548,200],[36500,270],[39170,330],[42480,300]],HIDE=[[38560,230,.96],[37350,260,.9],[43350,240,.85]];
+  function thick(d){const w=DN(d),belt=sm(31250,31900,w)*(1-sm(45200,46300,w));if(belt<=0)return 0;const x=w+t*1.1,v=.5+.62*noise(x/330,7.3)+.3*noise(x/120,2.7);let c=.3+.68*sm(.42,.86,v);for(const[a,h,k]of HIDE)c=Math.max(c,k*(1-sm(h*.55,h*1.15,Math.abs(w-a))));for(const[a,h]of OPEN)c=mix(.2,c,sm(h*.8,h*1.5,Math.abs(w-a)));
+    const q=hdg(clamp(d+28,0,R.len))-hdg(clamp(d-10,0,R.len)),b=Math.abs(q-Math.round(q/TAU)*TAU);return belt*Math.min(c,mix(1,.76,sm(.7,1.2,b)))} // never so thick on a hairpin that you lose the road
+  let mist=null,veil=null,rags=null;const own={};
+  /* another part of the page may set the same light and haze: what it set last is the clear-air value, this only scales it */
+  const scale=(o,k,f)=>{const n=k+(o===hemi?2:''),q=own[n]||(own[n]={k});if(q.o!==o||o[k]!==q.set){q.o=o;q.base=o[k]}o[k]=q.set=f(q.base)};
+  function sky0(){for(const n in own){const q=own[n];if(q.o&&q.o[q.k]===q.set)q.o[q.k]=q.base;delete own[n]}for(const m of[veil,rags])if(m&&m.parent)m.parent.remove(m);mist=null;spots.clear();ROUGH.damp.value=0}
+  /* the open side between 41.7 and 47 km: tall grass and low plants in the photos (road.json), so tall trees that would hide the drop are left out there, except one here and there */
+  let edge=null,eR=null;function hides(q){if(!on())return false;if(eR!==R){eR=R;edge=[];for(let d=12;d<R.len;d+=20){const w=DN(d);if(w>41700&&w<47050){const a=pt(d,0),b=pt(d,1);edge.push([a[0],a[1],b[0]-a[0],b[1]-a[1],samp(R.y,d)])}}edge.x0=Math.min(...edge.map(e=>e[0]))-45;edge.x1=Math.max(...edge.map(e=>e[0]))+45;edge.z0=Math.min(...edge.map(e=>e[1]))-45;edge.z1=Math.max(...edge.map(e=>e[1]))+45}
+    const x=q[0],z=q[1];if(q[2]<2.2||x<edge.x0||x>edge.x1||z<edge.z0||z>edge.z1||q.q>.92)return false;const s=up()?1:-1;for(const e of edge){const u=x-e[0],v=z-e[1];if(u*u+v*v>1800)continue;const o=(u*e[2]+v*e[3])*s,l=u*e[3]-v*e[2];if(o>0&&o<42&&Math.abs(l)<12&&q.y+q[2]>e[4]-1.5-o*.12)return true}return false}
+  function sky2(dt){const want=thick(st.d);mist=mist===null||!dt?want:mist+(want-mist)*Math.min(1,dt*.5);ROUGH.damp.value=sm(.4,.85,mist);drift(mist)}
+  /* after world_air.js has set the light of this height: cloud dims the sun, evens the light and hides the sky */
+  const pale=new T.Color(.76,.805,.815);function air(){if(!on()||mist===null)return;const c=mist,f=scene.fog;if(AIR.lit())f.color.lerp(pale,sm(.12,.6,c));scale(f,'near',b=>b*AIR.far()*Math.pow(1-c,2.2));scale(f,'far',b=>Math.exp(mix(Math.log(b*AIR.far()),Math.log(46),c)));scale(sun,'intensity',b=>b*(1-.86*sm(.35,.9,c)));scale(hemi,'intensity',b=>b*(1+.6*sm(.35,.9,c)));
+    if(!veil){veil=new T.Mesh(new T.SphereGeometry(2900,16,10),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,fog:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{c:{value:new T.Color()},o:{value:0}},vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 c;uniform float o;varying float h;void main(){gl_FragColor=vec4(c*(1.+.12*clamp(h,0.,1.)*(1.-o)),clamp(o*1.7-clamp(h,0.,1.)*(1.-o)*1.2,0.,1.));}'}));veil.renderOrder=-4;veil.frustumCulled=false}
+    if(veil.parent!==scene)scene.add(veil);veil.visible=c>.02;veil.position.copy(cam.position);veil.material.uniforms.c.value.copy(f.color);veil.material.uniforms.o.value=sm(.12,.62,c)}
+  /* rags of cloud: they lie in the valley below the road and blow across it */
+  const ragT=()=>LOOK.kit.paint(256,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<46;i++){const a=h2(i,81)*6.283,q=Math.pow(h2(i,82),.7),X=w/2+Math.cos(a)*q*w*.33,Y=h*.55+Math.sin(a)*q*h*.24,r=12+h2(i,83)*22*(1.15-q),g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,'rgba(255,255,255,.2)');g.addColorStop(.5,'rgba(255,255,255,.1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}});
+  const spots=new Map();function drift(c){const w=DN(st.d),n=44;if(!rags){const g=new T.PlaneGeometry(1,1);g.setAttribute('iA',new T.InstancedBufferAttribute(new Float32Array(n),1).setUsage(T.DynamicDrawUsage));const m=new T.MeshBasicMaterial({map:ragT(),transparent:true,depthWrite:false,color:C('#e3e9ea')});m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float iA;varying float vA2;').replace('#include <begin_vertex>','#include <begin_vertex>\nvA2=iA;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vA2;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=vA2;')};rags=new T.InstancedMesh(g,m,n);rags.frustumCulled=false;rags.renderOrder=4}
+    if(rags.parent!==scene)scene.add(rags);if(w<30200||w>46600){rags.visible=false;return}const A=rags.geometry.attributes.iA,k0=Math.floor(st.d/55),side=up()?1:-1;let i=0;
+    for(let k=k0+22;k>k0-1;k--)for(const low of[1,0]){const d=k*55;if(d<0||d>R.len||i>=n)continue;const key=k*2+low;let s=spots.get(key);if(!s){if(spots.size>400)spots.clear();const o=low?side*(40+190*h2(k,71)):side*(-6+30*h2(k,72)),p=pt(d,o),y=samp(R.y,d),Y=low?y-14-95*h2(k,73):y+3+10*h2(k,74),gy=land(p[0],p[1]).h;s=[p[0],Y,p[1],low?100+130*h2(k,75):34+34*h2(k,76),low?38+34*h2(k,77):13+12*h2(k,78),!low||Y-gy>26?1:0];spots.set(key,s)}
+      const ph=((t*(low?.008:.02)+h2(key,79))%1+1)%1,q=(ph-.5)*(low?90:70),x=s[0]+q*.8,z=s[2]+q*.6,L=Math.hypot(x-cam.position.x,z-cam.position.z),w2=DN(d),belt=sm(31000,31900,w2)*(1-sm(45200,46400,w2)),al=s[5]*belt*Math.sin(Math.PI*ph)*(low?.8:.55*sm(.3,.7,thick(d)))*sm(low?25:9,low?90:34,L)*(1-sm(800,1150,L));if(al<.02)continue;
+      Q4.copy(cam.quaternion);V1.set(s[3],s[4],1);V2.set(x,s[1]+(low?0:Math.sin(t*.1+k)*1.5),z);M4.compose(V2,Q4,V1);rags.setMatrixAt(i,M4);A.array[i++]=al}
+    rags.count=i;rags.visible=i>0;if(i){rags.instanceMatrix.needsUpdate=true;A.needsUpdate=true}}
   /* ---- landmarks: position from photos and the map, shapes by eye ---- */
   function things(e){if(!on())return;marks=[];const sg=up()?-1:1,at2=(d,o)=>{const p=pt(DN(d),o*sg);return[p[0],p[1],p[2]+(sg<0?Math.PI:0)]},hf=d=>half(DN(d)),fl=(d,o,r)=>flat(DN(d),o*sg,r),yy=d=>samp(R.y,DN(d));const{later,put}=e,H=(x,z)=>land(x,z).h,box=(g,x,y,z,w,h,l,r,c,k=1)=>{const u=Math.cos(r),v=Math.sin(r),q=(i,j,m)=>[x+(i*w/2)*u+(m*l/2)*v,y+j*h,z-(i*w/2)*v+(m*l/2)*u];c=C(c).clone();for(const[a,b,d,f,s]of[[[-1,0,1],[1,0,1],[1,1,1],[-1,1,1],1],[[1,0,-1],[-1,0,-1],[-1,1,-1],[1,1,-1],.8],[[1,0,1],[1,0,-1],[1,1,-1],[1,1,1],.92],[[-1,0,-1],[-1,0,1],[-1,1,1],[-1,1,-1],.86],[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1],1.08]])g.quad(q(...a),q(...b),q(...d),q(...f),c,k*s)};
     const thing=(x,z,far,make,r=2)=>marks.push([x,z,r])&&later(x,z,far+150,()=>{const g=new Geo();make(g,x,H(x,z),z);if(g.p.length)put(g.mesh(true),far)});
@@ -2020,7 +2048,7 @@ const BOLIVIA=(()=>{
     const leafM=(t,s)=>LOOK.kit.leafy(t,s);return{3:{leaf:rib([...arch(9,.8,.17,.5,.2,.085,3,0),...arch(5,.8,.24,.3,.06,.07,2,.5)],[0,.55,0]),m:leafM(frond,.014),trunk:pole(.022,.016,.82)},4:{leaf:K.cards(umb),m:leafM(hand,.011),trunk:pole(.012,.006,.97)},7:{leaf:rib([...arch(6,.42,.5,.46,.34,.1,3,0),...arch(3,.45,.55,.2,.05,.085,2,.7)],[0,.3,0]),m:leafM(paddle,.03),trunk:pole(.035,.024,.5)}}}
   function plants(){const K=LOOK.kit.KIND;if(on()){if(!mine)mine=shapes();if(!theirs)theirs={3:K[3],4:K[4],7:K[7]};for(const i in mine)K[i]=mine[i]}else if(theirs){for(const i in theirs)K[i]=theirs[i];theirs=null}}
   const plantOf={11:[3,.5],12:[4,.42],15:[7,.48]};
-  return{on,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
+  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
 })();
 /* ---------- Air: on Death Road the light changes with the height, slowly, over kilometres. Thin blue air and hard light at 4,600 m, grey-green and soft in the cloud forest, warm haze at the bottom.
    And at three places the camera moves out over the edge and looks down (Options, "Views over the edge") ---------- */
@@ -2037,7 +2065,7 @@ const AIR=(()=>{
   /* x, z: the rider; s, c: which way he looks. The old road has its drop on the left going down */
   function edge(eye,look,x,y,z,s,c){const k=lean();if(!k)return 0;const o=R.y[0]<R.y[R.n-1]?-1:1,ex=c*o,ez=-s*o,e=k*k*(3-2*k);
     eye.x+=ex*.8*e-s*3*e;eye.z+=ez*.8*e-c*3*e;eye.y+=4.4*e;look.x+=(x+ex*8+s*14-look.x)*e;look.z+=(z+ez*8+c*14-look.z)*e;look.y+=(y-6-look.y)*e;eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6);return e}
-  return{step,edge,but,far:()=>far,places:EDGE};
+  return{step,edge,but,far:()=>far,lit:on,places:EDGE};
 })();
 /* ---------- Place cards: a line or two about where you are, for a few seconds, at six places on Death Road (Options, "Place cards"). Every fact has its source in credits/bolivia-cards.md ---------- */
 const CARDS=(()=>{
@@ -2219,7 +2247,7 @@ diffuseColor.rgb=c;}`)};
   function lookA(t){const[,,h,r,k]=t,a=r/Math.max(h,1),l=AC[k]||AC[10];let m=k===11||k===13||k===14||k===15||h<3.4?5:a<.1||k===12?6:a<.2?2:t.q<.5?0:1;const own=BOLIVIA.plantOf[k];if(own)m=own[0];t.m=m;t.w=clamp(r/(own?own[1]:m===5?.45:m===6?.17:m===2?.26:.36),h*.55,h*1.4);t.c=C(l[(t.q*97|0)%l.length])}
   /* which model suits a tree: its measured height and crown decide the shape */
   function look(t){if(S.prof)return lookA(t);const[,,h,r,k]=t,snow=P===SEASONS.winter,a=r/Math.max(h,1);let m,w,c;if(k===1){if(h>13&&a>.17){m=2;w=r/.27;c=pal.pine}else{m=3;w=r/.25;c=pal.fir}w=clamp(w,h*.42,h*1.15)}else if(snow){m=4;w=clamp(r/.4,h*.45,h*1.1);c=pal.leaf[t.q*5|0]}else if(h<4.5){m=5;w=clamp(r/.5,h*.6,h*1.5);c=pal.leaf[(t.q*97|0)%5]}else{const edge=roadDist(t[0],t[1])<11||canopy(t[0],t[1])<7;m=edge?7:a<.1?6:a<.2?2:t.q<.5?0:1;w=clamp(r/(m===6?.17:m===2?.26:m===7?.3:.36),h*.5,h*1.25);c=pal.leaf[(t.q*97|0)%5]}t.m=m;t.w=w;t.c=c}
-  function plant(){for(const c of cells){group.remove(c);c.geometry.dispose();c.dispose()}for(const m of models)if(m){for(const o of m)if(o){group.remove(o);o.geometry.dispose();o.dispose()}}cells=[];byCell=new Map();for(const t of S.trees){if(paved(t[0],t[1])||S.prof&&ROUGH.bare(t[0],t[1]))continue;look(t);push(byCell,Math.floor(t[0]/CS)*4096+Math.floor(t[1]/CS),t)}
+  function plant(){for(const c of cells){group.remove(c);c.geometry.dispose();c.dispose()}for(const m of models)if(m){for(const o of m)if(o){group.remove(o);o.geometry.dispose();o.dispose()}}cells=[];byCell=new Map();for(const t of S.trees){if(paved(t[0],t[1])||S.prof&&(ROUGH.bare(t[0],t[1])||BOLIVIA.hides(t)))continue;look(t);push(byCell,Math.floor(t[0]/CS)*4096+Math.floor(t[1]/CS),t)}
     const dull=new T.Color();for(const l of byCell.values()){const g=new T.BufferGeometry();for(const a in cardG.attributes)g.setAttribute(a,cardG.attributes[a]);g.setIndex(cardG.index);const o=new T.InstancedMesh(g,cardM,l.length),no=new Float32Array(l.length);let y0=1e9,y1=-1e9,x=0,z=0;l.forEach((t,i)=>{mx.makeScale(t.w,t[2],t.w);mx.setPosition(t[0],t.y,t[1]);o.setMatrixAt(i,mx);o.setColorAt(i,dull.copy(t.c).multiplyScalar(pal.card));no[i]=t.m;y0=Math.min(y0,t.y);y1=Math.max(y1,t.y+t[2]);x+=t[0];z+=t[1]});
       g.setAttribute('cellNo',new T.InstancedBufferAttribute(no,1));const cx=(Math.floor(l[0][0]/CS)+.5)*CS,cz=(Math.floor(l[0][1]/CS)+.5)*CS;g.boundingSphere=new T.Sphere(new T.Vector3(cx,(y0+y1)/2,cz),CS*.72+(y1-y0)/2);o.userData={x:cx,z:cz};o.frustumCulled=true;group.add(o);cells.push(o)}
     const cap=1400;models=K.KIND.map(k=>[[k.leaf,k.m,true],[k.trunk,K.M.bark,false]].map(([geo,m,leaf])=>{if(!geo)return null;const g=new T.BufferGeometry();for(const a in geo.attributes)g.setAttribute(a,geo.attributes[a]);if(geo.index)g.setIndex(geo.index);const o=new T.InstancedMesh(g,m,cap);if(leaf){o.setColorAt(0,white)}o.count=0;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;if(m.shadow)o.customDepthMaterial=m.shadow;group.add(o);return o}))}
@@ -2515,7 +2543,7 @@ function place(dt){
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
   if(pan){const cp=Math.cos(pan),sp=Math.sin(pan),turn=(v,cx,cz)=>{const a=v.x-cx,b=v.z-cz;v.x=cx+a*cp+b*sp;v.z=cz-a*sp+b*cp};if(st.view===1)turn(look,eye.x,eye.z);else{turn(eye,ox,oz);turn(look,ox,oz);eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6)+Math.abs(pan)*1.5;look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}
-  AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();CARDS.step(dt);PLACE.step(dt);
+  AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
   sky.position.copy(eye);hills.position.set(eye.x,y,eye.z);sun.target.position.set(ox+s*25,y,oz+c*25);sun.position.copy(sun.target.position).addScaledVector(SUN,200);
   if(Math.abs(i-roadAt)>=16)buildRoad(i);
   LOOK.near(x,z);PLACES.near(x,z);if(R.scan)SCAN.step(x,z);FARM.near();const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}

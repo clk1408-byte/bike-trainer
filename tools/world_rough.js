@@ -4,7 +4,9 @@ const ROUGH=(()=>{
   /* until this metre (from La Cumbre): mud, coarse stones, wet, moss, tan; 0 to 1 */
   const S=[[31801,.1,.95,.2,.85,0],[33215,.1,.8,.1,.7,0],[33338,0,.3,0,.1,0],[34045,.15,.65,.15,.35,.1],[34430,.1,.6,.3,.2,.1],[34660,.9,.65,.75,0,.4],[34816,.3,.6,.9,.1,0],[34985,.15,.6,.3,.2,0],[35065,.95,.45,1,0,.2],[35282,.3,.65,.9,.1,0],[38973,.35,.7,.5,.2,0],[39052,.25,.75,.3,.15,.2],[39122,.3,.65,1,.1,0],[39247,.05,.5,.1,.05,.1],[40429,.2,.7,.2,.15,.2],[40702,0,.35,0,0,.3],[41722,.12,.55,.15,.15,.3],[42214,.25,.75,1,.15,0],[44829,.15,.85,.2,.15,.4],[45039,.1,1,.2,0,.3],[45330,.1,.55,.1,.15,.3],[45485,.3,.85,.9,.05,.1],[46405,.1,.55,.1,.1,.3],[46670,.05,1,.1,0,.1],[47019,.1,.6,.05,.05,.6],[49261,.12,.7,.1,.1,.3],[51584,.3,.7,.2,.1,.3],[54337,.2,.5,.1,.05,.7],[55082,.05,.35,.05,.05,.7],[59441,.12,.35,.05,.05,.9],[59583,.2,.95,1,0,.2],[99999,.15,.35,.05,.05,.9]];
   const up=()=>R.y[0]<R.y[R.n-1],DN=d=>up()?R.len-d:d;
-  const kind=d=>{const w=DN(d);let i=0;while(S[i][0]<w)i++;const a=S[i],b=S[Math.min(S.length-1,i+1)],f=sm(a[0]-12,a[0]+12,w)*(a[0]-w<12?1:0),p=S[Math.max(0,i-1)],g=i?1-sm(p[0]-12,p[0]+12,w):0;const v=[1,2,3,4,5].map(k=>g>0?mix(a[k],p[k],g):mix(a[k],b[k],f)),q=slide(d);return q?[v[0]*(1-q),mix(v[1],1.35,q),v[2]*(1-.6*q),v[3]*(1-q),mix(v[4],tan(d),q)]:v};
+  const kind=d=>{const w=DN(d);let i=0;while(S[i][0]<w)i++;const a=S[i],b=S[Math.min(S.length-1,i+1)],f=sm(a[0]-12,a[0]+12,w)*(a[0]-w<12?1:0),p=S[Math.max(0,i-1)],g=i?1-sm(p[0]-12,p[0]+12,w):0;const v=[1,2,3,4,5].map(k=>g>0?mix(a[k],p[k],g):mix(a[k],b[k],f)),q=slide(d);return q?[v[0]*(1-q),mix(v[1],1.35,q),v[2]*(1-.6*q),v[3]*(1-q),mix(v[4],tan(d),q)]:ford(v,DN(d))};
+  /* the shallow river at 59.51 km (video and photos): water from edge to edge, stones showing */
+  const ford=(v,w)=>{const q=1-sm(7,14,Math.abs(w-59510));if(q>0){v[0]*=1-q;v[1]=mix(v[1],.75,q);v[2]=mix(v[2],2.7,q);v[3]*=1-q}return v};
   const sway=d=>.12*Math.sin(d*.043)+.08*Math.sin(d*.017+2);
   /* the slides, placed on the satellite picture of October 2024: middle and half length along the road, and how tan the rubble is */
   const SL=[[46448,36,.1],[46838,42,.8]],slide=d=>{const w=DN(d);let m=0;for(const[c,h]of SL)m=Math.max(m,1-sm(h-9,h+9,Math.abs(w-c)));return m},tan=d=>{const w=DN(d);for(const[c,h,t]of SL)if(Math.abs(w-c)<h+9)return t;return w<31366?.3:kind(d)[4]};
@@ -21,11 +23,12 @@ const ROUGH=(()=>{
     for(let i=0;i<2300;i++){const u=i/2300;stone(R1()*N|0,R1()*N|0,5+30*Math.pow(1-u,7)+3*R1(),1,8+240*R1()|0)}
     const t=new T.DataTexture(o,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return tx=t};
   /* plain random numbers: one look-up for each soft pattern, which is much lighter for a phone than working them out */
+  const damp={value:0}; // how wet the cloud makes the road, set by world_bolivia.js
   let nx=null;const nz=()=>{if(nx)return nx;const o=new Uint8Array(65536*4);for(let i=0;i<65536;i++)o[i*4]=o[i*4+1]=o[i*4+2]=h2(i&255,(i>>8)*3+1)*255,o[i*4+3]=255;const t=new T.DataTexture(o,256,256,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;return nx=t};
   const mat=new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6});mat.customProgramCacheKey=()=>'roughroad';
-  mat.onBeforeCompile=s=>{s.uniforms.st={value:tex()};s.uniforms.nz={value:nz()};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rc;attribute vec4 rk;attribute vec3 rt;varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rc;vK=rk;vT=rt;vW=(modelMatrix*vec4(position,1.)).xyz;');
+  mat.onBeforeCompile=s=>{s.uniforms.st={value:tex()};s.uniforms.nz={value:nz()};s.uniforms.uW=damp;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rc;attribute vec4 rk;attribute vec3 rt;varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rc;vK=rk;vT=rt;vW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=LOOK.kit.oneSide(s.fragmentShader).replace('#include <common>',`#include <common>
-varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;uniform sampler2D st,nz;
+varying vec4 vR,vK;varying vec3 vT;varying vec3 vW;uniform sampler2D st,nz;uniform float uW;
 float h21(vec2 p){p=mod(p,vec2(1009.,991.));vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz,(mod(i,256.)+f+.5)/256.).r;}`).replace('#include <color_fragment>',`
 float o=vR.x,d=vR.y,w=vR.z,B=vR.w,ao=abs(o),sd=sign(o);vec2 q=vec2(d,o),u=vec2(vT.z,o);float far=length(vW-cameraPosition),nr=1.-smoothstep(45.,130.,far);
@@ -46,7 +49,7 @@ float gl=(vn(vec2(d*.06,51.))-.5)*2.4*w+.25*(n3-.5),ga=smoothstep(.5,.62,vn(vec2
 float pc=floor(d/6.5),ph=h21(vec2(pc,3.)),px=(h21(vec2(pc,9.))-.5)*1.7*w,pd=(fract(d/6.5)-.5)*6.5+(ph-.5)*2.,pr=.22+.34*h21(vec2(pc,21.)),hd=length(vec2((o-px)/pr,pd/(pr*1.4)))+.7*(n3-.5)+.35*(n4-.5),hole=ph>.45?smoothstep(1.05,.7,hd):0.;col*=1.-.5*hole;
 /* mud, water and moss */
 float mud=smoothstep(.62,.84,n1*.5+n2*.22+vK.x*.52+.1*track+.14*(n4-.5))*(1.-.6*verge);vec3 mc=vec3(.105,.070,.040)*(.45+1.1*gv+.35*n3);col=mix(col,mc,mud*(1.-.6*pres)*.9);
-float wet=clamp(vK.z*(.45+.8*nL)*(.6+.6*n1)+.3*mud,0.,1.);col*=1.-.48*wet;
+float wet=clamp(vK.z*(.45+.8*nL)*(.6+.6*n1)+.3*mud+.6*uW*(.55+.7*n1),0.,1.);col*=1.-.48*wet;
 float pool=smoothstep(.72,.755,.36*vn(vec2(d*.62,o*.9+61.))+.22*n2+.24*max(vK.z,vK.x)+.09*track+.34*hole*max(vK.z,.45)+.1*(n3-.5)+.05*(n4-.5))*(1.-verge)*(1.-pres*.8);
 vec3 vd=normalize(cameraPosition-vW);float fr=.05+.95*pow(1.-clamp(vd.y,0.,1.),5.);col=mix(col,mix(vec3(.05,.038,.025),vec3(.21,.235,.245),clamp(fr*(.7+.8*vn(vec2(d*1.9+n4,o*5.5))),0.,.85)),pool*.92);
 float ms=smoothstep(.55,.8,.45*n2+.3*n3+.12*n4+vK.w*(.5*mid+.34)+.05*verge)*(1.-track*.9)*(1.-pool);col=mix(col,vec3(.115,.118,.030)*(.4+1.3*gv),ms*.8*(1.-.6*pres));
@@ -77,5 +80,5 @@ float g1=r1*.6+r2*.4,sh=(.66+.5*t1)*(.84+.32*mix(.5,t3,nf))*mix(.5,1.08,smoothst
 vec3 rc=mix(vec3(.150,.135,.118),vec3(.29,.235,.165),clamp(vK2.x+.35*(t2-.5),0.,1.));rc=mix(rc,vec3(.20,.12,.07),.45*smoothstep(.72,.9,vz(p*vec2(.22,.05)+31.))*(1.-vK2.y));rc*=sh*(1.-.5*vK2.y*(.6+.6*n5));
 if(vK2.z>.01){vec4 r1=texture2D(st2,p*.23),r2=texture2D(st2,p.yx*.071+.4);float c1=smoothstep(.3,.7,r1.a)*step(r1.b,.8);vec3 sc=mix(vec3(.20,.195,.185),vec3(.31,.265,.20),vK2.x)*mix(.35+1.1*r1.g,.1+1.5*r1.r,c1)*(.55+.8*r2.r*r2.a+.2*n6);rc=mix(rc,sc,smoothstep(.35,.65,vK2.z+.7*(n6-.5)));}
 rock=rc;k=max(k,(1.-smoothstep(3300.,3800.,p.y))*(1.-vK2.x*.6)*smoothstep(.62,.86,n6*.5+.35*n7+.3*(1.-seam)+.12*vK2.y));}`,wallHead=`varying vec4 vK2;uniform sampler2D st2,nz2;float h22(vec2 p){return texture2D(nz2,(mod(p,256.)+.5)/256.).r;}float vz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz2,(mod(i,256.)+f+.5)/256.).r;}`;
-  return{slide,tan,dip:d=>{const w=DN(d),t=w>46300&&w<46700?.58:w>44800&&w<45060?.33:.11;return up()?-t:t},wet:d=>DN(d)<31366?.1:Math.min(1,kind(d)[2]),bare,wall,wallHead,nz,tex,piece,near,rock,rockM,kind,drv}
+  return{damp,slide,tan,dip:d=>{const w=DN(d),t=w>46300&&w<46700?.58:w>44800&&w<45060?.33:.11;return up()?-t:t},wet:d=>DN(d)<31366?.1:Math.min(1,kind(d)[2]),bare,wall,wallHead,nz,tex,piece,near,rock,rockM,kind,drv}
 })();
