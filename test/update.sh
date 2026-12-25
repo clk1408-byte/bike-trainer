@@ -31,13 +31,13 @@ adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
 # a download that is not what was promised is refused
 mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
-tap 'Update \(.*'; shot 31-update-allow; tap Continue; sleep 3; what; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
+tap 'Update [(][^"]*'; shot 31-update-allow; tap Continue; sleep 3; what; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
 see | grep -q "Try again"; say $? "a damaged download is refused"; shot 33-update-damaged; [ "$(version)" = versionName=1.1 ]; say $? "and the old version is still there"
-mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update \(.*'; sleep 4; what; shot 34-update-question
+mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update [(][^"]*'; sleep 4; what; shot 34-update-question
 # Cancel, then again
-tap Cancel; sleep 2; tap 'Update \(.*'; sleep 4; tap Update; sleep 15
+tap Cancel; sleep 2; tap 'Update [(][^"]*'; sleep 4; tap Update; sleep 15
 [ "$(version)" = versionName=1.2 ]; say $? "the new version is installed"
-adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated.*'; sleep 5; shot 36-update-opened
+adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated[^"]*'; sleep 5; shot 36-update-opened
 see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
 tap 'Settings' ; sleep 1; for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 900 200; done; tap 'Check for updates|Looking…'; sleep 4
 see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
