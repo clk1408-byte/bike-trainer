@@ -15,7 +15,7 @@ final class Smart {
     static final UUID POWER_SERVICE = Ble.uuid16(0x1818), POWER = Ble.uuid16(0x2A63);
     static final UUID WAHOO_CONTROL = UUID.fromString("a026e005-0a7d-4ab3-97fa-f1500f9feb8b"); // inside the power service
 
-    private static final double CRR = .004, DRAG = .51; // the same road feel as Fec: rolling resistance, and wind in kg/m
+    private static final double CRR = .004; // rolling resistance, the same as in Fec and World
 
     private static byte[] bytes(int... v) {
         byte[] b = new byte[v.length];
@@ -33,10 +33,10 @@ final class Smart {
         return new byte[][]{bytes(kind == FTMS ? 0x05 : 0x42, watts & 0xFF, watts >> 8)};
     }
 
-    /** Road simulation at this gradient. */
-    static byte[][] slope(int kind, double percent, double kg) {
+    /** Road simulation at this gradient, with this air resistance in kg/m (see World.wind). */
+    static byte[][] slope(int kind, double percent, double kg, double wind) {
         if (percent < -5 || percent > 15) throw new IllegalArgumentException("slope " + percent);
-        return road(kind, percent, kg, CRR, DRAG);
+        return road(kind, percent, kg, CRR, wind);
     }
 
     /** As little resistance as the trainer gives: a flat road without wind or rolling resistance. */

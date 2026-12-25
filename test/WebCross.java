@@ -18,8 +18,8 @@ public final class WebCross {
         for (int i = 0; i < 40; i++) {
             int w = r.nextInt(601), kg10 = 400 + r.nextInt(800), p10 = -50 + r.nextInt(201);
             double kg = kg10 / 10.0, p = p10 / 10.0;
-            o.add("cmd " + w + " " + kg10 + " " + p10 + " " + hex(Fec.targetPower(w), Fec.basicResistance(w % 201), Fec.rider(kg, 10), Fec.wind(), Fec.slope(p)));
-            for (int k = 1; k <= 2; k++) o.add("smart " + k + " " + w + " " + kg10 + " " + p10 + " " + hex(Smart.power(k, w)) + hex(Smart.slope(k, p, kg)) + hex(Smart.release(k, kg)) + hex(Smart.hello(k)));
+            o.add("cmd " + w + " " + kg10 + " " + p10 + " " + hex(Fec.targetPower(w), Fec.basicResistance(w % 201), Fec.rider(kg, 8.165), Fec.wind(.392), Fec.slope(p)));
+            for (int k = 1; k <= 2; k++) o.add("smart " + k + " " + w + " " + kg10 + " " + p10 + " " + hex(Smart.power(k, w)) + hex(Smart.slope(k, p, kg, .51)) + hex(Smart.release(k, kg)) + hex(Smart.hello(k)));
         }
         Smart.PowerMeter m = new Smart.PowerMeter();
         for (int i = 0; i < 400; i++) {
@@ -45,6 +45,20 @@ public final class WebCross {
         w = new World("k", "n", low, lim, 0);
         s = new StringBuilder("draft ");
         for (int i = 0; i < 300; i++) { double g = i % 60 < 40 ? (i * 37 % 160) / 10.0 : 0; w.follow(g); w.ride(1, 200, 85); if (w.finished()) w.again(); s.append(w.d).append(",").append(w.v).append(",").append(w.shelter).append(",").append(w.load(85)).append(" "); }
+        o.add(s.toString().trim());
+        float[] up = new float[1201], open = new float[1201];
+        for (int i = 0; i < up.length; i++) { up[i] = (float) (1000 + i * .7 + 30 * Math.sin(i / 40.0)); open[i] = 25; }
+        w = new World("k", "n", up, open, 0);
+        s = new StringBuilder("steep ");
+        for (int i = 0; i < 400; i++) { w.ride(1, 100, 95); s.append(w.d).append(",").append(w.v).append(",").append(w.wind()).append(",").append(i % 50 == 0 ? w.toFinish(150, 95) : 0).append(" "); }
+        o.add(s.toString().trim());
+        float[] flat = new float[8001], free = new float[8001];
+        Arrays.fill(flat, 80); Arrays.fill(free, 25);
+        w = new World("k", "n", flat, free, 0);
+        int[] n = {0};
+        Ghost g = new Ghost(() -> (n[0] = (n[0] * 7 + 3) % 10) / 10.0, 600);
+        s = new StringBuilder("ghost ");
+        for (int i = 0; i < 3900; i++) { int q = 180 + (i % 1300 > 700 ? 45 : 0); w.ride(1, q, 85); String c = g.step(w, 1, q, 85, true); s.append(g.state).append(",").append(g.d()).append(",").append(g.left).append(",").append(g.watts).append(",").append(c).append(" "); }
         o.add(s.toString().trim());
         List<String> j = new ArrayList<>();
         Plan p = Plan.library().get(10);

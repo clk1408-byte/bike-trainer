@@ -14,17 +14,17 @@ public final class SmartTest {
     public static void main(String[] a) {
         check("ftms hello", hex(Smart.hello(Smart.FTMS)).equals("00 07"));
         check("ftms 250 W", hex(Smart.power(Smart.FTMS, 250)).equals("05FA00"));
-        check("ftms 4.5 %", hex(Smart.slope(Smart.FTMS, 4.5, 85)).equals("110000C2012833"));
-        check("ftms -3 %", hex(Smart.slope(Smart.FTMS, -3, 85)).equals("110000D4FE2833"));
+        check("ftms 4.5 %", hex(Smart.slope(Smart.FTMS, 4.5, 85, .51)).equals("110000C2012833"));
+        check("ftms -3 %", hex(Smart.slope(Smart.FTMS, -3, 85, .51)).equals("110000D4FE2833"));
         check("ftms release", hex(Smart.release(Smart.FTMS, 85)).equals("11000000000000"));
         check("wahoo unlock", hex(Smart.hello(Smart.WAHOO)).equals("20EEFC"));
         check("wahoo 250 W", hex(Smart.power(Smart.WAHOO, 250)).equals("42FA00"));
-        check("wahoo flat", hex(Smart.slope(Smart.WAHOO, 0, 85)).equals("4334212800FE01 460080"));
-        check("wahoo 5 %", hex(Smart.slope(Smart.WAHOO, 5, 85)).endsWith("466686"));
-        check("wahoo -5 %", hex(Smart.slope(Smart.WAHOO, -5, 85)).endsWith("469A79"));
+        check("wahoo flat", hex(Smart.slope(Smart.WAHOO, 0, 85, .51)).equals("4334212800FE01 460080"));
+        check("wahoo 5 %", hex(Smart.slope(Smart.WAHOO, 5, 85, .51)).endsWith("466686"));
+        check("wahoo -5 %", hex(Smart.slope(Smart.WAHOO, -5, 85, .51)).endsWith("469A79"));
         for (int k : new int[]{Smart.FTMS, Smart.WAHOO}) {
             for (int w : new int[]{-1, Fec.MAX_WATTS + 1}) try { Smart.power(k, w); throw new AssertionError("limit"); } catch (IllegalArgumentException e) { count++; }
-            for (double s : new double[]{-5.1, 15.1}) try { Smart.slope(k, s, 80); throw new AssertionError("limit"); } catch (IllegalArgumentException e) { count++; }
+            for (double s : new double[]{-5.1, 15.1}) try { Smart.slope(k, s, 80, .51); throw new AssertionError("limit"); } catch (IllegalArgumentException e) { count++; }
         }
         // speed 30.00 km/h, cadence 90, power 200
         Smart.Reading r = Smart.bikeData(b(0x44, 0x00, 0xB8, 0x0B, 0xB4, 0x00, 0xC8, 0x00));

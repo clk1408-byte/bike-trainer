@@ -581,6 +581,8 @@ public final class MainActivity extends Activity {
             pause.setText(s.manualPause ? "Resume" : "Pause");
             pause.setEnabled(s.phase != RideService.Phase.ARMED);
             String m = s.message;
+            if (on && s.world != null && s.ghost.state != Ghost.REST) { String[] g = s.ghost.text(s.world); m = g[0] + "\n" + g[1]; }
+            else if (on && s.race() && s.finishAt > 0) m = "Predicted finish " + Ride.hms(s.finishAt);
             if (!s.ready()) m = "Trainer disconnected. Reconnecting… (your ride is kept)";
             else if (on && s.erg.backedOff) m = "Load reduced. Spin up and it will come back.";
             msg.setText(m);
@@ -877,29 +879,37 @@ public final class MainActivity extends Activity {
         ride.addView(beeps);
         final boolean[] lb = {p.getBoolean("lbs", false)};
         EditText kg = input("", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText bike = input("", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         LinearLayout units = hbox();
         Runnable paint = () -> {
             units.removeAllViews();
             for (boolean u : new boolean[]{false, true}) units.addView(button(u ? "lbs" : "kg", lb[0] == u ? GREEN : GREY, v -> {
                 if (lb[0] == u) return;
-                double n = parseDouble(kg.getText().toString());
+                double n = parseDouble(kg.getText().toString()), b = parseDouble(bike.getText().toString());
                 lb[0] = u;
                 p.edit().putBoolean("lbs", u).apply();
                 if (n > 0) kg.setText(u ? String.valueOf(Math.round(n * LB)) : oneDecimal(n / LB));
+                if (b > 0) bike.setText(oneDecimal(u ? b * LB : b / LB));
                 ((Runnable) units.getTag()).run();
             }), weight(dp(2)));
         };
         units.setTag(paint);
         kg.setText(String.valueOf(lb[0] ? Math.round(Store.riderKg(this) * LB) : Store.riderKg(this)));
+        bike.setText(oneDecimal(lb[0] ? Store.bikeKg(this) * LB : Store.bikeKg(this)));
         paint.run();
-        ride.addView(field("Weight", kg));
+        ride.addView(field("Your weight", kg));
+        ride.addView(field("Bike weight", bike));
         ride.addView(units);
-        ride.addView(text("Used for speed on virtual rides and for road feel when ERG is off.", 13, DIM, false));
-        ride.addView(button("Save weight", GREY, v -> {
+        ride.addView(text("Used for speed on virtual rides and for road feel when ERG is off. A bike is 18 lbs (8.2 kg) unless you change it.", 13, DIM, false));
+        ride.addView(button("Save weights", GREY, v -> {
             double typed = parseDouble(kg.getText().toString());
             int n = (int) Math.round(lb[0] ? typed / LB : typed);
             if (n < 30 || n > 200) { toast(lb[0] ? "Enter a weight between 66 and 440 lbs." : "Enter a weight between 30 and 200 kg."); return; }
-            p.edit().putInt("weight", n).apply();
+            double b = parseDouble(bike.getText().toString()), bikeKg = lb[0] ? b / LB : b;
+            if (!(bikeKg >= 3.99 && bikeKg <= 30.01)) { toast(lb[0] ? "Enter a bike weight between 9 and 66 lbs." : "Enter a bike weight between 4 and 30 kg."); return; }
+            SharedPreferences.Editor e = p.edit().putInt("weight", n);
+            if (Math.abs(bikeKg - Store.bikeKg(this)) >= .05) e.putFloat("bike_kg", (float) bikeKg); // no rounding when it wasn't touched
+            e.apply();
             toast("Saved");
         }), matchWrap(dp(8)));
 

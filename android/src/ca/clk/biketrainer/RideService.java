@@ -253,7 +253,7 @@ public final class RideService extends Service implements GattLink.Listener {
         }
     }
 
-    private void release() { command("release", kind == Smart.TACX ? new byte[][]{Fec.basicResistance(0)} : Smart.release(kind, Store.riderKg(this) + 10)); }
+    private void release() { command("release", kind == Smart.TACX ? new byte[][]{Fec.basicResistance(0)} : Smart.release(kind, Store.totalKg(this))); }
 
     // ---- workout control ----
 
@@ -269,6 +269,8 @@ public final class RideService extends Service implements GattLink.Listener {
         back = null;
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
+        ghost = new Ghost(Math::random, Ghost.WARM_UP);
+        finishAt = -1;
         justFinished = null;
         message = "";
         phase = Phase.ARMED;
@@ -291,6 +293,7 @@ public final class RideService extends Service implements GattLink.Listener {
         phase = Phase.PAUSED;
         pausedSince = System.currentTimeMillis();
         if (world != null) world.v = 0;
+        ghost.cancel();
         release();
         updateNotification();
     }
@@ -305,6 +308,19 @@ public final class RideService extends Service implements GattLink.Listener {
     /** On a free ride with a route, the trainer follows its hills. */
     boolean hills() {
         return world != null && plan != null && plan.steps.size() == 1 && plan.steps.get(0).kind == Plan.FREE;
+    }
+
+    Ghost ghost = new Ghost(Math::random, Ghost.WARM_UP);
+    int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
+
+    /** Race mode, chosen in the road view: no drafting, no ghost, and a predicted finish time. */
+    boolean race() { return world != null && World.race(world.key) && Store.prefs(this).getBoolean("race", false); }
+
+    /** The ghost comes on free rides, when you are alone on the road. */
+    private boolean ghostMay(long now) {
+        if (!hills() || race() || !Store.prefs(this).getBoolean("ghost", true)) return false;
+        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key)) return false;
+        return true;
     }
 
     /** Another lap of the route. */
@@ -345,11 +361,13 @@ public final class RideService extends Service implements GattLink.Listener {
     private void control() {
         Plan.Step s = step();
         if (s != null && !s.erg()) {
-            double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.load(Store.riderKg(this) + 10) * feel)) * 10) / 10.0 : slope;
-            // The rider and wind settings only need sending when simulation starts, or on the 10 s repeat.
-            if (kind != Smart.TACX) command("slope " + g, Smart.slope(kind, g, Store.riderKg(this) + 10));
-            else if (sent.startsWith("slope") && !sent.equals("slope " + g)) command("slope " + g, Fec.slope(g));
-            else command("slope " + g, Fec.rider(Store.riderKg(this), 10), Fec.wind(), Fec.slope(g));
+            double g = hills() ? Math.round(Math.max(-5, Math.min(15, world.load(Store.totalKg(this)) * feel)) * 10) / 10.0 : slope;
+            // The rider and wind settings only need sending when simulation starts, when the air changes, or on the 10 s repeat.
+            double wind = Math.round((hills() ? world.wind() : World.WIND) * 100) / 100.0;
+            String air = " air " + wind, key = "slope " + g + air;
+            if (kind != Smart.TACX) command(key, Smart.slope(kind, g, Store.totalKg(this), wind));
+            else if (sent.startsWith("slope") && sent.endsWith(air) && !sent.equals(key)) command(key, Fec.slope(g));
+            else command(key, Fec.rider(Store.riderKg(this), Store.bikeKg(this)), Fec.wind(wind), Fec.slope(g));
             erg.restart(); // ease back in when ERG returns
         } else {
             int w = erg.next(target(), cadence);
@@ -397,6 +415,8 @@ public final class RideService extends Service implements GattLink.Listener {
             manualPause = false;
             pausedSince = System.currentTimeMillis();
             erg.restart();
+            ghost = new Ghost(Math::random, Ghost.WARM_UP);
+            finishAt = -1;
             keepAwake();
             message = "Ride recovered. Pedal to continue.";
         } catch (IOException e) {
@@ -498,15 +518,22 @@ public final class RideService extends Service implements GattLink.Listener {
             if (i < 0) message = "Workout complete. Spin easy, then tap Finish.";
             lastStep = i;
         }
-        if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) ? ahead(now) : 0);
+        if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
         control();
         if (world != null) {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);
             boolean done = world.finished();
-            world.ride(dt, watts, Store.riderKg(this) + 10);
+            world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
             kmhShown = world.v * 3.6;
+            String news = ghost.step(world, dt, watts, Store.totalKg(this), ghostMay(now));
+            if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (!news.equals("race")) beep(true); }
+            if (!race() || world.clock < 120) finishAt = -1;
+            else if (finishAt < 0 || movingS % 10 == 0) {
+                int rest = world.toFinish(world.lapWatts(), Store.totalKg(this));
+                finishAt = rest < 0 ? -1 : world.lapSeconds(now) + rest;
+            }
             if (!done && world.finished()) {
                 beep(true);
                 Board.lap(this, world);
