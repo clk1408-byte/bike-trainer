@@ -1,0 +1,147 @@
+# Credits for the Bolivia ride
+
+No photo is included in the app. Photos and videos were used to see what stands beside the road.
+
+Show these in the app:
+- (c) OpenStreetMap contributors, ODbL. Road line, streams, buildings, viewpoints.
+- Heights near the road: AW3D30, (c) JAXA.
+- Heights far away: produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Land cover: ESA WorldCover 2021, CC BY 4.0. Contains modified Copernicus Sentinel data (2021).
+- Tree heights: Meta and World Resources Institute, CC BY 4.0. Source imagery (c) Vantor.
+- Satellite check of the road line: CBERS-4A, INPE, CC BY 4.0.
+- Street photos used for signs, guardrails and road shape: Mapillary contributors, CC BY-SA 4.0. Authors are in photos.json.
+- Road line and houses near Yolosa: drone pictures by Javier Nuñez Villalba (2023), OpenAerialMap, CC BY 4.0.
+- Ride videos used for reference: The Mad Walker and Solo World Traveler, YouTube, CC BY.
+- Plants: GBIF.org. Weather: Open-Meteo.com, CC BY 4.0.
+- Reference photos and video: see photos.json for each author, licence and link. No photo is included in these files.
+
+## Photos used
+- commons 101625583, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-19.jpg
+- commons 101625589, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-20.jpg
+- commons 101625586, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-18.jpg
+- commons 101625576, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-17.jpg
+- commons 101625597, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-22.jpg
+- commons 101625598, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-23.jpg
+- commons 101625604, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-24.jpg
+- commons 101625596, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-21.jpg
+- flickr 16495714688, JanC.Beck, CC BY 2.0: https://www.flickr.com/photos/28109574@N07/16495714688
+- flickr 16683304925, JanC.Beck, CC BY 2.0: https://www.flickr.com/photos/28109574@N07/16683304925
+- flickr 16476021927, JanC.Beck, CC BY 2.0: https://www.flickr.com/photos/28109574@N07/16476021927
+- flickr 16681951921, JanC.Beck, CC BY 2.0: https://www.flickr.com/photos/28109574@N07/16681951921
+- flickr 6923174182, wanderlasss, CC BY-NC 2.0: https://www.flickr.com/photos/76259435@N00/6923174182
+- video, The Mad Walker, Creative Commons Attribution (YouTube): https://www.youtube.com/watch?v=Rt4MftahyJA
+- commons 101625505, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-10.jpg
+- commons 101625511, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-11.jpg
+- commons 101625558, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-12.jpg
+- commons 101625557, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-13.jpg
+- commons 101625560, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-14.jpg
+- commons 101625577, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-15.jpg
+- commons 101625574, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-16.jpg
+- commons 101625606, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-25.jpg
+- commons 101625612, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-26.jpg
+- commons 101625504, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-8.jpg
+- commons 101625404, PsamatheM, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:03-Yungas_Rd_North-nX-9.jpg
+- commons 151492367, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Amanecer_en_el_camino_de_la_muerte_20240702_063849.jpg
+- commons 151492368, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Amanecer_en_el_camino_de_la_muerte_20240702_063919.jpg
+- commons 151492370, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Amanecer_en_el_camino_de_la_muerte_20240702_063936.jpg
+- commons 151492372, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Amanecer_en_el_camino_de_la_muerte_20240702_063937.jpg
+- commons 151492371, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Amanecer_en_el_camino_de_la_muerte_20240702_063959.jpg
+- commons 151492378, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_065711.jpg
+- commons 151492380, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_065811.jpg
+- commons 151492379, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_065847.jpg
+- commons 151492387, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_065859.jpg
+- commons 151492389, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_070851.jpg
+- commons 151492388, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_070856.jpg
+- commons 151492393, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_072008.jpg
+- commons 151492395, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_084711.jpg
+- commons 151492397, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_084714.jpg
+- commons 151492399, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_085906.jpg
+- commons 151492400, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_102119.jpg
+- commons 151493088, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_102222.jpg
+- commons 151493090, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_102226.jpg
+- commons 151493089, Josefito123, CC0: https://commons.wikimedia.org/wiki/File:Camino_de_la_muerte_20240702_151355.jpg
+- commons 55765335, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Cestou_do_Coroica_Silnic%C3%AD_smrti_-_panoramio.jpg
+- commons 55765412, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Coroico_-_dojezd_ze_Silnice_smrti_-_panoramio.jpg
+- commons 55765399, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Coroico_-_panoramio.jpg
+- commons 55765270, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Death_road_-_Silnice_smrti_-_panoramio.jpg
+- commons 187118755, Don Wellmann, CC0: https://commons.wikimedia.org/wiki/File:Kleinothraupis_calophrys_-_Don_Wellmann_-_535203489.jpeg
+- commons 55765295, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Krajina_kolem_Silnice_smrti_a_Coroico_-_panoramio.jpg
+- commons 197183711, Don Wellmann, CC0: https://commons.wikimedia.org/wiki/File:Metallura_aeneocauda_1.jpg
+- commons 55765459, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Most_p%C5%99es_%C5%99eku_Coroico_-_panoramio.jpg
+- commons 203046091, Samuel Gonzalez Ariztia, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Orophila_diotima_301398816.jpg
+- commons 203046132, Samuel Gonzalez Ariztia, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Orophila_diotima_301398847.jpg
+- commons 203046122, Samuel Gonzalez Ariztia, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Orophila_diotima_301398878.jpg
+- commons 203046121, Samuel Gonzalez Ariztia, CC BY 4.0: https://commons.wikimedia.org/wiki/File:Orophila_diotima_301398885.jpg
+- commons 55765260, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Silnice_smrti_-_Death_Road_-_panoramio.jpg
+- commons 55765282, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Silnice_smrti_-_Death_Road_-_panoramio_(1).jpg
+- commons 55765308, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Silnice_smrti_-_Death_Road_-_panoramio_(2).jpg
+- commons 55765438, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Silnice_smrti_-_Death_Road_-_panoramio_(3).jpg
+- commons 55765377, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Silnice_smrti_-_panoramio.jpg
+- commons 55765246, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:Za%C4%8D%C3%A1tek_Silnice_smrti_-_panoramio.jpg
+- commons 195287323, Don Wellmann, CC0: https://commons.wikimedia.org/wiki/File:Zimmerius_bolivianus_-_Don_Wellmann_-_544658190.jpeg
+- commons 55765448, Pavel Špindler, CC BY 3.0: https://commons.wikimedia.org/wiki/File:%C5%98eka_Coroico_-_panoramio.jpg
+- video 2, Solo World Traveler, Creative Commons Attribution (YouTube): https://www.youtube.com/watch?v=A7Wyuw6qpqY
+- mapillary 1110994347950555, N1nya, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1110994347950555&focus=photo
+- mapillary 522727948778204, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=522727948778204&focus=photo
+- mapillary 219711432920381, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=219711432920381&focus=photo
+- mapillary 926188318235454, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=926188318235454&focus=photo
+- mapillary 4487745318150107, rodolfovar, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=4487745318150107&focus=photo
+- mapillary 165873692028358, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=165873692028358&focus=photo
+- mapillary 377750026859197, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=377750026859197&focus=photo
+- mapillary 314439336785434, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=314439336785434&focus=photo
+- mapillary 191355016173536, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=191355016173536&focus=photo
+- mapillary 191158942828665, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=191158942828665&focus=photo
+- mapillary 310648140419407, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=310648140419407&focus=photo
+- mapillary 823993038321151, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=823993038321151&focus=photo
+- mapillary 1692833101104577, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1692833101104577&focus=photo
+- mapillary 513775503111090, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=513775503111090&focus=photo
+- mapillary 1091559595149630, KatherineQuintanilla_0403, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1091559595149630&focus=photo
+- mapillary 833197124279748, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=833197124279748&focus=photo
+- mapillary 305160797803019, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=305160797803019&focus=photo
+- mapillary 521695585508354, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=521695585508354&focus=photo
+- mapillary 1108728136278383, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1108728136278383&focus=photo
+- mapillary 310310804038081, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=310310804038081&focus=photo
+- mapillary 473813543943683, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=473813543943683&focus=photo
+- mapillary 282250340181233, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=282250340181233&focus=photo
+- mapillary 803632630359517, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=803632630359517&focus=photo
+- mapillary 471252974109014, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=471252974109014&focus=photo
+- mapillary 511624853343190, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=511624853343190&focus=photo
+- mapillary 287900329671383, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=287900329671383&focus=photo
+- mapillary 313762703495044, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=313762703495044&focus=photo
+- mapillary 1454073001616874, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1454073001616874&focus=photo
+- mapillary 284333969998010, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=284333969998010&focus=photo
+- mapillary 524772855572018, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=524772855572018&focus=photo
+- mapillary 919649731914284, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=919649731914284&focus=photo
+- mapillary 212930430307193, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=212930430307193&focus=photo
+- mapillary 488731969110098, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=488731969110098&focus=photo
+- mapillary 953690935394772, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=953690935394772&focus=photo
+- mapillary 308358024299211, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=308358024299211&focus=photo
+- mapillary 528961194924987, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=528961194924987&focus=photo
+- mapillary 957779718293362, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=957779718293362&focus=photo
+- mapillary 214081736939899, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=214081736939899&focus=photo
+- mapillary 778815489694460, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=778815489694460&focus=photo
+- mapillary 314503143407822, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=314503143407822&focus=photo
+- mapillary 1367636763596752, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1367636763596752&focus=photo
+- mapillary 533842974669184, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=533842974669184&focus=photo
+- mapillary 378864196634779, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=378864196634779&focus=photo
+- mapillary 302209508129450, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=302209508129450&focus=photo
+- mapillary 757828661590528, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=757828661590528&focus=photo
+- mapillary 730723540926918, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=730723540926918&focus=photo
+- mapillary 489245362226930, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=489245362226930&focus=photo
+- mapillary 281629940266803, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=281629940266803&focus=photo
+- mapillary 314943746742076, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=314943746742076&focus=photo
+- mapillary 118624550239155, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=118624550239155&focus=photo
+- mapillary 803557713914068, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=803557713914068&focus=photo
+- mapillary 835850047012763, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=835850047012763&focus=photo
+- mapillary 463863591345608, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=463863591345608&focus=photo
+- mapillary 302016381548139, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=302016381548139&focus=photo
+- mapillary 1159166951178297, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1159166951178297&focus=photo
+- mapillary 160018332612521, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=160018332612521&focus=photo
+- mapillary 1086326298561996, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=1086326298561996&focus=photo
+- mapillary 331465534982441, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=331465534982441&focus=photo
+- mapillary 461166048322985, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=461166048322985&focus=photo
+- mapillary 148732493796954, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=148732493796954&focus=photo
+- mapillary 149651940425932, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=149651940425932&focus=photo
+- mapillary 308890607350898, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=308890607350898&focus=photo
+- mapillary 213651770565387, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=213651770565387&focus=photo
+- mapillary 130130479102784, caleidoscopic, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=130130479102784&focus=photo

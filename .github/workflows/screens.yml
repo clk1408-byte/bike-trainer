@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: screens
+  group: screens-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   screens:
@@ -32,8 +32,15 @@ jobs:
           until [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
       - name: Ride with the simulated trainer
         run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/screens.sh
+      - name: Keep the pictures with this run
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots
+          retention-days: 30
       - name: Save pictures
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           mkdir -p shots && cd shots && git init -q -b screens && git add -A
           git -c user.name=bike-trainer-bot -c user.email=bike-trainer-bot@users.noreply.github.com commit -qm "Screens for ${{ github.sha }}" --allow-empty

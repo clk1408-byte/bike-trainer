@@ -923,7 +923,8 @@ public final class MainActivity extends Activity {
                 .setType("text/plain").putExtra(Intent.EXTRA_TEXT, DiagLog.text()), "Share log"))));
         col.addView(text("Version " + version(), 13, DIM, false), matchWrap(dp(16)));
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
+        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
+                + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
                 + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
     }
 

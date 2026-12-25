@@ -1,5 +1,5 @@
 """The title, ride photos and the leaderboard on the laptop page, with a real group server. Needs playwright."""
-import functools, http.server, json, os, re, subprocess, sys, threading
+import functools, http.server, json, os, re, subprocess, sys, threading, urllib.request
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1] if len(sys.argv) > 1 else "/tmp"
 BLE = re.search(r'BLE = """(.*?)"""', open(here + "/web_page.py").read(), re.S).group(1).replace("\\n", "\n").replace("%%", "%")
@@ -25,8 +25,13 @@ try:
         g.click("#s-close"); g.click("#lb"); g.wait_for_timeout(400); check("empty board", "first place is free" in g.inner_text("#board")); g.keyboard.press("Escape"); check("board closes", not g.is_visible("#board"))
         g.click("[data-p=numbers].pre"); g.fill("#s-name", "Ann"); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/TESTGROUP2"); g.click("#s-join"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close")
         # a short road in place of the lookout climb, so a whole lap takes a minute and a half
-        key = g.input_value("#pick"); g.evaluate("k=>App.route(JSON.stringify({key:k,name:'Champlain Lookout climb',y:Array(241).fill(100),vmax:Array(241).fill(30),d:0}))", key); g.click("[data-p=start]"); g.wait_for_function("JSON.parse(App.state()).d>20", timeout=30000); g.evaluate(draw)
+        key = g.evaluate("rideWorld.app.key()"); check("the course has a version", key == "champlain.2", key); g.evaluate("k=>App.route(JSON.stringify({key:k,name:'Champlain Lookout climb',y:Array(241).fill(100),vmax:Array(241).fill(30),d:0}))", key); g.click("[data-p=start]"); g.wait_for_function("JSON.parse(App.state()).d>20", timeout=30000); g.evaluate(draw)
         g.click("#kp"); g.wait_for_timeout(12000); g.click("#kp")
+        # two others in the group: one on the old course, one on this one. Only the second is on the road with you
+        post = lambda path, j: urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18094" + path, json.dumps(j).encode())).read()
+        for i, k in enumerate(("champlain", key)): post("/r/TESTGROUP2", {"id": "f%07d" % i, "name": "Old" if i == 0 else "New", "kit": "grey", "key": k, "d": state(g)["d"] + 40, "v": 5, "lap": 0, "w": 150, "riding": True})
+        g.wait_for_function("JSON.parse(App.state()).pals.length===2", timeout=8000); g.wait_for_timeout(400); g.evaluate(draw); check("riders on another version of the course are not placed here", g.evaluate("[!!rideWorld.app.where('f0000000'),!!rideWorld.app.where('f0000001')]") == [False, True])
+        post("/board/TESTGROUP2", {"id": "a0000000", "name": "Old lap", "key": "champlain", "secs": 60, "len": 1200, "w": 200, "at": 1.79e9})
         g.click("#shot"); g.evaluate("rideWorld.app.photo('front','Half way',true)"); g.evaluate("rideWorld.app.photo('road','Highest point: 342 m',true)"); check("told", "Photo taken" in g.inner_text("#tell"))
         g.wait_for_function("JSON.parse(App.state()).ask", timeout=150000); g.wait_for_function("document.getElementById('ask').innerText.includes('with your pauses')&&document.getElementById('ask').innerText.includes('You are 1st on the leaderboard')", timeout=15000); g.screenshot(path=out + "/x-ask.png"); s = state(g); check("lap", s["board"]["top"][0]["name"] == "Ann" and s["board"]["top"][0]["w"] > 600 and s["last"]["secs"] - s["last"]["moving"] >= 11 and s["board"]["top"][0]["secs"] == s["last"]["secs"] and not g.is_visible("#lb"), (s["last"], s["board"]))
         g.click("[data-p=done]"); g.wait_for_selector("text=Photos (3)"); g.click("text=Photos (3)"); g.wait_for_function("[...document.querySelectorAll('#photos img')].length===3&&[...document.querySelectorAll('#photos img')].every(i=>i.naturalWidth>600)"); g.screenshot(path=out + "/x-photos.png")
@@ -34,11 +39,14 @@ try:
             with g.expect_download() as d: g.click("#photos .g button >> nth=%d" % i)
             d.value.save_as(out + "/x-photo%d.jpg" % i)
         check("photo name", d.value.suggested_filename.startswith("GPX Ride World Champlain") and d.value.suggested_filename.endswith(" 3.jpg"), d.value.suggested_filename); g.click("#photos header button"); g.wait_for_function("!document.getElementById('photos')")
-        import urllib.request
         for i, (name, secs) in enumerate((("Bob <i>", 70), ("Eve", 95), ("Dan", 110))): urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18094/board/TESTGROUP2", json.dumps({"id": "b%07d" % i, "name": name, "key": key, "secs": secs + 12, "len": 1200, "w": 200, "at": 1.79e9}).encode()))
         g.click("#s-close"); g.click("#lb"); g.wait_for_function("document.querySelectorAll('#board tbody tr').length===4", timeout=10000); check("order and text only", g.inner_text("#board tbody tr >> nth=0").startswith("1\tBob <i>"), g.inner_text("#board")); check("yours marked", "Ann" in g.inner_text("#board .me")); g.evaluate(draw); g.screenshot(path=out + "/x-board.png")
         for w, h in ((412, 915), (915, 412)): g.set_viewport_size({"width": w, "height": h}); g.wait_for_timeout(500); g.evaluate(draw); g.screenshot(path=out + "/x-phone%d.png" % w); check("board fits", g.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})()"))
         gs.kill(); g.keyboard.press("Escape"); g.click("#lb"); g.wait_for_function("document.getElementById('board').innerText.includes('Your own best laps')", timeout=15000); check("without the Pi", g.locator("#board tbody tr").count() == 1)
+        # a ride cut short on the old course: it can be saved, but not continued on the new line
+        g.evaluate("""()=>new Promise((ok,no)=>{const q=indexedDB.open('biketrainer',1);q.onsuccess=()=>{const d=q.result,t=d.transaction(['rides','active'],'readwrite'),r=t.objectStore('rides').getAll();r.onsuccess=()=>{const a=t.objectStore('active'),x=r.result[0];a.clear();a.add({name:x.name,plan:x.plan||[0,0]});a.add(x.samples.slice(0,30));a.add({place:[5000,600,90000,0,0,1,'champlain']})};t.oncomplete=ok;t.onerror=no}})""")
+        c.route("https://ride.example.ts.net/**", lambda r: r.abort()); g.set_viewport_size({"width": 1280, "height": 720}); g.reload(); g.wait_for_selector("text=cut short", timeout=90000); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
+        check("opens at the start of the new course", g.evaluate("rideWorld.st.d") == 0 and g.input_value("#pick") == "champlain", (g.evaluate("[rideWorld.st.d,rideWorld.app.key(),App.state()]"), g.input_value("#pick"))); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-bc"); g.wait_for_selector("text=That route has changed", timeout=15000)
         check("no page errors", not bad, bad); b.close()
 finally: gs.kill()
 print("Title, photos and leaderboard: %d checks passed" % n)

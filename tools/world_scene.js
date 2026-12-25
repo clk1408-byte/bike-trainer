@@ -1,0 +1,35 @@
+/* ---------- Scene ---------- */
+const S={
+ autumn:{top:'#3b82c4',low:'#f7e2bf',sun:'#ffdca6',sky:'#cfe0ee',gnd:'#7a6a44',si:1.15,verge:'#8f9444',fields:['#c9a64e','#b98b46','#7d6040','#9aa04c','#6d6b35'],leaf:['#c9481c','#dd7a1f','#e0a82e','#a83a1e','#8c8a35'],fir:'#2f4f36',road:'#5b5a5c',shoulder:'#a4937a',hill:'#a7a59b'},
+ summer:{top:'#2f83cc',low:'#d9ecf2',sun:'#fff0cf',sky:'#d3e8fa',gnd:'#6d8046',si:1.2,verge:'#6fa046',fields:['#d2bb55','#5f9a3e','#8a6f49','#83b24c','#4b7f38'],leaf:['#3f8038','#569341','#35702f','#6ba244','#4a8a3c'],fir:'#27553a',road:'#626366',shoulder:'#b0a48c',hill:'#8fb0ae'},
+ winter:{top:'#6f9cc4',low:'#f2e3e2',sun:'#ffe6d0',sky:'#dfeaf7',gnd:'#9aa7b8',si:.85,verge:'#e6ebf0',fields:['#f1f4f7','#e9eef4','#dfe6ee','#f4f6f8','#d9e1ea'],leaf:['#8d8079','#9b8f88','#7c716c','#a59a94','#877b77'],fir:'#3f5f55',road:'#6a6d73',shoulder:'#d6dbe1',hill:'#b9c4d0'}};
+Object.assign(S.summer,{top:'#7ea6c9',low:'#dfe5e6',sun:'#fff1d6',sky:'#dfeaf2',gnd:'#7c8a55',si:1.4,verge:'#728c45',fields:['#8fae4e','#6f9a43','#a3a45c','#7ba348','#5d8a3c'],leaf:['#86a83c','#97b646','#76983a','#a6c052','#7f9f45'],fir:'#4a6e48',road:'#77727a',shoulder:'#8f8768'});Object.assign(S.autumn,{road:'#827d80',shoulder:'#8f8262',si:1.35});let P=S.summer;const cc={};const C=h=>cc[h]||(cc[h]=new T.Color(h).convertSRGBToLinear());
+const ren=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'});
+ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.2,16000),hemi=new T.HemisphereLight(0xffffff,0x888888,.62),sun=new T.DirectionalLight(0xffffff,1);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:10,far:400});sun.shadow.bias=-.0006;sun.shadow.normalBias=.05;
+scene.add(hemi,sun,sun.target);scene.fog=new T.Fog(0xffffff,250,1350);
+const sky=new T.Mesh(new T.SphereGeometry(3000,24,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,fog:false,uniforms:{a:{value:new T.Color()},b:{value:new T.Color()},s:{value:new T.Vector3()},g:{value:new T.Color()},fl:{value:new T.Color()},fo:{value:0}},
+ vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 a,b,s,g,fl;uniform float fo;varying vec3 v;float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}void main(){vec3 n=normalize(v);vec3 c=mix(b,a,pow(clamp(n.y*1.5,0.,1.),.65));vec2 q=n.xz/(n.y+.14)*1.1;float cl=0.,am=.5;for(int i=0;i<4;i++){vec2 w=floor(q),f=fract(q);f=f*f*(3.-2.*f);cl+=am*mix(mix(hs(w),hs(w+vec2(1.,0.)),f.x),mix(hs(w+vec2(0.,1.)),hs(w+vec2(1.,1.)),f.x),f.y);q=q*2.1+vec2(3.7,1.3);am*=.5;}if(fo<.5&&fo>.2){vec2 u=n.xz/(n.y+.16)*2.1+vec2(4.3,1.7);float e=0.,k=0.,m=.5;for(int i=0;i<4;i++){vec2 w=floor(u),f=fract(u);f=f*f*(3.-2.*f);float z=mix(mix(hs(w),hs(w+vec2(1.,0.)),f.x),mix(hs(w+vec2(0.,1.)),hs(w+vec2(1.,1.)),f.x),f.y);e+=m*z;if(i<2)k+=m*z;u=u*2.13+vec2(1.7,9.2);m*=.5;}float o=smoothstep(.51,.60,e)*smoothstep(.0,.1,n.y);c=mix(c,mix(vec3(1.),vec3(.70,.75,.82),smoothstep(.50,.80,e)*.75),o*.93);}else c=mix(c,mix(b,vec3(1.),.55),smoothstep(.42,.85,cl)*smoothstep(.02,.3,n.y)*.75);float d=max(dot(n,s),0.);c+=g*(pow(d,900.)*1.5+pow(d,12.)*.22);if(fo>.2){float az=atan(n.z,n.x);float hl=.0035+.0042*(sin(az*2.3+.6)*.5+.5)+.0022*sin(az*5.1+2.)+.0011*sin(az*13.7)+.0005*sin(az*37.);c=mix(fl,c,smoothstep(hl-.0015,hl+.0015,n.y));c=mix(c,fl*1.06,smoothstep(-.012,-.03,n.y));}gl_FragColor=vec4(c,1.);\n#include <encodings_fragment>\n}'}));
+sky.renderOrder=-5;sky.frustumCulled=false;scene.add(sky);
+const hillMat=new T.MeshBasicMaterial({fog:false,side:T.DoubleSide});
+{const a=[],n=120;const hy=i=>95+70*noise((i%n)/7,3)+30*noise((i%n)/2.5,8);for(let i=0;i<n;i++){const p=i/n*6.2832,q=(i+1)/n*6.2832,A=[Math.cos(p)*2500,Math.sin(p)*2500],B=[Math.cos(q)*2500,Math.sin(q)*2500],u=hy(i),w=hy(i+1);a.push(A[0],-300,A[1],B[0],-300,B[1],A[0],u,A[1],B[0],-300,B[1],B[0],w,B[1],A[0],u,A[1])}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));var hills=new T.Mesh(g,hillMat);scene.add(hills)}
+const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+class Geo{constructor(){this.p=[];this.c=[]}
+ tri(ax,ay,az,bx,by,bz,cx,cy,cz,c,k=1){this.p.push(ax,ay,az,bx,by,bz,cx,cy,cz);for(let i=0;i<3;i++)this.c.push(c.r*k,c.g*k,c.b*k)}
+ quad(a,b,c,d,col,k){this.tri(...a,...b,...c,col,k);this.tri(...a,...c,...d,col,k)}
+ stamp(t,x,y,z,sx,sy,r,cols){const u=Math.cos(r),v=Math.sin(r);for(let i=0;i<t.p.length;i+=3){const a=t.p[i]*sx,b=t.p[i+2]*sx;this.p.push(x+a*u+b*v,y+t.p[i+1]*sy,z-a*v+b*u);const c=cols[t.t[i/9|0]];this.c.push(c.r,c.g,c.b)}}
+ mesh(cast){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));g.computeVertexNormals();const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;return m}}
+// prop shapes: list of [geometry, colour slot]
+const shape=l=>{const p=[],t=[];for(const[g,s]of l){const q=g.index?g.toNonIndexed():g,a=q.attributes.position.array;for(let i=0;i<a.length;i++)p.push(a[i]);for(let i=0;i<a.length/9;i++)t.push(s)}return{p,t}};
+const box=(w,h,d,x,y,z)=>new T.BoxGeometry(w,h,d).translate(x,y,z),cone=(r,h,y,n)=>new T.ConeGeometry(r,h,n||6,1,true).translate(0,y,0),cyl=(r,q,h,x,y,z,n)=>new T.CylinderGeometry(r,q,h,n||6,1).translate(x,y,z);
+const roof=(w,h,d,y)=>{const g=new T.BufferGeometry(),a=w/2,b=d/2;g.setAttribute('position',new T.Float32BufferAttribute([-a,y,-b,-a,y,b,0,y+h,b,-a,y,-b,0,y+h,b,0,y+h,-b,a,y,-b,0,y+h,-b,0,y+h,b,a,y,-b,0,y+h,b,a,y,b,-a,y,b,a,y,b,0,y+h,b,-a,y,-b,0,y+h,-b,a,y,-b],3));return g};
+const trunk=()=>new T.CylinderGeometry(.12,.2,2.4,4,1,true).translate(0,1.2,0);
+const PROP={oak:shape([[trunk(),0],[new T.IcosahedronGeometry(1.9,0).scale(1,1.15,1).translate(0,3.7,0),1],[new T.IcosahedronGeometry(1.2,0).translate(1,2.9,.5),1]]),
+ fir:shape([[trunk(),0],[cone(1.7,3.4,2.7),1],[cone(1.2,2.9,4.6),1]]),bush:shape([[new T.IcosahedronGeometry(.7,0).translate(0,.4,0),1]]),
+ bare:shape([[new T.CylinderGeometry(.05,.2,5,4,1,true).translate(0,2.5,0),0],[cyl(.03,.09,2.6,0,0,0,3).rotateZ(.7).translate(-.8,3.4,0),0],[cyl(.03,.09,2.4,0,0,0,3).rotateZ(-.75).translate(.8,3.7,0),0],[cyl(.03,.08,2.2,0,0,0,3).rotateX(.7).translate(0,3.9,.7),0]]),
+ barn:shape([[box(11,5,17,0,2.5,0),0],[roof(12.4,4.2,18,5),1],[box(4,3.6,.2,0,1.8,8.6),2],[cyl(2,2,11,8.4,5.5,-4,9),3],[new T.SphereGeometry(2.02,9,4,0,6.3,0,1.6).translate(8.4,11,-4),2]]),
+ house:shape([[box(9,4.6,8,0,2.3,0),0],[roof(10,3.2,9,4.6),1],[box(1.2,2.1,.2,0,1.1,4.05),3],[box(1.4,1.4,.16,-2.8,2.6,4.05),2],[box(1.4,1.4,.16,2.8,2.6,4.05),2],[box(1,2.2,1,2.6,7.2,-1),3]]),
+ bale:shape([[cyl(.8,.8,1.5,0,0,0,9).rotateZ(1.5708).translate(0,.8,0),0]])};

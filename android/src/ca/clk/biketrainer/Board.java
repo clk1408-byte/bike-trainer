@@ -15,7 +15,7 @@ import java.util.List;
  * Your best lap is sent again each time you look, which does no harm, so nothing is lost while the server is off.
  */
 final class Board {
-    private static final List<String> SHARED = Arrays.asList("champlain", "frank-kenny", "tremblant");
+    private static final List<String> SHARED = Arrays.asList("champlain", "frank-kenny", "tremblant", "bolivia", "bolivia-up");
     static volatile JSONObject now, last; // what the 3D view shows; the lap just finished
     private static int asked;
 
@@ -57,7 +57,7 @@ final class Board {
         JSONArray mine = mine(c, w);
         String link = Store.prefs(c).getString("group", ""), key = w.key;
         int n = ++asked;
-        if (link.isEmpty() || !SHARED.contains(key)) { now = list(key, false, mine, ""); return; }
+        if (link.isEmpty() || !SHARED.contains(key.replaceFirst("\\.[0-9]+$", ""))) { now = list(key, false, mine, ""); return; }
         now = list(key, true, new JSONArray(), "Loading…");
         JSONObject b = new JSONObject();
         try {

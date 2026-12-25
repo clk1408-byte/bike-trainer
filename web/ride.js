@@ -7,7 +7,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant'];
+  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'bolivia', 'bolivia-up'];
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -140,7 +140,7 @@ const App = (() => {
   async function goBack() {
     const b = S.back; if (!b || S.phase !== 'idle' || b.busy) return; if (!ready()) return say2('Connect your trainer first, then press Continue.'); b.busy = true;
     try {
-      const key = b.place[6]; if (!S.route || S.route.key !== key) { const q = $id('pick'); say2('Opening the route…'); q.value = key; if (q.value !== key) throw Error('That route is no longer on this laptop. You can still save the ride.'); q.dispatchEvent(new Event('change')); for (let i = 0; !(S.route && S.route.key === key); i++) { if (i > 300) throw Error('The route did not open. Try again.'); await new Promise(k => setTimeout(k, 200)); } }
+      const key = b.place[6], base = s => s.replace(/\.\d+$/, ''); if (!S.route || S.route.key !== key) { const q = $id('pick'), has = [...q.options].some(o => o.value === key), pick = has ? key : base(key); say2('Opening the route…'); q.value = pick; if (q.value !== pick) throw Error('That route is no longer on this laptop. You can still save the ride.'); q.dispatchEvent(new Event('change')); for (let i = 0; !(S.route && S.route.key === key); i++) { if (S.route && base(S.route.key) === pick) throw Error('That route has changed since you rode it. You can still save the ride.'); if (i > 300) throw Error('The route did not open. Try again.'); await new Promise(k => setTimeout(k, 200)); } }
       const last = b.samples[b.samples.length - 1]; S.demo = DEMO; S.plan = C.plan(...b.head.plan); S.world = S.route; S.world.restore(b.place); const pos = Math.min(last[7] + 1, S.plan.total);
       Object.assign(S, { pos, scale: 1, slope: 1, feel: 1, dist: last[4], moving: b.samples.length, still: 0, step: S.plan.indexAt(pos), manual: false, ask: false, message: '', last: null, photos: b.photos, samples: b.samples, unsaved: [], sent: '', phase: 'paused', pausedAt: Date.now(), back: null });
       if (S.world.finished()) { if (hills()) S.ask = S.manual = true; else S.world.again(); } S.erg.restart(); release(); awake(true); offerBack(); say2(''); closeSetup(); note('back at ' + Math.round(S.world.d) + ' m');
@@ -170,7 +170,7 @@ const App = (() => {
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
     lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
     async look(key) {
-      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key)) { this.now = { key, top: mine }; return; }
+      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key.replace(/\.\d+$/, ''))) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });
@@ -224,7 +224,7 @@ const App = (() => {
    <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts, and your best laps on the leaderboard. Never your heart rate.</p></section></div>
    <section><h3>Strava</h3><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section>
    <section><h3>Saved rides</h3><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
-   <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors’ photos, CC BY-SA 4.0.</p></div>`;
+   <p class="hint"><button class="txt" id="s-log">Save a problem report</button></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors’ photos, CC BY-SA 4.0. Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0.</p></div>`;
   document.addEventListener('DOMContentLoaded', () => {
     document.body.append(panel); const q = $id('s-plan'); C.LIBRARY.forEach((p, i) => q.add(new Option(p[0], i)));
     if (!C.LIBRARY[cfg.plan]) cfg.plan = 0;
@@ -245,7 +245,10 @@ const App = (() => {
     openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(offerBack); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e));
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(() => {
+      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', keep); // the very first visit loads its ride before this helper is awake: it keeps that one too
+      w.addEventListener('message', e => { if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
+    });
   });
   const LB = 2.20462, showKg = () => { const lb = cfg.unit === 'lb', i = $id('s-kg'); i.min = lb ? 77 : 35; i.max = lb ? 353 : 160; i.value = lb ? Math.round(cfg.kg * LB * 2) / 2 : Math.round(cfg.kg * 10) / 10; $id('s-ukg').setAttribute('aria-pressed', !lb); $id('s-ulb').setAttribute('aria-pressed', lb); };
   // the riders; the pictures are made by tools/rider_pictures.py

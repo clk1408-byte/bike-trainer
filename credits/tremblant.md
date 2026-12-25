@@ -91,3 +91,6 @@
 - km 22.925: https://www.mapillary.com/app/?pKey=535252698788998&focus=photo
 - km 22.950: https://www.mapillary.com/app/?pKey=1225516818333121&focus=photo
 - km 22.975: https://www.mapillary.com/app/?pKey=1034133621306197&focus=photo
+
+## Chemin Duplessis
+Signs, fence and guardrails noted from the video "Ironman Mont Tremblant bike course - Lac Superieur section" by geodee, https://www.youtube.com/watch?v=rEDzOmc5leE, Creative Commons Attribution. No picture from it is in the app.

@@ -13,7 +13,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 
 - `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
 - `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
-- `tools/make_web.py` builds `docs/` from these and the app's 3D page (run it after `make_world.py`). GitHub Pages serves the repository; `index.html` in the root forwards to `docs/`.
+- `tools/make_web.py` builds `docs/` from these and the app's 3D page (`tools/build.sh` runs both in order). GitHub Pages serves the repository; `index.html` in the root forwards to `docs/`.
 - `test/web_extras.py` checks the title, the ride photos and the leaderboard.
 - `test/web_page.py` rides it in Chrome with made-up trainers and two riders.
 
@@ -24,9 +24,9 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `Erg.java`: eases the load in after a start or pause, and backs off if cadence collapses.
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
-- `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` builds the page from the "GPX Ride World" prototype; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
+- `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
-- `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. `tools/frank_kenny_scene.py` lists what stands where on Frank Kenny Road and writes it into the route files (run it, then `make_world.py`).
+- `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. What stands where is in `tools/rides/scenes/`.
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
 - Mont-Tremblant 70.3 (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
 - Mont-Tremblant, Route 117 (`km` 13.8 to 18.1 and back at 49.8 to 54.0): two carriageways, rock cuts, guardrails, the exit and signs, from a scenery note (see `credits/tremblant.md`). `cliff` is a rock face, `barrier` a concrete wall; `fine` in the map file holds finer ground heights there.

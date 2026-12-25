@@ -6,7 +6,7 @@ src = open(here + "/web_page.py").read(); exec(src[:src.index("with sync_playwri
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]); c = b.new_context(viewport={"width": 1280, "height": 900}); c.add_init_script(BLE % '"tacx"'); c.add_init_script("window.__hold=1")
-        c.route("https://ride.example.ts.net/**", lambda r: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096"))))
+        c.route("https://ride.example.ts.net/**", to_pi)
         def consent(r):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(r.request.url).query)); asked.append(q); r.fulfill(status=302, headers={"Location": q["redirect_uri"] + "?" + urllib.parse.urlencode({"state": q["state"], "code": "good", "scope": "read,activity:write"})})
         c.route("https://www.strava.com/oauth/authorize**", consent); g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)))
@@ -15,7 +15,7 @@ try:
         check("right request", asked[0]["client_id"] == "123" and asked[0]["redirect_uri"] == URL and asked[0]["scope"] == "read,activity:write", asked); check("code gone from the address", "?" not in g.url); check("shown", g.inner_text("#s-sv") == "Connected as Ann"); g.screenshot(path=out + "/web_strava.png", full_page=True)
         g.goto(URL + "?state=forged&code=good&scope=activity:write"); g.wait_for_selector("#s-sv"); g.wait_for_timeout(1500); check("ignores a forged return", not g.is_visible("#s-msg") and "?" not in g.url)
         g.wait_for_function("window.rideWorld&&rideWorld.scene&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("window.__hold=1"); g.wait_for_function("document.getElementById('s-sv').textContent==='Connected as Ann'"); g.click("#s-tb"); until(g, "JSON.parse(App.state()).ready", "trainer"); g.click("#s-close"); g.click("[data-p=start]"); until(g, "JSON.parse(App.state()).time>=122", "two minutes", 260); g.click("[data-p=finish]")
-        g.wait_for_function("document.getElementById('s-msg').textContent.includes('On Strava')", timeout=60000); check("link", g.get_attribute("#s-rides a", "href") == "https://www.strava.com/activities/16000000001"); check("no second send", not g.is_visible("text=Send to Strava"))
+        g.wait_for_function("document.getElementById('s-msg').textContent.includes('On Strava')", timeout=180000); check("link", g.get_attribute("#s-rides a", "href") == "https://www.strava.com/activities/16000000001"); check("no second send", not g.is_visible("text=Send to Strava"))
         g.click("#s-close"); g.click("[data-p=start]"); until(g, "JSON.parse(App.state()).time>=12", "short ride"); g.click("[data-p=finish]"); g.wait_for_selector("text=Send to Strava"); g.wait_for_timeout(1500); check("short one stays", g.locator("#s-rides a").count() == 1); g.click("text=Send to Strava"); g.wait_for_function("document.querySelectorAll('#s-rides a').length===2", timeout=60000)
         g.click("#s-sc"); g.wait_for_function("document.getElementById('s-sv').textContent==='Not connected'"); check("no errors", not errs, errs); b.close()
     print("Laptop and Strava: %d checks passed" % n)

@@ -1,0 +1,154 @@
+{
+ "ride": "frank-kenny",
+ "name": "Frank Kenny Road",
+ "version": 1,
+ "length_km": 35.11,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "farm",
+ "season": "summer",
+ "line": {
+  "file": "lines/frank-kenny.json",
+  "gpx": "frank-kenny.gpx",
+  "place_by": "scan"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "HRDEM 1 m lidar (Natural Resources Canada)",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2",
+  "crops": "AAFC crop inventory 2025",
+  "photos": "Mapillary",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [
+  {
+   "name": "Frank Kenny south turn",
+   "at": {
+    "lat": 45.34417,
+    "lon": -75.346682
+   },
+   "join_m": 30
+  }
+ ],
+ "against_traffic": [],
+ "stretches": [
+  {
+   "type": "two_way",
+   "from": {
+    "lat": 45.471947,
+    "lon": -75.439971
+   },
+   "to": {
+    "lat": 45.472701,
+    "lon": -75.441172,
+    "pass": "last"
+   }
+  }
+ ],
+ "pins": [
+  {
+   "name": "Cox Country Road",
+   "at": {
+    "lat": 45.47149,
+    "lon": -75.436034
+   }
+  },
+  {
+   "name": "Giroux Road",
+   "at": {
+    "lat": 45.438549,
+    "lon": -75.417098
+   }
+  },
+  {
+   "name": "Huismans Road",
+   "at": {
+    "lat": 45.407598,
+    "lon": -75.400322
+   }
+  },
+  {
+   "name": "Russell Road",
+   "at": {
+    "lat": 45.371732,
+    "lon": -75.37944
+   }
+  },
+  {
+   "name": "Devine Road",
+   "at": {
+    "lat": 45.345871,
+    "lon": -75.365853
+   }
+  },
+  {
+   "name": "Hughson Place",
+   "at": {
+    "lat": 45.341132,
+    "lon": -75.363096,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Russell Road",
+   "at": {
+    "lat": 45.371754,
+    "lon": -75.379456,
+    "pass": 2
+   }
+  },
+  {
+   "name": "McFadden Road",
+   "at": {
+    "lat": 45.402426,
+    "lon": -75.397453,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Giroux Road",
+   "at": {
+    "lat": 45.438639,
+    "lon": -75.417146,
+    "pass": 2
+   }
+  },
+  {
+   "name": "Cox Country Road",
+   "at": {
+    "lat": 45.471526,
+    "lon": -75.43609,
+    "pass": 2
+   }
+  }
+ ],
+ "accepted": [
+  {
+   "check": "off_road",
+   "lat": 45.440435,
+   "lon": -75.418138,
+   "radius_m": 80,
+   "why": "the map is 5 m off here; the scan shows the road under the line"
+  }
+ ],
+ "limits": {},
+ "app": {
+  "edge_m": 6.0,
+  "tree_clear": [
+   1.6,
+   22,
+   0.8
+  ],
+  "buildings": "farm",
+  "crops": true,
+  "out_and_back": true
+ },
+ "build": {
+  "flat_land": true,
+  "satellite_dates": [
+   "2024-11-13",
+   "2024-07-28"
+  ]
+ }
+}

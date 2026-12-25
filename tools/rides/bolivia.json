@@ -1,0 +1,457 @@
+{
+ "ride": "bolivia",
+ "name": "Death Road, Bolivia",
+ "version": 1,
+ "length_km": 61.21,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "andes to cloud forest",
+ "season": "dry season, morning fog at the forest",
+ "line": {
+  "gpx": "descent.gpx",
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Bolivia",
+  "ground": "AW3D30 (JAXA) near the road, Copernicus GLO-30 far away and where AW3D30 is wrong; no 1 m ground",
+  "map": "OpenStreetMap",
+  "satellite": "CBERS-4A and Sentinel-2",
+  "crops": "ESA WorldCover 2021 (land cover)",
+  "photos": "Mapillary, Wikimedia Commons, Flickr; two CC BY ride videos; drone pictures near Yolosa",
+  "height_datum": "EGM2008 (EGM96 near the road, about 1 m different)"
+ },
+ "height_offset": 2900,
+ "height_offset_note": "In 0.05 m steps subtract a base PER TILE (the tile's lowest height, rounded down to 50 m) and store it in the list: one base of 2,900 m fits the road itself but not the peaks. In 0.25 m steps no base is needed (reach 8,191 m).",
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.338203,
+    "lon": -68.040175
+   },
+   "to": {
+    "lat": -16.312927,
+    "lon": -67.915678
+   },
+   "surface": "asphalt",
+   "keep": "right"
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.312927,
+    "lon": -67.915678
+   },
+   "to": {
+    "lat": -16.31206,
+    "lon": -67.913085
+   },
+   "surface": "gravel",
+   "keep": "right",
+   "note": "gravel path round the outside of the tunnel hill"
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.31206,
+    "lon": -67.913085
+   },
+   "to": {
+    "lat": -16.289568,
+    "lon": -67.875022
+   },
+   "surface": "asphalt",
+   "keep": "right"
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.289568,
+    "lon": -67.875022
+   },
+   "to": {
+    "lat": -16.290573,
+    "lon": -67.870582
+   },
+   "surface": "blocks",
+   "keep": "right"
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.290573,
+    "lon": -67.870582
+   },
+   "to": {
+    "lat": -16.285633,
+    "lon": -67.844982
+   },
+   "surface": "asphalt",
+   "keep": "right"
+  },
+  {
+   "type": "two_way",
+   "from": {
+    "lat": -16.285633,
+    "lon": -67.844982
+   },
+   "to": {
+    "lat": -16.289337,
+    "lon": -67.827522
+   },
+   "surface": "concrete",
+   "keep": "right"
+  },
+  {
+   "type": "old_road",
+   "from": {
+    "lat": -16.289337,
+    "lon": -67.827522
+   },
+   "to": {
+    "lat": -16.233578,
+    "lon": -67.739964
+   },
+   "surface": "gravel",
+   "keep": "left"
+  }
+ ],
+ "pins": [
+  {
+   "name": "La Cumbre",
+   "at": {
+    "lat": -16.338203,
+    "lon": -68.040175
+   }
+  },
+  {
+   "name": "Toll gate",
+   "at": {
+    "lat": -16.323181,
+    "lon": -68.010066
+   }
+  },
+  {
+   "name": "Pongo",
+   "at": {
+    "lat": -16.327701,
+    "lon": -67.954745
+   }
+  },
+  {
+   "name": "Tunnel, upper end of the bypass",
+   "at": {
+    "lat": -16.312923,
+    "lon": -67.915716
+   }
+  },
+  {
+   "name": "Unduavi",
+   "at": {
+    "lat": -16.31089,
+    "lon": -67.909308
+   }
+  },
+  {
+   "name": "Two roads, upper end",
+   "at": {
+    "lat": -16.288948,
+    "lon": -67.879096
+   }
+  },
+  {
+   "name": "Cotapata fuel station",
+   "at": {
+    "lat": -16.287065,
+    "lon": -67.849388
+   }
+  },
+  {
+   "name": "Join",
+   "at": {
+    "lat": -16.289319,
+    "lon": -67.827504
+   }
+  },
+  {
+   "name": "Chuspipata viewpoint",
+   "at": {
+    "lat": -16.299108,
+    "lon": -67.818499
+   }
+  },
+  {
+   "name": "Balconcillo viewpoint",
+   "at": {
+    "lat": -16.296759,
+    "lon": -67.81667
+   }
+  },
+  {
+   "name": "Classic corner",
+   "at": {
+    "lat": -16.283496,
+    "lon": -67.798842
+   }
+  },
+  {
+   "name": "Waterfall cliff",
+   "at": {
+    "lat": -16.269684,
+    "lon": -67.784935
+   }
+  },
+  {
+   "name": "San Juan viewpoint",
+   "at": {
+    "lat": -16.261847,
+    "lon": -67.790578
+   }
+  },
+  {
+   "name": "Landslide",
+   "at": {
+    "lat": -16.245571,
+    "lon": -67.78536
+   }
+  },
+  {
+   "name": "Toll point, San Jose de Chicalulo",
+   "at": {
+    "lat": -16.209469,
+    "lon": -67.755018
+   }
+  },
+  {
+   "name": "River crossing",
+   "at": {
+    "lat": -16.229716,
+    "lon": -67.75001
+   }
+  }
+ ],
+ "accepted": [
+  {
+   "check": "bike_path",
+   "lat": -16.312613,
+   "lon": -67.914456,
+   "radius_m": 260,
+   "why": "the course goes round the tunnel on the gravel path, as bikes do"
+  },
+  {
+   "check": "off_road",
+   "lat": -16.223657,
+   "lon": -67.746168,
+   "radius_m": 260,
+   "why": "two drone flights in 2023 show the road; the map is up to 14 m off"
+  },
+  {
+   "check": "off_road",
+   "lat": -16.226817,
+   "lon": -67.745136,
+   "radius_m": 120,
+   "why": "drone pictures: the map is off"
+  },
+  {
+   "check": "off_road",
+   "lat": -16.227634,
+   "lon": -67.743415,
+   "radius_m": 330,
+   "why": "drone pictures: the map is up to 11 m off"
+  },
+  {
+   "check": "off_road",
+   "lat": -16.229778,
+   "lon": -67.742875,
+   "radius_m": 200,
+   "why": "drone pictures: the map is off"
+  }
+ ],
+ "limits": {},
+ "credits_extra": [
+  "Ride videos by The Mad Walker and Solo World Traveler, YouTube, CC BY",
+  "Drone pictures by Javier Nuñez Villalba, OpenAerialMap, CC BY 4.0"
+ ],
+ "bolivia": {
+  "map": {
+   "crs": "EPSG:32719",
+   "ellipsoid": "WGS84",
+   "central_meridian": -69,
+   "southern_hemisphere": true,
+   "false_easting": 500000,
+   "false_northing": 10000000,
+   "scale": 0.9996,
+   "datum_shift": "none: lat/lon are plain WGS84, unlike the Canadian rides (NAD83 shift)",
+   "E0": 618496,
+   "N0": 8200192,
+   "x": "easting - E0",
+   "z": "-(northing - N0)"
+  },
+  "heights": {
+   "source_step_m": 0.25,
+   "ground_grids": {
+    "near8": "n/ix_iz.bin, 65 x 65, 8 m, within 258 m of the road",
+    "near30": "30 m, to 3 km",
+    "far120": "120 m, 2.7 to 15 km",
+    "far500": "500 m, 14 to 50 km"
+   },
+   "base_m": 2900,
+   "why": "16-bit heights in 0.05 m steps reach only 1,638 m either side of zero. This ride runs from 1,197 to 4,639 m on the road, and the mountains go past 6,000 m.",
+   "use": "In 0.05 m steps subtract a base PER TILE (the tile's lowest height, rounded down to 50 m) and store it in the list: one base of 2,900 m fits the road itself but not the peaks. In 0.25 m steps no base is needed (reach 8,191 m).",
+   "no_1m_scan": "There is no laser scan. Cross-sections (profiles.json) take the place of g1 and g2 beside the road."
+  },
+  "profiles": {
+   "file": "profiles.json",
+   "points_per_side": 12,
+   "may_lean_over_road": true,
+   "outer_end": "meets n/ix_iz.bin; 90% within 0.9 m, 99% within 3.9 m, worst 14.6 m: a skirt of 16 m hides it",
+   "along_m": [
+    5,
+    11
+   ],
+   "wall_side": [
+    {
+     "from_d_m": 0,
+     "to_d_m": 31365.9,
+     "wall": "left",
+     "drop": "right",
+     "except_old_km": [
+      5.99,
+      6.48
+     ]
+    },
+    {
+     "from_d_m": 31365.9,
+     "to_d_m": 61209.06,
+     "wall": "right",
+     "drop": "left"
+    }
+   ],
+   "softened_line": "If the app softens the course line by up to 2 m, shift each profile with it along right_dir. Do not stretch it."
+  },
+  "riding": {
+   "sides": [
+    {
+     "kind": "highway",
+     "keep": "right",
+     "from_d_m": 0,
+     "to_d_m": 31365.9
+    },
+    {
+     "kind": "old road",
+     "keep": "rider's left, in both directions",
+     "from_d_m": 31365.9,
+     "to_d_m": 61209.06
+    }
+   ],
+   "change_over_m": 100,
+   "change_at": {
+    "what": "join of highway and old road",
+    "lat_lon": [
+     -16.289319,
+     -67.827504
+    ],
+    "expect_d_m": 31368.7
+   },
+   "oncoming_traffic": "on the other side of the rider, so on the old road it passes on his right",
+   "lane_offset": "highway: a quarter of the width right of the centre. Old road: a fifth of the width left of the centre."
+  },
+  "surface_look": {
+   "asphalt": "#707275, double yellow centre line",
+   "concrete": "#acaba5, slab joints every 5 m by eye, double yellow",
+   "blocks": "#9e9c96 paving blocks, no lines",
+   "gravel": "#9e9484, no lines, two wheel tracks"
+  },
+  "tunnel": {
+   "ride_through": false,
+   "line": "course.json tunnel",
+   "draw": "two portals only"
+  },
+  "bridges": [
+   {
+    "from_d_m": 37837.0,
+    "to_d_m": 37846.0,
+    "old_km": 38.07,
+    "length_m": 9.0,
+    "source": "OpenStreetMap contributors, ODbL",
+    "look": "unknown: use a plain concrete slab with low kerbs, no railings"
+   },
+   {
+    "from_d_m": 38276.5,
+    "to_d_m": 38285.5,
+    "old_km": 38.54,
+    "length_m": 9.0,
+    "source": "OpenStreetMap contributors, ODbL",
+    "look": "unknown: use a plain concrete slab with low kerbs, no railings"
+   },
+   {
+    "from_d_m": 51527.5,
+    "to_d_m": 51536.5,
+    "old_km": 52.24,
+    "length_m": 9.0,
+    "source": "OpenStreetMap contributors, ODbL",
+    "look": "unknown: use a plain concrete slab with low kerbs, no railings"
+   }
+  ],
+  "toll_gate": {
+   "what": "toll gate",
+   "lat_lon": [
+    -16.323181,
+    -68.010066
+   ],
+   "expect_d_m": 7734.3,
+   "lanes": 1,
+   "roof": "building w253354800, use = roof, 6 m high: ride under it"
+  },
+  "trees": {
+   "folder": "t",
+   "max_per_tile": 2000,
+   "kinds": "zones.json tree_kinds"
+  },
+  "people_and_vehicles": {
+   "package": "bolivia-people-and-vehicles.zip",
+   "level": "normal"
+  },
+  "credits_on_screen": [
+   "OpenStreetMap contributors",
+   "JAXA AW3D30",
+   "Copernicus",
+   "ESA WorldCover",
+   "Meta / WRI",
+   "INPE",
+   "Mapillary",
+   "Javier Nuñez Villalba (OpenAerialMap)"
+  ],
+  "guessed": [
+   {
+    "old_km": [
+     49.9,
+     55.1
+    ],
+    "what": "look of the road; main video is cut there"
+   },
+   {
+    "old_km": [
+     19.5,
+     19.8
+    ],
+    "what": "rock wall and drop at the tunnel bypass"
+   },
+   {
+    "old_km": [
+     8.3,
+     13.9
+    ],
+    "what": "guardrails may be missing"
+   }
+  ]
+ },
+ "app": {
+  "package": "profiles",
+  "other_way": "Death Road, uphill",
+  "shelves": [{"map_id": "274199097", "side": "right", "width": 6.5, "drop": 3, "note": "old km 25.01 to 25.42: a second, lower road beside the course; depth by eye, from photos taken on it"}],
+  "credit": "Ground: AW3D30 (c) JAXA; contains modified Copernicus data (GLO-30, WorldCover 2021 (c) ESA). Tree heights: Meta and World Resources Institute, CC BY 4.0. Satellite pictures: INPE, CBERS-4A. Roadside details noted from photos by Mapillary contributors and PsamatheM, CC BY-SA 4.0, from ride videos by The Mad Walker and Solo World Traveler, CC BY, and from drone pictures by Javier Nuñez Villalba, OpenAerialMap, CC BY 4.0."
+ }
+}

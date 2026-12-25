@@ -1,0 +1,48 @@
+/* ---------- Dashboard ---------- */
+const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#7e97b5':'#2f86d6';
+function fit(c){const r=c.getBoundingClientRect(),k=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,r.width*k);c.height=Math.max(1,r.height*k);const g=c.getContext('2d');g.scale(k,k);return[g,r.width,r.height]}
+let profImg,mapImg,mapT;const layer=c=>{const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);return o};
+function drawStatic(){if(!R)return;const pc=$('prof').firstElementChild;let[g,w,h]=fit(pc);const rg=Math.max(R.hi-R.lo,30);
+  for(let i=0;i<w;i+=2){const d=i/w*R.len,y=h-6-(samp(R.y,d)-R.lo)/rg*(h-14),a=Math.max(0,d-150),b=Math.min(R.len,d+150);g.fillStyle=GC((samp(R.y,b)-samp(R.y,a))/(b-a));g.fillRect(i,y,2.4,h-y)}if(useMap){g.fillStyle='#174a8c';for(const[a,b]of MAP.spans)g.fillRect(a/R.len*w,0,(b-a)/R.len*w,4)}profImg=layer(pc);
+  const mc=$('map');[g,w,h]=fit(mc);const[x0,x1,z0,z1]=R.box,k=Math.min((w-24)/Math.max(x1-x0,1),(h-24)/Math.max(z1-z0,1));mapT=d=>[w/2+(samp(R.x,d)-(x0+x1)/2)*k,h/2+(samp(R.z,d)-(z0+z1)/2)*k];
+  g.lineWidth=3;g.lineJoin='round';g.strokeStyle='#174a8c';g.beginPath();for(let i=0;i<=600;i++)g.lineTo(...mapT(i/600*R.len));g.stroke();g.fillStyle='#13202f';g.font='600 13px Overpass,sans-serif';g.fillText('N ↑',8,18);mapImg=layer(mc);hud()}
+function hud(){const t=st.t|0,p2=n=>String(n).padStart(2,'0'),g=slope(st.d)*100;$('nv').textContent=(st.v*3.6).toFixed(1);$('ng').textContent=(Math.abs(g)<.05?0:g).toFixed(1);$('nd').textContent=(st.d/1000).toFixed(1);$('nt').textContent='/ '+(R.len/1000).toFixed(1)+' km';$('ne').textContent=Math.round(samp(R.y,st.d));if(!APP.on())$('nc').textContent=(t>=3600?(t/3600|0)+':'+p2((t/60|0)%60):(t/60|0))+':'+p2(t%60);
+  if(document.activeElement!==$('seek')||!seeking)$('seek').value=st.d/R.len*1000;
+  let wh='';{const n=R.names.find(n=>st.d>=n[0]&&st.d<n[1]);if(n)wh=n[2]}if(useMap){const n=MAP.names.find(n=>st.d>=n[0]&&st.d<n[1]);wh=n?n[2]:MAP.spans.some(s=>st.d>=s[0]&&st.d<=s[1])?'On the real map':'Invented scenery here'}if($('where').textContent!==wh)$('where').textContent=wh;$('where').hidden=!wh;
+  if(!profImg)return;let c=$('prof').firstElementChild,x=c.getContext('2d'),k=Math.min(devicePixelRatio||1,2);const blit=(c,i,x)=>{x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.drawImage(i,0,0);x.scale(k,k)};
+  blit(c,profImg,x);const X=st.d/R.len*c.width/k;x.fillStyle='rgba(247,250,255,.5)';x.fillRect(X,0,c.width,c.height);x.fillStyle='#13202f';x.fillRect(clamp(X-1.5,0,c.width/k-3),0,3,c.height);APP.marks(x,c.width/k,c.height/k);
+  c=$('map');x=c.getContext('2d');blit(c,mapImg,x);APP.dots(x,mapT);const[a,b]=mapT(st.d);x.fillStyle='#e2521d';x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(a,b,6,0,7);x.fill();x.stroke()}
+let seeking=false;
+const run=on=>{st.on=on;$('go').textContent=on?'Pause':'Ride'};
+const watts=w=>{st.w=clamp(w,0,500);$('watts').value=st.w;$('wv').textContent=st.w};
+function seek(d){st.near=0;st.d=clamp(d,0,R.len);st.yaw=null;st.lean=0;st.k=null;say('');place(0);hud();App.seek(st.d)}
+function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMap?'real map':'invented');$('osm').hidden=!useMap;$('osm').textContent='Map data © OpenStreetMap contributors'+(MAP&&MAP.credit?'. '+MAP.credit:'')}
+function load(src,d){const mine=!!MAP;useMap=false;buildRoute(src);PLACES.setup(src);st.d=0;$('real').hidden=!mine;$('jump').hidden=!(mine&&src.home);
+  if(mine){useMap=true;if(!MAP.ch){prepMap();MAP.spans=[];MAP.rails=new Set();let o=-1;for(let i=0;i<=R.n;i++){const k=i<R.n&&inBox(R.x[i],R.z[i]);if(k&&o<0)o=i;if(!k&&o>=0){MAP.spans.push([o*STEP,(i-1)*STEP]);o=-1}}
+      for(const[w,p]of MAP.water)if(w>5)for(const q of line(p,3))for(let i=0;i<R.n;i++)if(Math.abs(R.x[i]-q[0])<4&&Math.abs(R.z[i]-q[1])<4)for(let k=-3;k<=3;k++)MAP.rails.add(i+k)}
+    realMap(true)}else realMap(false);
+  placeFarms();$('name').textContent=R.name;$('sub').textContent=(R.len/1000).toFixed(1)+' km, '+(R.flat?'no elevation in this file':Math.round(R.up)+' m of climbing');st.t=0;st.v=5;dress();drawStatic();seek(d||0);APP.loaded()}
+const save=()=>{if(R)store.set('pos',{...(store.get('pos')||{}),[pick]:st.d});if(R)store.set('state',{pick,d:st.d,w:st.w,view:st.view,season:$('season').value,t:st.t})};
+async function openFile(f){if(!f)return;if(/\.json$/i.test(f.name))return APP.importPack(f);say('Building the road…');await new Promise(r=>setTimeout(r,60));try{const s=parseGpx(await f.text());if(!s.name)s.name=f.name.replace(/\.gpx$/i,'');pick='own';MAP=null;load(s,0);ownOption(s.name);$('pick').value='own';store.set('route',{name:s.name,flat:s.flat,pts:s.pts.map(p=>p.map(v=>Math.round(v*10)/10))});save()}catch(e){say(e.message||'That file could not be read.');setTimeout(()=>say(''),4500)}}
+$('real').onclick=()=>{realMap(!useMap);store.set('real',useMap);dress();drawStatic();place(0);hud()};
+$('jump').onclick=()=>{if(!useMap)$('real').click();seek(41900);run(true);save()};
+let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json',bolivia:'bolivia-map.json','bolivia-up':'bolivia-map.json'};
+/* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
+const mapFile={...maps};async function rideFile(k){const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
+async function choose(k,d){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(mapFile[o])maps[o]=mapFile[o]}pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await rideFile(k));
+  {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await JOINTS.open(await(await fetch(maps[k])).json())}catch(e){console.warn('No map file, using invented scenery')}if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
+  if(src.scan)await SCAN.open(src.scan,src.pts[0]);load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save()}
+function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
+$('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');await new Promise(r=>setTimeout(r,40));try{await choose(k);say('');run(true)}catch(x){console.error(x);say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}};
+$('open').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());
+$('go').onclick=()=>{if(!st.on&&st.d>=R.len)seek(0);run(!st.on)};$('watts').oninput=e=>watts(+e.target.value);
+const setView=v=>{st.view=v%3;$('cam').textContent='View: '+VIEWS[st.view]};$('cam').onclick=()=>setView(st.view+1);
+$('season').onchange=()=>{dress();place(0);save()};$('fast').onchange=e=>st.fast=+e.target.value;
+$('seek').oninput=e=>{seeking=true;seek(e.target.value/1000*R.len)};$('seek').onchange=()=>{seeking=false;save()};addEventListener('pagehide',save);
+addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('go').click()}else if(e.key==='ArrowUp')watts(st.w+10);else if(e.key==='ArrowDown')watts(st.w-10);else if(e.key==='v')setView(st.view+1)});
+function size(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(LOOK.ratio());ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?74:60;const dh=$('dash').offsetHeight;cam.setViewOffset(w,h,0,Math.min(dh*.32,h*.12),w,h);cam.updateProjectionMatrix();drawStatic()}
+new ResizeObserver(size).observe($('dash'));addEventListener('resize',size);
+let last=0,tick=0;
+function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R)return;LOOK.pace(dt,now);
+  if(st.on)for(let k=0;k<st.fast;k++)if(st.on)physics(dt);place(dt);if(queue.length)popChunk();if(queue.length&&dt<.03)popChunk();ren.render(scene,cam);if(!(tick++%6))hud();if(!(tick%300))save()}

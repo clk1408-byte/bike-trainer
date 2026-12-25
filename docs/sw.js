@@ -1,6 +1,65 @@
-// Keeps the whole app on this laptop: opens without internet, and fetches a new version only when there is one.
-const V='ride-66ed16e37939',F=["./", "three.min.js", "champlain.json", "champlain-map.json", "champlain-scan.bin", "frank-kenny.json", "frank-kenny-map.json", "frank-kenny-scan.bin", "tremblant-scan.bin", "tremblant.json", "tremblant-map.json", "riders/coral.jpg", "riders/ember.jpg", "riders/forest.jpg", "riders/grey.jpg", "riders/navy.jpg", "riders/olive.jpg", "riders/ruby.jpg", "riders/sky.jpg", "riders/stripe.jpg", "riders/sunny.jpg", "riders/violet.jpg", "manifest.json", "favicon.ico", "ride-192.png", "ride-512.png", "ride-mask-512.png", "ride-touch-180.png", "splash-name.webp", "splash.webp", "tab-32.png", "tab-48.png", "tab-96.png"];
-self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ride-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
-  e.respondWith(caches.open(V).then(c=>c.match(u.pathname.endsWith('/')?'./':e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
+/* Keeps the app on this laptop, so it opens without internet. tools/make_web.py fills in the two lists: every file with its fingerprint.
+   The app itself is fetched when it is new. A ride is fetched when it is chosen, and again only when one of its files has changed.
+   A ride always comes from one set of files: all new, or, without internet, all from the last complete set. */
+const APP = {"three.min.js": "9274bbcec8d9", "riders/coral.jpg": "160eb34875cc", "riders/ember.jpg": "872ad5e25594", "riders/forest.jpg": "fde384ebd125", "riders/grey.jpg": "7034158d1182", "riders/navy.jpg": "7e9422b8eeeb", "riders/olive.jpg": "135cf7a5dba0", "riders/ruby.jpg": "207b556989a5", "riders/sky.jpg": "2918f10e5846", "riders/stripe.jpg": "c1b0c1e8c987", "riders/sunny.jpg": "9a6f719da58e", "riders/violet.jpg": "c5237f2fc02d", "index.html": "2ebd625cd828", "manifest.json": "f60b9b1e94d0", "favicon.ico": "56fa8d275628", "ride-192.png": "0a75f4492e3d", "ride-512.png": "40a042e2814f", "ride-mask-512.png": "01a4cf8ce5ce", "ride-touch-180.png": "557eeb58820f", "splash-name.webp": "7fcdd3f90a8e", "splash.webp": "a26532d12572", "tab-32.png": "c4f79e75366b", "tab-48.png": "e5d824750ba0", "tab-96.png": "a38dd8b37ed6"}, RIDES = {"bolivia": {"bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "18bcf621a72c"}, "champlain": {"champlain.json": "c861cc890b2c", "champlain-map.json": "cc0325333e60", "champlain-scan.bin": "05bbf3effdd0"}, "frank-kenny": {"frank-kenny.json": "1bb2d168e594", "frank-kenny-map.json": "b3ee82eac940", "frank-kenny-scan.bin": "4389bf23dd71"}, "tremblant": {"tremblant.json": "013fe01b4fc6", "tremblant-map.json": "dd178d962ab3", "tremblant-scan.bin": "de4d147a19f2"}, "bolivia-up": {"bolivia-up.json": "bd7fa1671199", "bolivia.json": "c1e07942a1cf", "bolivia-map.json": "945db8868402", "bolivia-scan.bin": "18bcf621a72c"}}, STORE = 'world-files';
+const here = f => new URL(f, self.registration.scope).href, key = (f, h) => here(f) + '?is=' + h, all = Object.assign({}, APP, ...Object.values(RIDES)), jobs = {};
+const print = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)).slice(0, 6), v => v.toString(16).padStart(2, '0')).join('');
+const tell = m => self.clients.matchAll({ includeUncontrolled: true }).then(l => l.forEach(c => c.postMessage(m)));
+
+/* one file from the internet, checked against its fingerprint */
+async function get(f, h, more) {
+  for (const mode of ['no-cache', 'reload']) {
+    const r = await fetch(here(f), { cache: mode }); if (!r.ok) throw Error(f + ' ' + r.status);
+    const parts = [], reader = r.body.getReader(); for (let x; !(x = await reader.read()).done;) { parts.push(x.value); if (more) more(x.value.length); }
+    const b = await new Blob(parts).arrayBuffer(); if (await print(b) === h) return new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream' } });
+  }
+  throw Error(f + ' is not the file this version expects');
+}
+async function keep(list, more) {
+  const c = await caches.open(STORE);
+  await Promise.all(Object.entries(list).map(async ([f, h]) => { if (!await c.match(key(f, h))) await c.put(key(f, h), await get(f, h, more)); }));
+}
+/* the files of a ride: this version's, or the last complete set when there is no internet */
+const ride = k => jobs[k] = jobs[k] || (async () => {
+  const c = await caches.open(STORE), had = await c.match(here('set-' + k)), old = had && await had.json(); let n = 0, at = 0;
+  if (old && JSON.stringify(old) === JSON.stringify(RIDES[k])) return old;
+  try {
+    await keep(RIDES[k], b => { n += b; if (n - at > 3e5) { at = n; tell({ ride: k, mb: Math.round(n / 1e5) / 10 }); } });
+    await c.put(here('set-' + k), new Response(JSON.stringify(RIDES[k])));
+    for (const f in old || {}) if (old[f] !== RIDES[k][f] && !Object.keys(RIDES).some(q => q !== k && f in RIDES[q])) await c.delete(key(f, old[f])); // a file that two rides share goes with the next version
+    return RIDES[k];
+  } catch (e) { if (!old) { delete jobs[k]; throw e; } setTimeout(() => delete jobs[k], 30000); return old; } // the whole old set for a while, then try again
+})();
+/* versions up to 1.30 kept everything in one store per version: take over what is there, so nothing is fetched twice */
+async function takeOver() {
+  const c = await caches.open(STORE);
+  for (const n of (await caches.keys()).filter(n => n.startsWith('ride-'))) {
+    const o = await caches.open(n);
+    for (const f in all) { if (await c.match(key(f, all[f]))) continue; const r = await o.match(here(f === 'index.html' ? './' : f)); if (r && await print(await r.clone().arrayBuffer()) === all[f]) await c.put(key(f, all[f]), r); }
+    for (const k in RIDES) { // a whole ride from the old store stays usable without internet, even if it has changed since
+      if (await c.match(here('set-' + k))) continue; const set = {}; for (const f in RIDES[k]) { const r = await o.match(here(f)); if (r) set[f] = await print(await r.clone().arrayBuffer()), await c.put(key(f, set[f]), r); }
+      if (Object.keys(set).length === Object.keys(RIDES[k]).length) await c.put(here('set-' + k), new Response(JSON.stringify(set)));
+    }
+  }
+}
+self.addEventListener('install', e => e.waitUntil(takeOver().then(() => keep(APP)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const n of await caches.keys()) if (n.startsWith('ride-')) await caches.delete(n);
+  const c = await caches.open(STORE), want = new Set(Object.entries(APP).map(x => key(...x)));
+  for (const k in RIDES) { const s = await c.match(here('set-' + k)); want.add(here('set-' + k)); for (const x of [RIDES[k], s ? await s.json() : {}]) for (const f in x) want.add(key(f, x[f])); }
+  for (const q of await c.keys()) if (!want.has(q.url)) await c.delete(q);
+  await self.clients.claim();
+})()));
+/* two rides can share files (Death Road down and up): the one asked for last counts, or else the one that is complete on this device */
+let last = '';
+async function whose(ks) {
+  if (ks.length === 1) return last = ks[0]; const c = await caches.open(STORE), l = ks.includes(last) ? [last, ...ks] : ks;
+  for (const k of l) if (await c.match(here('set-' + k))) return last = k;
+  return last = l[0];
+}
+self.addEventListener('message', e => { if (e.data && RIDES[e.data.keep]) e.waitUntil(ride(e.data.keep).catch(() => 0)); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), base = new URL(self.registration.scope); if (e.request.method !== 'GET' || u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return;
+  const f = u.pathname.slice(base.pathname.length) || 'index.html', ks = Object.keys(RIDES).filter(k => f in RIDES[k]); if (!ks.length && !(f in APP)) return;
+  e.respondWith((async () => { const k = ks.length ? await whose(ks) : '', h = k ? (await ride(k))[f] : APP[f], r = await (await caches.open(STORE)).match(key(f, h)); return r || fetch(e.request); })().catch(() => fetch(e.request)));
+});

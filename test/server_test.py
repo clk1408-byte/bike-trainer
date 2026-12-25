@@ -33,6 +33,7 @@ try:
     for i in range(12): post("/board/ABCDEFGH23", dict(L, id="c%07d" % i, name="R%d" % i, secs=9100 + i))
     s, r = post("/board/ABCDEFGH23", dict(L, id="c0000011", secs=9999)); check("top ten and yourself", len(r["top"]) == 11 and r["top"][-1]["place"] == 14 and r["top"][-1]["me"])
     for bad in (dict(L, secs=10), dict(L, len=5), dict(L, key="../x"), dict(L, secs="fast"), dict(L, secs=2000)): check("refuses lap %r" % bad, post("/board/ABCDEFGH23", bad)[0] == 400)
+    s, r = post("/board/ABCDEFGH23", dict(L, key="tremblant.2", secs=9500)); check("a new version of a course has its own board", s == 200 and [x["name"] for x in r["top"]] == ["Ann"])
     import ride_board, tempfile; f = tempfile.mkdtemp() + "/board.json"; b1 = ride_board.Board(f); b1.add("AAAAAAAA", dict(A), "tremblant", 88900, 9000, 5); check("kept on disk", ride_board.Board(f).top("AAAAAAAA", "tremblant", "x")[0]["secs"] == 9000)
     print("Group ride server: %d checks passed" % n)
 finally: p.kill()

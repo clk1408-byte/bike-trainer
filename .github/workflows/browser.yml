@@ -1,0 +1,25 @@
+name: Browser tests
+# The laptop page and the three rides in a real browser, on every push to any branch. Pictures are kept with the run.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['docs/**', 'web/**', 'tools/**', 'test/**', 'server/**', 'android/assets/**', '.github/workflows/browser.yml']
+permissions:
+  contents: read
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q --break-system-packages playwright numpy scipy shapely
+      - run: CHROME=$(which google-chrome) bash test/run_web.sh shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-pictures
+          path: shots
+          retention-days: 14
