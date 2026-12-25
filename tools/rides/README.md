@@ -19,9 +19,11 @@ The scan data is not in the repository (about 100 MB): `<data folder>/<ride>/sca
 | `edge_m` | Half the width of the road, when it is the same everywhere |
 | `widths: "measured"` | Take the width from the road's edges in the scan. Needs `hwy` in the scene and the centre lines `rev` and `oneway` |
 | `widths: 4.7` | A number: half the width, the same everywhere. Where the pavement opens out, the scene says so in `apron`: its outline (`fill`), the islands left open in it (`holes`) the painted lines on it (`white`, `yellow`) and the circle in which only those lines are drawn (`own`: middle and radius), in metres |
+| `widths: "steps"` | Half the width by stretch: `wide` in the scene, a list of `[from, to, metres]` |
 | `both_ways: "find"` | Find the stretches ridden there and back; otherwise `back` in the scene says them |
 | `out_and_back` | The ride comes back along the same road: photo notes of the second half are seen from the other side |
 | `tree_clear` | `[a, b, c]`: no trees within `a` m of the road's edge, and none with a crown under `c` m within `b` m of its middle (posts and wires) |
+| `trees: "pines"` | Pine country: trees of unknown kind are pines, far woods are dark, the grass is dry |
 | `buildings` | `plain`, `farm` or `town`: which look a building gets when no photo shows it |
 | `roads: "scene"` | Side roads come from the scene instead of the map |
 | `crops`, `power_lines`, `overpasses`, `parking: "map"` | Take these from the data |

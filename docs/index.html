@@ -109,7 +109,7 @@ body.app{-webkit-user-select:none;user-select:none}
 
 <canvas id="view" aria-label="3D view of the ride"></canvas>
 <div id="top">
- <div id="sign"><select id="pick" aria-label="Choose a ride"><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="parkway">Cartier Parkway, Ottawa</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div></div>
+ <div id="sign"><select id="pick" aria-label="Choose a ride"><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="parkway">Cartier Parkway, Ottawa</option><option value="rushmore">Mount Rushmore loop</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div></div>
  <div id="corner"><canvas id="map" aria-label="Route map, north up"></canvas></div>
 </div>
 <div id="msg" role="status">Building the road…</div>
@@ -400,7 +400,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'bolivia', 'bolivia-up'];
+  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'rushmore', 'bolivia', 'bolivia-up'];
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1369,6 +1369,7 @@ const FARM=(()=>{
     note:[128,96,.7,1.2,(x,w,h)=>{x.fillStyle='#f2f2ee';x.fillRect(0,0,w,h);x.fillStyle='#777';for(let i=0;i<5;i++)x.fillRect(12,14+i*15,100-i*9,5)}]};
   /* a direction or information sign with the words the photos show */
   const wordy=(col,rows,exit)=>{const k='p:'+col+rows.join('|')+exit;if(SG[k])return k;if(col==='km'){SG[k]=[90,220,.36,1.5,(x,w,h)=>{x.fillStyle='#0c5b41';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10);text(x,'km',45,40,30,'#fff');[...rows[0]].forEach((c,i)=>text(x,c,45,88+i*46,46,'#fff'))}];return k}
+    if(col==='mph'){SG[k]=[180,225,.76,2.2,(x,w,h)=>{x.fillStyle='#17181a';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.fillRect(5,5,w-10,h-10);text(x,'SPEED',90,38,38,'#17181a');text(x,'LIMIT',90,80,38,'#17181a');text(x,rows[0],90,156,104,'#17181a')}];return k}
     const n=rows.length,long=Math.max(...rows.map(r=>r.length)),H=60+n*92+(exit?96:0),W=clamp(80+long*42,300,900),m=clamp(W/215,1.5,4.2),bg={green:'#0c5b41',blue:'#1c56a8',brown:'#5f3d22',white:'#f4f3ee'}[col],fg=col==='white'?'#17181a':'#fff';
     SG[k]=[W,H,m,m*H/W/2+(col==='green'?1.9:1.5),(x,w,h)=>{x.fillStyle=fg;x.fillRect(0,0,w,h);x.fillStyle=bg;x.fillRect(8,8,w-16,h-16);let y=30;if(exit){x.fillStyle='#f3b61f';x.fillRect(w-190,26,160,82);text(x,exit,w-110,68,64,'#17181a');y=118}x.textAlign='left';x.textBaseline='middle';x.fillStyle=fg;rows.forEach((r,i)=>{let s=64;do{x.font='700 '+s+'px Arial,sans-serif';s-=3}while(x.measureText(r).width>w-70&&s>20);x.fillText(r,36,y+46+i*92)})}];return k};
   const mats={},backM=new T.MeshLambertMaterial({color:C('#a7acae')});
@@ -2419,7 +2420,7 @@ const SCAN=(()=>{
   const onto=(x,z)=>{const n=nearest(x,z);if(!n||n.d>n.w+8)return height(x,z)+.07;const i=Math.round(n.i);if(R.deck&&R.deck[i]>1)return height(x,z)+.07;return n.d<n.w+.55?n.y-.03:mix(n.y-.03,height(x,z)+.07,sm(n.w+.55,n.w+6,n.d))};
   const tilt=(d,o)=>S&&R.scan?samp(R.bank,d)*o-CR*Math.abs(o):0;
 
-  function setup(src){S=packs.get(src.scan);lk=-1;bx=1e9;HW=R.road?6:3.5;SH=R.road?7:3.85;CR=R.road?.018:0;R.bank=new Float32Array(R.n);WD=new Float32Array(R.n).fill(SH);if(src.half){const l=src.half.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*l,l-.001),k=u|0;WD[i]=mix(src.half[k],src.half[k+1],u-k)/100}}const L=src.bank.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*L,L-.001),k=u|0;R.bank[i]=mix(src.bank[k],src.bank[k+1],u-k)/1000}
+  function setup(src){S=packs.get(src.scan);S.pines=!!src.pines;lk=-1;bx=1e9;HW=R.road?6:3.5;SH=R.road?7:3.85;CR=R.road?.018:0;R.bank=new Float32Array(R.n);WD=new Float32Array(R.n).fill(SH);if(src.half){const l=src.half.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*l,l-.001),k=u|0;WD[i]=mix(src.half[k],src.half[k+1],u-k)/100}}const L=src.bank.length-1;for(let i=0;i<R.n;i++){const u=Math.min(i/(R.n-1)*L,L-.001),k=u|0;R.bank[i]=mix(src.bank[k],src.bank[k+1],u-k)/1000}
     S.props=src.props||{};S.half=!!src.half;R.deck=new Uint8Array(R.n);for(const[a,b]of S.props.decks||[])for(let i=Math.floor(a/STEP)-1;i<=Math.ceil(b/STEP)+1;i++)R.deck[i]=1;for(let i=0;i<R.n;i++)if(R.deck[i]&&height(R.x[i],R.z[i])<R.y[i]-1)R.deck[i]=2;S.floor=R.y.reduce((a,b)=>Math.min(a,b),1e9)-60;
     {const x0=Math.floor(R.box[0]/16)*16-1600,z0=Math.floor(R.box[2]/16)*16-1600,w=Math.ceil((R.box[1]-x0+1600)/16),h=Math.ceil((R.box[3]-z0+1600)/16),a=new Float32Array(w*h).fill(999);for(let i=0;i<R.n;i++)a[Math.round((R.z[i]-z0)/16)*w+Math.round((R.x[i]-x0)/16)]=0;S.df={x0,z0,w,h,a:spread(w,h,a)}}
     if(!S.lv){S.lv=S.water.map(([y,o],i)=>{if(y!==null)return y;const l=o.map((q,j)=>{const h=S.shore[i][j];return h===h?h:height(q[0],q[1])}).sort((a,b)=>a-b);return l[l.length*.8|0]-l[0]>1.6?null:l[l.length*.25|0]+.05})}
@@ -2459,7 +2460,7 @@ diffuseColor.rgb=c;}`)};
     for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){const v=j*(G+1)+i,k=(j+1)*W+i+1,x=x0+i*s,z=z0+j*s,gx=(H[k-1]-H[k+1])/(2*s),gz=(H[k-W]-H[k+W])/(2*s),l=1/Math.sqrt(gx*gx+1+gz*gz);P0[v*3]=x;P0[v*3+1]=H[k];P0[v*3+2]=z;N[v*3]=gx*l;N[v*3+1]=l;N[v*3+2]=gz*l;
       const c=C2[k],up=L[k],d=s>8?99:roadDist(x,z),q=h2(x*3|0,z*3|0),a=pal;if(S.prof){const t=s<8?tile(x,z):null,mt=t&&t.mt?t.mt[Math.min(512,Math.round(z-t.z*512))*513+Math.min(512,Math.round(x-t.x*512))]:0,cv=up>0?1:cover(x,z),e=ANDES.paint(x,z,H[k],l,mt,cv,s>16,rocky(x,z)),b=v*3;let r=e[0];Kd[v*4+1]=e[1];if(up<0||cv===3)r=a.water;else if(up>0)Kd[v*4+3]=up;else if(mt===0||mt===7||mt===8)Kd[v*4+3]=.75*(1-sm(3250,3650,H[k]))*(1-e[1]);const m=.94+.12*q;Cc[b]=r.r*m;Cc[b+1]=r.g*m;Cc[b+2]=r.b*m;continue}let r,wood=sm(1.5,5,c)*sm(5.2,8.5,s<6?d+(q-.5)*1.5:d);r=a.verge;let m=.94+.12*q;const cv=n>=512?cover(x,z):0;
       const cr=up<=0&&n<=512&&d>7.5?R.road&&(s<9&&FARM.cellCol(x,z)||cropAt(x,z)):null;if(cr&&c<2.5){r=cr[0];wood=0}
-      if(up<0){r=a.mud;wood=0}else if(cv===3){r=a.water;wood=0;Kd[v*4+3]=1}else if(up>0){r=q<.24?a.fir:a.leaf[(q*97|0)%5];if(s>=32&&P===SEASONS.autumn)r=r.clone().lerp(a.mean,.6);Kd[v*4+3]=up;wood=0;m*=R.road?.68:.9}else if(cv>=2&&cv!==5){Kd[v*4+2]=cv===4?.7:1}else if(n>=4096&&!cv){const e=noise(x/3400,z/3400)+noise(x/900,z/900)*.5;Kd[v*4+2]=1}
+      if(up<0){r=a.mud;wood=0}else if(cv===3){r=a.water;wood=0;Kd[v*4+3]=1}else if(up>0||S.pines&&cv===1){r=q<.24?a.fir:S.pines&&q<.94?a.pine:a.leaf[(q*97|0)%5];if(s>=32&&P===SEASONS.autumn)r=r.clone().lerp(a.mean,.6);Kd[v*4+3]=up||1;wood=0;m*=R.road?.68:.9}else if(cv>=2&&cv!==5){Kd[v*4+2]=cv===4?.7:1}else if(n>=4096&&!cv){const e=noise(x/3400,z/3400)+noise(x/900,z/900)*.5;Kd[v*4+2]=1}
       Kd[v*4]=wood*a.lit;if(up<=0&&s<6)Kd[v*4+1]=1-sm(.60,.80,l);const b=v*3;Cc[b]=r.r*m;Cc[b+1]=r.g*m;Cc[b+2]=r.b*m}
     // a skirt round the edge hides the joins between finer and coarser squares
     let e=NV;for(const f of[k=>k,k=>k*(G+1)+G,k=>G*(G+1)+G-k,k=>(G-k)*(G+1)])for(let k=0;k<=G;k++,e++){const v=f(k);for(let c=0;c<3;c++){P0[e*3+c]=P0[v*3+c];N[e*3+c]=N[v*3+c];Cc[e*3+c]=Cc[v*3+c]}for(let c=0;c<4;c++)Kd[e*4+c]=Kd[v*4+c];P0[e*3+1]-=.4+s*.9}
@@ -2588,7 +2589,7 @@ diffuseColor.rgb=c;}`)};
     fixed=keep;for(const q of B.values()){if(q.length<2){fixed.push(q[0].f);continue}for(const e of q)e.f.o.updateMatrixWorld(true);const M=LOOK.bundle(q.flatMap(e=>e.l),null);for(const e of q){group.remove(e.f.o);for(const o of e.l)if(o.geometry!==postGeo)o.geometry.dispose()}for(const m of M)put(m,q[0].far)}}
   /* everything again: a new ride or a new season */
   function dressed(){clear();hang.value=S&&S.prof?1:0;if(!R||!R.scan)return;group=new T.Group();scene.add(group);const sn=P===SEASONS.winter,dim=(c,k)=>c.clone().multiplyScalar(k);
-    pal={verge:C(P.verge),mud:C(sn?'#cfd9e2':'#4b4a3a'),water:C(sn?'#dbe6ee':'#5d8296'),fir:C(P.fir),pine:C(sn?P.fir:'#5c7a4c'),leaf:P.leaf.map(h=>P===SEASONS.summer&&!R.road?C(h).clone().multiply(new T.Color(.70,.84,.82)):C(h)),lit:sn?0:1,card:sn?1.15:1.12};
+    pal={verge:C(P.verge),mud:C(sn?'#cfd9e2':'#4b4a3a'),water:C(sn?'#dbe6ee':'#5d8296'),fir:C(P.fir),pine:C(sn?P.fir:'#5c7a4c'),leaf:P.leaf.map(h=>P===SEASONS.summer&&!R.road?C(h).clone().multiply(new T.Color(.70,.84,.82)):C(h)),lit:sn?0:1,card:sn?1.15:1.12};if(S.pines&&!sn){pal.verge.lerp(C('#93845a'),.45);pal.pine=C('#4f6a41')} // pine country: dry grass, dark woods
     pal.mean=pal.leaf.reduce((m,c)=>m.add(c),pal.fir.clone()).multiplyScalar(1/6);
     pal.crop=S.crop&&!sn?[null,...(P===SEASONS.autumn?['#a08a4a','#9a8240','#b79a55','#93a64c','#8a8644']:['#6e8a3a','#557d38','#bfa35a','#86a848','#7f9a3f']).map(h=>[C(h),0])]:null;
     const field=sn?['#f1f4f7','#e9eef4','#dfe6ee','#f4f6f8']:P===SEASONS.autumn?['#a99a5c','#8f8a52','#7c8350','#b59f63']:['#87996a','#768d62','#98a175','#a7a27c'];field.forEach((h,i)=>fc[i].set(C(h).r,C(h).g,C(h).b));
@@ -2776,23 +2777,49 @@ function place(dt){
   if(st.yaw===null)st.yaw=yaw;let q=yaw-st.yaw;q-=Math.round(q/6.28319)*6.28319;const ds=q*Math.min(1,dt*(U&&U[4]?11:4)*Math.max(1,st.fast*.7));st.yaw+=ds;
   st.lean+=((clamp(-q*.55,-.32,.32))-st.lean)*Math.min(1,dt*4);
   // near the lookout the camera swings toward the valley
-  let pan=0;for(const l of R.looks)if(st.view<2){const w=(1-sm(l[5]?25:10,l[5]?120:75,Math.abs(st.d-l[0]+12)))*(l[5]?1:l[6]?.75:.25);if(w>0){let t=Math.atan2(l[1],l[2])-st.yaw;t-=Math.round(t/6.28319)*6.28319;pan=clamp(t,-1.35,1.35)*w}}
+  let pan=0;for(const l of R.looks)if(st.view<2){const w=(1-sm(l[5]?25:10,l[5]?120:75,Math.abs(st.d-l[0]+12)))*(l[5]?1:l[6]?.75:.25);if(w>0){let t=Math.atan2(l[1],l[2])-st.yaw;t-=Math.round(t/6.28319)*6.28319;pan=clamp(t,-1.35,1.35)*w}}pan=pan||CARVE.pan();
   const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),off=U&&U[4]?0:APP.offset(dt,U),ox=x-c*off,oz=z+s*off; // ride on the right-hand side, on the shoulder where there is one
   bike.position.set(ox,y+SCAN.tilt(st.d,off),oz);bike.rotation.set(-Math.atan(g),st.yaw,st.lean,'YXZ');wheels.forEach(w=>w.rotation.z=-st.wheel);pose(st.crank);
   APP.riders(dt,ox,y,oz);
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
   if(pan){const cp=Math.cos(pan),sp=Math.sin(pan),turn=(v,cx,cz)=>{const a=v.x-cx,b=v.z-cz;v.x=cx+a*cp+b*sp;v.z=cz-a*sp+b*cp};if(st.view===1)turn(look,eye.x,eye.z);else{turn(eye,ox,oz);turn(look,ox,oz);eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6)+Math.abs(pan)*1.5;look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}
-  AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
+  CARVE.aim(eye,look);AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();CARVE.step();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
   sky.position.copy(eye);hills.position.set(eye.x,y,eye.z);sun.target.position.set(ox+s*25,y,oz+c*25);sun.position.copy(sun.target.position).addScaledVector(SUN,200);
   if(Math.abs(i-roadAt)>=16)buildRoad(i);
   LOOK.near(x,z);PLACES.near(x,z);if(R.scan)SCAN.step(x,z);FARM.near();const k=Math.floor(x/CH)+','+Math.floor(z/CH);if(k!==st.k){st.k=k;stream(x,z,420)}
   st.d=st.real;
 }
 const SUN=V(-.62,.5,.6).normalize();
-function dress(){P=S[$('season').value]||S.summer;FARM.palette();const low=C(P.low);scene.fog.color.copy(low);sky.material.uniforms.a.value.copy(C(P.top));sky.material.uniforms.b.value.copy(low);sky.material.uniforms.s.value.copy(SUN);sky.material.uniforms.g.value.copy(C(P.sun));sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;hillMat.color.copy(C(P.hill)).lerp(low,.45);hemi.color.copy(C(P.sky));hemi.groundColor.copy(C(P.gnd));sun.color.copy(C(P.sun));sun.intensity=P.si;
-  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();BOLIVIA.plants();LOOK.bake();cam.far=16000;cam.updateProjectionMatrix();SCAN.dressed();if(R){if(!R.scan)buildFar();else{if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=false}LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WEEKEND.show();WILD.clear();BOLIVIA.clear();BOLIVIA.show()}st.k=null;roadAt=-1e9}
+function dress(){P=S[$('season').value]||S.summer;CARVE.sun();FARM.palette();const low=C(P.low);scene.fog.color.copy(low);sky.material.uniforms.a.value.copy(C(P.top));sky.material.uniforms.b.value.copy(low);sky.material.uniforms.s.value.copy(SUN);sky.material.uniforms.g.value.copy(C(P.sun));sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;hillMat.color.copy(C(P.hill)).lerp(low,.45);hemi.color.copy(C(P.sky));hemi.groundColor.copy(C(P.gnd));sun.color.copy(C(P.sun));sun.intensity=P.si;
+  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();BOLIVIA.plants();LOOK.bake();cam.far=16000;cam.updateProjectionMatrix();SCAN.dressed();if(R){if(!R.scan)buildFar();else{if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=false}LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WEEKEND.show();CARVE.show();WILD.clear();BOLIVIA.clear();BOLIVIA.show()}st.k=null;roadAt=-1e9}
 
+/* ---------- A carved mountain: four heads in granite, at the place the scene file gives them. Two versions, one for near and one for far.
+   Where they come into view the camera turns toward them for a moment, as at a lookout ---------- */
+const CARVE=(()=>{
+  let kept=null,shown=null,lift=0,snow={value:0};const NEAR=850,SEEN=9000,MAXTURN=1.5,on=()=>!!(R&&useMap&&MAP&&MAP.carving);
+  const SKY=SUN.clone();
+  async function mesh(e,m){const b=Uint8Array.from(atob(e.z),c=>c.charCodeAt(0)),r=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),n=e.n,q=new Uint16Array(r,0,3*n),d=new Int8Array(r,6*n,3*n),a=new Uint8Array(r,9*n,n),t=new Uint16Array(r.slice(10*n)),p=new Float32Array(3*n),v=new Int8Array(3*n),c=new Uint8Array(3*n),x=new Uint16Array(3*e.t);
+    for(let i=0;i<n;i++)for(let k=0;k<3;k++){p[3*i+k]=e.lo[k]+q[k*n+i]/65535*(e.hi[k]-e.lo[k]);v[3*i+k]=d[k*n+i];c[3*i+k]=a[i]}for(let i=0;i<e.t;i++)for(let k=0;k<3;k++)x[3*i+k]=t[k*e.t+i];
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.BufferAttribute(v,3,true));g.setAttribute('color',new T.BufferAttribute(c,3,true));g.setIndex(new T.BufferAttribute(x,1));g.computeBoundingSphere();const o=new T.Mesh(g,m);o.matrixAutoUpdate=false;return o}
+  /* weathered granite: pale, speckled, with dark streaks where water runs down, and snow on what faces up */
+  const stone=()=>new T.MeshLambertMaterial({color:C('#b9b0a3'),vertexColors:true,side:T.DoubleSide,onBeforeCompile:s=>{s.uniforms.snow=snow;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vQ;varying float vU;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position;vU=normal.y;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vQ;varying float vU;uniform float snow;float hq(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float nq(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hq(i),hq(i+vec3(1,0,0)),f.x),mix(hq(i+vec3(0,1,0)),hq(i+vec3(1,1,0)),f.x),f.y),mix(mix(hq(i+vec3(0,0,1)),hq(i+vec3(1,0,1)),f.x),mix(hq(i+vec3(0,1,1)),hq(i+vec3(1,1,1)),f.x),f.y),f.z);}')
+     .replace('#include <color_fragment>','float sh=vColor.r;diffuseColor.rgb*=.16+.84*sh*sqrt(sh);float n1=nq(vQ*.09),n2=nq(vQ*.9),n3=nq(vec3(vQ.x*.55,vQ.y*.05,vQ.z*.55));diffuseColor.rgb*=.80+.22*n1+.18*n2;float low=smoothstep(-34.,-60.,vQ.y);diffuseColor.rgb*=1.-(.10+.22*low)*smoothstep(.55,.85,n3);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.06,.97,.86),low*n1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.95),snow*smoothstep(.45,.8,vU+.15*n2));')}});
+  function clear(){if(shown){for(const m of shown.l)scene.remove(m);shown=null}}
+  function show(){clear();snow.value=P===S.winter?1:0;if(!on())return;const K=MAP.carving;
+    if(!kept||kept.K!==K){if(kept)for(const m of kept.l||[]){m.geometry.dispose()}const me=kept={K,l:null},mat=stone();Promise.all([mesh(K.near,mat),mesh(K.far,mat)]).then(l=>{for(const m of l){m.position.set(...K.at);m.rotation.y=K.turn;m.scale.setScalar(K.scale||1);m.updateMatrix();m.name='carving'}me.l=l;if(kept===me&&on()&&MAP.carving===K)put(me)}).catch(e=>console.warn('Carving: '+e));return}
+    if(kept.l)put(kept)}
+  function put(k){clear();shown=k;for(const m of k.l)scene.add(m);swap()}
+  /* a slight zoom while the camera looks at them */
+  let zoom=0;const lens=()=>{const z=st.view>1?0:lift;if(Math.abs(z-zoom)<.004&&(z||!zoom))return;zoom=z;cam.fov=(cam.aspect<1?74:60)*(1-.24*z);cam.updateProjectionMatrix()};
+  function swap(){lens();if(!shown)return;const a=shown.K.at,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]);shown.l[0].visible=d<NEAR;shown.l[1].visible=d>=NEAR&&d<SEEN}
+  /* how far the camera turns at this place: only while the heads can be seen, and never all the way round */
+  function pan(){lift=0;if(!on()||!shown||st.view>1)return 0;let w=0;for(const[a,b]of MAP.carving.view||[])w=Math.max(w,sm(a-70,a+30,st.d)*(1-sm(b-30,b+70,st.d)));if(!w)return 0;const a=shown.K.at;let t=Math.atan2(a[0]-samp(R.x,st.d),a[2]-samp(R.z,st.d))-st.yaw;t-=Math.round(t/6.28319)*6.28319;w*=1-sm(1.75,2.3,Math.abs(t));lift=w;return clamp(t,-MAXTURN,MAXTURN)*w}
+  /* and up, so that the heads stand in the upper half of the picture */
+  function aim(eye,look){if(!lift||!shown)return;const a=shown.K.at,up=Math.atan2(a[1]-eye.y,Math.hypot(a[0]-eye.x,a[2]-eye.z))-(st.view?.12:.17),y=eye.y+Math.hypot(look.x-eye.x,look.z-eye.z)*Math.tan(up);look.y+=(y-look.y)*lift}
+  return{show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
+})();
 /* ---------- Dashboard ---------- */
 const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#7e97b5':'#2f86d6';
 function fit(c){const r=c.getBoundingClientRect(),k=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,r.width*k);c.height=Math.max(1,r.height*k);const g=c.getContext('2d');g.scale(k,k);return[g,r.width,r.height]}
@@ -2822,7 +2849,7 @@ const save=()=>{if(R&&shown===pick)store.set('pos',{...(store.get('pos')||{}),[p
 async function openFile(f){if(!f)return;if(/\.json$/i.test(f.name))return APP.importPack(f);say('Building the road…');await new Promise(r=>setTimeout(r,60));try{const s=parseGpx(await f.text());wanted++;if(!s.name)s.name=f.name.replace(/\.gpx$/i,'');pick='own';MAP=null;load(s,0);ownOption(s.name);$('pick').value='own';store.set('route',{name:s.name,flat:s.flat,pts:s.pts.map(p=>p.map(v=>Math.round(v*10)/10))});save()}catch(e){say(e.message||'That file could not be read.');setTimeout(()=>say(''),4500)}}
 $('real').onclick=()=>{realMap(!useMap);store.set('real',useMap);dress();drawStatic();place(0);hud()};
 $('jump').onclick=()=>{if(!useMap)$('real').click();seek(41900);run(true);save()};
-let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json',parkway:'parkway-map.json',bolivia:'bolivia-map.json','bolivia-up':'bolivia-map.json'};
+let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json',parkway:'parkway-map.json',rushmore:'rushmore-map.json',bolivia:'bolivia-map.json','bolivia-up':'bolivia-map.json'};
 /* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
 const mapFile={...maps};async function rideFile(k){const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
 /* while a ride loads the last picture stays: drawing the old ride only holds up the unpacking of the new one */

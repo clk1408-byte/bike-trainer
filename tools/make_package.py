@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One command from a .gpx to a finished package for a ride in Canada.
+"""One command from a .gpx to a finished package for a ride in Canada, or in the United States after usa/fetch_convert.py.
 
   python make_package.py rides/champlain.json DATA_FOLDER OUT_FOLDER [--from STAGE] [--only STAGE]
 
@@ -18,7 +18,7 @@ def main():
   a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);a.add_argument('ride');a.add_argument('data');a.add_argument('out');a.add_argument('--from',dest='start',choices=[s for s,_ in STAGES]+['check']);a.add_argument('--only',choices=[s for s,_ in STAGES]);a=a.parse_args()
   import ride_settings
   S=ride_settings.load(a.ride);bad=ride_settings.problems(S)
-  if (S.get('sources') or {}).get('country')!='Canada':bad.append('sources.country is not Canada: this script reads Canadian scan, crop and height files only')
+  if (S.get('sources') or {}).get('country') not in('Canada','USA'):bad.append('sources.country is not Canada or USA: this script reads scan, crop and height files in the Canadian layout only (usa/fetch_convert.py makes them for the United States)')
   bad+=[f'missing in the data folder: {n}' for n in NEED+([] if S['line'].get('file') and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(a.ride)),S['line']['file'])) else [S['line']['gpx']]) if not os.path.exists(os.path.join(a.data,n))]
   if bad:print('Not started:\n  '+'\n  '.join(bad));return 2
   r=S['ride'];out=os.path.abspath(a.out);work=os.path.join(out,'work');os.makedirs(work,exist_ok=True)

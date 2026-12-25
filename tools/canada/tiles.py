@@ -7,6 +7,7 @@ O=OUT_+'scan/'+RIDE;cc=pickle.load(open(WORK+'course.pkl','rb'));C=cc['C']
 KF=cKDTree(np.vstack([C[:-1]+(C[1:]-C[:-1])*f for f in(0,.2,.4,.6,.8)]))
 KC=cKDTree(C);TAN=np.gradient(nd.gaussian_filter1d(C,2,axis=0),axis=0);TAN/=np.hypot(*TAN.T)[:,None]+1e-9
 def dist(x,z):return KF.query(np.c_[np.ravel(x),np.ravel(z)])[0].reshape(np.shape(x))
+BASE=BUILD.get('height_base') or 0   # fine heights are kept in 5 cm steps, at most 1,638 m from here: for high country
 def pack(h,step):
   bad=~np.isfinite(h);f=np.nan_to_num(h)
   if bad.any() and not bad.all():
@@ -72,12 +73,12 @@ def one(t):
     if dm>reach:continue
     x,z=grid(ix,iz,s);d=dist(x,z)
     if d.min()>reach:continue
-    F=Fine(ix*512-3,ix*512+515,iz*512-3,iz*512+515);h=F.at(x,z);miss=np.isnan(h)&(d<=reach);info['miss_'+nme]=int(miss.sum());h[d>reach]=np.nan;fl[nme]=save(f'{nme}/{ix}_{iz}.bin',pack(h,.05))
+    F=Fine(ix*512-3,ix*512+515,iz*512-3,iz*512+515);h=F.at(x,z);miss=np.isnan(h)&(d<=reach);info['miss_'+nme]=int(miss.sum());h[d>reach]=np.nan;fl[nme]=save(f'{nme}/{ix}_{iz}.bin',pack(h-BASE,.05))
   if dm<=1500:
     x,z=grid(ix,iz,8);d=dist(x,z)
     if d.min()<=1500:
       g=MG.at(x,z);cn=np.clip(box_(lambda a,b:MS.at(a,b)-MG.at(a,b),x,z,8,2),0,63);info['miss_g8']=int((np.isnan(g)&(d<=1500)).sum());g[d>1500]=np.nan;cn=np.where(np.isfinite(g)&np.isfinite(cn),cn,0);cn[cn<1]=0
-      fl['g8']=save(f'g8/{ix}_{iz}.bin',pack(g,.05)+np.round(cn*4).astype('u1').tobytes())
+      fl['g8']=save(f'g8/{ix}_{iz}.bin',pack(g-BASE,.05)+np.round(cn*4).astype('u1').tobytes())
   if dm<=600:
     out,un,F=tile_buildings(ix,iz);B=[]
     for id_,P,f,seen,tg,sh,ex in out:
@@ -98,7 +99,7 @@ if __name__=='__main__':
       x,z=np.meshgrid(ix*512+np.arange(0,513,64.),iz*512+np.arange(0,513,64.));d=max(dist(x,z).min()-46,0)
       if d<=1500:T.append((ix,iz,d))
   print(len(T),'tiles',flush=True)
-  with Pool(2) as p:R=p.map(one,T,chunksize=4)
+  with Pool(min(4,os.cpu_count() or 2)) as p:R=p.map(one,T,chunksize=4)
   R=[r for r in R if r[2]];pickle.dump(R,open(WORK+'tiles.pkl','wb'));tot=collections.Counter()
   for r in R:tot.update(r[2])
   print('bytes',dict(tot),'largest file',max((v,r[0],r[1],k) for r in R for k,v in r[2].items()));print('files',collections.Counter(k for r in R for k in r[2]))

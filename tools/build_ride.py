@@ -73,10 +73,15 @@ def build(ride, data, out=OUT):
     n, off = sc.follow(C); k = np.round(n).astype(int); deck = (off < 6) & sc.deck[k]; nearb = np.array([sc.deck[max(0, a - 5):a + 6].any() for a in k]) & (off < 6)
     H = [float(np.interp(a, np.arange(len(sc.Q)), sc.Q[:, 2])) if e < .7 or b else sc.ground(*p) for p, a, e, b in zip(C, n, off, nearb)]
     lean = np.array([(sc.edges["lean"][a] or 0) if e < 6 else 0 for a, e in zip(k, off)], float); lean = np.convolve(np.pad(lean, 3, "edge"), np.array([1, 2, 3, 4, 3, 2, 1]) / 16, "valid")
-    R, M = scene["ride"], scene["map"]; remap(R, M, lambda p: r1(L.at(p))); R.update(name=s["name"], scan=ride + "-scan.bin", pts=[[round(float(x), 2), round(float(z), 2), round(h, 2)] for (x, z), h in zip(C, H)], bank=[round(float(v) * 1000) for v in lean]); P = R.setdefault("props", {})
+    R, M = scene["ride"], scene["map"]
+    if scene.get("carving"): v = scene["carving"]; M["carving"] = {k: q for k, q in J(HERE + "rides/carvings/" + v["file"]).items() if k != "about"} | {"view": [[r1(L.at(a)), r1(L.at(b))] for a, b in v["view"]]}   # a carved mountain, and from where to where the camera turns to it
+    remap(R, M, lambda p: r1(L.at(p))); R.update(name=s["name"], scan=ride + "-scan.bin", pts=[[round(float(x), 2), round(float(z), 2), round(h, 2)] for (x, z), h in zip(C, H)], bank=[round(float(v) * 1000) for v in lean]); P = R.setdefault("props", {})
     W = np.full(N, float(app.get("edge_m", 6)))
     if app.get("both_ways") == "find": R["back"] = both_ways(L, C, R.get("fine") or [])
     if app.get("widths") == "measured": W, gaps = widths(sc, L, C, n, off, R, R["hwy"]); R["half"] = [int(round(v * 100)) for v in W]; R["road"]["gaps"] = gaps
+    elif app.get("widths") == "steps":
+        for a, b, w in R.pop("wide"): W[(L.d >= L.at(a) - 1) & (L.d <= L.at(b) + 1)] = w
+        W = np.convolve(np.pad(W, 6, "edge"), np.ones(13) / 13, "valid"); R["half"] = [int(round(v * 100)) for v in W]
     elif isinstance(app.get("widths"), (int, float)): W = np.full(N, float(app["widths"])); R["road"]["gaps"] = []; R["half"] = [int(round(v * 100)) for v in W]
     q = np.flatnonzero(np.diff(np.r_[0, deck.astype(int), 0])).reshape(-1, 2); P["decks"] = [[r1(L.d[a]), r1(L.d[b - 1])] for a, b in q if b - a > 1]
     tn = cKDTree(C); fills = [np.array(j["fill"], float).reshape(-1, 2) / 10 for j in M.get("junctions") or []]
@@ -94,7 +99,8 @@ def build(ride, data, out=OUT):
     if app.get("parking") == "map": M["areas"] = [["parking", [[r1(v) for p in a["outline"] for v in p]]] for a in sc.sides["areas"] if a["kind"] == "parking"]
     M.setdefault("roads", []); M["water"] = []; b = buildings(sc, app, C, W, scene.get("buildings") or {}, fills); M["build"] = [] if app["buildings"] == "plain" else b
     T = sc.trees(); n0 = len(T); e, j = tn.query(T[:, :2]); c, d, cr = app["tree_clear"]; ok = (e > W[j] + c) & ~((e < d) & (T[:, 3] < cr))
-    for f in fills: lo, hi = f.min(0), f.max(0); q = np.where(ok & (T[:, :2] >= lo).all(1) & (T[:, :2] <= hi).all(1))[0]; ok[[i for i in q if poly_has(f, T[i, :2])]] = False
+    for f in fills + [np.array(q, float) for q in scene.get("no_trees") or []]: lo, hi = f.min(0), f.max(0); q = np.where(ok & (T[:, :2] >= lo).all(1) & (T[:, :2] <= hi).all(1))[0]; ok[[i for i in q if poly_has(f, T[i, :2])]] = False
+    if app.get("trees") == "pines": T[(T[:, 4] == 0), 4] = 1; R["pines"] = 1   # where the satellite can't tell, it is a pine
     T = sc.kinds(T[ok]); ch = 0
     if os.path.exists(D + "notes.json"): T, ch = sc.photo_kinds(T, J(D + "notes.json"), C, int(np.argmin(abs(L.d - R["turn"][0]))) if app.get("out_and_back") else None)
     print("trees: %d of %d, kinds %s, %d told by photos; buildings %d" % (len(T), n0, np.bincount(T[:, 4].astype(int)).tolist(), ch, len(b)))

@@ -17,7 +17,7 @@ def poly_has(o, p): return cv2.pointPolygonTest(np.array(o, np.float32)[:, :2].r
 class Scan:
     def __init__(s, folder, add):
         s.B, s.ADD = folder.rstrip("/") + "/", add.rstrip("/") + "/"; s.index, s.course, s.extra = (J(s.B + f + ".json") for f in ("index", "course", "extras")); s.sides, s.edges = J(s.ADD + "sides.json"), J(s.ADD + "edges.json")
-        s.geo = Geo(s.index); s.kept = {}; assert s.geo.ok and (s.geo.err or 0) < .3, "check points are %.2f m off" % s.geo.err
+        s.geo = Geo(s.index); s.kept = {}; s.base = s.index.get("height_base") or 0; assert s.geo.ok and (s.geo.err or 0) < .3, "check points are %.2f m off" % s.geo.err
         s.Q = np.array(s.course["points"], float); s.deck = np.zeros(len(s.Q), bool)
         for b in s.course.get("bridges") or []: s.deck[b["from_point"]:b["to_point"] + 1] = True
     def tile(s, g, k, n):
@@ -25,7 +25,7 @@ class Scan:
             f = s.B + "%s/%d_%d.bin" % (g, *k); s.kept[g, k] = None
             if os.path.exists(f):
                 r = np.frombuffer(gzip.open(f).read(), np.uint8); q = n * n; d = (r[:q].astype(np.uint16) | r[q:2 * q].astype(np.uint16) << 8).reshape(n, n)
-                s.kept[g, k] = np.cumsum(np.cumsum(d, 0, dtype=np.uint16), 1, dtype=np.uint16).astype(np.int16) * .05, np.unpackbits(r[2 * q:2 * q + (q + 7) // 8], bitorder="little")[:q].reshape(n, n)
+                s.kept[g, k] = np.cumsum(np.cumsum(d, 0, dtype=np.uint16), 1, dtype=np.uint16).astype(np.int16) * .05 + s.base, np.unpackbits(r[2 * q:2 * q + (q + 7) // 8], bitorder="little")[:q].reshape(n, n)
         return s.kept[g, k]
     def ground(s, x, z):
         k = (math.floor(x / 512), math.floor(z / 512))
@@ -101,7 +101,7 @@ class Scan:
         blobs, LL = [], []
         def add(raw): blobs.append(raw); return len(raw)
         for t in s.index["tiles"]:
-            k = (t["ix"], t["iz"]); e = {"x": k[0], "z": k[1]}
+            k = (t["ix"], t["iz"]); e = {"x": k[0], "z": k[1]} | ({"b": s.base} if s.base else {})
             for g in ("g8", "g2", "g1"):
                 if g in t["files"]: e[g] = add(open(s.B + "%s/%d_%d.bin" % (g, *k), "rb").read())
             a = T[(T[:, 6] == k[0]) & (T[:, 7] == k[1])]

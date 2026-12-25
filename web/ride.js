@@ -7,7 +7,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'bolivia', 'bolivia-up'];
+  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'rushmore', 'bolivia', 'bolivia-up'];
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
