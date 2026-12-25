@@ -14,6 +14,8 @@ const ROCKIES=(()=>{
     else if(win())snow=Math.max(snow,(1-steep)*.95);
     rock*=1-Math.min(1,snow);out[1]=snow>.03?-snow:wood;out[2]=clamp(rock,0,1);out[3]=wd>0?wd*.9:h>1900&&far?.6*(1-out[2])*(1-Math.min(1,snow)):0;return out}
   const c2=new T.Color();
+  /* the shore of a big lake, where the coarse land cover still says water */
+  const above=(x,z,h)=>(R.rocky.lakes||[]).some(l=>h>l[4]+2&&Math.hypot(x-l[0],z-l[1])<l[2]);
   /* ---- lakes: rock flour from the glaciers makes the big ones milky blue ---- */
   const GRASS='#66763f',LAKE='#4f8f92';const lake=(x,z)=>{if(win())return C('#dbe6ee');for(const l of R.rocky.lakes||[])if(Math.hypot(x-l[0],z-l[1])<l[2])return C(l[3]);return C(LAKE)};
 
@@ -79,5 +81,5 @@ const ROCKIES=(()=>{
   const zone=d=>{for(const[a,b,k]of R.rocky.closed||[])if(d>=a&&d<=b)return k;return''};
   /* the stretch of course around d without a turning place in it: nothing may drive through one */
   function run(d){let a=0,b=R.len;for(const f of R.turns||[]){const m=(f[0]+f[1])/2;if(m<=d)a=Math.max(a,f[1]);else b=Math.min(b,f[0])}return[a,b]}
-  return{on,GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
+  return{on,above,GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
 })();
