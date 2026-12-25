@@ -28,5 +28,7 @@ const CARVE=(()=>{
   function pan(){lift=close=0;if(!on()||!shown||st.view>1)return 0;let w=0;for(const[a,b]of MAP.carving.view||[]){w=Math.max(w,sm(a-70,a+30,st.d)*(1-sm(b-30,b+70,st.d)));close=Math.max(close,sm(a+60,a+150,st.d)*(1-sm(b-90,b-10,st.d)))}if(!w)return 0;const a=shown.K.look;let t=Math.atan2(a[0]-samp(R.x,st.d),a[2]-samp(R.z,st.d))-st.yaw;t-=Math.round(t/6.28319)*6.28319;w*=1-sm(2,2.5,Math.abs(t));lift=w;return clamp(t,-MAXTURN,MAXTURN)*w}
   /* and up, so that the heads stand in the upper half of the picture, clear of the numbers at the bottom */
   function aim(eye,look){if(!lift||!shown)return;const a=shown.K.look,up=Math.atan2(a[1]-eye.y,Math.hypot(a[0]-eye.x,a[2]-eye.z))-mix(.0032,.0016,close)*cam.fov,y=eye.y+Math.hypot(look.x-eye.x,look.z-eye.z)*Math.tan(up);look.y+=(y-look.y)*lift}
-  return{show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
+  /* on the way to such a place, or at it: nothing else should ask for attention */
+  const near=d=>on()&&(MAP.carving.view||[]).some(([a,b])=>d>a-400&&d<b+50);
+  return{near,show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
 })();

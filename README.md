@@ -40,6 +40,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - Sir George-Étienne Cartier Parkway, Ottawa (`parkway.json`): 14.9 km, out and back, as on a summer weekend when it is closed to cars. `tools/world_weekend.js` draws the cyclists, families, walkers, runners and inline skaters (they never slow the ride), and at both ends the sawhorses, signs and volunteers. A wide turn is `"w"` in `fine`; `apron` is the open pavement at the ends. What is measured and what is guessed: `credits/parkway.md`.
 - Mount Rushmore loop, South Dakota (`rushmore.json`): 40.5 km from Keystone by Hill City and Highway 244. `tools/world_rushmore.js` shows the carved mountain (`tools/rides/carvings/rushmore.json`, made by `tools/carving`) and turns the camera to it where it comes into view. `tools/usa/fetch_convert.py` turns the open US files into what `make_package.py` reads. Measured and guessed: `credits/rushmore.md`.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
+- `tools/world_surprise.js`: rare surprises during a ride. Reading it spoils them. Their sounds are made in the page; Options, "Extra sounds" silences them. `test/web_surprise.py` checks them without naming them.
 - `Smart.java`: FTMS and Wahoo commands. FTMS is used when the trainer has it.
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.

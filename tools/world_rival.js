@@ -14,5 +14,5 @@ const RIVAL=(()=>{
   /* see-through, and fading away when it leaves. Always the light model, without a shadow: Tremblant has no room for more */
   const far=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414,transparent:true});
   function veil(p){const g=A.ghost,o=g&&g.state===3?.6*clamp(g.left/6,0,1):.6;far.opacity=o;p.l.material=far;p.l.castShadow=false;p.t.material.opacity=Math.min(1,o*1.6)}
-  paint();return{raceB,ghostB,update,veil,on};
+  paint();return{raceB,ghostB,update,veil,on,here:()=>!!A.ghost};
 })();
