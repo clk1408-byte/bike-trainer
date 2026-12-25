@@ -42,6 +42,7 @@ async function takeOver() {
     }
   }
 }
+/* this helper never opens a page again: it can't tell whether somebody is riding. ride.js does that itself (renew) */
 self.addEventListener('install', e => e.waitUntil(takeOver().then(() => keep(APP)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const n of await caches.keys()) if (n.startsWith('ride-')) await caches.delete(n);

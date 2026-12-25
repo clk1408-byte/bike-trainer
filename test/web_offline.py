@@ -22,7 +22,7 @@ rides = lambda: sorted(f for f, k in got.items() if k and re.search(r"champlain|
 sets = lambda k: [k + e for e in ("-map.json", "-scan.bin", ".json")]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
+    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1;window.__stay=1"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
     ready = lambda: g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
     kept = lambda k: g.wait_for_function("async k=>{const c=await caches.open('world-files');for(const q of await c.keys())if(q.url.endsWith('set-'+k))return 1}", arg=k, timeout=60000)
     def pick(k): g.click("#s-close") if g.is_visible("#s-close") else None; g.evaluate("k=>{const q=document.getElementById('pick');q.value=k;q.dispatchEvent(new Event('change'))}", k); g.wait_for_timeout(300); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); return g.evaluate("rideWorld.R.name")
@@ -43,11 +43,31 @@ with sync_playwright() as p:
     g.evaluate("k=>{const q=document.getElementById('pick');q.value=k;q.dispatchEvent(new Event('change'))}", "tremblant"); g.wait_for_selector("text=could not be loaded", timeout=30000); check("a ride never opened says so", True)
     up = True; g.wait_for_timeout(300); check("and opens once there is internet", "Tremblant" in pick("tremblant")); c.close()
     # Death Road down and up share their files: opening one is enough to have it without internet, and the other then only fetches its own small file
-    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000); got.clear(); pick("bolivia-up"); kept("bolivia-up"); check("the ride up fetches the shared files once", got["bolivia-scan.bin"] == 1 and got["bolivia-map.json"] == 1, got)
+    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1;window.__stay=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000); got.clear(); pick("bolivia-up"); kept("bolivia-up"); check("the ride up fetches the shared files once", got["bolivia-scan.bin"] == 1 and got["bolivia-map.json"] == 1, got)
     up = False; g.reload(); ready(); check("the ride up opens without internet", pick("bolivia-up") == "Death Road, uphill", g.evaluate("rideWorld.R.name")); up = True; got.clear(); pick("bolivia"); check("the ride down then fetches nothing big", not got["bolivia-scan.bin"], got); c.close()
     # someone coming from 1.30, whose helper kept everything in one store per version
-    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); new = open(D + "/sw.js").read(); files = ["./"] + re.findall(r'"([\w./-]+)": "[0-9a-f]{12}"', new); files.remove("index.html"); files = sorted(set(files))
+    c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1;window.__stay=1"); g = c.new_page(); new = open(D + "/sw.js").read(); files = ["./"] + re.findall(r'"([\w./-]+)": "[0-9a-f]{12}"', new); files.remove("index.html"); files = sorted(set(files))
     open(D + "/sw.js", "w").write("const V='ride-0123',F=%s;self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(caches.open(V).then(c=>c.match(e.request)).then(r=>r||fetch(e.request))))" % json.dumps(files))
     g.goto(URL); ready(); g.wait_for_function("caches.has('ride-0123')", timeout=30000); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000); open(D + "/sw.js", "w").write(new); got.clear(); update(); g.reload(); ready(); pick("tremblant"); check("nothing is fetched twice after 1.30", not rides() and not got["three.min.js"], got); check("the old store is gone", g.evaluate("caches.keys()") == ["world-files"])
+    c.close()
+    # a new version opens by itself, once: from a page that knows how, and from an older page that does not. Not when somebody is already using the page
+    def index(f): s = open(D + "/index.html", encoding="utf-8").read(); h = hashlib.sha256(s.encode()).hexdigest()[:12]; s = f(s); open(D + "/index.html", "w", encoding="utf-8").write(s); w = open(D + "/sw.js").read(); assert w.count(h) == 1; open(D + "/sw.js", "w").write(w.replace(h, hashlib.sha256(s.encode()).hexdigest()[:12]))
+    old = lambda s: s + "<!-- v1 -->"; older = lambda s: re.sub(r"ask\(\); document", "document", s.replace("keep(); renew();", "keep();")) + "<!-- v1 -->" # like 1.58: does not ask, does not open again
+    for how, was in (("waiting", old), ("touched", old), ("riding", old), ("riding, older page", older), ("waiting, older page", older)):
+        keepit = open(D + "/index.html", encoding="utf-8").read(); index(was); c = b.new_context(viewport={"width": 700, "height": 420}); c.add_init_script("window.__hold=1"); g = c.new_page(); g.goto(URL); ready(); g.wait_for_function("navigator.serviceWorker.controller", timeout=60000)
+        if "older" not in how and how != "riding": g.goto("about:blank"); index(lambda s: keepit + "<!-- v2 -->") # the new version comes when the page is opened, without help from this test
+        opened = [0]; g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); v2 = "[...document.childNodes,...document.body.childNodes].some(n=>n.nodeType===8&&n.data===' v2 ')"
+        if how in ("waiting", "touched"): g.goto(URL)
+        if how == "waiting": g.wait_for_function(v2, timeout=60000); ready(); g.wait_for_timeout(5000); check("a page that nobody uses opens the new version by itself, once", opened[0] == 2, opened)
+        elif how == "touched": g.evaluate("dispatchEvent(new Event('pointerdown'))"); g.wait_for_timeout(12000); check("somebody who is using the page is not interrupted", opened[0] == 1, opened)
+        else:
+            if "riding" in how: g.evaluate("document.getElementById('s-demo').click()"); g.wait_for_timeout(3000)
+            index(lambda s: keepit + "<!-- v2 -->"); g.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration(),w=navigator.serviceWorker.controller,t=Date.now();await r.update();while(navigator.serviceWorker.controller===w&&Date.now()-t<30000)await new Promise(f=>setTimeout(f,200))}"""); g.wait_for_timeout(4000)
+            check("%s: the page stays when a new version comes" % how, opened[0] == 0 and not g.evaluate(v2) and g.evaluate("navigator.serviceWorker.controller.state") == "activated", opened)
+        c.close(); index(lambda s: keepit)
+    # no 3D: a plain sentence
+    c = b.new_context(viewport={"width": 700, "height": 420}, service_workers="block"); c.add_init_script("HTMLCanvasElement.prototype.getContext=(f=>function(k,...a){return /webgl/.test(k)?null:f.call(this,k,...a)})(HTMLCanvasElement.prototype.getContext)"); g = c.new_page(); g.goto(URL); g.wait_for_selector("text=can't draw 3D", timeout=30000); check("says that there is no 3D", True); c.close()
+    # a ride that never comes: after a while a word and a button
+    c = b.new_context(viewport={"width": 700, "height": 420}, service_workers="block"); c.add_init_script("window.__hold=1;{const f=setTimeout;window.setTimeout=(g,t,...a)=>f(g,t===45000?3000:t,...a)}"); g = c.new_page(); g.goto(URL); ready(); c.route("**/tremblant-scan.bin", lambda r: None); g.evaluate("()=>{const q=document.getElementById('pick');q.value='tremblant';q.dispatchEvent(new Event('change'))}"); g.wait_for_selector("text=Try again", timeout=30000); check("offers to try again", "taking very long" in g.inner_text("#msg")); c.close()
     check("no page errors", not bad, bad); b.close()
 print("Laptop without internet: %d checks passed" % n)
