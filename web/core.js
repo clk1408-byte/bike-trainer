@@ -173,28 +173,39 @@ const CORE = (() => {
   // ---- the ghost rider: now and then it comes up from behind and rides a little harder than your average, for a minute or two (Ghost.java) ----
   const REST = 0, COMING = 1, RACE = 2, LEAVING = 3;
   function ghost(dice, warmUp) {
-    let clock = 0, work = 0, wait = warmUp, r = null;
-    const g = { state: REST, watts: 0, left: 0, won: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
-      cancel() { if (g.state === REST) return; if (g.state === RACE) wait = 3600; if (g.state === COMING) wait = 600; g.state = REST; r = null; },
-      /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or '' */
-      step(w, sec, power, kg, allowed) {
-        clock += sec; work += Math.max(0, power) * sec; wait -= sec;
+    let clock = 0, work = 0, wait = warmUp, r = null, met = false, away = false, said = 0;
+    const last = (w, others) => others.reduce((d, o) => Math.abs(o[0] - w.d) < 100 ? Math.min(d, o[0]) : d, w.d); // the last rider of the bunch around you
+    const g = { state: REST, watts: 0, left: 0, won: false, guest: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
+      cancel() { if (g.state === REST) return; if (g.state === RACE) wait = 3600; if (g.state === COMING) wait = 600; g.state = REST; r = null; g.guest = false; },
+      /* a friend's app has brought it: state, seconds left, metres, m/s and watts as sent. racing: false to only see it ride past */
+      follow(w, sec, power, state, left, d, v, watts, racing) {
+        clock += sec; work += Math.max(0, power) * sec; wait = 3600; const was = g.guest ? g.state : REST; if (!g.guest) { g.guest = true; met = g.won = false; said = 0; r = w.twin(); }
+        g.state = state; g.left = left; r.d = d; r.v = v; g.watts = watts;
+        if (state === COMING) { if (met || !racing || Math.abs(w.d - d) > 150) return ''; met = true; return 'coming'; }
+        if (state === RACE) return met && was === COMING ? 'race' : '';
+        said -= sec; if (was !== RACE || !met) return ''; g.won = w.d >= d; said = 10; return g.won ? 'won' : 'lost';
+      },
+      unfollow() { if (g.guest) g.cancel(); },
+      /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or ''. others: metres and watts of your friends on this road */
+      step(w, sec, power, kg, allowed, others = []) {
+        clock += sec; work += others.reduce((a, o) => a + o[1], Math.max(0, power)) / (others.length + 1) * sec; wait -= sec;
         if (!allowed || w.finished() || g.state !== REST && Math.abs(w.d - r.d) > 400) { g.cancel(); return ''; }
         if (g.state === REST) {
           const average = work / clock; // not near the start or finish, not down a hill, and not while you are taking it easy
           if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return '';
-          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = w.d - 30; return 'coming';
+          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = last(w, others) - 30; met = true; return 'coming';
         }
-        if (g.state === COMING) { r.v = w.v + clamp((w.d - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < w.d - 1) return ''; r.d = w.d; r.v = w.v; g.state = RACE; return 'race'; }
+        if (g.state === COMING) { const to = last(w, others); r.v = w.v + clamp((to - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < to - 1) return ''; if (r.d < to + 5) r.d = to; r.v = w.v; g.state = RACE; return 'race'; }
         g.left -= sec;
-        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && ahead < 40 && ahead > -60) return ''; g.won = ahead >= 0; g.state = LEAVING; g.left = g.won ? 10 : 40; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
-        r.v = g.won ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, r.v) + .5 * sec); // beaten, it drops back; otherwise it speeds up and is gone in the distance
+        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && (others.length || ahead < 40 && ahead > -60)) return ''; g.won = ahead >= 0; g.state = LEAVING; away = !g.won || others.some(o => o[0] < r.d && r.d - o[0] < 500); g.left = away ? 40 : 10; said = 10; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
+        said -= sec; r.v = !away ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, r.v) + .5 * sec); // beaten by everybody, it drops back; otherwise it speeds up and is gone in the distance
         r.d = clamp(r.d + r.v * sec, 0, r.length); if (g.left <= 0) g.cancel(); return '';
       },
       text(w) {
+        if (!met) return ['', ''];
         if (g.state === COMING) return ['Silvio is behind you', 'Get ready: ' + g.watts + ' W for ' + hms(g.left)];
         if (g.state === RACE) { const m = Math.round(w.d - r.d); return ['Beat Silvio', g.watts + ' W · ' + hms(Math.ceil(g.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
-        return g.state === LEAVING && g.won ? ['You beat Silvio!', 'Silvio will be back.'] : ['', '']; // when it won, nothing: it just rides away
+        return g.state === LEAVING && g.won && said > 0 ? ['You beat Silvio!', 'Silvio will be back.'] : ['', '']; // when it won, nothing: it just rides away
       } };
     return g;
   }

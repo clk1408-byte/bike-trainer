@@ -1,0 +1,43 @@
+"""Two laptops in one group see the same ghost rider, on the laptop page with a real group server. Needs playwright."""
+import functools, http.server, json, os, re, subprocess, sys, threading, urllib.request
+from playwright.sync_api import sync_playwright
+here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1] if len(sys.argv) > 1 else "/tmp"; n = 0
+BLE = re.search(r'BLE = """(.*?)"""', open(here + "/web_page.py").read(), re.S).group(1).replace("\\n", "\n").replace("%%", "%")
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
+gs = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18094"], stdout=subprocess.PIPE); gs.stdout.readline()
+def check(what, ok, more=""):
+    global n; n += 1
+    assert ok, "%s %s" % (what, more)
+state = lambda g: json.loads(g.evaluate("App.state()")); ghost = lambda g: state(g).get("ghost") or {}
+draw = "()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05)};rideWorld.render()}"
+def until(g, js, t=150000): g.wait_for_function("(a=>{const G=a.ghost||{};return %s})(JSON.parse(App.state()))" % js, timeout=t)
+def seen():
+    """What the server passes on, to somebody who only looks."""
+    return json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18094/r/TOGETHER22", json.dumps({"id": "0000000000", "name": "Eye", "kit": "grey", "key": "", "d": 0, "v": 0, "riding": False}).encode())))["riders"]
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]); bad = []
+        def pi(r):
+            try: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18094")))
+            except Exception: r.abort()
+        def rider(name, first):
+            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.route("https://ride.example.ts.net/**", pi)
+            g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/%s" % (srv.server_port, "?ghost" if first else "")); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
+            g.fill("#s-name", name); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/TOGETHER22"); g.click("#s-join"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
+            g.select_option("#pick", "parkway"); g.wait_for_function("document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('parkway')", timeout=180000); g.wait_for_timeout(500); g.evaluate("rideWorld.seek(3000)"); return g
+        ann, bob = rider("Ann", True), rider("Bob", False)
+        for g in (ann, bob): g.click("[data-p=start]")
+        until(ann, "G.state===1"); until(bob, "G.state===1", 15000); a, c = ghost(ann), ghost(bob); check("the same one, from behind", a["w"] == c["w"] and abs(a["d"] - c["d"]) < 25 and c["d"] < state(bob)["d"], (a, c)); bob.wait_for_timeout(400); check("both are told", "Silvio is behind you" in ann.inner_text("#rival") and "Silvio is behind you" in bob.inner_text("#rival"))
+        until(ann, "G.state===2"); until(bob, "G.state===2", 15000); ann.wait_for_timeout(4000); a, c = ghost(ann), ghost(bob); check("side by side on both screens", abs(a["d"] - c["d"]) < 15 and abs(a["left"] - c["left"]) < 5, (a, c))
+        check("one rider extra, in nobody's list", [x["name"] for x in state(bob)["pals"]] == ["Ann"] and [x["name"] for x in state(ann)["pals"]] == ["Bob"], state(bob)["pals"]); check("only one on the server", sorted(x["name"] for x in seen() if x["riding"]) == ["Ann", "Bob", "Silvio"], seen())
+        for g, f in ((ann, "ann"), (bob, "bob")): g.evaluate(draw); check("on the road", g.evaluate("!!rideWorld.app.where('ghost')")); g.screenshot(path=out + "/t-%s.png" % f)
+        # Ann beats him and Bob doesn't
+        ann.evaluate("window.__watts=450"); bob.evaluate("window.__watts=120")
+        until(ann, "G.state===3"); until(bob, "G.state===3", 15000); bob.wait_for_timeout(500); check("Ann won", ghost(ann)["won"] and "You beat Silvio" in ann.inner_text("#rival"), ghost(ann)); check("not a word for Bob", not ghost(bob)["won"] and not bob.is_visible("#rival"), ghost(bob))
+        until(ann, "G.left<20", 60000); check("he rides on, for Bob", ghost(bob)["v"] > state(bob)["v"] + 3 and ghost(bob)["d"] > state(bob)["d"] + 60, (ghost(bob), state(bob)["d"])); check("the message has gone", not ann.is_visible("#rival"))
+        until(ann, "!G.state", 60000); until(bob, "!G.state", 30000); check("gone for both", not ann.is_visible("#rival") and not bob.is_visible("#rival"))
+        check("no page errors", not bad, bad[:3]); b.close()
+finally: gs.kill()
+print("The ghost rider in a group: %d checks passed" % n)

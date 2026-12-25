@@ -66,8 +66,12 @@ const App = (() => {
   // ---- the ride ----
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
-  // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, when you are alone on the road
-  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && !group.pals.some(p => p.riding && p.key === S.world.key);
+  // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
+  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
+  /* friends on this road: where they are now, and their watts */
+  const onRoad = now => group.pals.filter(p => p.riding && p.key === S.world.key).map(p => [soon(p, now), p.w]), soon = (p, now) => p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000);
+  /* the ghost of a friend's app, when that is the one to follow. If two apps bring one at the same moment, the lower id stays */
+  const theirs = now => { const s = group.ghost; return s && cfg.ghost && !race() && s.key === S.world.key && now - s.at < 6000 && (!S.ghost.state || S.ghost.guest || s.id < ghostId()) ? s : null; }, ghostId = () => '5117' + cfg.id.slice(0, 12);
   const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
   function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
   const release = () => command('release', kind === C.TACX ? [C.FEC.basicResistance(0)] : C.SMART.release(kind, mass()));
@@ -110,7 +114,7 @@ const App = (() => {
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
-    const news = S.ghost.step(w, dt, S.watts, mass(), ghostMay()); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
+    const s0 = theirs(now); if (!s0) S.ghost.unfollow(); const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now;
@@ -166,14 +170,17 @@ const App = (() => {
   }
 
   // ---- riding with friends: once a second your place goes to the small server, and the others' come back ----
-  const group = { status: '', pals: [], busy: false, fails: 0, next: 0,
+  const group = { status: '', pals: [], ghost: null, busy: false, fails: 0, next: 0,
     async tell() {
       const link = cfg.group, now = Date.now(); if (!link || this.busy || now < this.next) return; this.busy = true; const w = S.phase === 'idle' ? S.route : S.world, on = S.phase === 'riding';
       const me = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key: w ? w.key : '', d: w ? Math.round(w.d * 10) / 10 : 0, v: on && w ? Math.round(w.v * 100) / 100 : 0, lap: w ? w.laps : 0, w: on ? Math.max(0, S.watts) : 0, riding: on };
       try {
-        const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
+        const send = async me => { const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t); return r; }, r = await send(me);
         if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
-        this.pals = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+        const all = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 }));
+        /* the ghost travels as one more rider, with its state and seconds left in the outfit: ghost.2.85 */
+        this.ghost = null; this.pals = all.filter(p => { const m = /^ghost\.([123])\.(\d+)$/.exec(p.kit); if (m && p.id !== ghostId() && p.riding && (!this.ghost || p.id < this.ghost.id)) this.ghost = Object.assign(p, { state: +m[1], left: +m[2] }); return !m; }); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+        const g = S.ghost; if (S.phase === 'riding' && g && g.state && !g.guest && this.pals.some(p => p.riding && p.key === S.world.key)) await send({ id: ghostId(), name: 'Silvio', kit: 'ghost.' + g.state + '.' + Math.max(0, Math.ceil(g.left)), key: S.world.key, d: Math.round((g.d() + g.v() * Math.min(3, (Date.now() - S.tickAt) / 1000)) * 10) / 10, v: Math.round(g.v() * 100) / 100, lap: S.world.laps, w: g.watts, riding: true });
       } catch (e) { const full = e.message === 'full'; if (++this.fails === 1) note('group: ' + e); if (full || this.fails >= 3) { this.status = full ? 'This group is full (10 riders)' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
       finally { this.busy = false; showGroup(); }
     } };
