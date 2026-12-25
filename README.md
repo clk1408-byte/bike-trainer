@@ -24,7 +24,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `Erg.java`: eases the load in after a start or pause, and backs off if cadence collapses.
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
-- `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` builds the page from `tools/world_base.html` (the first "GPX Ride World" page) and `tools/world_*.js`; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
+- `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. What stands where is in `tools/rides/scenes/`.
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.

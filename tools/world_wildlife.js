@@ -67,3 +67,4 @@ const WILD=(()=>{
     for(const q of live)if(q.gone)drop(q);live=live.filter(q=>!q.gone)}
   return{make,step,clear,start,get live(){return live}};
 })();
+const SEASONS=S;

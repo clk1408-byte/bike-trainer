@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GPX Ride World</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*@ world_app.css */</style></head><body class="app">
+<canvas id="view" aria-label="3D view of the ride"></canvas>
+<div id="top">
+ <div id="sign"><select id="pick" aria-label="Choose a ride"><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div></div>
+ <div id="corner"><canvas id="map" aria-label="Route map, north up"></canvas></div>
+</div>
+<div id="msg" role="status">Building the road…</div>
+<div id="dash">
+ <div id="nums">
+  <div id="stepline" hidden></div>
+  <div id="nw" hidden><b><span id="aw">–</span> <small>W</small></b><span id="at">power</span></div>
+  <div class="live" hidden><b id="ac">–</b>cadence</div>
+  <div class="live" hidden><b id="ah">–</b>heart rate</div>
+  <div><b><span id="nv">0</span> <small>km/h</small></b>speed</div>
+  <div><b><span id="ng">0</span> <small>%</small></b>gradient</div>
+  <div><b><span id="nd">0</span> <small id="nt">km</small></b>distance</div>
+  <div><b><span id="ne">0</span> <small>m</small></b>elevation</div>
+  <div><b id="nc">0:00</b>ride time</div>
+  <div id="ctl">
+   <label id="pw"><span><span id="wv">180</span> W</span><input id="watts" type="range" min="0" max="500" step="5" value="180" aria-label="Power in watts"></label>
+   <button id="go">Pause</button>
+   <button id="cam">View: behind</button>
+   <select id="season" aria-label="Season"><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select>
+   <select id="traffic" aria-label="Traffic" hidden><option value="off">Traffic: off</option><option value="light">Traffic: light</option><option value="normal">Traffic: more</option></select><button id="carsound" hidden>Car sound: on</button>
+   <select id="fast" aria-label="Playback speed"><option value="1">Real time</option><option value="4">4× speed</option><option value="15">15× speed</option></select>
+  </div>
+ </div>
+ <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
+</div>
+<script src="three.min.js"></script>
+<script>
+/*@ world_route.js */
+/*@ world_map.js */
+/*@ world_scene.js */
+/*@ world_joints.js */
+/*@ world_look.js */
+/*@ world_places.js */
+/*@ world_farm.js */
+/*@ world_traffic.js */
+/*@ world_crowd.js */
+/*@ world_wildlife.js */
+/*@ world_andes.js */
+/*@ world_bolivia.js */
+/*@ world_scan.js */
+/*@ world_land.js */
+/*@ world_bike.js */
+/*@ world_ride.js */
+/*@ world_dash.js */
+/*@ world_app.js */</script></body></html>
