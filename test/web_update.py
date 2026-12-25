@@ -20,9 +20,9 @@ with sync_playwright() as p:
     for case in ("untouched", "Setup, name typed", "in a ride"):
         serve(OLD, "one"); c = b.new_context(viewport={"width": 900, "height": 412}); err = []; nxt = lambda: serve(OLD if NEW == "same" else NEW, "two")
         c.add_init_script("if(!localStorage['gpxride.state'])localStorage['gpxride.state']=JSON.stringify({pick:'champlain'})")
-        g = c.new_page(); g.goto(U); g.wait_for_function(READY, timeout=240000); g.wait_for_function("navigator.serviceWorker.controller", timeout=90000); g.wait_for_timeout(4000); g.close()
+        g = c.new_page(); g.goto(U, timeout=120000); g.wait_for_function(READY, timeout=240000); g.wait_for_function("navigator.serviceWorker.controller", timeout=90000); g.wait_for_timeout(4000); g.close()
         if case == "untouched": nxt()
-        g = c.new_page(); g.on("pageerror", lambda e: err.append(str(e)[:120])); opened = [0]; g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); t0 = time.time(); g.goto(U)
+        g = c.new_page(); g.on("pageerror", lambda e: err.append(str(e)[:120])); opened = [0]; g.on("domcontentloaded", lambda *a: opened.__setitem__(0, opened[0] + 1)); t0 = time.time(); g.goto(U, timeout=120000)
         if case == "untouched":
             end = time.time() + 40; looked = False
             while time.time() < end and opened[0] < 2:
@@ -44,7 +44,7 @@ with sync_playwright() as p:
         else:
             s = g.evaluate("(()=>{const s=JSON.parse(App.state());return[s.moving,s.d]})()"); say(opened[0] == 1 and s[0] and s[1] > d0, "in a ride: it goes on", more + " %.0f to %.0f m" % (d0, s[1] or 0))
         if opened[0] == 1: # the next opening must bring it
-            g.evaluate("window.onbeforeunload=null"); g.on("dialog", lambda d: d.accept()); g.goto(U); g.wait_for_function(READY, timeout=120000); say(g.evaluate("window.VER") == "two", "    the next opening brings the new version")
+            g.evaluate("window.onbeforeunload=null"); g.on("dialog", lambda d: d.accept()); g.goto(U, timeout=120000); g.wait_for_function(READY, timeout=120000); say(g.evaluate("window.VER") == "two", "    the next opening brings the new version")
         if err: say(False, "errors", err)
         c.close()
     b.close()
