@@ -1,7 +1,7 @@
 {
  "ride": "tremblant",
  "name": "Mont-Tremblant 70.3",
- "version": 2,
+ "version": 3,
  "length_km": 90.0,
  "traffic": "right",
  "keep": "right",
@@ -243,6 +243,27 @@
   }
  ],
  "accepted": [
+  {
+   "check": "off_road",
+   "lat": 46.137804,
+   "lon": -74.633027,
+   "radius_m": 250,
+   "why": "the map is 6 m off; the line is in the middle of the asphalt"
+  },
+  {
+   "check": "asphalt",
+   "lat": 46.120569,
+   "lon": -74.607357,
+   "radius_m": 60,
+   "why": "the exit lane beside it is part of the same asphalt"
+  },
+  {
+   "check": "asphalt",
+   "lat": 46.132931,
+   "lon": -74.613686,
+   "radius_m": 60,
+   "why": "sharp corner into the ramp, on a wide patch of asphalt"
+  },
   {
    "check": "one_way",
    "lat": 46.132899,

@@ -7,5 +7,5 @@ sh tools/build.sh > /dev/null; git diff --quiet -- docs android/assets/world || 
 python3 test/roads.py
 python3 test/test_check_course.py | tail -1
 for r in tools/rides/*.json; do python3 tools/ride_settings.py "$r"; done
-for t in web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
+for t in web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_joints web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
 echo "All browser tests passed"

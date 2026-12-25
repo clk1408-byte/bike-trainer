@@ -1,7 +1,7 @@
 """Self-test of check_course.py: a small made-up ride, then one fault at a time.  python test_check_course.py"""
 import contextlib,copy,gzip,io,json,os,tempfile
-import numpy as np
 import sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import numpy as np
 import check_course as K
 N=60
 def pack(h,step):
@@ -62,5 +62,11 @@ def main():
   assert 'files' in go(after=drop)[0];print('finds files')
   f,c=go(lambda r:None,dict(limits=dict(length_km=5)));assert 'length' in f;print('finds length')
   _,c=go(lift);w=[q for q in c.found if q['check']=='ground'][0];f,c=go(lift,dict(accepted=[dict(check='any',lat=w['lat'],lon=w['lon'],radius_m=80,why='test')]));assert not f,f;print('accepts a listed place')
+  def wood(d):
+    os.makedirs(d+'/t');open(d+'/t/0_0.bin','wb').write(gzip.compress((50).to_bytes(4,'little')+bytes(350)))
+  size=lambda c:[f['text'] for f in c.found if f['check']=='size'];_,c=go(after=wood);assert not size(c);_,c=go(ride_file=dict(limits=dict(trees_per_tile=40,points=100)),after=wood);assert len(size(c))==2,size(c);print('finds too many trees and points')
+  with tempfile.TemporaryDirectory() as d:
+    for e in('.json','-map.json','-scan.bin'):open(d+'/test'+e,'wb').write(bytes(1000))
+    _,c=go();c.built(d);assert not size(c);c.L['download_mb']=.002;c.built(d);assert any(f['check']=='size' and f['level']=='FAULT' for f in c.found);print('finds a download over the limit')
   a=K.Geo(ride()['index']);p=a.ll(300,256);assert np.hypot(*(a.xz(*p)[0]-[300,256]))<.2;print('all good')
 if __name__=='__main__':main()

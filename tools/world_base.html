@@ -407,7 +407,7 @@ let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-
 /* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
 const mapFile={...maps};async function rideFile(k){const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
 async function choose(k,d){pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await rideFile(k));
-  MAP=null;if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await(await fetch(maps[k])).json()}catch(e){console.warn('No map file, using invented scenery')}if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
+  MAP=null;if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await JOINTS.open(await(await fetch(maps[k])).json())}catch(e){console.warn('No map file, using invented scenery')}if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
   load(src,d??(store.get('pos')||{})[k]??0);save()}
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
 $('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');await new Promise(r=>setTimeout(r,40));try{await choose(k);say('');run(true)}catch(x){console.error(x);say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}};

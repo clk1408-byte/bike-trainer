@@ -11,7 +11,7 @@ Needs only numpy and scipy."""
 import argparse,gzip,io,json,math,os,re,sys,zipfile
 import numpy as np
 from scipy.spatial import cKDTree
-LIMITS=dict(off_road_m=4.5,asphalt_m=2.5,sideways_m=2.0,grade_fault=25.0,grade_look=16.0,grade_break=15.0,ground_m=0.3,bank_m=0.7,rough_m=0.12,seam_m=0.02,point_gap_m=12.0,water_on_road_m=12.0,unpacked_mb=60.0,file_kb=1500.0,length_km=None,length_tolerance_km=0.1)
+LIMITS=dict(off_road_m=4.5,asphalt_m=2.5,sideways_m=2.0,grade_fault=25.0,grade_look=16.0,grade_break=15.0,ground_m=0.3,bank_m=0.7,rough_m=0.12,seam_m=0.02,point_gap_m=12.0,water_on_road_m=12.0,unpacked_mb=60.0,package_mb=12.0,download_mb=12.0,file_kb=1500.0,points=25000,trees=200000,trees_per_tile=3000,length_km=None,length_tolerance_km=0.1)
 DRIVE={'motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','unclassified','residential','living_street','service','track','road'}
 MAIN=DRIVE-{'service','track'}
 NAME={'off_road':'Off the mapped road','bike_path':'On a path beside the road','one_way':'Against a one-way','roundabout':'Wrong way round or through a roundabout','sideways':'Swings sideways off a straight road','kink':'Loop or zigzag','grade':'Height step or very steep','ground':'Road above or under the ground','bank':'Bank inside the road','surface':'Not on the level road surface','asphalt':'Beside the asphalt','water_course':'Course in water','water_road':'Water on a mapped road','seam':'Gap between ground tiles','files':'Missing or damaged files','spacing':'Point spacing','credits':'Missing credit','size':'Size','length':'Length','position':'Check points','no_test':'Not tested'}
@@ -349,6 +349,22 @@ class Check:
     if t and abs(km-t)>s.L['length_tolerance_km']:s.add('length','FAULT',text=f'{km:.2f} km, wanted {t:g}')
     tot=sum(s.p.size(n) for n in s.p.f)/1e6;s.mb=tot
     if tot>s.L['unpacked_mb']:s.add('size','LOOK',text=f"{tot:.0f} MB unpacked, limit {s.L['unpacked_mb']:g}")
+    # what a ride weighs once packed: the .json files squeeze to about a quarter, the .bin files are packed already
+    import zlib
+    pk=sum(len(zlib.compress(s.p.raw(n),6)) if n.endswith(('.json','.gpx')) else s.p.size(n) for n in s.p.f)/1e6
+    if pk>s.L['package_mb']:s.add('size','LOOK',text=f"the package is {pk:.1f} MB packed, limit {s.L['package_mb']:g}")
+    if len(s.P)>s.L['points']:s.add('size','LOOK',text=f"{len(s.P)} points in the course, limit {s.L['points']:g}")
+    T={}
+    for t in s.i.get('tiles') or []:
+      f=f"t/{t['ix']}_{t['iz']}.bin"
+      if f in s.p.f:
+        try:T[f]=int.from_bytes(gzip.decompress(s.p.raw(f))[:4],'little')
+        except Exception:s.add('files','FAULT',text=f'{f} cannot be read')
+    if T:
+      s.tested.append('trees');n=sum(T.values());m=max(T,key=T.get)
+      if n>s.L['trees']:s.add('size','LOOK',text=f"{n} trees, limit {s.L['trees']:g}")
+      if T[m]>s.L['trees_per_tile']:s.add('size','LOOK',text=f"{m} has {T[m]} trees, limit {s.L['trees_per_tile']:g}; {sum(v>s.L['trees_per_tile'] for v in T.values())} squares are over it")
+      s.weight=f"{pk:.1f} MB packed, {n} trees, at most {T[m]} in a square"
     b=[n for n in s.p.f if s.p.size(n)>s.L['file_kb']*1000]
     for n in b:s.add('size','LOOK',text=f'{n} is {s.p.size(n)/1e6:.1f} MB')
     txt=json.dumps(s.i.get('credits') or [],ensure_ascii=False)+' '.join(s.p.raw(n).decode('utf8','replace') for n in s.p.f if re.search(r'credit',n,re.I));src=json.dumps(s.i,ensure_ascii=False)
@@ -364,8 +380,14 @@ class Check:
     if u:s.add('credits','LOOK',text=f'{len(u)} photos without author or licence, first {u[0]}')
   def run(s):
     s.roads();s.rounds();s.on_road();s.kinks();s.swings();s.tiles();s.heights();s.map_or_scan();s.water();s.rest();o={'FAULT':0,'LOOK':1,'ACCEPTED':2};s.found.sort(key=lambda f:(o[f['level']],f.get('km',f.get('near_km',1e9))));return s
+  def built(s,docs):
+    """what a rider downloads for this ride"""
+    r=s.i.get('ride');f=[f'{r}.json',f'{r}-map.json',f'{r}-scan.bin'];n=[os.path.getsize(os.path.join(docs,a))/1e6 for a in f if os.path.exists(os.path.join(docs,a))];s.tested.append('download')
+    if len(n)<3:s.add('files','FAULT',text=f'the finished ride is not complete in {docs}')
+    if sum(n)>s.L['download_mb']:s.add('size','FAULT',text=f"the ride is a download of {sum(n):.1f} MB, limit {s.L['download_mb']:g}: "+', '.join(f'{a} {v:.1f}' for a,v in zip(f,n)))
+    s.weight=(getattr(s,'weight','')+', ' if getattr(s,'weight','') else '')+f'download {sum(n):.1f} MB'
   def report(s,most=25):
-    n=lambda l:sum(f['level']==l for f in s.found);O=[f"{s.i.get('ride')}: {s.D[-1]/1000:.2f} km, {len(s.P)} points, {s.mb:.1f} MB unpacked. {n('FAULT')} faults, {n('LOOK')} to look at, {n('ACCEPTED')} accepted.",'Tested: '+', '.join(s.tested)+'.']
+    n=lambda l:sum(f['level']==l for f in s.found);O=[f"{s.i.get('ride')}: {s.D[-1]/1000:.2f} km, {len(s.P)} points, {s.mb:.1f} MB unpacked{', '+s.weight if getattr(s,'weight','') else ''}. {n('FAULT')} faults, {n('LOOK')} to look at, {n('ACCEPTED')} accepted.",'Tested: '+', '.join(s.tested)+'.']
     cnt={}
     for f in s.found:
       cnt[f['check'],f['level']]=k=cnt.get((f['check'],f['level']),0)+1
@@ -375,9 +397,10 @@ class Check:
     O+=[f'  ... and {n-most} more: {NAME[c]} ({l})' for (c,l),n in cnt.items() if n>most]
     return '\n'.join(O)
 def main():
-  a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);a.add_argument('package',nargs='+');a.add_argument('--gpx');a.add_argument('--osm');a.add_argument('--ride');a.add_argument('--json');a.add_argument('--all',action='store_true');q=a.parse_args()
+  a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter);a.add_argument('package',nargs='+');a.add_argument('--gpx');a.add_argument('--osm');a.add_argument('--ride');a.add_argument('--json');a.add_argument('--built',metavar='DOCS',help='folder with the finished <ride>.json, -map.json and -scan.bin: checks the download');a.add_argument('--all',action='store_true');q=a.parse_args()
   try:c=Check(q.package,q.gpx,json.load(open(q.ride,encoding='utf-8')) if q.ride else None,q.osm).run()
   except (OSError,KeyError,ValueError) as e:print('Could not run:',type(e).__name__,e);sys.exit(2)
+  if q.built:c.built(q.built)
   sys.stdout.reconfigure(encoding='utf-8');print(c.report(10**9 if q.all else 25))
   if q.json:json.dump(dict(ride=c.i.get('ride'),km=round(c.D[-1]/1000,3),tested=c.tested,found=c.found),open(q.json,'w',encoding='utf-8'),indent=1,ensure_ascii=False)
   sys.exit(1 if any(f['level']=='FAULT' for f in c.found) else 0)

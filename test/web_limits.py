@@ -9,7 +9,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=DOCS)); threading.Thread(target=srv.serve_forever, daemon=True).start()
 RIDES = sys.argv[2:] or sorted(f[:-5] for f in os.listdir(ROOT + "tools/rides") if f.endswith(".json"))
-KNOWN = {"tremblant": {"calls": 290, "triangles with 11 riders": 415000, "calls with 11 riders": 355, "download": 15.6}}
+KNOWN = {"tremblant": {"triangles": 405000, "calls": 300, "triangles with 11 riders": 390000, "calls with 11 riders": 335}}
 GROUP = """()=>{if(window.__st)return;window.__n=0;window.__st=App.state.bind(App);App.state=()=>{const s=JSON.parse(window.__st());if(window.__n){const K=['navy','coral','forest','ember'],d=rideWorld.st.d;s.pals=[...Array(window.__n)].map((_,i)=>({id:'t'+i,name:'Rider '+i,key:rideWorld.app.key(),kit:K[i%4],d:Math.min(rideWorld.R.len-2,d+3+i*2.5),v:7,w:200,lap:0,age:0,riding:true,hr:0,cad:85}))}return JSON.stringify(s)}}"""
 bad = []
 with sync_playwright() as p:
@@ -20,8 +20,8 @@ with sync_playwright() as p:
         g.evaluate("document.querySelector('#s-close')?.click()")
         c = g.context.new_cdp_session(g); L = g.evaluate("rideWorld.R.len"); top = {"triangles": 0, "calls": 0, "memory": 0}; where = {}
         N = int(os.environ.get("SPOTS", 14))
-        for k in range(N):
-            d = L * (k + .5) / N
+        for k in range(N + 2):
+            d = L * (k + .5) / N if k < N else (60, L - 500)[k - N]   # and the start and the finish, where the crowds are
             for riders in ((0, 11) if k % 4 == 1 else (0,)):
                 if riders: g.evaluate(GROUP)
                 g.evaluate("([d,n])=>{window.__n=n;rideWorld.seek(d)}", [d, riders])

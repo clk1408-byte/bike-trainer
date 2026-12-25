@@ -9,7 +9,8 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from junction import polys, tris
-OUT = HERE + "/../android/assets/world/"; ride, SRC = sys.argv[1], sys.argv[2]; EXTRA = sys.argv[3] + "/" if len(sys.argv) > 3 else None; J = lambda p: json.load(open(p, encoding="utf-8")); R, M = J(OUT + ride + ".json"), J(OUT + ride + "-map.json")
+from joints import full, small
+OUT = HERE + "/../android/assets/world/"; ride, SRC = sys.argv[1], sys.argv[2]; EXTRA = sys.argv[3] + "/" if len(sys.argv) > 3 else None; J = lambda p: json.load(open(p, encoding="utf-8")); R, M = J(OUT + ride + ".json"), full(J(OUT + ride + "-map.json"))
 hyp = lambda v: np.hypot(v[..., 0], v[..., 1]); arc = lambda p: np.r_[0, np.cumsum(hyp(np.diff(np.asarray(p)[:, :2], axis=0)))]
 def dens(l, st):
     l = np.array(l, float); r = []
@@ -314,5 +315,5 @@ if lots:
     roads = cut; print("  paths cut off parking lots", nc)
 M["roads"] = roads; M["junctions"] = keepj + joins; M["joined"] = 1
 R["version"] = J(HERE + "/rides/%s.json" % ride)["version"]   # goes up when the course changes: see tools/ride_versions.py
-for f, d in (("", R), ("-map", M)): json.dump(d, open(OUT + ride + f + ".json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+for f, d in (("", R), ("-map", small(M))): json.dump(d, open(OUT + ride + f + ".json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("  gaps", len(gaps), "paint cells", len(cells), "map file", os.path.getsize(OUT + ride + "-map.json") // 1024, "KB")
