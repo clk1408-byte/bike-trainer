@@ -139,6 +139,9 @@ const App = (() => {
     } catch (e) { note('update: ' + e); t.textContent = 'Could not look for a new version. Check that this laptop is online.'; }
     b.disabled = false;
   }
+  /* listening from the start: on a slow computer the new version can be there before register() below has answered */
+  let first = !hadHelper; const arrived = () => { showNew(); renew(); }; // the very first helper brings nothing new
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) { first = false; return; } fresh = true; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(arrived, 0)); else arrived(); });
   addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
 
   // ---- rides kept on this laptop ----
@@ -269,9 +272,9 @@ const App = (() => {
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
-      helper = reg; let first = !hadHelper; // the very first helper brings nothing new
+      helper = reg;
       const ask = () => { if (reg && !document.hidden && S.phase === 'idle') reg.update().catch(() => 0); }; ask(); document.addEventListener('visibilitychange', ask); // the browser itself asks for a new version only now and then
-      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', () => { keep(); if (first) { first = false; return; } fresh = true; showNew(); renew(); }); // the very first visit loads its ride before this helper is awake: it keeps that one too
+      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', keep); // the very first visit loads its ride before this helper is awake: it keeps that one too
       w.addEventListener('message', e => { if (e.data.mb && window.rideProgress) window.rideProgress(); if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
     });
   });
