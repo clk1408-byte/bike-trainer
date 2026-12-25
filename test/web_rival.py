@@ -14,9 +14,9 @@ def choose(g, k): g.select_option("#pick", k); g.wait_for_function("k=>document.
 def sent(g, page): return [w for k, w in g.evaluate("__w") if w.startswith(page)]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); bad = []; c.add_init_script("window.__hold=1;window.__watts=200")
-    def page():
-        g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
+    bad = []
+    def page():   # each its own laptop: in the same browser the second window finds the first one's ride, saved as it goes, and rightly asks to finish that first
+        c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
     # race mode on the triathlon course, and its steepest climb at 100 W: slow, but never standing still. It rides on in its own window during the rest
     r = page(); r.click("#s-tb"); r.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); r.click("#s-close"); choose(r, "tremblant"); r.click("#opt"); check("off until you choose it", r.inner_text("#race") == "Race mode: off"); r.click("#race"); r.wait_for_timeout(400); check("no drafting, no ghost", "off in race mode" in r.inner_text("#draft") and "off in race mode" in r.inner_text("#ghosts"), r.inner_text("#menu")); check("remembered", cfg(r)["race"] is True); r.evaluate(draw); r.screenshot(path=out + "/v-menu.png"); r.click("#menux")
     r.evaluate("rideWorld.seek(72250)"); r.evaluate("window.__watts=100"); r.click("[data-p=start]"); r.wait_for_function("JSON.parse(App.state()).time>5", timeout=60000); check("no time before two minutes", r.inner_text("#fin b") == "–")
@@ -26,6 +26,8 @@ with sync_playwright() as p:
     g.fill("#s-bike", "22.5"); g.press("#s-bike", "Tab"); check("kept", abs(cfg(g)["bike"] - 10.206) < .001 and g.input_value("#s-bike") == "22.5", cfg(g)); g.fill("#s-bike", "500"); g.press("#s-bike", "Tab"); check("not a car", cfg(g)["bike"] == 30); g.fill("#s-bike", "20"); g.press("#s-bike", "Tab"); g.screenshot(path=out + "/v-setup.png")
     g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close"); choose(g, "parkway"); g.evaluate("rideWorld.seek(3000)"); g.click("#opt"); check("race mode only for the race", not g.is_visible("#race") and g.inner_text("#ghosts") == "Ghost rider: on"); g.click("#menux")
     g.click("[data-p=start]"); g.wait_for_function("JSON.parse(App.state()).d>3010", timeout=60000)
+    try: g.wait_for_function("['a4094f0537','a4094f0532'].every(p=>__w.some(w=>w[1].startsWith(p)))", timeout=15000)
+    except Exception: raise AssertionError("the trainer was not told the weights: %s" % g.evaluate("JSON.stringify({sent:__w.slice(0,12).map(w=>w[1]),n:__w.length,state:JSON.parse(App.state()),hidden:document.hidden,setup:JSON.parse(localStorage['biketrainer.settings']||'{}')})")) from None
     w = sent(g, "a4094f0537")[0]; check("the trainer knows both weights", int(w[16:17], 16) + (int(w[18:20], 16) << 4) == round(20 / 2.20462 * 20) and int(w[10:12], 16) + 256 * int(w[12:14], 16) == 7500, w)
     w = sent(g, "a4094f0532")[0]; check("and feels the air of the road", int(w[18:20], 16) == 39, w)
     # the ghost: comes from behind, races, and leaves
