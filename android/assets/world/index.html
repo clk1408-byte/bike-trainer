@@ -3494,7 +3494,9 @@ const VISITOR=(()=>{
     if(!g){if(!done&&m>=due&&(st.v||0)>2&&l.some(([a,b])=>m>=a&&m<b+800)&&free(m))start();if(!g)return}
     const v0=st.v||0,mine=FARM.ride(),e=g.d-m;g.t+=dt;if(e>4)g.past+=dt;if(g.past>7.5||g.t>40)g.bye=true;
     const v=g.bye?Math.max(v0+4,9):e<4?v0+(e<-8?3.2:1.7):v0+clamp((6.2-e)*.6,-1.5,1.5);g.v+=clamp(v-g.v,-3*dt,2.2*dt);g.v=Math.max(0,g.v);g.d+=g.v*dt;if(g.d>R.len-3){clear();return}
-    const o=e<4&&!g.bye?mine-1.75:g.bye&&e>25?mine:mine-1.55;g.o+=clamp(o-g.o,-.9*dt,.7*dt);
+    let o=e<4&&!g.bye?mine-1.75:g.bye&&e>25?mine:mine-1.55;
+    if(g.bye)for(const c of HILLS.list().cars)if(c.dir===1&&c.k!=='bike'&&c.d-g.d>-10&&c.d-g.d<24)o=Math.min(o,c.o-1.75); // and on the way off he goes round any car he catches
+    g.o+=clamp(o-g.o,-.9*dt,.7*dt);
     const k=Math.min(1,dt*4),show=!g.bye&&e>-3;g.look+=((show?e<2.5?-1.3:-2.5:0)-g.look)*k;g.wave+=((show&&e>2?1:0)-g.wave)*k;
     g.cr+=(g.v>.5?1:0)*dt*Math.min(9,g.v*.95);g.roll+=g.v*dt/.34;const p=at(g.d,g.o),b=body;b.pose(g.cr,g.roll);
     b.g.position.set(p[0],samp(R.y,g.d)+SCAN.tilt(g.d,g.o)+.01,p[1]);b.g.rotation.set(-Math.atan((samp(R.y,clamp(g.d+3,0,R.len))-samp(R.y,clamp(g.d-3,0,R.len)))/6),p[2],0,'YXZ');
