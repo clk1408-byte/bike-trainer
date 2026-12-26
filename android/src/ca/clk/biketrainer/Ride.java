@@ -16,6 +16,7 @@ import java.util.Locale;
  *   H,startMs,ftp,name|note|workout text
  *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond[,altitude]    (-1 = no value)
  *   W,place on the route (see World.place), so a ride can go on after a crash
+ *   R,name of the route              (written when the ride gets one)
  *   E,timeMs
  */
 public final class Ride {
@@ -32,6 +33,7 @@ public final class Ride {
     public int ftp;
     public Plan plan = Plan.freeRide();
     public boolean finished;
+    public String route;             // name of the virtual route, or null
     public String place;             // last place on a virtual route, or null
     public final List<Sample> samples = new ArrayList<>();
 
@@ -42,6 +44,14 @@ public final class Ride {
 
     public static String header(long startMs, int ftp, Plan p) {
         return "H," + startMs + "," + ftp + "," + (p.name.replace('|', ' ') + "|" + p.note.replace('|', ' ') + "|" + p.text).replace('\n', ' ');
+    }
+
+    public static String routeLine(String name) { return "R," + name.replace('\n', ' '); }
+
+    /** The title on Strava: the route, and the workout if it was more than a free ride. */
+    public String title() {
+        String what = route == null || route.equals(plan.name) ? plan.name : plan.steps.size() == 1 ? route : route + ": " + plan.name;
+        return "GPX Ride World - " + what;
     }
 
     public static String line(Sample s) {
@@ -75,6 +85,8 @@ public final class Ride {
                     r.samples.add(s);
                 } else if (line.startsWith("W,")) {
                     if (line.split(",", 8).length == 8) r.place = line.substring(2);
+                } else if (line.startsWith("R,")) {
+                    if (line.length() > 2) r.route = line.substring(2);
                 } else if (line.startsWith("E,")) {
                     r.endMs = Long.parseLong(line.substring(2).trim());
                     r.finished = true;

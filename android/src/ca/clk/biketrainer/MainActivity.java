@@ -752,7 +752,7 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try {
-                long id = Strava.upload(getApplicationContext(), fit(r), r.plan.name, "bike-" + r.startMs + ".fit", t -> uploadStatus = t);
+                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), "bike-" + r.startMs + ".fit", t -> uploadStatus = t);
                 JSONObject meta = Store.meta(f);
                 meta.put("strava_id", id);
                 Store.saveMeta(f, meta);
