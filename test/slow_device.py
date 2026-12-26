@@ -8,7 +8,7 @@ DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=DOCS)); threading.Thread(target=srv.serve_forever, daemon=True).start()
-SPOTS = {"bolivia": (9000, 37200, 59000), "tremblant": (60, 9600, 61000), "champlain": (3600, 12000), "frank-kenny": (11300, 21300), "parkway": (62, 3172, 7500), "moraine": (20345, 34600, 49300), "rushmore": (16700, 36300, 40300)}
+SPOTS = {"amsterdam": (100, 19720, 27200), "bolivia": (9000, 37200, 59000), "tremblant": (60, 9600, 61000), "champlain": (3600, 12000), "frank-kenny": (11300, 21300), "parkway": (62, 3172, 7500), "pollenca": (2400, 9700, 15500), "moraine": (20345, 34600, 49300), "rushmore": (16700, 36300, 40300)}
 INIT = """if(!%s)for(const f of ["drawArrays","drawElements","drawArraysInstanced","drawElementsInstanced"])WebGL2RenderingContext.prototype[f]=function(){};
 window.__q=[];window.__real=requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>{if(window.__pump)return __q.push(f);return __real(f)};
 localStorage['biketrainer.settings']=JSON.stringify({key:'%s'});localStorage['gpxride.state']=JSON.stringify({pick:'%s'});"""

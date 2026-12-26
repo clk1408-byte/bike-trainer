@@ -1,0 +1,380 @@
+{
+ "ride": "amsterdam",
+ "name": "Amsterdam, Edam, Purmerend",
+ "version": 1,
+ "length_km": 40.57,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "canals, polders and dikes",
+ "season": "summer",
+ "line": {
+  "gpx": "Amsterdam-Edam-Pumerend.gpx",
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Netherlands",
+  "ground": "AHN laser scan (Rijkswaterstaat and the water boards), 0.5 m",
+  "map": "BGT and BAG land registers (PDOK), OpenStreetMap for the course",
+  "houses": "3DBAG (TU Delft and 3DGI), roofs fitted to the laser scan",
+  "satellite": "Sentinel-2",
+  "photos": "none",
+  "height_datum": "NAP"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [
+  {
+   "name": "Volendam harbour",
+   "at": {
+    "lat": 52.49332,
+    "lon": 5.075389
+   }
+  },
+  {
+   "name": "De Speeltoren, Monnickendam",
+   "at": {
+    "lat": 52.459465,
+    "lon": 5.035606
+   }
+  },
+  {
+   "name": "Edam",
+   "at": {
+    "lat": 52.509323,
+    "lon": 5.048585
+   }
+  },
+  {
+   "name": "Schellingwoude Bridge",
+   "at": {
+    "lat": 52.378271,
+    "lon": 4.966788
+   }
+  }
+ ],
+ "accepted": [],
+ "limits": {},
+ "credits_extra": [
+  "3DBAG by tudelft3d and 3DGI, CC BY 4.0"
+ ],
+ "app": {
+  "package": "dutch",
+  "names": [
+   [
+    52.361534,
+    4.895164,
+    "Amsterdam, the canals"
+   ],
+   [
+    52.359214,
+    4.906792,
+    "Amsterdam"
+   ],
+   [
+    52.365303,
+    4.950371,
+    "Amsterdamse Brug"
+   ],
+   [
+    52.370255,
+    4.962543,
+    "Zeeburg Island"
+   ],
+   [
+    52.375885,
+    4.963673,
+    "Schellingwoude Bridge, over the IJ"
+   ],
+   [
+    52.381361,
+    4.970274,
+    "Schellingwoude"
+   ],
+   [
+    52.388382,
+    4.973421,
+    "Waterland, the peat meadows"
+   ],
+   [
+    52.429289,
+    5.032737,
+    "Zuiderwoude"
+   ],
+   [
+    52.434289,
+    5.037331,
+    "Waterland, the peat meadows"
+   ],
+   [
+    52.439912,
+    5.047339,
+    "The sea dike"
+   ],
+   [
+    52.454512,
+    5.046763,
+    "Monnickendam"
+   ],
+   [
+    52.467602,
+    5.032917,
+    "The dike along the Markermeer"
+   ],
+   [
+    52.490796,
+    5.059214,
+    "Volendam"
+   ],
+   [
+    52.492146,
+    5.070757,
+    "Volendam, the harbour"
+   ],
+   [
+    52.499632,
+    5.080643,
+    "Volendam"
+   ],
+   [
+    52.505505,
+    5.076658,
+    "To Edam"
+   ],
+   [
+    52.506457,
+    5.055242,
+    "Edam"
+   ],
+   [
+    52.5128,
+    5.039086,
+    "The Purmer ring dike"
+   ],
+   [
+    52.519187,
+    4.991844,
+    "Purmerend"
+   ]
+  ],
+  "places": [
+   [
+    52.454189,
+    5.047023,
+    "Monnickendam",
+    "gemeente Waterland"
+   ],
+   [
+    52.490885,
+    5.059204,
+    "Volendam",
+    "gemeente Edam-Volendam"
+   ],
+   [
+    52.506195,
+    5.054644,
+    "Edam",
+    "gemeente Edam-Volendam"
+   ],
+   [
+    52.519187,
+    4.991844,
+    "Purmerend",
+    ""
+   ]
+  ],
+  "mills": [
+   [
+    52.366817,
+    4.926187,
+    26.6,
+    7.5,
+    "corn"
+   ],
+   [
+    52.490369,
+    5.057099,
+    14,
+    0,
+    "polder"
+   ],
+   [
+    52.510805,
+    5.057759,
+    14,
+    0,
+    "polder"
+   ]
+  ],
+  "busy": [
+   [
+    52.358914,
+    4.905409,
+    1500,
+    1.0
+   ],
+   [
+    52.36592,
+    4.930314,
+    1100,
+    0.8
+   ],
+   [
+    52.365433,
+    4.952709,
+    900,
+    0.6
+   ],
+   [
+    52.460172,
+    5.035403,
+    700,
+    0.75
+   ],
+   [
+    52.49332,
+    5.075389,
+    800,
+    1.0
+   ],
+   [
+    52.509323,
+    5.048585,
+    700,
+    0.8
+   ],
+   [
+    52.504974,
+    4.961827,
+    800,
+    0.9
+   ],
+   [
+    52.507928,
+    4.977802,
+    900,
+    0.6
+   ]
+  ],
+  "old": [
+   [
+    52.460172,
+    5.035403,
+    650
+   ],
+   [
+    52.49332,
+    5.075389,
+    600
+   ],
+   [
+    52.509323,
+    5.048585,
+    600
+   ]
+  ],
+  "credit": "Streets, water, houses: BGT, BAG and AHN (PDOK, Kadaster). House shapes: 3DBAG, tudelft3d and 3DGI, CC BY 4.0. Contains modified Copernicus Sentinel data 2024",
+  "moored": [
+   [
+    52.493074,
+    5.076737,
+    -50,
+    28,
+    6.2,
+    3,
+    -0.2,
+    3
+   ],
+   [
+    52.494164,
+    5.076671,
+    -44,
+    27,
+    6,
+    2.6,
+    -0.2,
+    0
+   ],
+   [
+    52.494131,
+    5.076986,
+    -56,
+    26,
+    6,
+    2.8,
+    -0.2,
+    0
+   ],
+   [
+    52.494094,
+    5.077082,
+    -56,
+    25,
+    6,
+    2.6,
+    -0.2,
+    0
+   ],
+   [
+    52.493955,
+    5.076278,
+    55,
+    18,
+    5,
+    1.4,
+    -0.2,
+    1
+   ],
+   [
+    52.493962,
+    5.076359,
+    55,
+    18,
+    5,
+    1.4,
+    -0.2,
+    1
+   ],
+   [
+    52.493167,
+    5.075549,
+    -68,
+    16,
+    4.6,
+    1.4,
+    -0.2,
+    1
+   ],
+   [
+    52.493157,
+    5.075622,
+    -68,
+    16,
+    4.6,
+    1.4,
+    -0.2,
+    1
+   ],
+   [
+    52.492793,
+    5.074846,
+    63,
+    19,
+    5,
+    1.4,
+    -0.2,
+    1
+   ],
+   [
+    52.492809,
+    5.074935,
+    63,
+    19,
+    5,
+    1.4,
+    -0.2,
+    1
+   ]
+  ]
+ }
+}
