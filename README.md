@@ -77,7 +77,7 @@ To take it off the internet: `sudo tailscale funnel --https=8443 off`. To remove
 
 ### Strava uploads from laptops
 
-A web page can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). Only laptops in one group can use it. On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`clk1408-byte.github.io`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. On each laptop: Setup, Strava, Connect. The Pi keeps each rider's permission and first name; rides are not kept. The Android app talks to Strava directly instead.
+A web page can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). Only laptops in one group can use it. On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`clk1408-byte.github.io`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. On each laptop: Setup, Strava, Connect. The Pi keeps each rider's permission and first name; rides are not kept. Phones in the group use the same key: join the group, then Settings, Connect Strava. No Client ID or Secret to type, and the Pi has to be on when connecting or uploading. The ten places are counted per device. A phone can still use its own Strava app instead ("Use my own Strava key instead").
 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).

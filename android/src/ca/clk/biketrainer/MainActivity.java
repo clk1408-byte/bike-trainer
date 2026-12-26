@@ -766,7 +766,7 @@ public final class MainActivity extends Activity {
     private byte[] fit(Ride r) { return FitWriter.encode(r, TimeZone.getDefault().getOffset(r.startMs) / 1000); }
 
     private void upload(File f, Ride r) {
-        if (!Strava.configured(this) || !Strava.connected(this)) {
+        if (!Strava.ready(this)) {
             new AlertDialog.Builder(this).setMessage("Connect your Strava account first. The ride stays saved here, so you can upload it later from History.")
                     .setPositiveButton("Go to Settings", (d, x) -> showSettings()).setNegativeButton("Later", null).show();
             return;
@@ -778,7 +778,7 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try {
-                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), (r.run ? "run-" : "bike-") + r.startMs + ".fit", t -> uploadStatus = t);
+                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), r.startMs, (r.run ? "run-" : "bike-") + r.startMs + ".fit", t -> uploadStatus = t);
                 JSONObject meta = Store.meta(f);
                 meta.put("strava_id", id);
                 Store.saveMeta(f, meta);
@@ -996,23 +996,7 @@ public final class MainActivity extends Activity {
             toast("Saved");
         }), matchWrap(dp(8)));
 
-        LinearLayout strava = card(col, "Strava");
-        boolean on = Strava.connected(this);
-        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
-        strava.addView(text("Uses your own Strava API app. Create it once at strava.com/settings/api with Authorization Callback Domain "
-                + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
-        EditText id = input(p.getString("strava_client_id", ""), "Client ID", InputType.TYPE_CLASS_NUMBER);
-        EditText secret = input(p.getString("strava_client_secret", ""), "Client Secret",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        strava.addView(id);
-        strava.addView(secret);
-        strava.addView(button(on ? "Save and reconnect Strava" : "Connect Strava", ORANGE, v -> {
-            String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
-            if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
-            p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
-            startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
-        }), matchWrap(dp(8)));
-        if (on) strava.addView(button("Disconnect Strava", GREY, v -> { Strava.disconnect(this); showSettings(); }), matchWrap(dp(8)));
+        stravaCard(col, p);
 
         LinearLayout help = card(col, "If something goes wrong");
         help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
@@ -1023,6 +1007,62 @@ public final class MainActivity extends Activity {
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
                 + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
                 + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    private void stravaCard(LinearLayout col, SharedPreferences p) {
+        LinearLayout strava = card(col, "Strava");
+        boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
+        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        // Your own Strava API app: only shown when you already use one, or ask for it
+        LinearLayout own = vbox();
+        if (!byServer) {
+            if (!on) {
+                strava.addView(text("Sign in with your Strava account. It goes through your group's server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
+            }
+            own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "
+                    + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
+            EditText id = input(p.getString("strava_client_id", ""), "Client ID", InputType.TYPE_CLASS_NUMBER);
+            EditText secret = input(p.getString("strava_client_secret", ""), "Client Secret",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            own.addView(id);
+            own.addView(secret);
+            own.addView(button(on ? "Save and reconnect Strava" : "Connect with this key", ORANGE, v -> {
+                String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
+                if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
+                p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
+                startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
+            }), matchWrap(dp(8)));
+            if (!Strava.configured(this)) {
+                own.setVisibility(View.GONE);
+                if (!on) strava.addView(button("Use my own Strava key instead", GREY, v -> {
+                    v.setVisibility(View.GONE);
+                    own.setVisibility(View.VISIBLE);
+                }), matchWrap(dp(8)));
+            }
+            strava.addView(own);
+        }
+        if (on) strava.addView(button("Disconnect Strava", GREY, v -> new Thread(() -> {
+            String failed = "";
+            try { Strava.disconnect(getApplicationContext()); }
+            catch (Exception e) { failed = e.getMessage(); }
+            final String msg = failed;
+            runOnUiThread(() -> { if (!msg.isEmpty()) toast(msg); showSettings(); });
+        }).start()), matchWrap(dp(8)));
+    }
+
+    private void connectStrava() {
+        String group = Store.prefs(this).getString("group", "");
+        if (group.isEmpty()) { toast("Join your group first, then connect Strava in Settings."); showGroup(); return; }
+        toast("Opening Strava…");
+        new Thread(() -> {
+            try {
+                Uri page = Strava.authorizeUri(getApplicationContext(), group);
+                runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, page)));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast(e.getMessage()));
+            }
+        }).start();
     }
 
     private String version() {
@@ -1122,7 +1162,7 @@ public final class MainActivity extends Activity {
         Uri data = intent == null ? null : intent.getData();
         if (data == null || !"clkbiketrainer".equals(data.getScheme())) return;
         intent.setData(null);
-        final String code = data.getQueryParameter("code");
+        final String code = data.getQueryParameter("code"), state = data.getQueryParameter("state");
         if (code == null) { toast("Strava wasn't connected (" + data.getQueryParameter("error") + ")."); return; }
         String scope = data.getQueryParameter("scope");
         if (scope != null && !scope.contains("activity:write")) {
@@ -1132,7 +1172,7 @@ public final class MainActivity extends Activity {
         toast("Connecting Strava…");
         new Thread(() -> {
             String r;
-            try { Strava.exchangeCode(getApplicationContext(), code); r = "Strava connected ✓"; }
+            try { Strava.exchangeCode(getApplicationContext(), code, state); r = "Strava connected ✓"; }
             catch (Exception e) { r = "Strava connection failed: " + e.getMessage(); }
             final String msg = r;
             runOnUiThread(() -> { toast(msg); showSettings(); });
