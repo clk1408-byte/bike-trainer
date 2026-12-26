@@ -9,7 +9,9 @@ const APP=(()=>{
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
-  menu.insertBefore(SURPRISE.but,speedB);
+  menu.insertBefore(SURPRISE.but,speedB);menu.insertBefore(STADIUM.but,speedB);
+  /* the running track is offered only when you run */
+  const track=document.createElement('option');track.value='athens';track.textContent='Athens stadium, 400 m track';track.hidden=track.disabled=true;$('pick').append(track);let leaving=false;
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
   addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('opt'))openMenu(false)});
@@ -98,7 +100,7 @@ const APP=(()=>{
     if(!feet){const{walker,mat,shade}=WEEKEND.kit,g=walker(1,{run:1}).geo();for(const[n,v]of[['iPal',[5,0,16,20]],['iRun',[0,0,0,0]]]){const a=new T.InstancedBufferAttribute(new Float32Array(v),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}
       feet=new T.InstancedMesh(g,mat,1);feet.setMatrixAt(0,new T.Matrix4());feet.frustumCulled=false;feet.castShadow=true;feet.customDepthMaterial=shade;bike.add(feet)}
     if(st.v>.3)stride=(stride+(dt||0)*(7.5+st.v*.4))%6.28318;const r=feet.geometry.attributes.iRun;r.setX(0,stride);r.needsUpdate=true;feet.visible=st.view!==1}
-  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);COMPANY.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);me.g.visible=!A.run;runner(dt);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);COMPANY.step(dt||0);STADIUM.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);me.g.visible=!A.run;runner(dt);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const K=rkey(),crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let near=0,tags=0;/* the closest riders are drawn in full, the others light */const line=(A.pals||[]).length>3?[...A.pals].sort((a,b)=>(pals.get(a.id)?.cd??1e9)-(pals.get(b.id)?.cd??1e9)):A.pals||[];for(const f of line){if(f.key!==K)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
@@ -129,7 +131,8 @@ const APP=(()=>{
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const time=t=>(t>=3600?(t/3600|0)+':'+String((t/60|0)%60).padStart(2,'0'):(t/60|0))+':'+String(t%60).padStart(2,'0');
   function poll(){
-    try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();RIVAL.update(A,R?rkey():'',time);
+    try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();RIVAL.update(A,R?rkey():'',time);STADIUM.update(A);track.hidden=track.disabled=!A.run;
+    if(!A.run&&!A.riding&&pick==='athens'&&R&&!loadingRide&&!leaving){leaving=true;choose('champlain').catch(e=>console.warn(e)).finally(()=>leaving=false)}
     const on=!!A.riding;if(rode&&!on&&R){seek(0);const s=LOOK.speed;if(s.n)console.log('This ride: '+s.mean.toFixed(0)+' frames a second on average, lowest '+s.low.toFixed(0)+', detail '+s.level+' of '+s.of)}if(on&&!rode)LOOK.speed.reset();showSpeed();rode=on;document.body.classList.toggle('riding',on);
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
@@ -173,13 +176,14 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
       await tx('readwrite',o=>o.put(p,p.name));await choose(addPack(p),0);say('')}catch(e){say(e instanceof SyntaxError?'That file could not be read.':e.message);setTimeout(()=>say(''),4500)}}
   async function begin(s){
     try{for(const p of await tx('readonly',o=>o.getAll()))addPack(p)}catch(e){console.warn('Saved rides: '+e)}
-    if(App.before)await App.before;poll();const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
+    if(App.before)await App.before;poll();track.disabled=false; // so a saved or running track can be opened
+    const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
     try{await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
   return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,hear:HEAR,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,company:COMPANY,dutch:DUTCH,dutchlife:DUTCHLIFE,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,hear:HEAR,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,company:COMPANY,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(t=>{frame(t);$('view').style.visibility=''})}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);

@@ -29,7 +29,7 @@ $('real').onclick=()=>{realMap(!useMap);store.set('real',useMap);dress();drawSta
 $('jump').onclick=()=>{if(!useMap)$('real').click();seek(41900);run(true);save()};
 let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-kenny':'frank-kenny-map.json',tremblant:'tremblant-map.json',parkway:'parkway-map.json',moraine:'moraine-map.json',rushmore:'rushmore-map.json',bolivia:'bolivia-map.json','bolivia-up':'bolivia-map.json',amsterdam:'amsterdam-map.json',pollenca:'pollenca-map.json'};
 /* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
-const mapFile={...maps};async function rideFile(k){const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
+const mapFile={...maps};async function rideFile(k){if(k==='athens')return STADIUM.src();const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
 /* while a ride loads the last picture stays: drawing the old ride only holds up the unpacking of the new one */
 /* one ride loads at a time. Choose another one meanwhile, and the first stops at its next step: only the last choice is opened. Gives false when a later choice took over */
 let loadingRide=0,wanted=0,turn=Promise.resolve();const choose=async(k,d)=>{const me=++wanted;loadingRide++;$('pick').value=k;let t=0;const late=()=>{$('msg').textContent='This ride is taking very long to load. ';const b=document.createElement('button');b.textContent='Try again';b.onclick=()=>location.reload();$('msg').append(b);$('msg').hidden=false},wait=()=>{clearTimeout(t);t=setTimeout(late,45000)}; // 45 s without any progress: say so
