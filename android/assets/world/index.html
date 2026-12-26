@@ -72,7 +72,7 @@ body.app{-webkit-user-select:none;user-select:none}
 @media(max-width:560px){#board{padding:12px}#board td:nth-child(5),#board th:nth-child(5){display:none}#board td:last-child{font-size:14px}}
 #speed{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(74px,calc(env(safe-area-inset-top) + 64px));background:rgba(8,26,54,.78);color:#fff;border-radius:10px;padding:6px 12px;font-size:14px;line-height:1.35;z-index:3;pointer-events:none}#speed b{font-size:28px;line-height:1}#speed[hidden]{display:none}
 /* the ghost rider's sign */
-#rival{position:fixed;left:50%;width:max-content;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:#13202f;color:#fff;border-radius:12px;padding:10px 20px;display:grid;gap:2px;text-align:center;z-index:2;max-width:92vw;font-size:18px}#rival[hidden]{display:none}#rival b{font-weight:800;font-size:23px}#rival span{font-variant-numeric:tabular-nums}@media(max-width:760px){#rival{top:max(124px,calc(env(safe-area-inset-top) + 124px));padding:8px 14px;font-size:16px;white-space:nowrap}#rival b{font-size:20px}}@media(max-height:480px){#rival{top:8px;padding:6px 14px;font-size:15px}#rival b{font-size:18px}}#rival.won{background:#0b6b41}#rival.lost{background:#7a2330}
+#rival{position:fixed;left:50%;width:max-content;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:#13202f;color:#fff;border-radius:12px;padding:10px 20px;display:grid;gap:2px;text-align:center;z-index:2;max-width:92vw;font-size:18px}#rival[hidden]{display:none}#rival b{font-weight:800;font-size:23px}#rival span{font-variant-numeric:tabular-nums}@media(max-width:760px){#rival{top:max(124px,calc(env(safe-area-inset-top) + 124px));padding:8px 14px;font-size:16px;white-space:nowrap}#rival b{font-size:20px}}@media(max-height:480px){#rival{top:8px;padding:6px 14px;font-size:15px}#rival b{font-size:18px}}#rival.won{background:#0b6b41}
 #menu button:disabled{opacity:.6;cursor:default}
 </style></head><body class="app">
 <canvas id="view" aria-label="3D view of the ride"></canvas>
@@ -575,7 +575,7 @@ const RIDER=(()=>{
     ember:{label:'Ember',jersey:'#e0701c',trim:'#22252b',hoop:'#c4540f',helmet:'#e0701c',lens:'#22252b',glove:'#22252b',frame:'#22252b',skin:'#b97c55',hair:'#23180f',beard:'#2a1c13',w:1.05},
     violet:{label:'Violet',jersey:'#5b3a9c',trim:'#39226a',band:'#4fc3c0',helmet:'#4fc3c0',lens:'#39226a',sock:'#4fc3c0',frame:'#5b3a9c',skin:'#e6b99b',hair:'#8c3b1c',pony:1,w:.92},
     sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1},
-    ghost:{label:'Ghost',jersey:'#eef6ff',trim:'#cfe2f5',helmet:'#ffffff',vent:'#b8d0e8',lens:'#5fa8e8',shorts:'#d5e4f3',sock:'#ffffff',shoe:'#ffffff',glove:'#ffffff',frame:'#cfe4f8',fork:'#cfe4f8',skin:'#dfeaf5',hair:'#dfeaf5',long:1}}; // not in the picker: see world_rival.js
+    ghost:{label:'Silvio',jersey:'#eef6ff',trim:'#cfe2f5',helmet:'#ffffff',vent:'#b8d0e8',lens:'#5fa8e8',shorts:'#d5e4f3',sock:'#ffffff',shoe:'#ffffff',glove:'#ffffff',frame:'#cfe4f8',fork:'#cfe4f8',skin:'#dfeaf5',hair:'#dfeaf5',long:1}}; // not in the picker: see world_rival.js
   for(const k in KITS)KITS[k]={...base,...KITS[k]};
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414});
   let LOW=false; // the light version: fewer sides, no spokes
@@ -2705,7 +2705,7 @@ function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math
 /* ---------- The ghost rider and race mode: what you see of them. The ride itself decides (Ghost.java, web/core.js) ---------- */
 const RIVAL=(()=>{
   let race=false,ghosts=true,A={};const raceB=document.createElement('button'),ghostB=document.createElement('button');raceB.id='race';ghostB.id='ghosts';
-  const paint=()=>{raceB.textContent='Race mode: '+(race?'on':'off');raceB.setAttribute('aria-pressed',race);raceB.hidden=pick!=='tremblant';ghostB.textContent='Ghost rider: '+(on()?'off in race mode':ghosts?'on':'off');ghostB.setAttribute('aria-pressed',ghosts&&!on());ghostB.disabled=on()};
+  const paint=()=>{raceB.textContent='Race mode: '+(race?'on':'off');raceB.setAttribute('aria-pressed',race);raceB.hidden=pick!=='tremblant';ghostB.textContent='Silvio: '+(on()?'off in race mode':ghosts?'on':'off');ghostB.setAttribute('aria-pressed',ghosts&&!on());ghostB.disabled=on()};
   const on=()=>race&&pick==='tremblant',tell=(k,v)=>{if(typeof App!=='undefined'&&App.option)App.option(k,v)};
   raceB.onclick=()=>{race=!race;A.race=race;tell('race',race);paint()};ghostB.onclick=()=>{ghosts=!ghosts;A.ghosts=ghosts;tell('ghost',ghosts);paint()};
   const box=document.createElement('div');box.id='rival';box.hidden=true;box.setAttribute('role','status');box.innerHTML='<b></b><span></span>';document.body.append(box);
@@ -2713,8 +2713,8 @@ const RIVAL=(()=>{
   /* the numbers as they come in, four times a second. The ghost joins the others on the road, on the map and on the hill profile */
   function update(a,key,time){A=a;if(a.race!==undefined)race=!!a.race;if(a.ghosts!==undefined)ghosts=!!a.ghosts;paint();
     fin.hidden=!(a.riding&&on());if(!fin.hidden){const t=a.finish>0?time(a.finish):'–';if(fin.firstChild.textContent!==t)fin.firstChild.textContent=t}
-    const g=a.ghost;box.hidden=!g;if(!g)return;box.className=g.state===3?g.won?'won':'lost':'';if(box.children[0].textContent!==g.title)box.children[0].textContent=g.title;if(box.children[1].textContent!==g.text)box.children[1].textContent=g.text;
-    a.pals=[...(a.pals||[]),{id:'ghost',name:'Ghost',kit:'ghost',key,d:g.d,v:g.v,lap:a.lap||0,w:g.w,riding:true,age:a.age||0}]}
+    const g=a.ghost;box.hidden=!g||!g.title;if(!g)return;box.className=g.state===3?'won':'';if(box.children[0].textContent!==g.title)box.children[0].textContent=g.title;if(box.children[1].textContent!==g.text)box.children[1].textContent=g.text;
+    a.pals=[...(a.pals||[]),{id:'ghost',name:'Silvio',kit:'ghost',key,d:g.d,v:g.v,lap:a.lap||0,w:g.w,riding:true,age:a.age||0}]}
   /* see-through, and fading away when it leaves. Always the light model, without a shadow: Tremblant has no room for more */
   const far=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414,transparent:true});
   function veil(p){const g=A.ghost,o=g&&g.state===3?.6*clamp(g.left/6,0,1):.6;far.opacity=o;p.l.material=far;p.l.castShadow=false;p.t.material.opacity=Math.min(1,o*1.6)}

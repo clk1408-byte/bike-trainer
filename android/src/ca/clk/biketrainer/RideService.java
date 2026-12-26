@@ -269,7 +269,7 @@ public final class RideService extends Service implements GattLink.Listener {
         back = null;
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
-        ghost = new Ghost(Math::random, Ghost.WARM_UP);
+        ghost = new Ghost(Math::random, Ghost.first());
         finishAt = -1;
         justFinished = null;
         message = "";
@@ -310,7 +310,7 @@ public final class RideService extends Service implements GattLink.Listener {
         return world != null && plan != null && plan.steps.size() == 1 && plan.steps.get(0).kind == Plan.FREE;
     }
 
-    Ghost ghost = new Ghost(Math::random, Ghost.WARM_UP);
+    Ghost ghost = new Ghost(Math::random, Ghost.first());
     int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
 
     /** Race mode, chosen in the road view: no drafting, no ghost, and a predicted finish time. */
@@ -415,7 +415,7 @@ public final class RideService extends Service implements GattLink.Listener {
             manualPause = false;
             pausedSince = System.currentTimeMillis();
             erg.restart();
-            ghost = new Ghost(Math::random, Ghost.WARM_UP);
+            ghost = new Ghost(Math::random, Ghost.first());
             finishAt = -1;
             keepAwake();
             message = "Ride recovered. Pedal to continue.";
@@ -528,7 +528,7 @@ public final class RideService extends Service implements GattLink.Listener {
             distM += world.d - from;
             kmhShown = world.v * 3.6;
             String news = ghost.step(world, dt, watts, Store.totalKg(this), ghostMay(now));
-            if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (!news.equals("race")) beep(true); }
+            if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
             if (!race() || world.clock < 120) finishAt = -1;
             else if (finishAt < 0 || movingS % 10 == 0) {
                 int rest = world.toFinish(world.lapWatts(), Store.totalKg(this));
