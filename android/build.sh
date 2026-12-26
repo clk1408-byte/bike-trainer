@@ -13,8 +13,15 @@ echo "build-tools: $BT"; echo "platform: $JAR"; echo "version: $VERSION_CODE"
 
 rm -rf build && mkdir -p build/classes build/dex build/gen ../apk
 
-"$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest AndroidManifest.xml -A assets build/res.zip \
+# test/update.sh builds an app that looks for its update on the computer it is tested on
+MANIFEST=AndroidManifest.xml; RES=res
+if [ -n "${UPDATE_FROM:-}" ]; then
+  cp -r res build/res; RES=build/res; MANIFEST=build/AndroidManifest.xml
+  sed -i "s#https://raw[^<]*#$UPDATE_FROM#" build/res/values/update.xml
+  sed 's#<application#<application android:usesCleartextTraffic="true"#' AndroidManifest.xml > $MANIFEST
+fi
+"$BT/aapt2" compile --dir $RES -o build/res.zip
+"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest $MANIFEST -A assets build/res.zip \
   --java build/gen --auto-add-overlay \
   --min-sdk-version 33 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "1.$VERSION_CODE"
@@ -33,4 +40,8 @@ KS=bike-trainer-sideload.p12; PASS=bike-trainer-sideload
 if [ -n "${BIKETRAINER_KEYSTORE_B64:-}" ]; then echo "$BIKETRAINER_KEYSTORE_B64" | base64 -d > build/private.p12; KS=build/private.p12; PASS="${BIKETRAINER_KEYSTORE_PASS}"; fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out ../apk/BikeTrainer.apk build/aligned.apk
 "$BT/apksigner" verify ../apk/BikeTrainer.apk
+# What the Update button in the app reads
+printf '{"code": %s, "name": "1.%s", "size": %s, "sha256": "%s"}\n' "$VERSION_CODE" "$VERSION_CODE" \
+  "$(stat -c %s ../apk/BikeTrainer.apk)" "$(sha256sum ../apk/BikeTrainer.apk | cut -d' ' -f1)" > ../apk/version.json
+cat ../apk/version.json
 ls -l ../apk/BikeTrainer.apk
