@@ -13,7 +13,7 @@ const PLACES=(()=>{
     if(s.p.kind==='ledge'&&s.o>4)return mix(y,B-.3+3.4*sm(12,19,s.o),e*(1-sm(46,54,s.o)));
     if(s.p.kind==='ledge'&&s.o<-4)return mix(y,Math.min(y,B-.5-.16*Math.max(0,-s.o-8)),e);return y}
   /* 0: plant as usual, 1: nothing here, 2: only low bushes */
-  function keep(x,z){if(rail&&railD(x,z)<8)return 1;const s=R.places&&R.places.length?spot(x,z):null;if(!s||s.d<s.p.d0-6||s.d>s.p.d1+6)return 0;
+  function keep(x,z){if(rail&&railD(x,z)<8||HILLS.bed(x,z))return 1;const s=R.places&&R.places.length?spot(x,z):null;if(!s||s.d<s.p.d0-6||s.d>s.p.d1+6)return 0;
     if(s.p.kind==='lot')return s.o>3&&s.o<46?1:0;if(s.p.kind==='ledge')return s.o>3&&s.o<20?1:s.o<-3?1:0;return 0}
   const norail=(i,s)=>{const d=i*STEP;for(const p of R.places||[])for(const t of[d,p.back-d])if(t>p.d0-15&&t<p.d1+15)return p.kind!=='lake'||(t===d?s:-s)===p.side;return false};
   const quiet=(i,k=25)=>R.turns.some(t=>i*STEP>t[0]-k&&i*STEP<t[1]+k); // the turning place: no lines, poles or arrows
@@ -163,5 +163,5 @@ const RIDER=(()=>{
     const m=new T.Mesh(l[0],liteM);m.castShadow=true;m.turn=cr=>{m.geometry=l[((cr/6.28318*12|0)%12+12)%12]};return m}
   /* a name above another rider */
   function tag(){const c=document.createElement('canvas');c.width=512;c.height=128;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,fog:false,toneMapped:false}));s.renderOrder=9;let was='';s.write=(a)=>{if(a===was)return;was=a;const x=c.getContext('2d');x.clearRect(0,0,512,128);x.font='800 62px system-ui,sans-serif';const w=Math.min(500,x.measureText(a).width+56),l=(512-w)/2;x.fillStyle='rgba(16,24,28,.8)';x.beginPath();x.moveTo(l+30,14);x.arcTo(l+w,14,l+w,114,30);x.arcTo(l+w,114,l,114,30);x.arcTo(l,114,l,14,30);x.arcTo(l,14,l+w,14,30);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(a,256,67,w-30);t.needsUpdate=true};return s}
-  return{make,lite,tag,KITS,Mesh3};
+  return{make,lite,tag,KITS,Mesh3,light(f){const was=LOW;LOW=true;try{return f()}finally{LOW=was}}};
 })();

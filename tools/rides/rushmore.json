@@ -1,0 +1,52 @@
+{
+ "ride": "rushmore",
+ "name": "Mount Rushmore loop, South Dakota",
+ "version": 1,
+ "length_km": 40.6,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "forest",
+ "season": "summer",
+ "line": {
+  "file": "lines/rushmore.json",
+  "gpx": "rushmore.gpx",
+  "place_by": "scan"
+ },
+ "sources": {
+  "country": "USA",
+  "ground": "3DEP 1 m lidar, 2023 (U.S. Geological Survey)",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2",
+  "photos": "none",
+  "height_datum": "NAVD88"
+ },
+ "build": {
+  "satellite_dates": [
+   "2024-08-28",
+   "2024-11-13"
+  ],
+  "height_base": 1000,
+  "fill_gaps": 1.2,
+  "guess_buildings": true
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {},
+ "app": {
+  "widths": "steps",
+  "tree_clear": [
+   1.6,
+   9,
+   0.8
+  ],
+  "trees": "pines",
+  "buildings": "town",
+  "out_and_back": false,
+  "power_lines": true,
+  "overpasses": true,
+  "parking": "map"
+ }
+}
