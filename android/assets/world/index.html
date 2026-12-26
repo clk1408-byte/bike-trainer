@@ -3672,14 +3672,15 @@ const VELO=(()=>{
   const text=(x,s,X,Y,size,col,max)=>{x.fillStyle=col;x.font='900 '+size+'px system-ui,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(s,X,Y,max)};
   function build(){G=new T.Group();
     // the boards, with their lines
-    const at1=(u,l)=>d=>on(d,u,l||0),wood=lit('#c99a5e'),stripe=(u,w,c)=>ribbon(at1(u-w/2,.008),at1(u+w/2,.008),lit(c));
-    ribbon(at1(-1),at1(7),wood,true);ribbon(at1(-1),at1(-.3,.004),lit('#2f6fb3'));stripe(0,.05,'#14161a');stripe(.85,.05,'#c4302b');stripe(2.5,.05,'#2b5db0');
+    const at1=(u,l)=>d=>on(d,u,l||0),wood=lit('#c99a5e'),over=m=>{m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-8;return m},stripe=(u,w,c)=>ribbon(at1(u-w/2,.012),at1(u+w/2,.012),over(lit(c)));
+    ribbon(at1(-.3),at1(7),wood,true);ribbon(at1(-1),at1(-.3),lit('#2f6fb3'),true); // side by side, not one over the other
+    stripe(0,.05,'#14161a');stripe(.85,.05,'#c4302b');stripe(2.5,.05,'#2b5db0');
     for(let u=1.3;u<7;u+=.62)stripe(u,.012,'#a97c46');
     const across=(d,col,w)=>{const m=new T.Mesh(new T.PlaneGeometry(1,1),flat(col,{side:T.DoubleSide}));const g=new T.BufferGeometry(),a=on(d-w,-.3,.012),b=on(d+w,-.3,.012),c=on(d-w,7,.012),e=on(d+w,7,.012);g.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...b,...e,...c],3));m.geometry=g;G.add(m)};
     across(0,'#14161a',.12);across(125,'#c4302b',.04);
     // infield floor, fence, and the floor around
     const floor=new T.Mesh(new T.PlaneGeometry(260,200).rotateX(-Math.PI/2),lit('#3a4150'));floor.position.y=-.02;floor.receiveShadow=true;G.add(floor);
-    ribbon(d=>off(d,-1,.01),d=>off(d,-7,.01),lit('#56606f'));
+    ribbon(d=>off(d,-1,.01),d=>off(d,-7,.01),over(lit('#56606f')));
     const top=d=>on(d,7)[1];ribbon(d=>on(d,7),d=>on(d,7,1.1),lit('#e8ecf2'));ribbon(d=>on(d,7,1.1),d=>on(d,7,1.2),lit('#c4302b'));
     // stands: ten steps outwards and up, then the wall
     const O=d=>-1+8*Math.cos(bank(d)),row=(i,d)=>[O(d)+.9+i*.95,top(d)+.3+i*.55];
@@ -3706,8 +3707,9 @@ const VELO=(()=>{
     for(const s of signs){const x=s.c.getContext('2d'),k=col[s.i%4];x.fillStyle=k[0];x.fillRect(0,0,512,128);text(x,L[s.i],256,68,76,k[1],490);s.t.needsUpdate=true}}
   function writeBoard(a,b){if(!board||boardText===a+b)return;boardText=a+b;const x=board.c.getContext('2d');x.fillStyle='#080c16';x.fillRect(0,0,1024,384);x.strokeStyle='#e2521d';x.lineWidth=14;x.strokeRect(7,7,1010,370);text(x,a,512,150,120,'#ffd24a',960);text(x,b,512,290,62,'#eef4ff',960);board.t.needsUpdate=true}
 
-  function show(){const want=!!(R&&R.velo);if(G&&!want){scene.remove(G);G.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});G=null;people=null;for(const p of rivals)drop(p);rivals=[];box.hidden=true;document.body.classList.remove('velo');sky.visible=true;hills.visible=true;if(fog){scene.fog.near=fog[0];scene.fog.far=fog[1];scene.background=fog[2];fog=null}}
-    if(!want)return false;if(!G){fog=[scene.fog.near,scene.fog.far,scene.background];build()}sky.visible=hills.visible=false;document.body.classList.add('velo');
+  function show(){const want=!!(R&&R.velo);if(G&&!want){scene.remove(G);G.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});G=null;people=null;for(const p of rivals)drop(p);rivals=[];box.hidden=true;document.body.classList.remove('velo');sky.visible=true;hills.visible=true;cam.near=.2;cam.updateProjectionMatrix();if(fog){scene.fog.near=fog[0];scene.fog.far=fog[1];scene.background=fog[2];fog=null}}
+    if(!want)return false;if(!G){fog=[scene.fog.near,scene.fog.far,scene.background];build()}sky.visible=hills.visible=false;cam.near=.8;cam.far=600;cam.updateProjectionMatrix(); // indoors: close limits keep the lines on the boards clean
+    document.body.classList.add('velo');
     const dark=C('#0d1322');scene.background=dark;scene.fog.color.copy(dark);scene.fog.near=90;scene.fog.far=260;hemi.color.copy(C('#dfe8ff'));hemi.groundColor.copy(C('#8a6f52'));hemi.intensity=.85;sun.color.copy(C('#fff4dd'));sun.intensity=.75;
     if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}return true}
 
