@@ -1,12 +1,14 @@
 # GPX Ride World
 
-A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, and for group rides you join.
+A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, for group rides you join, and to look for a new version of the app.
 
 Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (written from the protocols, not yet tested on a real one).
 
 ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, crash-safe recording, Strava upload.
 
 Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
+
+Update: when there is a new version, the home screen shows an Update button (also in Settings, "Check for updates"). It installs over the old one: never uninstall first, because that deletes your rides and settings. On the laptop the page renews itself when you open it, and Setup has the same button. `Updater.java` reads `apk/version.json`, which `android/build.sh` writes; `test/update.sh` tries a whole update in an emulator.
 
 ## Laptop version
 https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files; with a Pi set up for it, they go to Strava by themselves (see Group rides).
