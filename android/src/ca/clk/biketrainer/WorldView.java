@@ -117,9 +117,6 @@ final class WorldView extends WebView {
         super.destroy();
     }
 
-    /** The title, for a moment, when this view is opened again. */
-    void splash() { evaluateJavascript("window.splash&&splash()", null); }
-
     /** Four times a second: the numbers the page shows. */
     void refresh() {
         RideService s = RideService.instance;
