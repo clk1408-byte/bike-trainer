@@ -477,8 +477,7 @@ public final class MainActivity extends Activity {
         WindowInsetsController c = getWindow().getInsetsController();
         c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         c.hide(WindowInsets.Type.statusBars());
-        if (world == null) world = new WorldView(this); // shows the title by itself
-        else if (!riding()) world.splash();
+        if (world == null) world = new WorldView(this);
         root.addView(world);
         world.onResume();
         updater = world::refresh;
