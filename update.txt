@@ -1,0 +1,7 @@
+  ok    the old version is installed
+  ok    a damaged download is refused
+  ok    and the old version is still there
+  ok    the new version is installed
+  ok    the settings are still there, and the notification opens the app
+  ok    nothing newer: it says so
+  ok    without internet: it says so

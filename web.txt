@@ -1,0 +1,20 @@
+12-26 15:35:21.733  5059  5985 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/ca.clk.biketrainer/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-26 15:35:21.733  5059  5985 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 15:35:21.733  5059  5985 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/ca.clk.biketrainer/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-26 15:35:21.733  5059  5985 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 15:36:36.501  5059  5059 I chromium: [INFO:CONSOLE(458)] "Detail 3 of 7: 11 frames a second was too few", source: https://ride.invalid/index.html (458)
+12-26 15:36:36.517  5059  5059 I chromium: [INFO:CONSOLE(460)] "Frame 90 ms, detail 3 of 7", source: https://ride.invalid/index.html (460)
+12-26 15:37:00.226  5059  5059 I chromium: [INFO:CONSOLE(458)] "Detail 2 of 7: 11 frames a second was too few", source: https://ride.invalid/index.html (458)
+12-26 15:37:27.614  5059  5059 I chromium: [INFO:CONSOLE(458)] "Detail 1 of 7: 12 frames a second was too few", source: https://ride.invalid/index.html (458)
+12-26 15:38:30.758  5059  5059 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (5968) crash detected (code -1).
+12-26 15:39:42.949  5059  5059 I chromium: [INFO:CONSOLE(460)] "Frame 85 ms, detail 1 of 7", source: https://ride.invalid/index.html (460)
+12-26 15:39:58.355  5059  5059 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (6260) crash detected (code -1).
+12-26 15:40:47.996  5059  5059 I chromium: [INFO:CONSOLE(460)] "Frame 86 ms, detail 1 of 7", source: https://ride.invalid/index.html (460)
+12-26 15:42:04.798  6553  6643 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/ca.clk.biketrainer/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-26 15:42:04.798  6553  6643 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 15:42:04.798  6553  6636 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/ca.clk.biketrainer/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-26 15:42:04.798  6553  6636 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-26 15:42:47.451  6553  6553 I chromium: [INFO:CONSOLE(460)] "Frame 86 ms, detail 1 of 7", source: https://ride.invalid/index.html (460)
+12-26 15:43:24.159  6553  6553 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (6631) crash detected (code -1).
+12-26 15:43:24.358  6553  6566 E chromium: [ERROR:shared_image_manager.cc(222)] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+12-26 15:43:24.365  6553  6566 E chromium: [ERROR:shared_image_manager.cc(222)] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
