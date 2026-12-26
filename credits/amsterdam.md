@@ -17,4 +17,5 @@ The line, width and surface of the path, heights of ground and bridges, outlines
 - Which paths are of red asphalt: every paved cycle path is.
 - Who is out on the streets, and where cows and sheep graze.
 - The height and look of the windmills, and the way they face.
-- No car drives, and there are no trams.
+- Which cars, vans, buses, trams, trains and boats are out, and when. They keep to the real streets, rails and canals (OpenStreetMap), and give way to riders. Where the ride itself runs in a street, only an oncoming car passes now and then.
+- Which birds, horses, cats and anglers are beside the path. They only stand where such ground or water really is.

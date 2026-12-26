@@ -8,6 +8,7 @@ Folders come from the environment: `NL_RAW` (downloads), `NL_DATA` (satellite pi
 | `houses.py` | Which houses can be seen from the route, their age, use and height |
 | `town.py` | One block per square: streets, water, houses, bridges, quays, boats, parked cars, lampposts |
 | `course.py` | The middle of the path, its width, surface and height, and where the rider keeps |
+| `lanes.py` | The streets, rails and canals beside the path that cars, trams, trains and boats follow |
 
 Then `tools/build_ride.py <ride> <folder>` and `tools/build.sh`.
 
