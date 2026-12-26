@@ -52,13 +52,13 @@ public final class WebCross {
         s = new StringBuilder("steep ");
         for (int i = 0; i < 400; i++) { w.ride(1, 100, 95); s.append(w.d).append(",").append(w.v).append(",").append(w.wind()).append(",").append(i % 50 == 0 ? w.toFinish(150, 95) : 0).append(" "); }
         o.add(s.toString().trim());
-        float[] flat = new float[8001], free = new float[8001];
+        float[] flat = new float[20001], free = new float[20001];
         Arrays.fill(flat, 80); Arrays.fill(free, 25);
         w = new World("k", "n", flat, free, 0);
         int[] n = {0};
         Ghost g = new Ghost(() -> (n[0] = (n[0] * 7 + 3) % 10) / 10.0, 600);
         s = new StringBuilder("ghost ");
-        for (int i = 0; i < 3900; i++) { int q = 180 + (i % 1300 > 700 ? 45 : 0); w.ride(1, q, 85); String c = g.step(w, 1, q, 85, true); s.append(g.state).append(",").append(g.d()).append(",").append(g.left).append(",").append(g.watts).append(",").append(c).append(" "); }
+        for (int i = 0; i < 16000; i++) { int q = i > 610 && i < 2000 ? 260 : 180; w.ride(1, q, 85); String c = g.step(w, 1, q, 85, true); s.append(g.state).append(",").append(g.d()).append(",").append(g.left).append(",").append(g.watts).append(",").append(c).append(" "); }
         o.add(s.toString().trim());
         List<String> j = new ArrayList<>();
         Plan p = Plan.library().get(10);
