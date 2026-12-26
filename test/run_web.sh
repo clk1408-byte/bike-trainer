@@ -11,4 +11,5 @@ python3 -c "import fitdecode" 2>/dev/null || pip install -q --break-system-packa
 node test/steady.js tools/world_look.js
 echo "== web_update"; python3 test/web_update.py docs same
 for t in web_group web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_dutch web_mallorca web_joints web_cards web_sound web_surprise web_rockies web_hills web_rival web_limits; do echo "== $t"; python3 test/$t.py "$out"; done
+echo "== web_together"; python3 test/web_together.py "$out"
 echo "All browser tests passed"

@@ -30,12 +30,15 @@ final class GroupRide {
         double d, v;
         int lap, watts;
         boolean riding;
+        int state, left; // only for the ghost, which travels as one more rider with these two in the outfit: ghost.2.85
         long at; // when this position was true, on this phone's clock
     }
 
     /** Filled in by RideService on the main thread, read by the network thread. */
     volatile JSONObject mine;
     volatile List<Pal> pals = Collections.emptyList();
+    volatile JSONObject myGhost; // the ghost, when this app moves it for the group
+    volatile Pal ghost;          // the ghost that a friend's app moves, or null
     volatile String status = "Connecting…";
     final String link;
     private volatile boolean stop;
@@ -78,14 +81,19 @@ final class GroupRide {
         return id;
     }
 
+    /** The ghost's own id on the server; one for each app that brings one. */
+    static String ghostId(String id) { return "5117" + id.substring(0, Math.min(12, id.length())); }
+
     private void run() {
         int failed = 0;
         while (!stop) {
             JSONObject me = mine;
             if (me != null) {
                 try {
-                    pals = parse(exchange(me.toString()));
+                    pals = parse(exchange(me.toString()), ghostId(me.getString("id")));
                     failed = 0;
+                    JSONObject g = myGhost;
+                    if (g != null) try { exchange(g.toString()); } catch (Exception e) { DiagLog.add("Group: Silvio " + e); }
                     status = pals.isEmpty() ? "Connected. Nobody else is here yet." : "Connected";
                 } catch (Exception e) {
                     if (++failed == 1) DiagLog.add("Group: " + e);
@@ -123,9 +131,10 @@ final class GroupRide {
         }
     }
 
-    private static List<Pal> parse(String s) throws Exception {
+    private List<Pal> parse(String s, String own) throws Exception {
         JSONArray a = new JSONObject(s).getJSONArray("riders");
         List<Pal> l = new ArrayList<>();
+        Pal first = null;
         long now = System.currentTimeMillis();
         for (int i = 0; i < a.length() && i < 9; i++) {
             JSONObject j = a.getJSONObject(i);
@@ -141,8 +150,15 @@ final class GroupRide {
             p.riding = j.optBoolean("riding", false);
             p.at = now - Math.round(j.optDouble("age", 0) * 1000);
             if (Double.isNaN(p.d) || Double.isNaN(p.v)) continue;
+            if (p.kit.matches("ghost\\.[123]\\.\\d{1,4}")) {
+                p.state = p.kit.charAt(6) - '0';
+                p.left = Integer.parseInt(p.kit.substring(8));
+                if (p.riding && !p.id.equals(own) && (first == null || p.id.compareTo(first.id) < 0)) first = p;
+                continue;
+            }
             l.add(p);
         }
+        ghost = first;
         return l;
     }
 }
