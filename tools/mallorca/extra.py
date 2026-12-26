@@ -32,6 +32,9 @@ for i in range(20, n - 20, 5):   # beside the road itself, where there is room o
     for sd in (1, -1):
         p = C[i] + m * sd * (HF[i] + 2.2); g = rect(*p, math.degrees(math.atan2(v[1], v[0])))
         if clear(g, .55) and land.at(S, "s", *p) > 4: cand.append([*p, math.degrees(math.atan2(v[1], v[0])) + (0 if sd > 0 else 180), "side", 1.7])
+def level(c):   # all four wheels on the ground
+    a = math.radians(c[2]); u = np.array([math.cos(a), math.sin(a)]); v = np.array([-u[1], u[0]]); p = np.array(c[:2]); y = town.ground(np.array([p + u * 2.4 + v, p + u * 2.4 - v, p - u * 2.4 + v, p - u * 2.4 - v])); return abs(y[0] - y[1]) < .3 and abs(y[2] - y[3]) < .3 and abs(y[0] - y[2]) < .7
+cand = [c for c in cand if level(c)]
 print("places a truck could stand", collections.Counter(c[3] for c in cand))
 # choose: walk along the ride, and wherever the last one is far enough behind take the best place ahead; one place serves the way out and the way back
 P = np.array([c[:2] for c in cand]); d, _ = KC.query(P); pas = KC.query_ball_point(P, 62); got = []; at = np.array([], float)   # metres at which a chosen truck is passed
