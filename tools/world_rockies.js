@@ -78,6 +78,8 @@ const ROCKIES=(()=>{
     if(!train){if(st.v>1&&nearD<420&&(wait-=dt)<0){const dir=rr(0,1)<.5?1:-1;const s=nearS-dir*rr(700,900),L=(line0.length-1)*RSTEP;if(s>1000&&s<L-1000)start(s,dir);else wait=20}return}
     move(Math.min(dt,.1));const gone=(train.s-train.len*train.dir-nearS)*train.dir;if(gone>1500||nearD>2500||train.s<30||train.s>(line0.length-1)*RSTEP-30){clear();wait=rr(420,900)}}
 
+  /* how far the train is from the rider, all of its length counted */
+  function heard(){const t=train;if(!t)return null;const a=Math.min(t.s,t.s-t.len*t.dir),b=Math.max(t.s,t.s-t.len*t.dir);return{a:t,d:Math.hypot(nearD,Math.max(0,a-nearS,nearS-b)),v:t.v}}
   /* ---- traffic: which vehicles may drive where the rider is ---- */
   const zone=d=>{for(const[a,b,k]of R.rocky.closed||[])if(d>=a&&d<=b)return k;return''};
   /* the stretch of course around d without a turning place in it: nothing may drive through one */
@@ -104,5 +106,5 @@ const ROCKIES=(()=>{
     if(!birds){if(!dt||(rest-=dt)>0||st.v<1)return;const d=Math.min(R.len-5,st.d+150),i=clamp(d,5,R.len-5),h=FARM.head(i),s=rr(0,1)<.5?-1:1;birds={t:rr(45,80),x:samp(R.x,i)+Math.cos(h)*22*s,z:samp(R.z,i)-Math.sin(h)*22*s,y:samp(R.y,i)+rr(17,26),l:[0,1].map(k=>{const g=new T.Group(),W=[-1,1].map(e=>{const m=new T.Mesh(wing(e),birdM);g.add(m);return m}),b=new T.Mesh(new T.ConeGeometry(.09,.85,6).rotateX(1.5708),birdM);g.add(b);g.scale.setScalar(1.15);scene.add(g);return{g,W,a:k*2.4,r:rr(16,26),k}})}}
     for(const b of birds.l){b.a+=dt*8/b.r;const f=Math.sin(birds.t*.8+b.k*2)>.45,w=f?Math.sin(birds.t*13+b.k)*.55:.13;b.g.position.set(birds.x+Math.cos(b.a)*b.r,birds.y+b.k*3+Math.sin(b.a*.7)*2,birds.z+Math.sin(b.a)*b.r);b.g.rotation.set(0,-b.a,-.3,'YXZ');b.W[0].rotation.z=-w;b.W[1].rotation.z=w}}
 
-  return{on,above,near,boats,canoe:canoeS,pick,bikes:()=>bikes,soon:()=>{next=0;rest=0},GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
+  return{on,above,near,boats,canoe:canoeS,pick,bikes:()=>bikes,soon:()=>{next=0;rest=0},GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train,ravens:()=>birds,heard};
 })();
