@@ -3349,20 +3349,20 @@ const VISITOR=(()=>{
   /* the words on the cap, on a piece of the same round shape */
   function words(phi){const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle=RED;x.fillRect(0,0,256,96);x.fillStyle='#fff';x.font='700 78px Georgia,"Times New Roman",serif';x.textAlign='center';x.textBaseline='middle';x.fillText('MAGA',128,51,226);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;
     const s=new T.SphereGeometry(1,14,5,phi-.8,1.6,.72,.6).scale(.1025,.1075,.1145);s.translate(0,.175,-.005);return new T.Mesh(s,new T.MeshLambertMaterial({map:t}))}
-  function make(){const S=RIDER.Mesh3;RIDER.KITS.suit={...RIDER.KITS.navy,shorts:SUIT,skin:SUIT,sock:SUIT,shoe:'#17130f',frame:'#d8a92e',fork:'#d8a92e',dots:0};const r=RIDER.make('suit');delete RIDER.KITS.suit;r.g.remove(r.upper);r.upper.geometry.dispose();r.upper.material.dispose();
-    const U=new S();U.loft([[[0,.9,-.24],.165,.16,SUIT],[[0,1.02,-.21],.188,.172,SUIT],[[0,1.17,-.14],.19,.17,SUIT],[[0,1.31,-.05],.198,.145,SUIT],[[0,1.41,.02],.185,.112,SUIT],[[0,1.47,.05],.095,.08,SUIT],[[0,1.5,.06],.06,.06,SUIT]],18);
-    U.loft([[[0,1.02,-.33],.165,.035,SUIT],[[0,.88,-.42],.175,.018,SUIT],[[0,.77,-.47],.17,.012,SUIT]],10); // the tails of the jacket
-    U.loft([[[0,1.455,.05],.07,.068,SHIRT],[[0,1.525,.075],.066,.066,SHIRT]],14).loft([[[0,1.2,.035],.012,.02,SHIRT],[[0,1.33,.092],.05,.03,SHIRT],[[0,1.46,.115],.055,.035,SHIRT]],10);
-    for(const s of[-1,1])U.loft([[[s*.022,1.17,.05],.016,.016,'#16223e'],[[s*.075,1.35,.103],.03,.016,'#16223e'],[[s*.06,1.47,.09],.018,.02,'#16223e']],8);
-    U.ball([0,1.455,.142],[.024,.022,.018],RED).path([[0,1.46,.14],[.05,1.5,.13],[.095,1.5,.05],[.1,1.49,-.03]],.02,RED);U.ball([-.1,1.375,.105],[.013,.009,.006],'#e9ecee');
-    const limb=(M,x,l,hand)=>{M.loft([[l[0],.072,.078,SUIT],[l[1],.062,.064,SUIT],[l[2],.046,.048,SHIRT],[l[3],.044,.046,SHIRT],[l[4],.03,.032,SKIN]],12);M.ball(hand,[.042,.036,.05],SKIN)};
-    limb(U,1,[[.185,1.41,.01],[.27,1.2,.2],[.216,1.05,.44],[.212,1.03,.47],[.21,1.015,.5]],[.207,.995,.55]);r.g.add(U.mesh());
+  function make(){const S=RIDER.Mesh3;RIDER.KITS.suit={...RIDER.KITS.navy,shorts:SUIT,skin:SUIT,sock:SUIT,shoe:'#17130f',frame:'#d8a92e',fork:'#d8a92e',dots:0,limb:1.42};const r=RIDER.make('suit');delete RIDER.KITS.suit;r.g.remove(r.upper);r.upper.geometry.dispose();r.upper.material.dispose();
+    const U=new S();U.loft([[[0,.88,-.23],.2,.19,SUIT],[[0,.97,-.185],.25,.235,SUIT],[[0,1.08,-.13],.268,.25,SUIT],[[0,1.19,-.085],.262,.232,SUIT],[[0,1.31,-.035],.246,.185,SUIT],[[0,1.41,.02],.215,.13,SUIT],[[0,1.475,.05],.11,.09,SUIT],[[0,1.5,.06],.06,.06,SUIT]],18);
+    U.loft([[[0,1.02,-.37],.225,.035,SUIT],[[0,.88,-.46],.24,.018,SUIT],[[0,.77,-.5],.235,.012,SUIT]],10); // the tails of the jacket
+    U.loft([[[0,1.455,.05],.07,.068,SHIRT],[[0,1.525,.075],.066,.066,SHIRT]],14).loft([[[0,1.12,.115],.015,.02,SHIRT],[[0,1.22,.135],.045,.025,SHIRT],[[0,1.33,.138],.06,.03,SHIRT],[[0,1.46,.125],.06,.035,SHIRT]],10);
+    for(const s of[-1,1])U.loft([[[s*.024,1.09,.128],.016,.016,'#16223e'],[[s*.062,1.2,.145],.024,.016,'#16223e'],[[s*.09,1.35,.138],.032,.016,'#16223e'],[[s*.06,1.47,.09],.018,.02,'#16223e']],8);
+    U.ball([0,1.455,.142],[.024,.022,.018],RED).path([[0,1.46,.14],[.05,1.5,.13],[.095,1.5,.05],[.1,1.49,-.03]],.02,RED);U.ball([-.105,1.375,.153],[.013,.009,.006],'#e9ecee');
+    const limb=(M,x,l,hand)=>{M.loft([[l[0],.094,.1,SUIT],[l[1],.083,.086,SUIT],[l[2],.056,.058,SHIRT],[l[3],.053,.055,SHIRT],[l[4],.036,.038,SKIN]],12);M.ball(hand,[.046,.041,.054],SKIN)};
+    limb(U,1,[[.21,1.395,.01],[.31,1.2,.2],[.216,1.05,.44],[.212,1.03,.47],[.21,1.015,.5]],[.207,.995,.55]);r.g.add(U.mesh());
     /* the arm that waves: as built it holds the bar */
-    const A=new S(),arm=new T.Group();limb(A,-1,[[0,0,0],[-.08,-.22,.19],[-.03,-.37,.43],[-.027,-.39,.46],[-.025,-.4,.49]],[-.02,-.415,.54]);for(const f of[-.024,-.008,.008,.024])A.rod([-.02+f,-.42,.57],[-.02+f*1.5,-.435,.63],.0095,SKIN,.008,6);A.rod([.012,-.405,.545],[.05,-.39,.575],.012,SKIN,.009,6);arm.add(A.mesh());arm.position.set(-.185,1.41,.01);r.g.add(arm);
+    const A=new S(),arm=new T.Group();limb(A,-1,[[0,0,0],[-.1,-.205,.19],[-.006,-.355,.43],[-.002,-.375,.46],[0,-.385,.49]],[.003,-.415,.54]);for(const f of[-.024,-.008,.008,.024])A.rod([.003+f,-.42,.57],[.003+f*1.5,-.435,.63],.0095,SKIN,.008,6);A.rod([.035,-.405,.545],[.073,-.39,.575],.012,SKIN,.009,6);arm.add(A.mesh());arm.position.set(-.21,1.395,.01);r.g.add(arm);
     /* the tie, blown back over the shoulder */
-    const Q=new S(),tie=new T.Group();Q.loft([[[0,0,.02],.02,.011,RED],[[0,.03,-.13],.032,.006,RED],[[.01,.015,-.3],.042,.006,RED],[[.015,.03,-.47],.047,.006,RED],[[.015,.02,-.54],.006,.004,RED]],8);tie.add(Q.mesh());tie.position.set(.1,1.495,-.03);r.g.add(tie);
+    const Q=new S(),tie=new T.Group();Q.loft([[[0,0,.02],.02,.011,RED],[[0,.03,-.13],.032,.006,RED],[[.01,.015,-.3],.042,.006,RED],[[.015,.03,-.47],.047,.006,RED],[[.015,.02,-.54],.006,.004,RED]],8);tie.add(Q.mesh());tie.position.set(.1,1.51,-.03);r.g.add(tie);
     /* the head */
-    const H=new S(),head=new T.Group(),dark='#2b2a2c';H.loft([[[0,-.05,-.01],.052,.055,SKIN],[[0,.06,.01],.054,.058,SKIN]],12).ball([0,.125,.018],[.083,.105,.092],SKIN).ball([0,.066,.03],[.073,.06,.07],SKIN).ball([0,.035,.045],[.045,.032,.045],SKIN);
+    const H=new S(),head=new T.Group(),dark='#2b2a2c';H.loft([[[0,-.05,-.01],.066,.07,SKIN],[[0,.06,.01],.068,.07,SKIN]],12).ball([0,.125,.018],[.088,.105,.094],SKIN).ball([0,.066,.028],[.088,.064,.074],SKIN).ball([0,.022,.034],[.068,.04,.058],SKIN);
     H.loft([[[0,.145,.102],.011,.012,SKIN],[[0,.108,.122],.018,.018,SKIN],[[0,.096,.112],.014,.012,SKIN]],8);
     for(const s of[-1,1]){H.ball([s*.034,.135,.094],[.022,.017,.013],'#f3cfae').ball([s*.034,.137,.102],[.0145,.0085,.007],'#fbfaf6').ball([s*.033,.137,.107],[.0065,.0075,.004],'#4a7396').ball([s*.033,.137,.1095],[.003,.004,.003],dark);H.loft([[[s*.012,.156,.107],.005,.006,HAIR],[[s*.036,.163,.104],.0065,.007,HAIR],[[s*.058,.154,.088],.004,.005,HAIR]],6,[0,1,0]);
       H.ball([s*.084,.118,.0],[.012,.026,.018],SKIN);H.loft([[[s*.08,.17,.05],.012,.02,HAIR],[[s*.089,.155,.005],.016,.034,HAIR],[[s*.082,.118,-.045],.02,.035,HAIR],[[s*.05,.075,-.082],.024,.02,HAIR]],10,[0,1,0])}
