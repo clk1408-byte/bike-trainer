@@ -36,15 +36,19 @@ with sync_playwright() as p:
             g.wait_for_function(READY, timeout=120000)
             if "name" in case: g.fill("#s-name", "Ann Test")
             else: g.evaluate("document.querySelector('#s-demo').click()"); g.wait_for_function("JSON.parse(App.state()).moving", timeout=30000)
+            if "name" in case: g.click("#s-up"); g.wait_for_function("document.getElementById('s-upt').textContent.includes('newest')", timeout=30000); say(not g.is_visible("#s-new"), case + ": nothing newer, and Check for updates says so")
             nxt(); d0 = g.evaluate("JSON.parse(App.state()).d"); g.evaluate(LOOK); g.wait_for_timeout(20000)
         g.wait_for_function(READY, timeout=120000); g.wait_for_timeout(2000); v = g.evaluate("window.VER"); more = "(opened %d times, version %s)" % (opened[0], v)
         got = g.evaluate("navigator.serviceWorker.getRegistration().then(r=>caches.open('world-files')).then(c=>c.keys()).then(l=>l.filter(q=>q.url.includes('index.html')).length)")
         if case == "untouched": say((opened[0], v) == ((2, "two") if KNOWS else (1, "one")), case + (": opens by itself, once" if KNOWS else ": an old page stays as it is"), more)
-        elif "name" in case: say(opened[0] == 1 and g.input_value("#s-name") == "Ann Test", case + ": left alone, the name stays", more)
+        elif "name" in case: say(opened[0] == 1 and g.input_value("#s-name") == "Ann Test", case + ": left alone, the name stays", more); say(g.is_visible("#s-nb"), case + ": the Update button is there")
         else:
-            s = g.evaluate("(()=>{const s=JSON.parse(App.state());return[s.moving,s.d]})()"); say(opened[0] == 1 and s[0] and s[1] > d0, "in a ride: it goes on", more + " %.0f to %.0f m" % (d0, s[1] or 0))
+            s = g.evaluate("(()=>{const s=JSON.parse(App.state());return[s.moving,s.d]})()"); say(opened[0] == 1 and s[0] and s[1] > d0, "in a ride: it goes on", more + " %.0f to %.0f m" % (d0, s[1] or 0)); say(not g.is_visible("#s-nb"), "in a ride: no Update button")
         if opened[0] == 1: # the next opening must bring it
-            g.evaluate("window.onbeforeunload=null"); g.on("dialog", lambda d: d.accept()); g.goto(U, timeout=120000); g.wait_for_function(READY, timeout=120000); say(g.evaluate("window.VER") == "two", "    the next opening brings the new version")
+            g.evaluate("window.onbeforeunload=null"); g.on("dialog", lambda d: d.accept()); by = "name" in case and KNOWS
+            if by: g.evaluate("window.__old=1"); g.click("#s-nb"); g.wait_for_function("!window.__old", timeout=60000)
+            else: g.goto(U, timeout=120000)
+            g.wait_for_function(READY, timeout=120000); say(g.evaluate("window.VER") == "two", "    %s brings the new version" % ("Update now" if by else "the next opening"))
         if err: say(False, "errors", err)
         c.close()
     b.close()
