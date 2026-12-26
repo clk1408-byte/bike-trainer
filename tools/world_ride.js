@@ -4,6 +4,8 @@ const samp=(A,d)=>{const f=clamp(d/STEP,0,R.n-1.001),i=f|0;return mix(A[i],A[i+1
 const slope=d=>{const a=Math.max(0,d-12),b=Math.min(R.len,d+12);return(samp(R.y,b)-samp(R.y,a))/(b-a)};
 const hdg=d=>Math.atan2(samp(R.x,clamp(d+6,0,R.len))-samp(R.x,clamp(d-6,0,R.len)),samp(R.z,clamp(d+6,0,R.len))-samp(R.z,clamp(d-6,0,R.len)));
 const bendMax=d=>{for(const f of R.fine||[])if((f[2]==='u'||f[2]==='w')&&d>f[0]-20&&d<f[1]+20)return 7;let q=hdg(d+10)-hdg(d-10);q-=Math.round(q/6.28319)*6.28319;return Math.max(3.5,Math.sqrt(4.2*20/Math.max(Math.abs(q),.02)))}; // a comfortable cornering speed
+/* which way the road goes at the first real bend (10 degrees or more) ahead of a sign: 1 right, -1 left, 0 straight on. dir -1: for riders coming the other way */
+const bendAhead=(d,dir=1)=>{const h=hdg(d);for(let a=10;a<=400;a+=10){const e=d+dir*a;if(e<0||e>R.len)break;let q=hdg(e)-h;q-=Math.round(q/6.28319)*6.28319;if(Math.abs(q)>.1745)return q<0?1:-1}return 0};
 function physics(dt){return APP.step(dt);const g=slope(st.d),v=Math.max(st.v,1.2),F=st.w*.975/v-MASS*9.81*(CRR+Math.sin(Math.atan(g)))-.5*RHO*CDA*st.v*st.v;st.v=clamp(st.v+F/MASS*dt,0,25);{const m=bendMax(st.d+st.v*1.6);if(st.v>m)st.v=Math.max(m,st.v-3*dt)}st.d+=st.v*dt;st.t+=dt;
   if(st.w>0)st.crank+=dt*(62+Math.min(st.w,320)*.1)/60*6.2832;st.wheel+=st.v*dt/.34;if(st.d>=R.len){st.d=R.len;st.v=0;run(false);say('You rode the whole route. Drag the profile to go again.')}}
 const VIEWS=['behind','rider','drone'],eye=V(),look=V();
