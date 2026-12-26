@@ -581,7 +581,7 @@ public final class MainActivity extends Activity {
             pause.setText(s.manualPause ? "Resume" : "Pause");
             pause.setEnabled(s.phase != RideService.Phase.ARMED);
             String m = s.message;
-            if (on && s.world != null && s.ghost.state != Ghost.REST) { String[] g = s.ghost.text(s.world); m = g[0] + "\n" + g[1]; }
+            if (on && s.world != null && s.ghost.state != Ghost.REST) { String[] g = s.ghost.text(s.world); if (!g[0].isEmpty()) m = g[0] + "\n" + g[1]; }
             else if (on && s.race() && s.finishAt > 0) m = "Predicted finish " + Ride.hms(s.finishAt);
             if (!s.ready()) m = "Trainer disconnected. Reconnecting… (your ride is kept)";
             else if (on && s.erg.backedOff) m = "Load reduced. Spin up and it will come back.";

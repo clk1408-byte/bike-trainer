@@ -8,7 +8,7 @@ import java.util.function.DoubleSupplier;
  */
 final class Ghost {
     static final int REST = 0, COMING = 1, RACE = 2, LEAVING = 3;
-    static final double WARM_UP = 600;           // seconds of riding before the first one
+    private static final double HOUR = 3600;     // about one visit an hour
 
     private final DoubleSupplier dice;           // 0 to 1
     private double clock, work, wait;            // seconds and joules of the whole ride; seconds until the next one
@@ -19,13 +19,17 @@ final class Ghost {
 
     Ghost(DoubleSupplier dice, double warmUp) { this.dice = dice; wait = warmUp; }
 
+    /** Seconds of riding before the first one: somewhere between 10 and 40 minutes. */
+    static double first() { return 600 + 1800 * Math.random(); }
+
     double d() { return rider == null ? 0 : rider.d; }
     double v() { return rider == null ? 0 : rider.v; }
 
     /** You stopped, or it may not come now. A challenge that was under way doesn't count. */
     void cancel() {
         if (state == REST) return;
-        if (state != LEAVING) wait = 180;
+        if (state == RACE) wait = HOUR;
+        if (state == COMING) wait = 600;
         state = REST;
         rider = null;
     }
@@ -35,7 +39,7 @@ final class Ghost {
         clock += seconds;
         work += Math.max(0, power) * seconds;
         wait -= seconds;
-        if (!allowed || w.finished() || state != REST && Math.abs(w.d - rider.d) > 200) { cancel(); return ""; }
+        if (!allowed || w.finished() || state != REST && Math.abs(w.d - rider.d) > 400) { cancel(); return ""; }
         if (state == REST) {
             double average = work / clock;
             // Not near the start or finish (on Tremblant the crowds there leave no room to draw one more rider), not down a hill, and not while you are taking it easy
@@ -63,24 +67,25 @@ final class Ghost {
             if (left > 0 && ahead < 40 && ahead > -60) return "";
             won = ahead >= 0;
             state = LEAVING;
-            left = 10;
-            wait = 480 + 420 * dice.getAsDouble();
+            left = won ? 10 : 40;
+            wait = HOUR + 600 * dice.getAsDouble();
             return won ? "won" : "lost";
         }
-        rider.v = Math.max(0, w.v + (won ? -3 : 3));
+        // Beaten, it drops back. Otherwise it speeds up, until it rides 6 m/s faster than you, and is gone in the distance
+        rider.v = won ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, rider.v) + .5 * seconds);
         rider.d = Math.max(0, Math.min(rider.length, rider.d + rider.v * seconds));
         if (left <= 0) cancel();
         return "";
     }
 
-    /** What the screen says, in two parts; empty when there is no ghost. */
+    /** What the screen says, in two parts; empty when there is no ghost, and when it won: then it just rides away. */
     String[] text(World w) {
-        if (state == COMING) return new String[]{"Ghost rider behind you", "Get ready: " + watts + " W for " + Ride.hms((int) left)};
+        if (state == COMING) return new String[]{"Silvio is behind you", "Get ready: " + watts + " W for " + Ride.hms((int) left)};
         if (state == RACE) {
             int gap = (int) Math.round(w.d - rider.d);
-            return new String[]{"Beat the ghost", watts + " W \u00b7 " + Ride.hms((int) Math.ceil(left)) + " left \u00b7 " + (gap == 0 ? "side by side" : gap > 0 ? "you lead by " + gap + " m" : -gap + " m behind")};
+            return new String[]{"Beat Silvio", watts + " W \u00b7 " + Ride.hms((int) Math.ceil(left)) + " left \u00b7 " + (gap == 0 ? "side by side" : gap > 0 ? "you lead by " + gap + " m" : -gap + " m behind")};
         }
-        if (state == LEAVING) return won ? new String[]{"You beat the ghost!", "It will be back."} : new String[]{"The ghost got away", "It will be back."};
+        if (state == LEAVING && won) return new String[]{"You beat Silvio!", "Silvio will be back."};
         return new String[]{"", ""};
     }
 }
