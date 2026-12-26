@@ -167,7 +167,7 @@ const SURPRISE=(()=>{
         q.vol=.85*clamp(1.2-Math.abs(q.a)/90,0,1);q.side=-.5*Math.sign(mine)*clamp(1-Math.abs(q.a)/30,0,1);q.far=Math.abs(q.a)/120;return q.a<170}}};
 
   /* which of them may come here. Death Road is a place where people died: on the old road nothing of this kind happens, nor near the memorial */
-  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
+  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0||HILLS.busy();return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
   function drop(q){if(!q)return;q.over=true;if(q.sound)q.sound.end();for(const o of[q.g,q.extra])if(o){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material!==mat)m.material.dispose()})}}
   function clear(){drop(now);now=null}
   /* k: which one; without it, any that suits the place, but not one of the last two */
@@ -179,7 +179,7 @@ const SURPRISE=(()=>{
   const crowded=q=>{if(q.bare||ren.info.render.triangles<345000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
   /* with every picture, after the rider and the camera have their place */
   function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
-    if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
+    if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
   const q=now;if(q.todo.length){q.todo.shift()();return}if(!q.ready)return;
     if(!q.shown){q.shown=true;scene.add(q.g);if(q.extra)scene.add(q.extra);if(q.sound)q.sound.play()}q.t+=dt;if(q.t>KIND[q.k].long||!KIND[q.k].go(q,q.t,dt,me,v)){clear();return}crowded(q);if(q.sound)q.sound.set(q.vol,q.side,q.far)}
   /* the switch only speaks of sound: a switch called "surprises" would give them away */
