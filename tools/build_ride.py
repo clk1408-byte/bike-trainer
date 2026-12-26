@@ -67,6 +67,7 @@ def both_ways(L, C, fine):
 def build(ride, data, out=OUT):
     s = J(HERE + "rides/%s.json" % ride); app = s["app"]
     if app.get("package") == "profiles": import profile_kit; return profile_kit.build(ride, s, data.rstrip("/") + "/" + ride + "/", out)
+    if app.get("package") == "dutch": import dutch_kit; return dutch_kit.build(ride, s, data.rstrip("/") + "/" + ride + "/", out)
     scene = J(HERE + "rides/scenes/%s.json" % ride); D = data.rstrip("/") + "/" + ride + "/"; sc = Scan(D + "scan", D + "add"); o = sc.index["origin"]; assert (o["E0"], o["N0"]) == (scene["origin"]["E0"], scene["origin"]["N0"]), "the scan has another origin than the scene"
     ll = np.array(J(HERE + "rides/" + s["line"]["file"])["points"], float); C = sc.geo.xz(ll[:, 0], ll[:, 1]); L = Line(C, sc.geo); N = len(C); print("%s: %.0f m, %d points" % (s["name"], L.len, N))
     if abs(L.len / 1000 - s["length_km"]) > .06: print("  LOOK: the settings say %.2f km" % s["length_km"])
@@ -104,5 +105,5 @@ def build(ride, data, out=OUT):
 
 if __name__ == "__main__":
     ride, data = sys.argv[1:3]; build(ride, data); D = data.rstrip("/") + "/" + ride + "/"
-    if J(HERE + "rides/%s.json" % ride)["app"].get("package") != "profiles": subprocess.run([sys.executable, HERE + "pave.py", ride, "-" if J(HERE + "rides/%s.json" % ride)["app"].get("roads") == "scene" else D + "add/sides.json", D + "cross"], check=True)
+    if J(HERE + "rides/%s.json" % ride)["app"].get("package") not in ("profiles", "dutch"): subprocess.run([sys.executable, HERE + "pave.py", ride, "-" if J(HERE + "rides/%s.json" % ride)["app"].get("roads") == "scene" else D + "add/sides.json", D + "cross"], check=True)
     for e in (".json", "-map.json", "-scan.bin"): print("  %-24s %6d KB" % (ride + e, os.path.getsize(OUT + ride + e) // 1024))

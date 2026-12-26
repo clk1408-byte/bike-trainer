@@ -49,12 +49,12 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
     if(B.q)for(const s of[-1,1]){const j={a:[bb[1],bb[2]],m:2};B.rod([s*.075*k,bb[1],bb[2]],[s*.075*k,bb[1]+s*.165*k,bb[2]],.012*k,.012*k,F(26),j,4);B.slab(.1*k,.02*k,.08*k,[s*.12*k,bb[1]+s*.165*k,bb[2]],F(24),j)}
     return{bb,hy,hz}}
   /* somebody on a bicycle */
-  function cyclist(q,k,drop,col,shorts=1){const B=new Body(q),{bb,hy,hz}=bike(B,k,drop,col),H=[.93*k,-.25*k],L1=.43*k,L2=.44*k,[a,b]=pedal(H,L1,L2,[bb[1]+.03*k,bb[2]-.03*k],.165*k);
+  function cyclist(q,k,drop,col,shorts=1,helmet=1){const B=new Body(q),{bb,hy,hz}=bike(B,k,drop,col),H=[.93*k,-.25*k],L1=.43*k,L2=.44*k,[a,b]=pedal(H,L1,L2,[bb[1]+.03*k,bb[2]-.03*k],.165*k);
     const lean=drop?.86:.42,TL=.52*k,sh=[H[0]+TL*Math.cos(lean),H[1]+TL*Math.sin(lean)],hand=[hy+.03*k,hz-(drop?-.06*k:.05*k)];
     for(const s of[-1,1]){const x=s*.085*k,j=[...H],t=s>0?0:Math.PI,A=[...H,a[0],a[1],a[2]+t],kn=[H[0]-L1,H[1],b[0],b[1],b[2]+t],up={a:A},lo={a:A,b:kn};
       B.rod([x,H[0],H[1]],[x,H[0]-L1,H[1]],.078*k,.052*k,shorts?LOW:LOW,up);B.rod([x,H[0]-L1,H[1]],[x,H[0]-L1-L2,H[1]],.05*k,.034*k,shorts?SK:LOW,lo);if(q)B.ball([x,H[0]-L1,H[1]],.052*k,shorts?SK:LOW,[1,1,1],lo);B.slab(.075*k,.06*k,.23*k,[x,H[0]-L1-L2-.01,H[1]+.05*k],F(drop?4:0),lo);
       const S1=[s*.18*k,sh[0]-.02*k,sh[1]],W=[s*.21*k,...hand],m=[s*.25*k,(S1[1]+W[1])/2-.05*k,(S1[2]+W[2])/2-.03*k];B.rod(S1,m,.047*k,.04*k,TOP);B.rod(m,W,.036*k,.028*k,SK);if(q)B.ball(W,.036*k,SK)}
-    trunk(B,H,sh,k,1);return B}
+    trunk(B,H,sh,k,helmet);return B}
   function trunk(B,H,sh,k,helmet,hat){B.rod([0,H[0]-.05*k,H[1]],[0,mix(H[0],sh[0],.55),mix(H[1],sh[1],.55)+.0],.135*k,.15*k,TOP,{},B.q?10:5);B.rod([0,mix(H[0],sh[0],.55),mix(H[1],sh[1],.55)],[0,sh[0],sh[1]],.15*k,.12*k,TOP,{},B.q?10:5);if(B.q)B.ball([0,H[0],H[1]],.15*k,LOW,[1.05,.75,1]);
     B.ball([0,sh[0]-.02*k,sh[1]],.13*k,TOP,[1.5,.62,.9]);const l=Math.hypot(sh[0]-H[0],sh[1]-H[1]),uz=(sh[1]-H[1])/l*.5,n=[0,sh[0]+.1*k,sh[1]+uz*.12*k+.02*k],h=[0,sh[0]+.22*k,sh[1]+uz*.24*k+.03*k];B.rod([0,sh[0],sh[1]],n,.05*k,.045*k,SK);const f=Math.max(k,.82);B.ball(h,.105*f,SK,[.88,1.12,1]);
     if(helmet){B.ball([0,h[1]+.028*f,h[2]-.005],.128*f,HAIR,[.86,.92,1.16],{},1);if(B.q){for(const s of[-1,1])B.slab(.075*f,.045*f,.02*f,[s*.041*f,h[1]+.004*f,h[2]+.094*f],F(24));for(const x of[-.045,0,.045])B.rod([x*f,h[1]+.137*f,h[2]-.09*f],[x*f,h[1]+.135*f,h[2]+.075*f],.009*f,.009*f,F(1),{},4)}}
@@ -169,5 +169,5 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()})}group=kinds=made=null;people=[];sets=[];dodge=0}
   const sel=document.createElement('select');sel.id='weekend';sel.setAttribute('aria-label','People on the road');sel.innerHTML='<option value="busy">People: busy weekend</option><option value="few">People: quiet morning</option><option value="off">People: off</option>';sel.value=mode;sel.onchange=()=>{mode=sel.value;store.set('weekend',mode);people=[]};
   const show=()=>{clear();sel.hidden=!on()};
-  return{step,show,clear,sel,aside:()=>on()?dodge:0,people:()=>people,on};
+  return{step,show,clear,sel,aside:()=>on()?dodge:0,people:()=>people,on,kit:{cyclist,walker,stroller,dog,mat,shade}};
 })();
