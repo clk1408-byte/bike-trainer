@@ -10,7 +10,7 @@ Laptop core: 56843 checks passed, same as the Android app
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 148
+version: 157
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -23,5 +23,5 @@ WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLi
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
-{"code": 148, "name": "1.148", "size": 41209415, "sha256": "6e677f13d8e4450c66494c90af3f49154e8fd2cfbbc919ece376df5460e0e4c3"}
--rw-r--r-- 1 runner runner 41209415 Dec 26 03:47 ../apk/BikeTrainer.apk
+{"code": 157, "name": "1.157", "size": 41209415, "sha256": "8046aa09cd517a8d516e18ff0b6936abbb25a28b7c80b975454e52e9f9ce15a6"}
+-rw-r--r-- 1 runner runner 41209415 Dec 26 04:01 ../apk/BikeTrainer.apk
