@@ -24,10 +24,10 @@ function gauss(a,s){const r=Math.ceil(s*2.5),w=[];for(let i=-r;i<=r;i++)w.push(M
   const o=new Float64Array(a.length),n=a.length;for(let i=0;i<n;i++){const q=Math.min(r,i,n-1-i);let t=0,u=0;for(let j=-q;j<=q;j++){t+=a[i+j]*w[j+r];u+=w[j+r]}o[i]=t/u}return o}
 function buildRoute(src){
   const P=src.pts,x=[],z=[],e=[];let carry=0;
-  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;
+  if(src.velo)VELO.line(x,z,e);else for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;
     let s=carry;for(;s<d;s+=STEP){const t=s/d;x.push(mix(a[0],b[0],t));z.push(mix(a[1],b[1],t));e.push(mix(a[2],b[2],t))}carry=s-d}
   if(x.length<40)throw Error('That route is too short to ride.');
-  const r={name:src.name||'My route',flat:src.flat,n:x.length,x:gauss(x,src.scan?.8:2.4),z:gauss(z,src.scan?.8:2.4),e:gauss(e,src.scan?3.2:12),scan:src.scan,hash:new Map(),forest:src.theme==='forest'||src.theme==='rockies',rocky:src.rocky,edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};for(const k of['x','z']){const A=k==='x'?x:z;for(let i=0;i<r.n;i++){let w=0;for(const f of src.fine||[]){const d=i*STEP,e=Math.max(f[0]-d,d-f[1],0);w=Math.max(w,1-sm(35,75,e))}if(w)r[k][i]=mix(r[k][i],A[i],w)}}LOOK.setSite(src.site);
+  const r={name:src.name||'My route',flat:src.flat,n:x.length,velo:src.velo,x:src.velo?Float64Array.from(x):gauss(x,src.scan?.8:2.4),z:src.velo?Float64Array.from(z):gauss(z,src.scan?.8:2.4),e:src.velo?Float64Array.from(e):gauss(e,src.scan?3.2:12),scan:src.scan,hash:new Map(),forest:src.theme==='forest'||src.theme==='rockies',rocky:src.rocky,edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};for(const k of['x','z']){const A=k==='x'?x:z;for(let i=0;i<r.n;i++){let w=0;for(const f of src.fine||[]){const d=i*STEP,e=Math.max(f[0]-d,d-f[1],0);w=Math.max(w,1-sm(35,75,e))}if(w)r[k][i]=mix(r[k][i],A[i],w)}}LOOK.setSite(src.site);
   for(let i=0;i<r.n;i++){const k=Math.floor(r.x[i]/60)+','+Math.floor(r.z[i]/60);(r.hash.get(k)||r.hash.set(k,[]).get(k)).push(i)}
   // coarse field: broad lie of the land away from the road
   let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
@@ -35,7 +35,7 @@ function buildRoute(src){
   const c=Math.max(120,(x1-x0)/150,(z1-z0)/150),w=Math.ceil((x1-x0)/c)+2,h=Math.ceil((z1-z0)/c)+2,E=new Float32Array(w*h),D=new Float32Array(w*h),st=Math.max(12,Math.floor(r.n/700));
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){let s=0,q=0,m=1/0;const X=x0+i*c,Z=z0+j*c;for(let k=0;k<r.n;k+=st){const dx=r.x[k]-X,dz=r.z[k]-Z,d=dx*dx+dz*dz;if(d<m)m=d;const g=1/(d*d+1e8);s+=g*r.e[k];q+=g}E[j*w+i]=s/q;D[j*w+i]=Math.sqrt(m)}
   r.co={x0,z0,c,w,h,E,D};R=r;
-  r.y=new Float64Array(r.n);if(src.scan){r.y.set(r.e);SCAN.setup(src)}else{for(let i=0;i<r.n;i++)r.y[i]=land(r.x[i],r.z[i]).b;r.y=gauss(r.y,3)}
+  r.y=new Float64Array(r.n);if(src.velo){}else if(src.scan){r.y.set(r.e);SCAN.setup(src)}else{for(let i=0;i<r.n;i++)r.y[i]=land(r.x[i],r.z[i]).b;r.y=gauss(r.y,3)}
   r.len=(r.n-1)*STEP;r.up=0;let lo=r.y[0],hi=lo;for(let i=1;i<r.n;i++){r.up+=Math.max(0,r.y[i]-r.y[i-1]);lo=Math.min(lo,r.y[i]);hi=Math.max(hi,r.y[i])}r.lo=lo;r.hi=hi;
 }
 const lakeView=(x,z)=>{let k=1;for(const l of R.looks)if(l[6]){const e=x-l[3],f=z-l[4],o=e*l[1]+f*l[2];if(o>-20&&o<700)k=Math.min(k,sm(45,130,Math.abs(e*l[2]-f*l[1])-o*.35))}return k}; // keep the ground low between a lookout and its lake
