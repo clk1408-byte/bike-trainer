@@ -155,5 +155,5 @@ const RIDER=(()=>{
     const m=new T.Mesh(l[0],liteM);m.castShadow=true;m.turn=cr=>{m.geometry=l[((cr/6.28318*12|0)%12+12)%12]};return m}
   /* a name above another rider */
   function tag(){const c=document.createElement('canvas');c.width=512;c.height=128;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,fog:false,toneMapped:false}));s.renderOrder=9;let was='';s.write=(a)=>{if(a===was)return;was=a;const x=c.getContext('2d');x.clearRect(0,0,512,128);x.font='800 62px system-ui,sans-serif';const w=Math.min(500,x.measureText(a).width+56),l=(512-w)/2;x.fillStyle='rgba(16,24,28,.8)';x.beginPath();x.moveTo(l+30,14);x.arcTo(l+w,14,l+w,114,30);x.arcTo(l+w,114,l,114,30);x.arcTo(l,114,l,14,30);x.arcTo(l,14,l+w,14,30);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(a,256,67,w-30);t.needsUpdate=true};return s}
-  return{make,lite,tag,KITS,Mesh3};
+  return{make,lite,tag,KITS,Mesh3,light(f){const was=LOW;LOW=true;try{return f()}finally{LOW=was}}};
 })();
