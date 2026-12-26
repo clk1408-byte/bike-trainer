@@ -72,7 +72,7 @@ def bend_cost(a,b):   # sharp corners cost a little, so that short cuts through 
   return max(np.degrees(np.arccos(np.clip(EU[a]@EU[b],-1,1)))-25.,0.)*.3
 mid=cKDTree((EA+EB)/2);mid_all=cKDTree(((EA+EB)/2)[real]);RMAX=float(EL[real].max())/2
 def cands(p,h,r=40.,k=10):
-  q=np.array([e for e in mid.query_ball_point(p,r+min(RMAX,400)) if real[e]],int)
+  q=np.array([e for e in mid.query_ball_point(p,r+min(RMAX,2000)) if real[e]],int)
   if not len(q):return []
   v=EB[q]-EA[q];t=np.clip(((p-EA[q])*v).sum(1)/EL[q]**2,0,1);m=EA[q]+t[:,None]*v;d=np.hypot(*(m-p).T);al=(v*h).sum(1)/EL[q];c=d**2/(2*9.**2)+np.where(al<.2,3.,0)*1.
   o=[];s=collections.Counter()   # at most 3 pieces of one road, so that every road nearby stays in the race

@@ -44,7 +44,7 @@ const APP=(()=>{
     if(!A.riding){shots=null;return}if(!shots){let t=0;for(let i=0;i<R.n;i++)if(R.y[i]>R.y[t])t=i;shots={done:new Set(),d:st.d,top:R.hi-R.lo>25&&t>60&&t<R.n-60?t*STEP:-1}}
     const was=shots.d;shots.d=st.d;if(!auto||A.demo||!A.moving&&!A.ask||document.hidden||U)return;const once=(k,from,t)=>{if(!shots.done.has(k)&&shots.done.size<8){shots.done.add(k);photo(from,t,true)}},over=x=>was<x&&st.d>=x&&st.d-was<60;
     if(A.time>=180&&st.v>2)once('start','front','');if(over(shots.top))once('top'+A.lap,'road','Highest point: '+Math.round(R.hi)+' m');if(R.len>6000&&over(R.len/2))once('half'+A.lap,'front','Half way');
-    if(over(R.len-12))once('end'+A.lap,'front','Finish');const w=WILD.live.find(q=>q.d-st.d>8&&q.d-st.d<32&&!q.gone);if(w)once('wild','road',{deer:'A deer beside the road',fox:'A fox beside the road',wolf:'A wolf beside the road',squirrel:'A squirrel beside the road'}[w.kind]||'')}
+    if(over(R.len-12))once('end'+A.lap,'front','Finish');const w=WILD.live.find(q=>q.d-st.d>8&&q.d-st.d<32&&!q.gone);if(w)once('wild','road',{deer:'A deer beside the road',fox:'A fox beside the road',wolf:'A wolf beside the road',squirrel:'A squirrel beside the road',elk:'Elk beside the road',ram:'Bighorn sheep beside the road',ewe:'Bighorn sheep beside the road',bull:'A bull elk beside the road'}[w.kind]||'');const b=WILD.live.find(q=>q.kind==='bear'&&q.mode==='over'&&q.d-st.d>8&&q.d-st.d<45&&Math.abs(q.o)<3);if(b)once('bear','road','A black bear runs across the road')}
   /* the leaderboard */
   const lb=document.createElement('div');lb.id='board';lb.hidden=true;lb.setAttribute('role','dialog');lb.setAttribute('aria-label','Leaderboard');document.body.append(lb);let lbs='';
   const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th'),day=t=>new Date(t*1000).toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'});
@@ -92,7 +92,7 @@ const APP=(()=>{
     for(const k of[...passing.keys()])if(!live.has(k))passing.delete(k)}
   function shift(id,d){let s=id==='me'?WEEKEND.aside():0;for(const[k,who]of passing){const[a,b]=k.split('|');if(a!==id&&b!==id)continue;if(who===id)s=Math.max(s,R&&R.road?1.7:1.35);else if(s===0&&!(R&&R.road))s=-.55}return s}
   let me=null;const pals=new Map();
-  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);BOLIVIA.step(dt||0);WEEKEND.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);BOLIVIA.step(dt||0);ROCKIES.step(dt||0);WEEKEND.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const K=rkey(),crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let near=0,tags=0;/* the closest riders are drawn in full, the others light */const line=(A.pals||[]).length>3?[...A.pals].sort((a,b)=>(pals.get(a.id)?.cd??1e9)-(pals.get(b.id)?.cd??1e9)):A.pals||[];for(const f of line){if(f.key!==K)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
@@ -170,7 +170,7 @@ const APP=(()=>{
   }
   return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,weekend:WEEKEND,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,weekend:WEEKEND,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(frame)}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);
