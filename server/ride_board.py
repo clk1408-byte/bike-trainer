@@ -5,7 +5,7 @@ import re
 import threading
 import time
 
-CODES, KEYS, RIDERS, TOP = 20, 12, 60, 10
+CODES, KEYS, RIDERS, TOP = 20, 60, 60, 10  # KEYS: courses per group; every new version of a course counts as one more
 KEY = re.compile(r"[a-z0-9][a-z0-9.-]{1,39}")
 
 

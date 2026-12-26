@@ -37,13 +37,13 @@ function makeChunk(ci,cj){
   const m=g.mesh(true);for(const e of extra)m.add(e);LOOK.finish(m,GR,WA,g.RD,g.TR,ci,cj);if(g.VG)m.add(g.VG.mesh(LOOK.groundM));scene.add(m);return m}
 const legs0=new Map();
 let farms=new Map();
-function placeFarms(){farms=new Map();legs0.clear();for(let i=0;i<R.n-1;i++)push(legs0,Math.floor(R.x[i]/CH)+','+Math.floor(R.z[i]/CH),i);if(R.forest)return;for(let i=30;i<R.n-30;i+=44){const r=h2(i,77);if(r>.62)continue;let seen=false;const X=Math.floor(R.x[i]/60),Z=Math.floor(R.z[i]/60);
+function placeFarms(){farms=new Map();legs0.clear();for(let i=0;i<R.n-1;i++)push(legs0,Math.floor(R.x[i]/CH)+','+Math.floor(R.z[i]/CH),i);if(R.forest||R.stadium)return;for(let i=30;i<R.n-30;i+=44){const r=h2(i,77);if(r>.62)continue;let seen=false;const X=Math.floor(R.x[i]/60),Z=Math.floor(R.z[i]/60);
   for(let a=X-1;a<=X+1;a++)for(let b=Z-1;b<=Z+1;b++)for(const n of R.hash.get(a+','+b)||[])if(n<i-60&&Math.hypot(R.x[n]-R.x[i],R.z[n]-R.z[i])<45)seen=true;if(seen)continue;
   const dx=R.x[i+2]-R.x[i-2],dz=R.z[i+2]-R.z[i-2],l=Math.hypot(dx,dz)||1,s=h2(i,5)<.5?-1:1,o=(26+h2(i,8)*26)*s,x=R.x[i]-dz/l*o,z=R.z[i]+dx/l*o,k=Math.floor(x/CH)+','+Math.floor(z/CH);
   (farms.get(k)||farms.set(k,[]).get(k)).push([x,z,Math.atan2(dz/l*s,-dx/l*s),h2(i,21)])}}
 /* everything beyond the detailed ground: a coarse sheet that ducks under it nearby */
 let farMesh=null;const FC=240;
-function buildFar(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose());runG=null}if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=!R.forest&&!R.road;scene.fog.near=R.forest?700:250;scene.fog.far=R.forest?11500:1350;if(!R.forest)return;
+function buildFar(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose());runG=null}if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=!R.forest&&!R.road;scene.fog.near=R.forest||R.stadium?700:250;scene.fog.far=R.forest?11500:R.stadium?2600:1350;if(!R.forest)return;
   const m=7600,x0=R.box[0]-m,z0=R.box[2]-m,w=Math.ceil((R.box[1]-R.box[0]+2*m)/FC),h=Math.ceil((R.box[3]-R.box[2]+2*m)/FC),p=[],c=[],y=[],ix=[],e=R.edge;
   for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){const X=x0+i*FC,Z=z0+j*FC,u=e?edgeU(X,Z):-1,a=X-Z,bend=noise(a/2600,4)*600,river=u>4900+bend&&u<6500+bend;let H=land(X,Z).h,k;
     if(river){H=58;k=C(P===S.winter?'#dbe5ec':'#6f9dbb')}else if(u>310){k=C(P.fields[h2(i*3,j*7)*5|0]);if(h2(i,j)>.78)k=C(P.fir)}else{const mc=inBox(X,Z)&&MAP.dem?MAP.cls(X,Z):0;if(mc===12){H+=1.7;k=C(P===S.winter?'#dbe6ee':'#5d8296')}else if(mc===16||mc===5)k=C(P===S.winter?'#eef2f6':'#8c9a5c');else{H+=9+h2(i,j)*7;k=h2(i,j*5)<(MAP&&MAP.dem?.34:.22)?C(P.fir):C(P.leaf[h2(i*5,j)*5|0]);if(MAP&&MAP.dem&&P!==S.winter)k=k.clone().multiplyScalar(.6)}}
@@ -54,7 +54,7 @@ function buildFar(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geome
 let runG=null;function runs(){if(runG){scene.remove(runG);runG.children.forEach(m=>m.geometry.dispose())}runG=null;if(!MAP||!MAP.runs||!useMap||!farMesh)return;runG=new T.Group();const m=7600,x0=R.box[0]-m,z0=R.box[2]-m,w=Math.ceil((R.box[1]-R.box[0]+2*m)/FC),Y=farMesh.userData.y,top=(x,z)=>{const u=(x-x0)/FC,v=(z-z0)/FC,i=u|0,j=v|0,a=u-i,b=v-j,k=j*(w+1)+i,p=Y[k],q=Y[k+w+2];return(b>a?p+(Y[k+w+1]-p)*(b-a)+(q-p)*a:p+(Y[k+1]-p)*(a-b)+(q-p)*b)+7},c=C(P===S.winter?'#f4f7fa':'#93a565');
   for(const[wd,p]of MAP.runs){const l=line(p,40);for(let s=0;s<l.length-1;s+=6){const g=new Geo();for(let i=s;i<Math.min(l.length-1,s+6);i++){const a=l[i],b=l[i+1],E=(q,o)=>{const x=q[0]+q[2]*o,z=q[1]+q[3]*o;return[x,top(x,z),z]};for(const[o,e]of[[-wd/2,0],[0,wd/2]])g.quad(E(a,o),E(a,e),E(b,e),E(b,o),c,.95+.1*h2(i,s))}const M2=g.mesh(false);M2.userData.at=l[Math.min(l.length-1,s+3)];runG.add(M2)}}scene.add(runG)}
 function duck(x,z){if(!farMesh)return;if(runG)for(const m of runG.children){const q=m.userData.at;m.visible=Math.hypot(q[0]-x,q[1]-z)>1500}const a=farMesh.geometry.attributes.position,y=farMesh.userData.y;for(let i=0;i<y.length;i++){const d=Math.hypot(a.array[i*3]-x,a.array[i*3+2]-z);a.array[i*3+1]=y[i]-90*(1-sm(1180,1430,d))}a.needsUpdate=true}
-function stream(x,z,all){if(R.scan){if(all&&!st.near){SCAN.step(x,z,true);DUTCH.step(x,z,true)}st.near=1;return}duck(x,z);const ci=Math.floor(x/CH),cj=Math.floor(z/CH),r=Math.ceil(VR/CH);
+function stream(x,z,all){if(R.stadium){for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();queue=[];return}if(R.scan){if(all&&!st.near){SCAN.step(x,z,true);DUTCH.step(x,z,true)}st.near=1;return}duck(x,z);const ci=Math.floor(x/CH),cj=Math.floor(z/CH),r=Math.ceil(VR/CH);
   for(const[k,m]of chunks){const[a,b]=k.split(',').map(Number);if(Math.hypot((a+.5)*CH-x,(b+.5)*CH-z)>VR+CH*1.5){scene.remove(m);LOOK.drop(m);chunks.delete(k)}}
   queue=[];for(let a=ci-r;a<=ci+r;a++)for(let b=cj-r;b<=cj+r;b++){const d=Math.hypot((a+.5)*CH-x,(b+.5)*CH-z);if(d<VR&&!chunks.has(a+','+b))queue.push([d,a,b])}
   queue.sort((p,q)=>p[0]-q[0]);while(queue.length&&queue[0][0]<all)popChunk()}
@@ -111,7 +111,7 @@ const signTex=new Map();
 function kmSign(k){if(!signTex.has(k)){const c=document.createElement('canvas');c.width=256;c.height=160;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,160);g.fillStyle='#0a5a3c';g.fillRect(8,8,240,144);g.fillStyle='#fff';g.font='800 92px Overpass,sans-serif';g.textAlign='center';g.fillText(k,128,98);g.font='600 34px Overpass,sans-serif';g.fillText('km',128,136);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;signTex.set(k,new T.MeshLambertMaterial({map:t}))}return signTex.get(k)}
 const signGeo=new T.PlaneGeometry(1.5,.94),postGeo=new T.BoxGeometry(.09,2.6,.09),postMat=new T.MeshLambertMaterial({color:0x777777});
 function buildRoad(i0){
-  if(R.scan){if(roadG){scene.remove(roadG);roadG.children.forEach(m=>{if(m.userData.own)m.geometry.dispose()});roadG=null}roadAt=i0;return}
+  if(R.scan||R.stadium){if(roadG){scene.remove(roadG);roadG.children.forEach(m=>{if(m.userData.own)m.geometry.dispose()});roadG=null}roadAt=i0;return}
   if(roadG){scene.remove(roadG);roadG.children.forEach(m=>{if(m.userData.own)m.geometry.dispose()})}
   roadG=new T.Group();roadAt=i0;const a=Math.max(0,i0-60),b=Math.min(R.n-1,i0+270),g=new LOOK.Land(),RD=new LOOK.Land(),d=new Geo(),pr=new Geo(),road=C(roadC()),sho=C(P.shoulder),ver=C(P.verge),yel=C('#d9a02f'),wht=C('#f2f0ea'),wood=C('#6e5a48'),wire=C('#2b2b2b');
   const nr=i=>{const p=Math.max(0,i-1),q=Math.min(R.n-1,i+1),dx=R.x[q]-R.x[p],dz=R.z[q]-R.z[p],l=Math.hypot(dx,dz)||1;return[-dz/l,dx/l]};

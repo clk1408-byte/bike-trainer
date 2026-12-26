@@ -27,7 +27,8 @@ function buildRoute(src){
   if(src.velo)VELO.line(x,z,e);else for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<.01)continue;
     let s=carry;for(;s<d;s+=STEP){const t=s/d;x.push(mix(a[0],b[0],t));z.push(mix(a[1],b[1],t));e.push(mix(a[2],b[2],t))}carry=s-d}
   if(x.length<40)throw Error('That route is too short to ride.');
-  const r={name:src.name||'My route',flat:src.flat,n:x.length,velo:src.velo,x:src.velo?Float64Array.from(x):gauss(x,src.scan?.8:2.4),z:src.velo?Float64Array.from(z):gauss(z,src.scan?.8:2.4),e:src.velo?Float64Array.from(e):gauss(e,src.scan?3.2:12),scan:src.scan,hash:new Map(),forest:src.theme==='forest'||src.theme==='rockies',rocky:src.rocky,edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};for(const k of['x','z']){const A=k==='x'?x:z;for(let i=0;i<r.n;i++){let w=0;for(const f of src.fine||[]){const d=i*STEP,e=Math.max(f[0]-d,d-f[1],0);w=Math.max(w,1-sm(35,75,e))}if(w)r[k][i]=mix(r[k][i],A[i],w)}}LOOK.setSite(src.site);
+  const r={name:src.name||'My route',flat:src.flat,n:x.length,velo:src.velo,x:src.velo?Float64Array.from(x):gauss(x,src.scan?.8:2.4),z:src.velo?Float64Array.from(z):gauss(z,src.scan?.8:2.4),e:src.velo?Float64Array.from(e):gauss(e,src.scan?3.2:12),scan:src.scan,hash:new Map(),forest:src.theme==='forest'||src.theme==='rockies',rocky:src.rocky,edge:src.edge,looks:src.looks||[],signs:src.signs||[],names:src.names||[],site:src.site,picnic:src.picnic,road:src.road,lane:src.lane};for(const k of['x','z']){const A=k==='x'?x:z;for(let i=0;i<r.n;i++){let w=0;for(const f of src.fine||[]){const d=i*STEP,e=Math.max(f[0]-d,d-f[1],0);w=Math.max(w,1-sm(35,75,e))}if(w)r[k][i]=mix(r[k][i],A[i],w)}}LOOK.setSite(src.site);if(src.stadium){r.stadium=1;r.x=Float64Array.from(x);r.z=Float64Array.from(z)} // a track keeps its exact shape
+
   for(let i=0;i<r.n;i++){const k=Math.floor(r.x[i]/60)+','+Math.floor(r.z[i]/60);(r.hash.get(k)||r.hash.set(k,[]).get(k)).push(i)}
   // coarse field: broad lie of the land away from the road
   let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;for(let i=0;i<r.n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);z0=Math.min(z0,r.z[i]);z1=Math.max(z1,r.z[i])}
@@ -43,7 +44,7 @@ function edgeU(x,z){let b=1e18,s=-1;const E=R.edge;for(let i=1;i<E.length;i++){c
 const h2=(a,b)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
 function noise(x,z){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return mix(mix(h2(i,j),h2(i+1,j),a),mix(h2(i,j+1),h2(i+1,j+1),a),b)*2-1}
 const roadC=()=>R&&R.scan&&!R.road&&P===SEASONS.summer?'#7c7b7c':P.road;
-function land(x,z){if(R.scan)return SCAN.land(x,z);// b: height at road level, d: metres to the road, h: ground height
+function land(x,z){if(R.stadium)return{b:0,d:0,h:0};if(R.scan)return SCAN.land(x,z);// b: height at road level, d: metres to the road, h: ground height
   const c=R.co,u=clamp((x-c.x0)/c.c,0,c.w-1.001),v=clamp((z-c.z0)/c.c,0,c.h-1.001),i=u|0,j=v|0,a=u-i,b=v-j,k=j*c.w+i;
   const bl=A=>mix(mix(A[k],A[k+1],a),mix(A[k+c.w],A[k+c.w+1],a),b);
   let s=0,q=0,m=14400;const X=Math.floor(x/60),Z=Math.floor(z/60);

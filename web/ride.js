@@ -7,7 +7,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'moraine', 'rushmore', 'bolivia', 'bolivia-up', 'amsterdam', 'pollenca'];
+  const laps = read('laps'); // laps: your ten best of each course
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -200,10 +200,11 @@ const App = (() => {
 
   // ---- the leaderboard: your best laps are kept here, and the group's on the Pi. Sending the best one again does no harm, so nothing is lost while the Pi is off ----
   const board = { now: null, asked: 0,
+    shared: key => key !== 'own' && !key.startsWith('pack-'), // every course that comes with the app has a group leaderboard; imported routes stay on this laptop
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
     lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
     async look(key) {
-      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key.replace(/\.\d+$/, ''))) { this.now = { key, top: mine }; return; }
+      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !this.shared(key)) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });

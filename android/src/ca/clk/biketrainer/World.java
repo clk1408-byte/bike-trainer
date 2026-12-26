@@ -118,6 +118,15 @@ final class World {
         if (finished()) v = 0;
     }
 
+    /** On a treadmill: the belt's speed moves you, whatever the hill. */
+    void run(double seconds, double kmh) {
+        v = Math.max(0, Math.min(25, kmh / 3.6));
+        double t = finished() ? 0 : v > 0 ? Math.min(seconds, (length - d) / v) : seconds;
+        d = Math.min(length, d + v * t);
+        clock += t;
+        if (finished()) v = 0;
+    }
+
     private void roll(double dt, int watts, double kg) {
         if (track) {
             Track.Body b = new Track.Body();

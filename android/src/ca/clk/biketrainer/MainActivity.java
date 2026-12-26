@@ -179,7 +179,7 @@ public final class MainActivity extends Activity {
 
     private void ensureService() {
         SharedPreferences p = Store.prefs(this);
-        boolean any = p.contains("trainer_addr") || p.contains("strap_addr") || p.contains("group") || RideService.demo;
+        boolean any = p.contains(Store.machine(this) + "_addr") || p.contains("strap_addr") || p.contains("group") || RideService.demo;
         if (hasPermissions() && any) RideService.send(this, RideService.CONNECT);
     }
 
@@ -301,7 +301,17 @@ public final class MainActivity extends Activity {
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
-        devices.addView(deviceRow("Trainer", trainer, p.contains("trainer_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        boolean run = Store.running(this);
+        LinearLayout sports = hbox();
+        for (boolean r : new boolean[]{false, true}) sports.addView(button(r ? "Running" : "Cycling", run == r ? GREEN : GREY, v -> {
+            if (run == r || riding()) return;
+            p.edit().putString("sport", r ? "run" : "ride").apply();
+            if (world != null) { world.destroy(); world = null; }
+            if (RideService.instance != null) RideService.send(this, RideService.CONNECT); else ensureService();
+            showHome();
+        }), weight(dp(4)));
+        devices.addView(sports);
+        devices.addView(deviceRow(run ? "Treadmill" : "Trainer", trainer, p.contains(Store.machine(this) + "_addr") ? "Change" : "Find", v -> pickDevice(true)));
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
 
         int ftp = Store.ftp(this);
@@ -309,21 +319,24 @@ public final class MainActivity extends Activity {
         TextView value = text(ftp > 0 ? ftp + " W" : "Not set", 16, TEXT, true);
         test.addView(deviceRow("Your FTP sets every target", value, ftp > 0 ? "Change" : "Set", v -> askFtp(null)));
         test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
+        if (run) test.setVisibility(View.GONE);
 
         LinearLayout group = card(col, "Ride with friends");
         final TextView groupNow = text("", 15, DIM, false);
         String link = p.getString("group", "");
         group.addView(deviceRow("Group ride", groupNow, link.isEmpty() ? "Join" : "Change", v -> showGroup()));
 
-        LinearLayout virtual = card(col, "Virtual ride");
-        virtual.addView(text("Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
+        if (run) group.setVisibility(View.GONE);
+
+        LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
+        virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> showWorld()), matchWrap(dp(10)));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
         col.addView(h);
-        for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
-        col.addView(workoutRow(Plan.freeRide()), matchWrap(dp(8)));
+        if (!run) for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
+        col.addView(workoutRow(run ? Plan.freeRun() : Plan.freeRide()), matchWrap(dp(8)));
 
         LinearLayout row = hbox();
         row.addView(button("History", GREY, v -> showHistory()), weight(dp(4)));
@@ -334,7 +347,7 @@ public final class MainActivity extends Activity {
             version.run();
             RideService s = RideService.instance;
             trainer.setText(s != null && RideService.demo ? "Simulated trainer"
-                    : status("trainer", s == null ? null : s.trainer, s != null && s.watts > 0 ? s.watts + " W" : null));
+                    : status(Store.machine(this), s == null ? null : s.trainer, s == null ? null : run ? (s.kmh > .3 ? Treadmill.pace(s.kmh) + " /km" : null) : s.watts > 0 ? s.watts + " W" : null));
             StringBuilder who = new StringBuilder();
             if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
             groupNow.setText(link.isEmpty() ? "Not in a group" : s == null || s.group == null ? "Connecting…" : who.length() > 0 ? "Here now: " + who : s.group.status);
@@ -408,10 +421,12 @@ public final class MainActivity extends Activity {
         msg.setPadding(0, dp(12), 0, 0);
         col.addView(msg);
         Button go = button("Start", GREEN, v -> {
-            if (Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
+            boolean run = Store.running(this);
+            if (!run && Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
             RideService s = RideService.instance;
             if (s == null || !s.ready()) {
-                msg.setText(Store.prefs(this).contains("trainer_addr")
+                msg.setText(run ? "Treadmill not connected yet. Wake it at the console, or tap Find on the first screen."
+                        : Store.prefs(this).contains("trainer_addr")
                         ? "Trainer not connected yet. Pedal to wake it, and force-stop other trainer apps such as Garmin Tacx, Wahoo or Zwift."
                         : "Set up the trainer first: go back and tap Find.");
                 return;
@@ -498,13 +513,14 @@ public final class MainActivity extends Activity {
         if (what.equals("start")) {
             if (riding()) return;
             if (world.route == null) { toast("The route is still loading."); return; }
-            if (Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
+            boolean run = Store.running(this);
+            if (!run && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
             if (s == null || !s.ready()) {
-                toast(Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
+                toast(run ? "Treadmill not connected yet. Wake it at the console, or find it on the home screen." : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
                 return;
             }
             RideService.nextWorld = world.route;
-            RideService.nextPlan = new Plan(world.route.name, "Virtual ride", "480:00@free");
+            RideService.nextPlan = new Plan(world.route.name, run ? "Virtual run" : "Virtual ride", "480:00@free");
             RideService.send(this, RideService.START);
             return;
         }
@@ -619,8 +635,8 @@ public final class MainActivity extends Activity {
             chart[0].update(s.ftp, s.pos, s.trace);
             Plan.Step now = s.step();
             boolean on = s.phase == RideService.Phase.RIDING;
-            state.setText(on ? "● RECORDING" : s.phase == RideService.Phase.ARMED ? "START PEDALLING"
-                    : s.manualPause ? "PAUSED" : "PAUSED · pedal to continue");
+            state.setText(on ? "● RECORDING" : s.phase == RideService.Phase.ARMED ? (s.run ? "START THE BELT" : "START PEDALLING")
+                    : s.manualPause ? "PAUSED" : s.run ? "PAUSED · start the belt to continue" : "PAUSED · pedal to continue");
             state.setTextColor(on ? GREEN : ORANGE);
             step.setText(now == null ? "Complete" : s.hills() ? s.world.name : now.label);
             power.setText(s.watts < 0 ? "–" : String.valueOf(s.watts));
@@ -642,6 +658,12 @@ public final class MainActivity extends Activity {
             else if (on && s.race() && s.finishAt > 0) m = "Predicted finish " + Ride.hms(s.finishAt);
             if (!s.ready()) m = "Trainer disconnected. Reconnecting… (your ride is kept)";
             else if (on && s.erg.backedOff) m = "Load reduced. Spin up and it will come back.";
+            if (s.run) {
+                power.setText(Treadmill.pace(s.kmh));
+                powerSub.setText("min per km · " + String.format(Locale.CANADA, "%.1f", s.kmh) + " km/h");
+                if (!s.ready()) m = "Treadmill disconnected. Reconnecting… (your run is kept)";
+            }
+            adjust.setVisibility(s.run ? View.GONE : View.VISIBLE);
             msg.setText(m);
         };
         updater.run();
@@ -666,7 +688,7 @@ public final class MainActivity extends Activity {
         try { r = Ride.load(f); } catch (Exception e) { toast("Couldn't open that ride"); showHome(); return; }
         final JSONObject meta = Store.meta(f);
         cache(f, r, meta);
-        col.addView(text(fresh ? "Ride saved" : "Ride", 15, GREEN, true));
+        col.addView(text(r.run ? (fresh ? "Run saved" : "Run") : fresh ? "Ride saved" : "Ride", 15, GREEN, true));
         col.addView(text(r.plan.name, 24, TEXT, true));
         col.addView(text(dateText(r.startMs), 15, DIM, false));
 
@@ -693,9 +715,13 @@ public final class MainActivity extends Activity {
             col.addView(chart, lp);
         }
         tiles(col, "Time", Ride.hms(r.movingS), "Distance (km)", Ride.km(r.distM));
-        tiles(col, "Average power (W)", r.avgWatts + "", "Normalized (W)", r.normWatts + "");
-        tiles(col, "Max power (W)", r.maxWatts + "", "Work (kJ)", r.kj + "");
-        tiles(col, "Cadence (rpm)", r.avgCadence > 0 ? r.avgCadence + "" : "–", "Heart rate", r.avgHr > 0 ? r.avgHr + " (max " + r.maxHr + ")" : "–");
+        String beat = r.avgHr > 0 ? r.avgHr + " (max " + r.maxHr + ")" : "–";
+        if (r.run) tiles(col, "Average pace (/km)", Treadmill.pace(r.avgKmh()), "Heart rate", beat);
+        else {
+            tiles(col, "Average power (W)", r.avgWatts + "", "Normalized (W)", r.normWatts + "");
+            tiles(col, "Max power (W)", r.maxWatts + "", "Work (kJ)", r.kj + "");
+            tiles(col, "Cadence (rpm)", r.avgCadence > 0 ? r.avgCadence + "" : "–", "Heart rate", beat);
+        }
 
         LinearLayout strava = card(col, "Strava");
         final long id = meta.optLong("strava_id", 0);
@@ -752,7 +778,7 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try {
-                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), "bike-" + r.startMs + ".fit", t -> uploadStatus = t);
+                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), (r.run ? "run-" : "bike-") + r.startMs + ".fit", t -> uploadStatus = t);
                 JSONObject meta = Store.meta(f);
                 meta.put("strava_id", id);
                 Store.saveMeta(f, meta);
@@ -1015,7 +1041,8 @@ public final class MainActivity extends Activity {
             return;
         }
         RideService s = RideService.instance;
-        final String key = trainer ? "trainer" : "strap";
+        final boolean run = trainer && Store.running(this);
+        final String key = trainer ? Store.machine(this) : "strap";
         final String oldAddr = Store.prefs(this).getString(key + "_addr", "");
         final String oldName = Store.prefs(this).getString(key + "_name", "");
         final int oldType = Store.prefs(this).getInt(key + "_type", -1);
@@ -1037,7 +1064,7 @@ public final class MainActivity extends Activity {
                 boolean match = rec != null && rec.getServiceUuids() != null && (rec.getServiceUuids().contains(want) || trainer && rec.getServiceUuids().contains(ftms));
                 if (!match && name != null) {
                     String n = name.toUpperCase(Locale.US);
-                    match = trainer ? n.startsWith("TACX") || n.startsWith("KICKR") || n.startsWith("WAHOO") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
+                    match = run ? n.startsWith("HZ_") : trainer ? n.startsWith("TACX") || n.startsWith("KICKR") || n.startsWith("WAHOO") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
                 }
                 if (!match) return;
                 for (BluetoothDevice x : found) if (x.getAddress().equals(d.getAddress())) return;
@@ -1048,7 +1075,7 @@ public final class MainActivity extends Activity {
         // A dialog can't show both a message and a list, so build the content by hand.
         LinearLayout box = vbox();
         box.setPadding(dp(20), dp(8), dp(20), 0);
-        box.addView(text(trainer
+        box.addView(text(run ? "Press a button on the treadmill console to wake it, and force-stop AT Zone and the Treadmill app. Tap the treadmill when it appears." : trainer
                 ? "Pedal lightly to wake the trainer. Force-stop other apps that use it (Garmin Tacx, Wahoo, Zwift, Rouvy). Tap the trainer when it appears."
                 : "Put the strap on (wet the contacts) so it wakes up. Keep your watch away from it. Tap it when it appears.",
                 14, DIM, false));
@@ -1059,7 +1086,7 @@ public final class MainActivity extends Activity {
         lv.setAdapter(names);
         box.addView(lv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)));
         final AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(trainer ? "Find the trainer" : "Find the heart-rate strap")
+                .setTitle(run ? "Find the treadmill" : trainer ? "Find the trainer" : "Find the heart-rate strap")
                 .setView(box)
                 .setNegativeButton("Cancel", null)
                 .create();

@@ -55,6 +55,8 @@ public final class RideService extends Service implements GattLink.Listener {
     long tickAt;                     // when the position was last moved on
     int movingS;
     boolean controlFailed;
+    boolean run;                     // this is a run on a treadmill
+    private boolean treadmill;       // the machine connected is a treadmill: nothing is ever sent to it
     private double kmhShown;
     final Erg erg = new Erg();
     int[] trace = new int[0];        // power at each second of the workout, for the chart
@@ -141,17 +143,23 @@ public final class RideService extends Service implements GattLink.Listener {
     // ---- Bluetooth ----
 
     private void connectLinks() {
-        group = GroupRide.of(this, group);
+        boolean was = treadmill;
+        treadmill = Store.running(this);
+        if (was != treadmill) { watts = cadence = -1; kmh = 0; controlFailed = false; message = ""; }
+        if (treadmill) { // no group while running
+            if (group != null) group.close();
+            group = null;
+        } else group = GroupRide.of(this, group);
         if (demo) return;
-        trainer = link(trainer, "trainer");
-        strap = link(strap, "strap");
+        trainer = link(trainer, Store.machine(this), "trainer");
+        strap = link(strap, "strap", "strap");
     }
 
-    private GattLink link(GattLink l, String key) {
+    private GattLink link(GattLink l, String key, String label) {
         SharedPreferences p = Store.prefs(this);
         String addr = p.getString(key + "_addr", "");
         if (l != null && !l.address.equals(addr)) { l.close(); l = null; }
-        if (l == null && !addr.isEmpty()) l = new GattLink(this, addr, p.getInt(key + "_type", -1), key, this);
+        if (l == null && !addr.isEmpty()) l = new GattLink(this, addr, p.getInt(key + "_type", -1), label, this);
         if (l != null) l.connect();
         return l;
     }
@@ -178,6 +186,11 @@ public final class RideService extends Service implements GattLink.Listener {
         controlFailed = false;
         message = "";
         meter = new Smart.PowerMeter();
+        if (treadmill) {
+            if (l.has(Smart.FTMS_SERVICE, Treadmill.DATA)) l.enableNotify(Smart.FTMS_SERVICE, Treadmill.DATA);
+            else { controlFailed = true; message = "This doesn't look like a treadmill the app can read"; }
+            return;
+        }
         if (l.has(Ble.FEC, Ble.FEC_TO_TRAINER)) {
             kind = Smart.TACX;
             l.enableNotify(Ble.FEC, Ble.FEC_FROM_TRAINER);
@@ -199,6 +212,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** One command to the trainer, whatever kind it is. */
     private void send(byte[] m) {
+        if (treadmill) return;
         if (kind == Smart.TACX) trainer.write(Ble.FEC, Ble.FEC_TO_TRAINER, m);
         else if (kind == Smart.FTMS) trainer.write(Smart.FTMS_SERVICE, Smart.CONTROL, m);
         else trainer.write(Smart.POWER_SERVICE, Smart.WAHOO_CONTROL, m);
@@ -220,6 +234,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     @Override public void onValue(GattLink l, UUID ch, byte[] v) {
         if (ch.equals(Ble.FEC_FROM_TRAINER)) onTrainer(v);
+        else if (ch.equals(Treadmill.DATA)) { double s = Treadmill.speed(v); if (s >= 0) { kmh = s; lastData = System.currentTimeMillis(); } }
         else if (ch.equals(Smart.BIKE_DATA)) onReading(Smart.bikeData(v));
         else if (ch.equals(Smart.POWER)) onReading(meter.read(v));
         else if (ch.equals(Smart.CONTROL) || ch.equals(Smart.WAHOO_CONTROL)) onAnswer(v);
@@ -244,7 +259,7 @@ public final class RideService extends Service implements GattLink.Listener {
     /** Sends commands when they change, and repeats the current one every 10 s in case one got lost. */
     private void command(String key, byte[]... messages) {
         long now = System.currentTimeMillis();
-        if (!ready() || (key.equals(sent) && now - sentAt < 10000)) return;
+        if (treadmill || !ready() || (key.equals(sent) && now - sentAt < 10000)) return;
         if (!key.equals(sent)) DiagLog.add("Send " + key + " (power " + watts + ", cadence " + cadence + ")");
         sent = key;
         sentAt = now;
@@ -264,8 +279,9 @@ public final class RideService extends Service implements GattLink.Listener {
         world = nextWorld;
         askAgain = false;
         nextWorld = null;
-        if (!ready()) { message = "The trainer isn't connected yet"; return; }
-        ftp = Store.ftp(this);
+        run = Store.running(this);
+        if (!ready()) { message = run ? "The treadmill isn't connected yet" : "The trainer isn't connected yet"; return; }
+        ftp = run ? 0 : Store.ftp(this);
         back = null;
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
@@ -321,7 +337,7 @@ public final class RideService extends Service implements GattLink.Listener {
     int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
 
     /** Race mode, chosen in the road view: no drafting, no ghost, and a predicted finish time. */
-    boolean race() { return world != null && World.race(world.key) && Store.prefs(this).getBoolean("race", false); }
+    boolean race() { return !run && world != null && World.race(world.key) && Store.prefs(this).getBoolean("race", false); }
 
     /** The ghost comes on free rides, alone or with your group. There it takes a place on the server. */
     private boolean ghostMay() {
@@ -422,6 +438,8 @@ public final class RideService extends Service implements GattLink.Listener {
             Ride r = Ride.load(j);
             if (r.samples.isEmpty() || r.finished) { justFinished = Store.finishJournal(this); return; }
             plan = r.plan;
+            run = r.run;
+            Store.prefs(this).edit().putString("sport", run ? "run" : "ride").apply();
             world = null; // the 3D view sets it again when it opens
             back = r.place;
             ftp = r.ftp;
@@ -443,7 +461,7 @@ public final class RideService extends Service implements GattLink.Listener {
             newTrack();
             finishAt = -1;
             keepAwake();
-            message = "Ride recovered. Pedal to continue.";
+            message = run ? "Run recovered. Start the belt to continue." : "Ride recovered. Pedal to continue.";
         } catch (IOException e) {
             message = "Couldn't read the unfinished ride";
         }
@@ -481,12 +499,13 @@ public final class RideService extends Service implements GattLink.Listener {
         lastTick = now;
         if (now - lastData > 4000) { watts = cadence = -1; kmh = 0; }
         if (now - lastHr > 5000) hr = -1;
-        boolean pedalling = watts > 0; // cadence lags several seconds behind when you stop, so power decides
+        boolean pedalling = run ? kmh > .3 : watts > 0; // cadence lags several seconds behind when you stop, so power decides
 
         if (phase == Phase.ARMED && pedalling) {
             try {
                 journal = new FileOutputStream(Store.activeJournal(this), false);
                 write(Ride.header(now, ftp, plan));
+                if (run) write(Ride.RUN);
                 if (world != null) write(Ride.routeLine(world.name));
             } catch (IOException e) {
                 message = "Couldn't save to the phone's storage";
@@ -507,7 +526,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (phase == Phase.RIDING) {
             still = pedalling ? 0 : still + 1;
             // On a route you can roll downhill without pedalling, as outside.
-            boolean rolling = hills() && watts >= 0 && world.v > 0.8;
+            boolean rolling = !run && hills() && watts >= 0 && world.v > 0.8;
             if (still >= 4 && !rolling) pause(false);
             else ride(now, dt);
         }
@@ -551,15 +570,16 @@ public final class RideService extends Service implements GattLink.Listener {
             lastStep = i;
         }
         if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
-        control();
+        if (!run) control();
         if (world != null) {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);
             boolean done = world.finished();
-            world.ride(dt, watts, Store.totalKg(this));
+            if (run) world.run(dt, kmh);
+            else world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
             kmhShown = world.v * 3.6;
-            String news = ghostStep(now, dt);
+            String news = run ? "" : ghostStep(now, dt);
             if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
             if (track != null) {
                 String t = track.step(world, dt, Store.totalKg(this), hills(), Store.prefs(this).getBoolean("draft", true));
@@ -573,7 +593,7 @@ public final class RideService extends Service implements GattLink.Listener {
             if (!done && world.finished()) {
                 beep(true);
                 Board.lap(this, world);
-                if (hills()) { askAgain = true; pause(true); }
+                if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
                 else world.again(); // the workout isn't over, so keep the scenery going
             }
         } else {
@@ -628,10 +648,10 @@ public final class RideService extends Service implements GattLink.Listener {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
         Plan.Step s = step();
         String text;
-        if (phase == Phase.IDLE) text = ready() ? "Trainer connected" : "Looking for the trainer";
+        if (phase == Phase.IDLE) text = treadmill ? (ready() ? "Treadmill connected" : "Looking for the treadmill") : ready() ? "Trainer connected" : "Looking for the trainer";
         else if (phase == Phase.RIDING) text = (s == null ? "Complete" : hills() ? Ride.km(world.d) + " km" : s.label + ", " + Ride.hms(s.start + s.seconds - pos) + " left")
-                + " · " + Math.max(0, watts) + " W";
-        else text = phase == Phase.ARMED ? "Start pedalling" : "Paused";
+                + " · " + (run ? Treadmill.pace(kmh) + " /km" : Math.max(0, watts) + " W");
+        else text = phase == Phase.ARMED ? (run ? "Start the belt" : "Start pedalling") : "Paused";
         return new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle(phase == Phase.IDLE || plan == null ? "GPX Ride World" : plan.name).setContentText(text)
                 .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build();
@@ -654,6 +674,7 @@ public final class RideService extends Service implements GattLink.Listener {
     private final Runnable simulator = new Runnable() {
         @Override public void run() {
             simTicks++;
+            if (treadmill) { kmh = 10 + Math.sin(simTicks * 0.05); hr = 140; lastData = lastHr = System.currentTimeMillis(); main.postDelayed(this, 250); return; }
             simWatts += (simGoal - simWatts) * 0.2;
             lastData = lastHr = System.currentTimeMillis();
             watts = (int) Math.max(1, Math.round(simWatts + 5 * Math.sin(simTicks * 0.7)));

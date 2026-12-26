@@ -7,7 +7,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -15,13 +14,17 @@ import java.util.List;
  * Your best lap is sent again each time you look, which does no harm, so nothing is lost while the server is off.
  */
 final class Board {
-    private static final List<String> SHARED = Arrays.asList("champlain", "frank-kenny", "tremblant", "parkway", "moraine", "rushmore", "bolivia", "bolivia-up", "amsterdam", "pollenca");
     static volatile JSONObject now, last; // what the 3D view shows; the lap just finished
     private static int asked;
 
     private Board() {}
 
-    private static String place(World w) { return "laps_" + ("own".equals(w.key) ? "own-" + Math.round(w.length) : w.key); }
+    /** Every course that comes with the app has a group leaderboard. Imported routes stay on this phone. */
+    private static boolean shared(String key) { return !key.equals("own") && !key.startsWith("pack-"); }
+
+    private static boolean running; // runs have their own lists, never the group's
+
+    private static String place(World w) { return "laps_" + (running ? "run-" : "") + ("own".equals(w.key) ? "own-" + Math.round(w.length) : w.key); }
 
     private static JSONArray mine(Context c, World w) {
         try { return new JSONArray(Store.prefs(c).getString(place(w), "[]")); } catch (JSONException e) { return new JSONArray(); }
@@ -34,6 +37,7 @@ final class Board {
 
     /** The route was just finished. Counts only when it was ridden from the start line. */
     static void lap(Context c, World w) {
+        running = Store.running(c);
         last = null;
         if (!w.finished() || !w.whole || w.clock < 1 || RideService.demo) return;
         try {
@@ -54,10 +58,12 @@ final class Board {
 
     /** Fetches the list for this route. Call on the main thread; the answer appears in {@link #now}. */
     static void look(Context c, World w) {
+        running = Store.running(c);
         JSONArray mine = mine(c, w);
         String link = Store.prefs(c).getString("group", ""), key = w.key;
         int n = ++asked;
-        if (link.isEmpty() || !SHARED.contains(key.replaceFirst("\\.[0-9]+$", ""))) { now = list(key, false, mine, ""); return; }
+        if (running) { now = list(key, false, mine, "Your ten best runs on this phone"); return; }
+        if (link.isEmpty() || !shared(key)) { now = list(key, false, mine, ""); return; }
         now = list(key, true, new JSONArray(), "Loading…");
         JSONObject b = new JSONObject();
         try {
