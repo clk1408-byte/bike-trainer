@@ -1,9 +1,9 @@
 """Life along a ride (tools/world_hills.js): cars, people, animals and the train. Rides the whole course at three speeds without drawing it and looks at everybody at every tenth of a second:
 no car drives through the rider or through another car, the train is never on a level crossing while the rider is there, there is something to see in every part, and with the traffic off the road is empty.
-Needs playwright. test/web_hills.py [ride]"""
+Needs playwright. test/web_hills.py [out folder, not used] [ride]"""
 import functools, http.server, os, sys, threading
 from playwright.sync_api import sync_playwright
-here = os.path.dirname(os.path.abspath(__file__)); RIDE = (sys.argv[1:] or ["rushmore"])[0]; n = 0
+here = os.path.dirname(os.path.abspath(__file__)); RIDE = (sys.argv[2:] or ["rushmore"])[0]; n = 0
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()

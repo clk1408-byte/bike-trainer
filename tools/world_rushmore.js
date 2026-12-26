@@ -3,7 +3,7 @@
    the front has them as pictures, fine enough for a close look. Where the heads come into view the camera turns toward them for a moment, as at a
    lookout: first the whole mountain, then the four faces up close ---------- */
 const CARVE=(()=>{
-  let kept=null,shown=null,lift=0,close=0;const NEAR=850,SEEN=9000,MAXTURN=2,WHOLE=230,FACES=[104,180],on=()=>!!(R&&useMap&&MAP&&MAP.carving);
+  let kept=null,shown=null,lift=0,close=0;const NEAR=850,SEEN=9000,MAXTURN=2,WHOLE=230,FACES=[112,188],on=()=>!!(R&&useMap&&MAP&&MAP.carving);
   const SKY=SUN.clone(),U={sunC:{value:new T.Color()},skyC:{value:new T.Color()},gndC:{value:new T.Color()},snow:{value:0},pic:{value:null},pic2:{value:null},front:{value:new T.Vector4()},front2:{value:new T.Vector4()}};
   const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   async function mesh(e,m){const r=await new Response(new Blob([bytes(e.z)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),n=e.n,q=new Uint16Array(r,0,3*n),d=new Int8Array(r,6*n,3*n),a=new Uint8Array(r,9*n,5*n),t=new Uint16Array(r,14*n),p=new Float32Array(3*n),v=new Int8Array(3*n),c=new Uint8Array(4*n),c2=new Uint8Array(n),x=new Uint16Array(3*e.t);

@@ -3,12 +3,15 @@
    Where everything may be comes from the ride's own map file ("life"): rail, cross, walk, spots, look, speed, flow and beasts.
    The road is measured in metres from the start; to the right of it is positive ---------- */
 const HILLS=(()=>{
-  const {rr,paint}=LOOK.kit,K=WEEKEND.kit,CAR=TRAFFIC.kit,TAU=6.28318,F=K.F,SEEN=620,AFOOT=240,FINE=12000,any=l=>l[Math.random()*l.length|0];
+  const {rr,paint}=LOOK.kit,K=WEEKEND.kit,CAR=TRAFFIC.kit,TAU=6.28318,F=K.F,SEEN=620,AFOOT=240,FINE=9000,any=l=>l[Math.random()*l.length|0];
   let L=null,group=null,kinds={},cars=[],folk=[],herd=[],train=null,last=null,wait=0,nextHerd=0,seenHerd='',t=0,blobs=null;
   const on=()=>!!(R&&R.scan&&useMap&&MAP&&MAP.life),mode=()=>store.get('traffic')||'light',me=()=>st.real??st.d;
   const zone=(l,d)=>{for(const[a,b,v]of l)if(d>=a&&d<b)return v;return l[l.length-1][2]};
   const at=(d,o)=>{const a=clamp(d-4,0,R.len),b=clamp(d+4,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.z,d)+x/l*o,Math.atan2(x,z)]};
   const roadY=(d,o)=>samp(R.y,d)+SCAN.tilt(d,o),floor=(x,z)=>{const l=land(x,z);return l.d<SCAN.half(st.d)+.3?l.b:SCAN.paved(x,z)?ground(x,z)+.05:ground(x,z)};
+
+  /* nothing grows on the railway */
+  let line=null;const bed=(x,z)=>{if(!on())return false;const l=MAP.life.rail;if(!line||line.l!==l){line={l,h:new Set()};for(let i=0;i+3<l.length;i+=2)for(let k=0;k<4;k++)for(const o of[-1.5,0,1.5]){const dx=l[i+2]-l[i],dz=l[i+3]-l[i+1],q=Math.hypot(dx,dz)||1;line.h.add(Math.round((l[i]+dx*k/4-dz/q*o)/2)+','+Math.round((l[i+1]+dz*k/4+dx/q*o)/2))}}return line.h.has(Math.round(x/2)+','+Math.round(z/2))};
 
   /* ---- vehicles, each kind one shape in one piece. What is painted in this marker colour takes the colour of the car ---- */
   const INK='#ff00ff',{block,wheels,lights}=CAR;
@@ -160,5 +163,5 @@ if(a.dir===1&&!bike){const g=-e,rel=a.v-v0;if(g>-13-a.len/2&&g<75){const need=(g
   /* what the photo of an animal is called, and whether the road is busy just here */
   const NAME={goat:'Mountain goats beside the road',doe:'Deer beside the road',buck:'Deer beside the road',turkey:'Wild turkeys beside the road',chipmunk:'A chipmunk beside the road'};
   const seen=()=>{const m=me(),q=herd.find(q=>q.d-m>8&&q.d-m<32);return q?NAME[q.k]:''};
-  return{on,step,show,clear,seen,call,start,add,busy:()=>on()&&cars.some(c=>Math.abs(c.d-me())<260),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
+  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&cars.some(c=>Math.abs(c.d-me())<260),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
 })();

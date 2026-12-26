@@ -8,6 +8,9 @@
 ## The mountain
 Four friends take the presidents' places, all with their consent. The mountain stands where the real one does and has its shape, from the same laser scan, enlarged about twice so the faces can be made out from the road; the heads are a little over twice the real height. The heads are modelled in code (`tools/carving`), as stone sculptures that follow the proportions of each face. No photo and no face measurement is in this repository. The camera zooms in on the faces for a moment as you ride past. The two parking garages at its foot are left out, as they would hide it.
 
+## Life along the road
+All drawn in code (`tools/world_hills.js`), no photo or outside model is used. The railway lies where the map has it: it is the line of the Black Hills Central Railroad between Keystone and Hill City. The engine and coaches are a general old steam train, without anybody's name or colours. How busy the road is, who walks where, and where the animals show up are guesses; deer, mountain goats, wild turkeys and chipmunks do live there.
+
 ## Measured
 The line and height of the road, the ground, where the buildings stand, and the names of roads, shops and sights. Speed limits are from the map.
 

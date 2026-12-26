@@ -1101,7 +1101,7 @@ const PLACES=(()=>{
     if(s.p.kind==='ledge'&&s.o>4)return mix(y,B-.3+3.4*sm(12,19,s.o),e*(1-sm(46,54,s.o)));
     if(s.p.kind==='ledge'&&s.o<-4)return mix(y,Math.min(y,B-.5-.16*Math.max(0,-s.o-8)),e);return y}
   /* 0: plant as usual, 1: nothing here, 2: only low bushes */
-  function keep(x,z){if(rail&&railD(x,z)<8)return 1;const s=R.places&&R.places.length?spot(x,z):null;if(!s||s.d<s.p.d0-6||s.d>s.p.d1+6)return 0;
+  function keep(x,z){if(rail&&railD(x,z)<8||HILLS.bed(x,z))return 1;const s=R.places&&R.places.length?spot(x,z):null;if(!s||s.d<s.p.d0-6||s.d>s.p.d1+6)return 0;
     if(s.p.kind==='lot')return s.o>3&&s.o<46?1:0;if(s.p.kind==='ledge')return s.o>3&&s.o<20?1:s.o<-3?1:0;return 0}
   const norail=(i,s)=>{const d=i*STEP;for(const p of R.places||[])for(const t of[d,p.back-d])if(t>p.d0-15&&t<p.d1+15)return p.kind!=='lake'||(t===d?s:-s)===p.side;return false};
   const quiet=(i,k=25)=>R.turns.some(t=>i*STEP>t[0]-k&&i*STEP<t[1]+k); // the turning place: no lines, poles or arrows
@@ -1533,7 +1533,7 @@ const FARM=(()=>{
     for(const s of[-1,1]){const w=back?-s:s;if(gap(d,w))continue;const e=LN(d,'edge')||'one';strip(G,(LINE-.06)*s,.025,(LINE+.06)*s,.025,LN(d,'centre')===(w<0?'oneway':'rev')?yel:wht);if(e==='right'){if(w>0)for(let k=0;k<8;k++){const f=k/8,A=at(i,3.72*s,.015),B=at(i,4.06*s,.015),A2=at(i+1,3.72*s,.015),B2=at(i+1,4.06*s,.015),L=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];G.quad(L(A,A2,f),L(B,B2,f),L(B,B2,f+.035),L(A,A2,f+.035),C('#666766'),1)}}else if(e!=='one'){strip(G,3.96*s,.02,4.04*s,.02,wht);if(e==='rumble')for(let k=0;k<8;k++){const f=k/8,A=at(i,3.56*s,.015),B=at(i,3.9*s,.015),A2=at(i+1,3.56*s,.015),B2=at(i+1,3.9*s,.015),L=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t),mix(p[2],q[2],t)];G.quad(L(A,A2,f),L(B,B2,f),L(B,B2,f+.035),L(A,A2,f+.035),C('#666766'),1)}}}}
   function verge(G,a,b,at,nr,i0){const reeds=[],fl=[],low=[],pr=new Geo(),wood=C('#7d7466'),wire=C('#2b2b2b'),ball=sphere(R.x[a+b>>1],R.y[a+b>>1],R.z[a+b>>1],(b-a)*STEP*.6+30),own=o=>{o.userData.own=true;G.add(o)};
     if(P!==S.winter)for(let i=a;i<b;i++){if(PLACES.quiet(i,0))continue;const e=i-i0,n=e<-14?2:e<56?17:e<110?7:3,d=outD(i*STEP),back=isBack(i*STEP);for(const s of[-1,1]){const w=back?-s:s,mown=scene0.mown.some(m=>d>=m[0]&&d<m[1]&&m[2]===w);const wet=.5+.5*noise(d/60+w*40,3);
-        for(let k=0;k<n;k++){const q=h2(i*13+k,s*11+k*7),q2=h2(i+k*31,s*5+3),big=e<56?1:1.6,o=s*(mown?rr2(q,7.4,9.6):rr2(q,8.1,12.6)),t=q2*STEP,p=at(i,o,0),p2=at(i+1,o,0),x=mix(p[0],p2[0],q2),z=mix(p[2],p2[2],q2);if(nearRoad(x,z,.6)||paved(x,z)||land(x,z).d<7.3)continue;const ao=Math.abs(o),y=(R.scan?ground(x,z):Math.max(R.y[i]-.04-.72*(ao-GRAV)/(OUT-GRAV),ground(x,z)))-.07;
+        for(let k=0;k<n;k++){const q=h2(i*13+k,s*11+k*7),q2=h2(i+k*31,s*5+3),big=e<56?1:1.6,o=s*(mown?rr2(q,7.4,9.6):rr2(q,8.1,12.6)),t=q2*STEP,p=at(i,o,0),p2=at(i+1,o,0),x=mix(p[0],p2[0],q2),z=mix(p[2],p2[2],q2);if(nearRoad(x,z,.6)||paved(x,z)||land(x,z).d<7.3||HILLS.bed(x,z))continue;const ao=Math.abs(o),y=(R.scan?ground(x,z):Math.max(R.y[i]-.04-.72*(ao-GRAV)/(OUT-GRAV),ground(x,z)))-.07;
           if(mown||ao<8.6){low.push({x,y,z,w:.7*big,h:.16+.22*q2,r:q*20,c:tint.copy(C(P.verge)).multiplyScalar(1.3+.7*q).clone()});continue}
           const h=(.55+.75*wet)*(.65+.5*q2)*Math.min(1,.35+(ao-8.4)/2.4);if(h2(i*3+k,s+9)>.93){const c=['#a65fb4','#e3c23c','#f2f0e6','#e3c23c'][(q*99|0)%4];fl.push({x,y,z,w:.75*big,h:h*1.05,r:q*20,c:C(P===S.autumn&&c==='#a65fb4'?'#8d6a50':c)})}else reeds.push({x,y,z,w:(.8+.5*q)*big,h,r:q*20,c:(sea()?tint.setRGB(1.05+.4*q,.78+.2*q2,.45):tint.setRGB(.6+.34*q,.68+.2*q2,.6)).clone()})}}}
     if(reeds.length)own(inst(cross,reedM,reeds,ball));if(fl.length)own(inst(cross,flowM,fl,ball));if(low.length)own(inst(cross,LM.tuft,low,ball));
@@ -2988,7 +2988,7 @@ function dress(){P=S[$('season').value]||S.summer;CARVE.sun();FARM.palette();con
    the front has them as pictures, fine enough for a close look. Where the heads come into view the camera turns toward them for a moment, as at a
    lookout: first the whole mountain, then the four faces up close ---------- */
 const CARVE=(()=>{
-  let kept=null,shown=null,lift=0,close=0;const NEAR=850,SEEN=9000,MAXTURN=2,WHOLE=230,FACES=[104,180],on=()=>!!(R&&useMap&&MAP&&MAP.carving);
+  let kept=null,shown=null,lift=0,close=0;const NEAR=850,SEEN=9000,MAXTURN=2,WHOLE=230,FACES=[112,188],on=()=>!!(R&&useMap&&MAP&&MAP.carving);
   const SKY=SUN.clone(),U={sunC:{value:new T.Color()},skyC:{value:new T.Color()},gndC:{value:new T.Color()},snow:{value:0},pic:{value:null},pic2:{value:null},front:{value:new T.Vector4()},front2:{value:new T.Vector4()}};
   const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   async function mesh(e,m){const r=await new Response(new Blob([bytes(e.z)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),n=e.n,q=new Uint16Array(r,0,3*n),d=new Int8Array(r,6*n,3*n),a=new Uint8Array(r,9*n,5*n),t=new Uint16Array(r,14*n),p=new Float32Array(3*n),v=new Int8Array(3*n),c=new Uint8Array(4*n),c2=new Uint8Array(n),x=new Uint16Array(3*e.t);
@@ -3022,12 +3022,15 @@ const CARVE=(()=>{
    Where everything may be comes from the ride's own map file ("life"): rail, cross, walk, spots, look, speed, flow and beasts.
    The road is measured in metres from the start; to the right of it is positive ---------- */
 const HILLS=(()=>{
-  const {rr,paint}=LOOK.kit,K=WEEKEND.kit,CAR=TRAFFIC.kit,TAU=6.28318,F=K.F,SEEN=620,AFOOT=240,FINE=12000,any=l=>l[Math.random()*l.length|0];
+  const {rr,paint}=LOOK.kit,K=WEEKEND.kit,CAR=TRAFFIC.kit,TAU=6.28318,F=K.F,SEEN=620,AFOOT=240,FINE=9000,any=l=>l[Math.random()*l.length|0];
   let L=null,group=null,kinds={},cars=[],folk=[],herd=[],train=null,last=null,wait=0,nextHerd=0,seenHerd='',t=0,blobs=null;
   const on=()=>!!(R&&R.scan&&useMap&&MAP&&MAP.life),mode=()=>store.get('traffic')||'light',me=()=>st.real??st.d;
   const zone=(l,d)=>{for(const[a,b,v]of l)if(d>=a&&d<b)return v;return l[l.length-1][2]};
   const at=(d,o)=>{const a=clamp(d-4,0,R.len),b=clamp(d+4,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.z,d)+x/l*o,Math.atan2(x,z)]};
   const roadY=(d,o)=>samp(R.y,d)+SCAN.tilt(d,o),floor=(x,z)=>{const l=land(x,z);return l.d<SCAN.half(st.d)+.3?l.b:SCAN.paved(x,z)?ground(x,z)+.05:ground(x,z)};
+
+  /* nothing grows on the railway */
+  let line=null;const bed=(x,z)=>{if(!on())return false;const l=MAP.life.rail;if(!line||line.l!==l){line={l,h:new Set()};for(let i=0;i+3<l.length;i+=2)for(let k=0;k<4;k++)for(const o of[-1.5,0,1.5]){const dx=l[i+2]-l[i],dz=l[i+3]-l[i+1],q=Math.hypot(dx,dz)||1;line.h.add(Math.round((l[i]+dx*k/4-dz/q*o)/2)+','+Math.round((l[i+1]+dz*k/4+dx/q*o)/2))}}return line.h.has(Math.round(x/2)+','+Math.round(z/2))};
 
   /* ---- vehicles, each kind one shape in one piece. What is painted in this marker colour takes the colour of the car ---- */
   const INK='#ff00ff',{block,wheels,lights}=CAR;
@@ -3179,7 +3182,7 @@ if(a.dir===1&&!bike){const g=-e,rel=a.v-v0;if(g>-13-a.len/2&&g<75){const need=(g
   /* what the photo of an animal is called, and whether the road is busy just here */
   const NAME={goat:'Mountain goats beside the road',doe:'Deer beside the road',buck:'Deer beside the road',turkey:'Wild turkeys beside the road',chipmunk:'A chipmunk beside the road'};
   const seen=()=>{const m=me(),q=herd.find(q=>q.d-m>8&&q.d-m<32);return q?NAME[q.k]:''};
-  return{on,step,show,clear,seen,call,start,add,busy:()=>on()&&cars.some(c=>Math.abs(c.d-me())<260),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
+  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&cars.some(c=>Math.abs(c.d-me())<260),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
 })();
 /* ---------- Dashboard ---------- */
 const GC=g=>g>.08?'#b3202a':g>.05?'#e2521d':g>.025?'#eda52b':g>-.025?'#7e97b5':'#2f86d6';
