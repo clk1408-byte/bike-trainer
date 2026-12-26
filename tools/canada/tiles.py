@@ -13,7 +13,7 @@ def pack(h,step):
     v=np.where(bad.ravel(),0,np.arange(h.size));v=np.maximum.accumulate(v);f=np.nan_to_num(h).ravel()[v].reshape(h.shape)
   q=np.round(f/step).astype(np.int64);assert abs(q).max()<32767;p=np.pad(q,((1,0),(1,0)));d=(q-p[1:,:-1]-p[:-1,1:]+p[:-1,:-1])&0xffff
   return (d&255).astype('u1').tobytes()+(d>>8).astype('u1').tobytes()+np.packbits(bad.ravel(),bitorder='little').tobytes()
-HB=BUILD.get('tile_base') or 0   # high in the mountains: the tiles hold heights above this one, for they reach only 1638 m up or down
+HB=BUILD.get('tile_base') or BUILD.get('height_base') or 0   # high in the mountains: the tiles hold heights above this one, for they reach only 1638 m up or down
 def save(rel,b):
   z=gzip.compress(b,9,mtime=0);open(f'{O}/{rel}','wb').write(z);return len(z)
 def grid(ix,iz,s):return np.meshgrid(ix*512.+np.arange(0,513,s),iz*512.+np.arange(0,513,s))
