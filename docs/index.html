@@ -130,7 +130,7 @@ body.app{-webkit-user-select:none;user-select:none}
    <button id="go">Pause</button>
    <button id="cam">View: behind</button>
    <select id="season" aria-label="Season"><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select>
-   <select id="traffic" aria-label="Traffic" hidden><option value="off">Traffic: off</option><option value="light">Traffic: light</option><option value="normal">Traffic: more</option></select><button id="carsound" hidden>Car sound: on</button>
+   <select id="traffic" aria-label="Traffic" hidden><option value="off">Traffic: off</option><option value="light">Traffic: light</option><option value="normal">Traffic: more</option></select>
    <select id="fast" aria-label="Playback speed"><option value="1">Real time</option><option value="4">4× speed</option><option value="15">15× speed</option></select>
   </div>
  </div>
@@ -312,28 +312,39 @@ const CORE = (() => {
   // ---- the ghost rider: now and then it comes up from behind and rides a little harder than your average, for a minute or two (Ghost.java) ----
   const REST = 0, COMING = 1, RACE = 2, LEAVING = 3;
   function ghost(dice, warmUp) {
-    let clock = 0, work = 0, wait = warmUp, r = null;
-    const g = { state: REST, watts: 0, left: 0, won: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
-      cancel() { if (g.state === REST) return; if (g.state === RACE) wait = 3600; if (g.state === COMING) wait = 600; g.state = REST; r = null; },
-      /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or '' */
-      step(w, sec, power, kg, allowed) {
-        clock += sec; work += Math.max(0, power) * sec; wait -= sec;
+    let clock = 0, work = 0, wait = warmUp, r = null, met = false, away = false, said = 0;
+    const last = (w, others) => others.reduce((d, o) => Math.abs(o[0] - w.d) < 100 ? Math.min(d, o[0]) : d, w.d); // the last rider of the bunch around you
+    const g = { state: REST, watts: 0, left: 0, won: false, guest: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
+      cancel() { if (g.state === REST) return; if (g.state === RACE) wait = 3600; if (g.state === COMING) wait = 600; g.state = REST; r = null; g.guest = false; },
+      /* a friend's app has brought it: state, seconds left, metres, m/s and watts as sent. racing: false to only see it ride past */
+      follow(w, sec, power, state, left, d, v, watts, racing) {
+        clock += sec; work += Math.max(0, power) * sec; wait = 3600; const was = g.guest ? g.state : REST; if (!g.guest) { g.guest = true; met = g.won = false; said = 0; r = w.twin(); }
+        g.state = state; g.left = left; r.d = d; r.v = v; g.watts = watts;
+        if (state === COMING) { if (met || !racing || Math.abs(w.d - d) > 150) return ''; met = true; return 'coming'; }
+        if (state === RACE) return met && was === COMING ? 'race' : '';
+        said -= sec; if (was !== RACE || !met) return ''; g.won = w.d >= d; said = 10; return g.won ? 'won' : 'lost';
+      },
+      unfollow() { if (g.guest) g.cancel(); },
+      /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or ''. others: metres and watts of your friends on this road */
+      step(w, sec, power, kg, allowed, others = []) {
+        clock += sec; work += others.reduce((a, o) => a + o[1], Math.max(0, power)) / (others.length + 1) * sec; wait -= sec;
         if (!allowed || w.finished() || g.state !== REST && Math.abs(w.d - r.d) > 400) { g.cancel(); return ''; }
         if (g.state === REST) {
           const average = work / clock; // not near the start or finish, not down a hill, and not while you are taking it easy
           if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return '';
-          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = w.d - 30; return 'coming';
+          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = last(w, others) - 30; met = true; return 'coming';
         }
-        if (g.state === COMING) { r.v = w.v + clamp((w.d - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < w.d - 1) return ''; r.d = w.d; r.v = w.v; g.state = RACE; return 'race'; }
+        if (g.state === COMING) { const to = last(w, others); r.v = w.v + clamp((to - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < to - 1) return ''; if (r.d < to + 5) r.d = to; r.v = w.v; g.state = RACE; return 'race'; }
         g.left -= sec;
-        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && ahead < 40 && ahead > -60) return ''; g.won = ahead >= 0; g.state = LEAVING; g.left = g.won ? 10 : 40; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
-        r.v = g.won ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, r.v) + .5 * sec); // beaten, it drops back; otherwise it speeds up and is gone in the distance
+        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && (others.length || ahead < 40 && ahead > -60)) return ''; g.won = ahead >= 0; g.state = LEAVING; away = !g.won || others.some(o => o[0] < r.d && r.d - o[0] < 500); g.left = away ? 40 : 25; said = 10; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
+        said -= sec; r.v = !away ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, r.v) + .5 * sec); // beaten by everybody, it drops back; otherwise it speeds up and is gone in the distance
         r.d = clamp(r.d + r.v * sec, 0, r.length); if (g.left <= 0) g.cancel(); return '';
       },
       text(w) {
+        if (!met) return ['', ''];
         if (g.state === COMING) return ['Silvio is behind you', 'Get ready: ' + g.watts + ' W for ' + hms(g.left)];
         if (g.state === RACE) { const m = Math.round(w.d - r.d); return ['Beat Silvio', g.watts + ' W · ' + hms(Math.ceil(g.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
-        return g.state === LEAVING && g.won ? ['You beat Silvio!', 'Silvio will be back.'] : ['', '']; // when it won, nothing: it just rides away
+        return g.state === LEAVING && g.won && said > 0 ? ['You beat Silvio!', 'Silvio will be back.'] : ['', '']; // when it won, nothing: it just rides away
       } };
     return g;
   }
@@ -402,7 +413,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'moraine', 'rushmore', 'bolivia', 'bolivia-up', 'amsterdam', 'pollenca'];
+  const laps = read('laps'); // laps: your ten best of each course
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -461,8 +472,12 @@ const App = (() => {
   // ---- the ride ----
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
-  // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, when you are alone on the road
-  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && !group.pals.some(p => p.riding && p.key === S.world.key);
+  // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
+  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
+  /* friends on this road: where they are now, and their watts */
+  const onRoad = now => group.pals.filter(p => p.riding && p.key === S.world.key).map(p => [soon(p, now), p.w]), soon = (p, now) => p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000);
+  /* the ghost of a friend's app, when that is the one to follow. If two apps bring one at the same moment, the lower id stays */
+  const theirs = now => { const s = group.ghost; return s && cfg.ghost && !race() && s.key === S.world.key && now - s.at < 6000 && (!S.ghost.state || S.ghost.guest || s.id < ghostId()) ? s : null; }, ghostId = () => '5117' + cfg.id.slice(0, 12);
   const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
   function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
   const release = () => command('release', kind === C.TACX ? [C.FEC.basicResistance(0)] : C.SMART.release(kind, mass()));
@@ -505,7 +520,7 @@ const App = (() => {
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
-    const news = S.ghost.step(w, dt, S.watts, mass(), ghostMay()); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
+    const s0 = theirs(now); if (!s0) S.ghost.unfollow(); const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now;
@@ -573,24 +588,28 @@ const App = (() => {
   }
 
   // ---- riding with friends: once a second your place goes to the small server, and the others' come back ----
-  const group = { status: '', pals: [], busy: false, fails: 0, next: 0,
+  const group = { status: '', pals: [], ghost: null, busy: false, fails: 0, next: 0,
     async tell() {
       const link = cfg.group, now = Date.now(); if (!link || this.busy || now < this.next) return; this.busy = true; const w = S.phase === 'idle' ? S.route : S.world, on = S.phase === 'riding';
       const me = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key: w ? w.key : '', d: w ? Math.round(w.d * 10) / 10 : 0, v: on && w ? Math.round(w.v * 100) / 100 : 0, lap: w ? w.laps : 0, w: on ? Math.max(0, S.watts) : 0, riding: on };
       try {
-        const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
+        const send = async me => { const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t); return r; }, r = await send(me);
         if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
-        this.pals = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 })); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+        const all = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 }));
+        /* the ghost travels as one more rider, with its state and seconds left in the outfit: ghost.2.85 */
+        this.ghost = null; this.pals = all.filter(p => { const m = /^ghost\.([123])\.(\d+)$/.exec(p.kit); if (m && p.id !== ghostId() && p.riding && (!this.ghost || p.id < this.ghost.id)) this.ghost = Object.assign(p, { state: +m[1], left: +m[2] }); return !m; }); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
+        const g = S.ghost; if (S.phase === 'riding' && g && g.state && !g.guest && this.pals.some(p => p.riding && p.key === S.world.key)) await send({ id: ghostId(), name: 'Silvio', kit: 'ghost.' + g.state + '.' + Math.max(0, Math.ceil(g.left)), key: S.world.key, d: Math.round((g.d() + g.v() * Math.min(3, (Date.now() - S.tickAt) / 1000)) * 10) / 10, v: Math.round(g.v() * 100) / 100, lap: S.world.laps, w: g.watts, riding: true });
       } catch (e) { const full = e.message === 'full'; if (++this.fails === 1) note('group: ' + e); if (full || this.fails >= 3) { this.status = full ? 'This group is full (10 riders)' : "Can't reach the group server"; this.pals = []; this.next = Date.now() + 4000; } }
       finally { this.busy = false; showGroup(); }
     } };
 
   // ---- the leaderboard: your best laps are kept here, and the group's on the Pi. Sending the best one again does no harm, so nothing is lost while the Pi is off ----
   const board = { now: null, asked: 0,
+    shared: key => key !== 'own' && !key.startsWith('pack-'), // every course that comes with the app has a group leaderboard; imported routes stay on this laptop
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
     lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
     async look(key) {
-      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !SHARED.includes(key.replace(/\.\d+$/, ''))) { this.now = { key, top: mine }; return; }
+      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !this.shared(key)) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });
@@ -1212,7 +1231,7 @@ const RIDER=(()=>{
     ember:{label:'Ember',jersey:'#e0701c',trim:'#22252b',hoop:'#c4540f',helmet:'#e0701c',lens:'#22252b',glove:'#22252b',frame:'#22252b',skin:'#b97c55',hair:'#23180f',beard:'#2a1c13',w:1.05},
     violet:{label:'Violet',jersey:'#5b3a9c',trim:'#39226a',band:'#4fc3c0',helmet:'#4fc3c0',lens:'#39226a',sock:'#4fc3c0',frame:'#5b3a9c',skin:'#e6b99b',hair:'#8c3b1c',pony:1,w:.92},
     sky:{label:'Sky',jersey:'#59a9de',trim:'#eef4f8',band:'#eef4f8',helmet:'#eef4f8',lens:'#59a9de',shorts:'#1d2f4d',frame:'#59a9de',skin:'#c99a72',hair:'#1a1411',long:1},
-    ghost:{label:'Silvio',jersey:'#eef6ff',trim:'#cfe2f5',helmet:'#ffffff',vent:'#b8d0e8',lens:'#5fa8e8',shorts:'#d5e4f3',sock:'#ffffff',shoe:'#ffffff',glove:'#ffffff',frame:'#cfe4f8',fork:'#cfe4f8',skin:'#dfeaf5',hair:'#dfeaf5',long:1}}; // not in the picker: see world_rival.js
+    ghost:{label:'Silvio',jersey:'#c4161f',trim:'#a3121a',helmet:'#c8161e',vent:'#15161a',ribs:1,lens:'#7a2a86',rims:'#f4f4f2',shorts:'#141518',sock:'#17181b',shoe:'#17181b',frame:'#15161a',fork:'#15161a',skin:'#cf9874',hair:'#b58d72',stubble:'#ad9483',w:.94,sh:1,limb:.98}}; // not in the picker: he comes to challenge you, see world_rival.js
   for(const k in KITS)KITS[k]={...base,...KITS[k]};
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414});
   let LOW=false; // the light version: fewer sides, no spokes
@@ -1239,8 +1258,16 @@ const RIDER=(()=>{
     for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055*E,.07*E,J],[[.185*s*Q,1.33,.235],.062*E,.066*E,J],[[.225*s*Q,1.24,.3],.052*E,.054*E,k.trim],...(k.cuff?[[[.2275*s*Q,1.231,.3055],.0515*E,.0535*E,k.cuff],[[.2295*s*Q,1.224,.3095],.051*E,.053*E,k.trim]]:[]),[[.232*s*Q,1.215,.315],.043*E,.045*E,arm],[[.245*s*Q,1.14,.36],.036*E,.038*E,arm],[[.235*s,1.07,.45],.034*E,.034*E,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
     if(k.watch)U.rod([.2195,1.031,.499],[.2165,1.019,.513],.0315,k.watch,0,12);
     // head: face, hair, glasses, helmet with vents
-    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard&&!k.full)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.full){U.ball([0,hy-.068,hz+.034],[.058,.042,.052],k.beard).ball([0,hy-.036,hz+.006],[.0775,.05,.062],k.beard);U.ball([0,hy-.03,hz+.09],[.017,.026,.02],k.skin);for(const s of[-1,1])U.ball([.036*s,hy-.024,hz+.053],[.03,.02,.024],k.skin);U.loft([[[-.032,hy-.056,hz+.083],.006,.007,k.beard],[[0,hy-.049,hz+.094],.007,.009,k.beard],[[.032,hy-.056,hz+.083],.006,.007,k.beard]],8,[0,1,0]);U.ball([0,hy-.067,hz+.0845],[.024,.0065,.009],'#e9ddd4')}if(k.smile){U.ball([0,hy-.03,hz+.09],[.014,.022,.016],k.skin).ball([0,hy-.069,hz+.083],[.026,.0085,.009],'#c4646a').ball([0,hy-.0675,hz+.0875],[.02,.0045,.007],'#fbf6f1');for(const s of[-1,1])U.loft([[[.071*s,hy+.03,hz+.03],.007,.012,k.hair],[[.075*s,hy-.02,hz+.02],.008,.013,k.hair],[[.066*s,hy-.075,hz+.005],.004,.006,k.hair]],8)}if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
-    U.ball([0,hy+.052,hz-.012],[.098,.088,.142],k.helmet,[.16,0],p=>p[1]>-.024-.12*p[2]*0);for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
+    const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard&&!k.full)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.full){U.ball([0,hy-.068,hz+.034],[.058,.042,.052],k.beard).ball([0,hy-.036,hz+.006],[.0775,.05,.062],k.beard);U.ball([0,hy-.03,hz+.09],[.017,.026,.02],k.skin);for(const s of[-1,1])U.ball([.036*s,hy-.024,hz+.053],[.03,.02,.024],k.skin);U.loft([[[-.032,hy-.056,hz+.083],.006,.007,k.beard],[[0,hy-.049,hz+.094],.007,.009,k.beard],[[.032,hy-.056,hz+.083],.006,.007,k.beard]],8,[0,1,0]);U.ball([0,hy-.067,hz+.0845],[.024,.0065,.009],'#e9ddd4')}if(k.smile){U.ball([0,hy-.03,hz+.09],[.014,.022,.016],k.skin).ball([0,hy-.069,hz+.083],[.026,.0085,.009],'#c4646a').ball([0,hy-.0675,hz+.0875],[.02,.0045,.007],'#fbf6f1');for(const s of[-1,1])U.loft([[[.071*s,hy+.03,hz+.03],.007,.012,k.hair],[[.075*s,hy-.02,hz+.02],.008,.013,k.hair],[[.066*s,hy-.075,hz+.005],.004,.006,k.hair]],8)}if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);if(k.stubble){U.ball([0,hy-.064,hz+.0405],[.0525,.041,.0525],k.stubble).ball([0,hy-.04,hz+.003],[.0755,.046,.066],k.stubble);U.ball([0,hy-.03,hz+.058],[.05,.034,.036],k.skin);U.loft([[[-.028,hy-.047,hz+.078],.004,.004,k.stubble],[[-.014,hy-.037,hz+.093],.006,.006,k.stubble],[[.014,hy-.037,hz+.093],.006,.006,k.stubble],[[.028,hy-.047,hz+.078],.004,.004,k.stubble]],8,[0,1,0]);U.ball([0,hy-.05,hz+.0885],[.02,.0045,.007],'#b06d5e');
+      U.loft([[[0,hy+.03,hz+.084],.008,.008,k.skin],[[0,hy+.005,hz+.103],.0085,.01,k.skin],[[0,hy-.012,hz+.109],.0125,.0105,k.skin],[[0,hy-.022,hz+.1],.011,.007,k.skin]],10)}
+    if(k.rims)for(const s of[-1,1]){U.ball([.034*s,hy+.01,hz+.082],[.032,.021,.021],k.lens,[0,.35*s]);U.path([[.006*s,hy+.027,hz+.108],[.036*s,hy+.033,hz+.1],[.066*s,hy+.027,hz+.072],[.076*s,hy+.018,hz+.03]],.0055,dk);U.path([[.008*s,hy+.012,hz+.108],[.016*s,hy-.006,hz+.104],[.036*s,hy-.013,hz+.099],[.056*s,hy-.004,hz+.084],[.07*s,hy+.016,hz+.058]],.005,k.rims)}
+    else U.ball([0,hy+.008,hz+.074],[.071,.024,.028],k.lens);for(const s of[-1,1])U.rod([.068*s,hy+.012,hz+.07],[.076*s,hy+.015,hz-.02],.005,dk);
+    U.ball([0,hy+.052,hz-.012],[.098,.088,.142],k.helmet,[.16,0],p=>p[1]>-.024-.12*p[2]*0);
+    /* thick ribs that run to a point above the forehead, and openings in the side */
+    if(k.ribs){const on=(x,t,o=1)=>{const e=Math.sqrt(Math.max(.02,1-(x/.098)**2))*o,y=.088*e*Math.sin(t),z=.142*e*Math.cos(t);return[x,hy+.052+y*.987-z*.159,hz-.012+y*.159+z*.987]};
+      for(const q of[-.078,-.04,0,.04,.078])U.loft([[.34,.003],[.6,.009],[1,.0135],[1.5,.0145],[2.1,.0125],[2.6,.004]].map(([t,r])=>[on(q*(t<1?.72+.28*(t-.34)/.66:t>1.5?1-.4*(t-1.5):1),t,1.0),r,.012,k.vent]),8);
+      for(const s of[-1,1])for(const[t,l]of[[.75,.03],[1.45,.034],[2.15,.028]]){const z=.142*.93*Math.cos(t);U.ball([.0845*s*Math.sqrt(1-(z/.16)**2),hy+.075-z*.16,hz-.012+z],[.009,.011,l*.75],k.vent,[.16,.0])}}
+    else for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
     const bm=B.mesh(),um=U.mesh();g.add(bm,um);
     // wheels
     const wh=[-.5,.5].map(z=>{const W=new Mesh3(),h=new T.Group(),N=LOW?14:28;for(let i=0;i<N;i++){const a=i/N*6.2832,c=(i+1)/N*6.2832,q=(t,r)=>[0,Math.cos(t)*r,Math.sin(t)*r];W.rod(q(a,.327),q(c,.327),.0135,'#141416',0,6);W.rod(q(a,.304),q(c,.304),.009,k.wall,0,5)}if(!LOW)for(let i=0;i<20;i++){const a=i/20*6.2832,s=i%2?.022:-.022;W.rod([s,Math.cos(a+.25)*.02,Math.sin(a+.25)*.02],[0,Math.cos(a)*.3,Math.sin(a)*.3],.0016,'#9aa0a5',0,3)}W.rod([-.045,0,0],[.045,0,0],.02,dk);W.rod([-.04,0,0],[-.036,0,0],.075,'#8b9095',0,18);h.add(W.mesh());h.position.set(0,.34,z);g.add(h);return h});
@@ -1575,8 +1602,8 @@ const FARM=(()=>{
 })();
 /* ---------- Cars and trucks on the open farm road. Only for the eyes: they keep to their lane and stop at the all-way stops. ---------- */
 const TRAFFIC=(()=>{
-  const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6116,12278,15350],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light',loud=store.get('carsound')!==false;
-  const GAP={light:[18,55],normal:[7,22]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
+  const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6116,12278,15350],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light';
+  const GAP={light:[18,55],normal:[7,22]},BUSY={light:[5,13,7],normal:[3,8,10]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
   const wheelS=shape([[cyl(.5,.5,.3,0,0,0,14).rotateZ(1.5708),0],[cyl(.24,.24,.32,0,0,0,10).rotateZ(1.5708),1]]);
   /* a box l long, w wide, h high, its middle a ahead of the centre */
   function block(G,l,w,h,a,y,c,x=0){const q=(i,j,k)=>[x+i*w/2,y+k*h,a+j*l/2],k=C(c);G.quad(q(-1,-1,0),q(1,-1,0),q(1,-1,1),q(-1,-1,1),k,1);G.quad(q(1,1,0),q(-1,1,0),q(-1,1,1),q(1,1,1),k,1);G.quad(q(-1,1,0),q(-1,-1,0),q(-1,-1,1),q(-1,1,1),k,1);G.quad(q(1,-1,0),q(1,1,0),q(1,1,1),q(1,-1,1),k,1);G.quad(q(-1,-1,1),q(1,-1,1),q(1,1,1),q(-1,1,1),k,1)}
@@ -1593,32 +1620,26 @@ const TRAFFIC=(()=>{
     moto(G){for(const a of[.78,-.72])G.stamp(wheelS,0,.33,a,.45,.66,0,[C('#1b1c1e'),C('#9da2a5')]);const c=['#7c1f24','#1d2a3f','#23272b'][rr(0,3)|0];block(G,.95,.3,.34,.05,.42,'#5b6066');block(G,.6,.32,.24,.18,.78,c);block(G,.7,.3,.1,-.45,.8,'#17181a');block(G,.45,.62,.38,-.6,.45,'#26282a');block(G,.34,.42,.62,-.28,.88,'#22262b');block(G,.26,.26,.28,-.2,1.5,c);for(const s of[-1,1]){block(G,.62,.12,.12,.12,1.2,'#22262b',s*.24);block(G,.5,.15,.16,-.05,.78,'#2b3440',s*.2)}block(G,.06,.2,.16,.98,.86,'#fff6d8');block(G,.06,.2,.12,-1.06,.72,'#a01217')},
     canoe(G){MAKE.car(G);G.stamp(ROCKIES.canoe,0,2.16,-.1,1,-1,0,[C('#b3261e'),C('#d8c69a')])},
     shuttle(G){ROCKIES.busAt(G,0,0,0,0,rr(0,4)|0);lights(G,.95,5.75,-5.75,.85)}};
-  function add(dir,d){const q=rr(0,1),day=R.rocky?ROCKIES.pick(d,q):q<.78?'car':q<.87?'dump':q<.96?'box':'bus',G=new Geo();MAKE[day](G);const m=G.mesh(true),g=new T.Group();g.add(m);scene.add(g);list.push({g,dir,d,v:(day==='car'?rr(20.5,24):rr(18.5,21))*(R.rocky?.72:1),top:0,o:LANE,len:{car:5,canoe:5,park:5.6,moto:2.4,rv:7.6,caravan:12,shuttle:12}[day]||10,big:!'car canoe park moto'.includes(day),held:0,passed:{}});const c=list[list.length-1];c.top=c.v}
+  function add(dir,d){const q=rr(0,1),day=R.rocky?ROCKIES.pick(d,q):q<.78?'car':q<.87?'dump':q<.96?'box':'bus',G=new Geo();MAKE[day](G);const m=G.mesh(true),g=new T.Group();g.add(m);scene.add(g);list.push({g,k:day,dir,d,v:(day==='car'?rr(20.5,24):rr(18.5,21))*(R.rocky?.72:1),top:0,o:LANE,len:{car:5,canoe:5,park:5.6,moto:2.4,rv:7.6,caravan:12,shuttle:12}[day]||10,big:!'car canoe park moto'.includes(day),held:0,passed:{}});const c=list[list.length-1];c.top=c.v}
   const drop=c=>{scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})};
   function clear(){list.forEach(drop);list=[];wait=5}
-  function step(dt){if(mode==='off'||!FARM.on()||!R.turn&&!R.rocky){if(list.length)clear();if(!HILLS.on())hush();return}const open=!R.rocky,at=st.d,d=open?FARM.outD(at):at,me=open&&FARM.isBack(at)?-1:1,[A,E]=open?[0,R.turn[0]]:ROCKIES.run(at); // in the mountains a car follows the course itself, as far as the next turning place
+  function step(dt){if(mode==='off'||!FARM.on()||!R.turn&&!R.rocky){if(list.length)clear();return}const open=!R.rocky,at=st.d,d=open?FARM.outD(at):at,me=open&&FARM.isBack(at)?-1:1,[A,E]=open?[0,R.turn[0]]:ROCKIES.run(at),busy=!open&&ROCKIES.town(at); // in the mountains a car follows the course itself, as far as the next turning place
     if(last!==null&&Math.abs(at-last)>120)clear();last=at;if(!dt)return;dt=Math.min(dt,.1);
-    if((wait-=dt)<0&&list.length<(mode==='light'?3:6)){const g=GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
+    if((wait-=dt)<0&&list.length<(busy?BUSY[mode][2]:mode==='light'?3:6)){const g=busy?BUSY[mode]:GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
       // none that would have to appear or vanish in plain sight near the ends of the road
       if(from>A+12&&from<E-12&&ahead>700&&(open||dir===me||E-d>800)&&!list.some(c=>c.dir===dir&&Math.abs(c.d-from)<45))add(dir,from)}
-    let near=null,nd=1e9;for(const c of list){let v=c.top;const b=c.d*c.dir;if(c.d>15800&&c.d<16430)v=Math.min(v,19);
+    for(const c of list){let v=c.top;const b=c.d*c.dir;if(c.d>15800&&c.d<16430)v=Math.min(v,19);
       for(const s of open?STOPS:[]){const line=s-c.dir*11,go=(line-c.d)*c.dir;if(c.passed[s]||go<-1)continue;if(go<130){v=Math.min(v,Math.sqrt(Math.max(0,2*2.4*(go-1))));if(go<1.6){v=0;c.v=0;if((c.held+=dt)>1.6){c.passed[s]=1;c.held=0}}}}
       for(const o of list)if(o!==c&&o.dir===c.dir){const gap=o.d*o.dir-b-o.len/2-c.len/2;if(gap>0&&gap<70)v=Math.min(v,Math.max(0,(gap-6)*.7))}
       if(!open)for(const q of WILD.live){const g=(q.d-c.d)*c.dir-c.len/2;if(q.kind==='bear'&&g>-2&&g<75&&Math.abs(q.o)<9)v=Math.min(v,Math.max(0,(g-9)*.6))}
       if(!open&&c.dir===me){const e=c.d-d,busy=list.some(o=>o.dir!==me&&o.d-c.d>-8&&o.d-c.d<190);if(e>-60&&e<-c.len/2-4&&busy&&c.o>.5)v=Math.min(v,Math.max(st.v,(-e-c.len/2-6)*.7));const want=e>-45&&e<16&&(!busy||c.o<.5||e>-c.len)?-1.1:LANE;c.o+=clamp(want-c.o,-1.5*dt,1.1*dt)} // they swing out round the rider, and wait behind while something comes the other way
       c.v+=clamp(v-c.v,-4.5*dt,(c.big?.9:1.9)*dt);c.d+=c.dir*Math.max(0,c.v)*dt;const e=(c.d-d)*me;c.gone=e<-420||e>1000||c.d<A+6||c.d>E-6;if(c.gone)continue;
-      const i=clamp(c.d,1,E-1),p=FARM.pt(i,c.o*c.dir),y=samp(R.y,i);c.g.position.set(p[0],y+.01,p[1]);c.g.rotation.set(-Math.atan((samp(R.y,clamp(i+3,0,E))-samp(R.y,clamp(i-3,0,E)))/6)*c.dir,FARM.head(i)+(c.dir>0?0:Math.PI),0,'YXZ');
-      const a=Math.abs(c.d-d);if(a<nd){nd=a;near=c}}
-    for(const c of list)if(c.gone)drop(c);list=list.filter(c=>!c.gone);whoosh(near,nd,me,d)}
-  /* tyre noise that swells as they pass */
-  let ac=null,gain,filt,pan;function wake(){if(ac||!loud||mode==='off')return;try{ac=new (window.AudioContext||window.webkitAudioContext)();const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*.93+(Math.random()*2-1)*.25;x[i]=l}const s=ac.createBufferSource();s.buffer=b;s.loop=true;filt=ac.createBiquadFilter();filt.type='lowpass';filt.frequency.value=500;gain=ac.createGain();gain.gain.value=0;pan=ac.createStereoPanner?ac.createStereoPanner():null;s.connect(filt);filt.connect(gain);if(pan){gain.connect(pan);pan.connect(ac.destination)}else gain.connect(ac.destination);s.start()}catch(e){ac=null}}
-  function hush(){if(ac)gain.gain.setTargetAtTime(0,ac.currentTime,.2)}
-  function whoosh(c,a,me,d){if(!ac)return;if(ac.state==='suspended')ac.resume().catch(()=>{});if(!c||!loud||a>130){hush();return}const f=1-a/130,t=ac.currentTime;gain.gain.setTargetAtTime(.5*f*f*f*(c.big?1.35:1)*Math.min(1,.15+c.v/22),t,.08);filt.frequency.setTargetAtTime(380+1500*f*f,t,.08);if(pan)pan.pan.setTargetAtTime(clamp(-.55*(1-.3*f),-1,1),t,.1)}
-  addEventListener('pointerdown',wake);addEventListener('keydown',wake);
-  const sel=$('traffic'),snd=$('carsound');sel.value=mode;snd.setAttribute('aria-pressed',loud);const say2=()=>snd.textContent='Car sound: '+(loud?'on':'off');say2();
-  sel.onchange=()=>{mode=sel.value;store.set('traffic',mode);if(mode==='off')clear();else{wait=2;wake()}};snd.onclick=()=>{loud=!loud;store.set('carsound',loud);say2();if(loud)wake();else hush()};
-  const show=()=>{sel.hidden=snd.hidden=!FARM.on()||!R.turn&&!R.rocky};
-  return{step,clear,show,add,list:()=>list,kit:{block,wheels,lights},pass:(c,a)=>whoosh(mode==='off'?null:c,a),sound:()=>{if(!ac)wake();return loud?ac:null}};
+      const i=clamp(c.d,1,E-1),p=FARM.pt(i,c.o*c.dir),y=samp(R.y,i);c.g.position.set(p[0],y+.01,p[1]);c.g.rotation.set(-Math.atan((samp(R.y,clamp(i+3,0,E))-samp(R.y,clamp(i-3,0,E)))/6)*c.dir,FARM.head(i)+(c.dir>0?0:Math.PI),0,'YXZ');}
+    for(const c of list)if(c.gone)drop(c);list=list.filter(c=>!c.gone)}
+  const sel=$('traffic');sel.value=mode;
+  sel.onchange=()=>{mode=sel.value;store.set('traffic',mode);if(mode==='off')clear();else wait=2};
+  const show=()=>{sel.hidden=!FARM.on()||!R.turn&&!R.rocky};
+  return{step,clear,show,add,list:()=>list,kit:{block,wheels,lights},sound:()=>PLACE.ac()};
 })();
 /* ---------- Race day: people cheering at the roadside, with signs for whoever is riding ---------- */
 const CROWD=(()=>{
@@ -2246,11 +2267,15 @@ const ROCKIES=(()=>{
     if(!train){if(st.v>1&&nearD<420&&(wait-=dt)<0){const dir=rr(0,1)<.5?1:-1;const s=nearS-dir*rr(700,900),L=(line0.length-1)*RSTEP;if(s>1000&&s<L-1000)start(s,dir);else wait=20}return}
     move(Math.min(dt,.1));const gone=(train.s-train.len*train.dir-nearS)*train.dir;if(gone>1500||nearD>2500||train.s<30||train.s>(line0.length-1)*RSTEP-30){clear();wait=rr(420,900)}}
 
+  /* how far the train is from the rider, all of its length counted */
+  function heard(){const t=train;if(!t)return null;const a=Math.min(t.s,t.s-t.len*t.dir),b=Math.max(t.s,t.s-t.len*t.dir);return{a:t,d:Math.hypot(nearD,Math.max(0,a-nearS,nearS-b)),v:t.v}}
   /* ---- traffic: which vehicles may drive where the rider is ---- */
   const zone=d=>{for(const[a,b,k]of R.rocky.closed||[])if(d>=a&&d<=b)return k;return''};
   /* the stretch of course around d without a turning place in it: nothing may drive through one */
   function run(d){let a=0,b=R.len;for(const f of R.turns||[]){const m=(f[0]+f[1])/2;if(m<=d)a=Math.max(a,f[1]);else b=Math.min(b,f[0])}return[a,b]}
   const boats=()=>{let n=0;scene.traverse(o=>{if(o.userData.red)n+=o.userData.boats});return n};
+  /* the road between the village and the lake, where most of the cars are */
+  const town=d=>d>29700&&d<37285||d>61637&&d<64900;
   const near=(d,r)=>(R.turns||[]).some(f=>Math.abs((f[0]+f[1])/2-d)<r);
   /* which vehicle comes next. Only buses, and the park's own trucks, on the road that is closed to cars */
   function pick(d,q){if(zone(d)==='bus')return q<.9?'shuttle':'park';const cold=P===S.winter;return q<.5?'car':q<.58?(cold?'car':'canoe'):q<.7?(cold?'car':'rv'):q<.78?(cold?'car':'caravan'):q<.86?(cold?'park':'moto'):q<.9?'park':q<.95?'box':'shuttle'}
@@ -2272,7 +2297,7 @@ const ROCKIES=(()=>{
     if(!birds){if(!dt||(rest-=dt)>0||st.v<1)return;const d=Math.min(R.len-5,st.d+150),i=clamp(d,5,R.len-5),h=FARM.head(i),s=rr(0,1)<.5?-1:1;birds={t:rr(45,80),x:samp(R.x,i)+Math.cos(h)*22*s,z:samp(R.z,i)-Math.sin(h)*22*s,y:samp(R.y,i)+rr(17,26),l:[0,1].map(k=>{const g=new T.Group(),W=[-1,1].map(e=>{const m=new T.Mesh(wing(e),birdM);g.add(m);return m}),b=new T.Mesh(new T.ConeGeometry(.09,.85,6).rotateX(1.5708),birdM);g.add(b);g.scale.setScalar(1.15);scene.add(g);return{g,W,a:k*2.4,r:rr(16,26),k}})}}
     for(const b of birds.l){b.a+=dt*8/b.r;const f=Math.sin(birds.t*.8+b.k*2)>.45,w=f?Math.sin(birds.t*13+b.k)*.55:.13;b.g.position.set(birds.x+Math.cos(b.a)*b.r,birds.y+b.k*3+Math.sin(b.a*.7)*2,birds.z+Math.sin(b.a)*b.r);b.g.rotation.set(0,-b.a,-.3,'YXZ');b.W[0].rotation.z=-w;b.W[1].rotation.z=w}}
 
-  return{on,above,near,boats,canoe:canoeS,pick,bikes:()=>bikes,soon:()=>{next=0;rest=0},GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
+  return{on,above,near,boats,canoe:canoeS,pick,bikes:()=>bikes,soon:()=>{next=0;rest=0},GRASS,paint,lake,things,step,clear,zone,run,town,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train,ravens:()=>birds,heard};
 })();
 /* ---------- A summer weekend on a parkway closed to cars: cyclists, families, walkers, runners and inline skaters going both ways,
    and at each end the sawhorses, the "road closed" sign and the volunteers on folding chairs.
@@ -2451,7 +2476,47 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()})}group=kinds=made=null;people=[];sets=[];dodge=0}
   const sel=document.createElement('select');sel.id='weekend';sel.setAttribute('aria-label','People on the road');sel.innerHTML='<option value="busy">People: busy weekend</option><option value="few">People: quiet morning</option><option value="off">People: off</option>';sel.value=mode;sel.onchange=()=>{mode=sel.value;store.set('weekend',mode);people=[]};
   const show=()=>{clear();sel.hidden=!on()};
-  return{step,show,clear,sel,aside:()=>on()?dodge:0,people:()=>people,on,kit:{cyclist,walker,stroller,stander,sitter,dog,trunk,Body,F,JOINT,mat,shade}};
+  return{step,show,clear,sel,aside:()=>on()?dodge:0,people:()=>people,mine,on,kit:{cyclist,walker,stroller,stander,sitter,dog,trunk,Body,F,JOINT,mat,shade}};
+})();
+/* ---------- Other people on the road where a ride had nobody else: cyclists, a runner and a walker now and then on the Champlain climb, a few cyclists
+   on Frank Kenny Road.  Only for the eyes: they give way and never slow the ride. Bodies come from world_weekend.js.
+   flow: how many an hour pass a spot, each way. Where the numbers come from: credits/company.md ---------- */
+const COMPANY=(()=>{
+  const TAU=6.28318,AHEAD=420,BEHIND=160,W=WEEKEND.kit,rnd=(a,b)=>a+Math.random()*(b-a),of=l=>l[Math.random()*l.length|0];
+  const SPEC={champlain:{road:[22,6.2,9],city:[6,4,5.6],run:[3,2.6,3.4],walk:[1.5,1.2,1.5]},'frank-kenny':{road:[4,6.8,9]}};
+  const KIN={road:q=>W.cyclist(q,1,1,5),city:q=>W.cyclist(q,1,0,6),run:q=>W.walker(q,{run:1}),walk:q=>W.walker(q,{long:1,hat:1})},JERSEY=[5,6,8,9,13,14,7,4,0,11,12];
+  let mode=store.get('company')||'on',group=null,bodies=null,list=[],last=null,cuts=null,mine=0,myCalls=0;
+  const key=()=>APP.key().split('.')[0],spec=()=>R&&useMap&&SPEC[key()]||null,on=()=>!!spec()&&mode!=='off'&&P!==S.winter;
+  const edge=d=>(R.road&&!R.lane?6:SCAN.half(d))-.35;
+  /* where the course turns back on itself: nobody who comes the other way may ride through such a place */
+  const cut=(a,b)=>{if(!cuts||cuts.r!==R){cuts={r:R,l:[]};for(let d=15;d<R.len-15;d+=5){let q=hdg(d+10)-hdg(d-10);q-=Math.round(q/TAU)*TAU;if(Math.abs(q)>1.9)cuts.l.push(d)}}return cuts.l.some(c=>c>Math.min(a,b)-12&&c<Math.max(a,b)+12)};
+  function add(k,d,dir,v){if(d<8||d>R.len-8||dir<0&&cut(d,last)||list.some(p=>p.dir===dir&&Math.abs(p.d-d)<3.5))return null;
+    const foot=k==='run'||k==='walk',p={k,d,dir,v,top:v,foot,o0:foot?9:FARM.ride()+rnd(-.25,.55),run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,size:rnd(.94,1.06),pal:[of(JERSEY),of([0,0,15,1]),of([16,17,18,18,19]),foot?of([20,21,22,23]):of([4,0,5,6,9,3,13])]};p.o=Math.min(p.o0,edge(d));list.push(p);return p}
+  function come(k,d,dir,v){const p=add(k,d,dir,v);if(p&&k==='road'&&Math.random()<.3)for(let i=1,n=1+(Math.random()*2|0);i<=n;i++){const q=add(k,d-dir*i*4,dir,v);if(q)q.o0=p.o0}}
+  /* keep the road as busy as it should be. first: fill all of it at once */
+  function arrive(dt,me,v0,first){const s=spec();
+    for(const k in s){const[f,a,b]=s[k];for(const dir of[1,-1]){const v=rnd(a,b),n=f/3600/v;if(first){if(Math.random()<n*(AHEAD-40))come(k,me+rnd(40,AHEAD),dir,v)}else if(Math.random()<dt*n*Math.abs(dir<0?v+v0:v-v0))come(k,dir<0||v<v0?me+AHEAD-5:me-BEHIND+5,dir,v)}}}
+  function make(){group=new T.Group();if(!bodies){bodies={};for(const k in KIN)bodies[k]=[1,0].map(q=>{const g=KIN[k](q).geo(),m=new T.InstancedMesh(g,W.mat,q?4:24);for(const n of['iPal','iRun']){const a=new T.InstancedBufferAttribute(new Float32Array((q?4:24)*4),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.userData.cost=g.attributes.position.count/3*(q?2:1);m.frustumCulled=false;m.castShadow=!!q;m.customDepthMaterial=W.shade;m.count=0;m.visible=false;return m})}
+    for(const k in bodies)group.add(...bodies[k]);scene.add(group)}
+  function clear(){list=[];last=null;mine=myCalls=0;if(group){scene.remove(group);group=null}}
+  const mx=new T.Matrix4(),qt=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),ps=new T.Vector3(),sc=new T.Vector3(),fw=new T.Vector3();
+  function step(dt){if(!on()){if(group)clear();return}if(!group)make();dt=Math.min(dt||0,.1);const me=st.real??st.d,v0=st.v||0,first=last===null||Math.abs(me-last)>120;if(first)list=[];last=me;arrive(dt,me,v0,first);const my=APP.where().o;
+    list=list.filter(p=>p.d-me<AHEAD+10&&p.d-me>-BEHIND-10&&p.d>4&&p.d<R.len-4&&(p.dir>0||!cut(p.d,p.d)));
+    for(const p of list){const e=p.d-me,lim=edge(p.d);let v=p.foot?p.top:clamp(p.top*(1-slope(p.d)*p.dir*6),2.4,14),o=Math.min(p.o0,lim);if(!p.foot)v=Math.min(v,bendMax(p.d));
+      if(p.dir>0){ // whoever the rider catches keeps right; whoever catches the rider goes round on the left
+        if(p.foot||p.v<v0?e>-4&&e<10+(v0-p.v)*4:e>=0&&e<6)o=Math.min(lim,Math.max(o,my+1.15));else if(e<0&&e>-16||e>=0&&e<9&&p.o<my)o=my-1.2;
+        if(Math.abs(e)<4&&Math.abs(o-my)<.9)o=my-1.2}
+      if(!p.foot)for(const r of list)if(r!==p&&r.dir===p.dir){const g=(r.d-p.d)*p.dir;if(g>0&&g<9&&Math.abs(r.o-p.o)<.75&&v>r.v){if(r.o>1.1)o=Math.min(o,r.o-1);else if(g<4)v=Math.min(v,r.v*.96)}}
+      p.v+=clamp(v-p.v,-2.5*dt,.9*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.8),-1.2*dt,1.2*dt);p.run+=dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:slope(p.d)*p.dir<-.03?0:p.k==='city'?6.4:8.8);p.spin+=p.v*dt/.34}
+    /* the nearest first, and only as many as there is room for in the picture */
+    const i0=ren.info.render;let room=338000-(i0.triangles-mine),calls=250-(i0.calls-myCalls);mine=myCalls=0;cam.getWorldDirection(fw);const n={};for(const k in bodies)n[k]=[0,0];
+    for(const p of[...list].sort((a,b)=>Math.abs(a.d-me)-Math.abs(b.d-me))){const h=hdg(p.d),w=[samp(R.x,p.d)-Math.cos(h)*p.o*p.dir,samp(R.z,p.d)+Math.sin(h)*p.o*p.dir];if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-4)continue;const B=bodies[p.k];let l=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z)<26&&n[p.k][0]<4&&room>B[0].userData.cost+4000?0:1;const m=B[l],i=n[p.k][l],c=l?1:2;if(i>=m.instanceMatrix.count||room<m.userData.cost||!i&&calls<c)continue;n[p.k][l]++;if(!i){calls-=c;myCalls+=c}room-=m.userData.cost;mine+=m.userData.cost;
+      const yaw=h+(p.dir>0?0:Math.PI);if(p.yaw===null)p.yaw=yaw;let g=yaw-p.yaw;g-=Math.round(g/TAU)*TAU;p.yaw+=g*Math.min(1,dt*6);const bob=p.k==='run'?.05*Math.abs(Math.sin(p.run)):0;
+      eu.set(p.foot?0:-Math.atan(slope(p.d))*p.dir,p.yaw,0);m.setMatrixAt(i,mx.compose(ps.set(w[0],samp(R.y,p.d)+SCAN.tilt(p.d,p.o*p.dir)+.015+bob,w[1]),qt.setFromEuler(eu),sc.set(p.size,p.size,p.size)));m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.run%TAU,p.spin%TAU,0,0],i*4)}
+    for(const k in bodies)bodies[k].forEach((m,l)=>{m.count=n[k][l];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.iPal.needsUpdate=m.geometry.attributes.iRun.needsUpdate=true}})}
+  const sel=document.createElement('select');sel.id='company';sel.setAttribute('aria-label','Other people on the road');sel.innerHTML='<option value="on">Others on the road: on</option><option value="off">Others on the road: off</option>';sel.value=mode;sel.onchange=()=>{mode=sel.value;store.set('company',mode)};
+  const show=()=>{clear();sel.hidden=!spec()};
+  return{step,show,clear,sel,on,list:()=>list,/* for the tests: somebody just ahead */call:e=>add('road',last+e,1,7),drawn:()=>mine};
 })();
 /* ---------- The Dutch ride: canal houses, brick streets, red cycle paths, dikes, bridges, boats, windmills and the people on their everyday bicycles.
    Every house, street, boat and lamppost stands where the land register and the laser scan have it (tools/netherlands). Only the looks are drawn here; no photo is used.
@@ -3016,7 +3081,7 @@ const DUTCHLIFE=(()=>{
     for(const k in inst)inst[k].count=0;cam.getWorldDirection(fw);if(Math.abs(fw.y)>.9)fw.set(0,0,0);
     if(dt)for(const c of go)drive(c,dt,me,mv);go=go.filter(c=>Math.hypot(c.x-x,c.z-z)<(c.k===2?760:c.gone===2?0:430));let shown=0;for(const c of go)if(!DUTCH.lean()||Math.hypot(c.x-x,c.z-z)<140||shown++<3)show1(c,dt);visit(dt,me);sailing(dt,x,z);creatures(dt,me,x,z);first=false;
     for(const k in inst){const m=inst[k];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}}
-  return{on,show,clear,step,most:12,stat:()=>({go:go.map(c=>[c.type,+c.x.toFixed(1),+(c.y||0).toFixed(1),+c.z.toFixed(1),+c.v.toFixed(1),c.held|0]),guest,sails:sails.length,live:[...slots.values()].flat().reduce((o,c)=>(o[c.kind]=(o[c.kind]||0)+1,o),{})}),go:()=>go,kit:()=>inst,call:()=>wait=0,slots:()=>slots};
+  return{on,show,clear,step,most:12,stat:()=>({go:go.map(c=>[c.type,+c.x.toFixed(1),+(c.y||0).toFixed(1),+c.z.toFixed(1),+c.v.toFixed(1),c.held|0]),guest,sails:sails.length,live:[...slots.values()].flat().reduce((o,c)=>(o[c.kind]=(o[c.kind]||0)+1,o),{})}),go:()=>go,kit:()=>inst,call:()=>wait=0,slots:()=>slots,guest:()=>guest,/* are gulls circling here? */gulls:()=>!!flock&&(flock.a||0)>.6};
 })();
 /* ---------- Air: on Death Road the light changes with the height, slowly, over kilometres. Thin blue air and hard light at 4,600 m, grey-green and soft in the cloud forest, warm haze at the bottom.
    And at three places the camera moves out over the edge and looks down (Options, "Views over the edge") ---------- */
@@ -3052,11 +3117,42 @@ const CARDS=(()=>{
     L.forEach((c,i)=>{const at=clamp((up?R.len-c[0]:c[0])-40,5,R.len-60);if(seen.has(i)||was>=at||d<at)return;seen.add(i);b.textContent=c[1];p.textContent=up&&c[3]||c[2];box.classList.add('on');left=SHOW})}
   return{step,but,list:L,box};
 })();
-/* ---------- The sound of the place, on Death Road: a bird now and then, drips in the cloud forest, a waterfall while you pass it, once in a while a truck's horn before a blind bend, and off the pavement, very softly, the odd stone under the tyres. Trucks and cars grow and fade as they pass, a freewheel ticks when a bike goes by, and whoever goes over the edge is heard going.
+/* ---------- Who can be heard: everything that moves near the rider, on every ride, in one list for world_sound.js. Nothing is drawn or moved here.
+   e: metres ahead of the rider, o: metres to the right, v: speed in m/s, r: from how far it is heard, turn: how fast its engine runs next to a truck's ---------- */
+const HEAR=(()=>{
+  const ENGINE={car:{turn:1.75},van:{turn:1.45},truck:{turn:.85,big:1},bus:{turn:1,big:1},moto:{turn:2.7},tractor:{turn:.6,big:1,r:80},boat:{turn:.42,r:45,soft:.5}};
+  /* the names the vehicles have on the different rides */
+  const KIND={sedan:'car',suv:'car',pickup:'car',coach:'bus',dump:'truck',box:'truck',rv:'van',caravan:'van',shuttle:'bus',bus:'bus',moto:'moto',van:'van',truck:'truck',tractor:'tractor',sloop:'boat',tour:'boat',t0:'van',t1:'van'};
+  const engine=(a,name,e,o,v,x)=>{const k=KIND[name]||'car',q=ENGINE[k];return{a,k,car:true,r:90,...q,e,o,v,...x}};
+  /* a place in the world, seen from the rider */
+  function from(x,z){const p=bike.position,s=Math.sin(st.yaw||0),c=Math.cos(st.yaw||0),dx=x-p.x,dz=z-p.z;return[dx*s+dz*c,dz*s-dx*c]}
+  function around(){const l=[],me=st.real??st.d,v=st.v||0,ride=FARM.ride();if(!R)return l;
+    if(R.andes)return BOLIVIA.heard();
+    {const T1=TRAFFIC.list();if(T1.length){const open=!R.rocky&&R.turn,d=open?FARM.outD(me):me,w=open&&FARM.isBack(me)?-1:1;for(const c of T1){const e=(c.d-d)*w,with1=c.dir===w;l.push(engine(c,c.k,e,(with1?c.o:-c.o)-ride,c.v))}}}
+    if(HILLS.on()){for(const q of HILLS.list().cars){const e=q.d-me,o=q.o-ride;if(q.k==='bike')l.push({a:q,k:'race',bike:true,e,o,v:q.v,rel:Math.abs(q.v*q.dir-v)});else l.push(engine(q,q.k,e,o,q.v))}
+      const t=HILLS.loco();if(t){const[e,o]=from(t.p[0],t.p[2]);l.push({a:t.a,k:'train',e,o,v:t.v})}}
+    if(R.rocky){for(const b of ROCKIES.bikes())l.push({a:b,k:'race',bike:true,e:b.d-me,o:b.o*b.dir-ride,v:b.s||0,rel:Math.abs((b.s||0)*b.dir-v)});const t=ROCKIES.heard();if(t)l.push({a:t.a,k:'train',freight:true,e:t.d,o:0,v:t.v})}
+    if(WEEKEND.on()){const[s,w]=WEEKEND.mine();for(const p of WEEKEND.people()){const e=(p.s-s)*w;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:'road city kid tow'.includes(p.k),e,o:p.o*p.dir*w-ride,v:p.v,rel:Math.abs(p.v*p.dir*w-v)})}}
+    if(COMPANY.on()){for(const p of COMPANY.list()){const e=p.d-me;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:!p.foot,e,o:p.o*p.dir-ride,v:p.v,rel:Math.abs(p.v*p.dir-v)})}}
+    if(DUTCH.on()){for(const p of DUTCH.folk()){const e=p.d-me;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:!p.walk&&p.k!=='angler',e,o:p.o*p.dir-ride,v:p.v,rel:Math.abs(p.v*p.dir-v)})}
+      if(DUTCH.med())for(const q of DUTCH.cars())l.push(engine(q,q.k,q.d-me,q.o-ride,q.v,{r:q.k==='bus'?80:65}));}
+    if(DUTCHLIFE.on()){for(const c of DUTCHLIFE.go()){if(c.type==='tram'||c.type==='train'){let n=from(c.x,c.z);for(const s of c.seg){const q=from(s[0],s[1]);if(Math.hypot(...q)<Math.hypot(...n))n=q}l.push({a:c,k:c.type,e:n[0],o:n[1],v:c.v})}
+        else{const[e,o]=from(c.x,c.z);l.push(engine(c,c.type,e,o,c.v,c.k===3?{}:{r:55}))}} // the streets beside the path: only what comes close
+      const g=DUTCHLIFE.guest();if(g)l.push(engine(g,g.k,g.d-me,-2,g.v,{r:70}));
+      for(const s of DUTCHLIFE.slots().values())for(const c of s){const[e,o]=from(c.x,c.z);if(Math.abs(e)<45&&Math.abs(o)<45)l.push({a:c,k:c.kind,animal:true,e,o,v:0})}}
+    if(R.dutch&&R.dutch.med)for(const k of['goats','sheep'])for(const c of R.dutch.med[k]||[]){if(Math.abs(c[0]-bike.position.x)>45||Math.abs(c[1]-bike.position.z)>45)continue;const[e,o]=from(c[0],c[1]);l.push({a:c,k,animal:true,e,o,v:0})}
+    if(R.rocky){const b=ROCKIES.ravens();if(b)l.push({a:b,k:'raven',animal:true,e:from(b.x,b.z)[0],o:from(b.x,b.z)[1],v:0})}
+    return l}
+  return{around,from};
+})();
+/* ---------- The sound of the place, on every ride: whoever passes, and a bird now and then. In between it is quiet.
+   Engines grow and fade as cars, trucks, buses, motorcycles, tractors and boats pass; a freewheel ticks when a bike goes by, now and then with its bell; runners' feet; a tram's bell, a train on its rails. Animals that stand near the road call once in a while.
+   Death Road has more: drips in the cloud forest, a waterfall while you pass it, a truck's horn before a blind bend, the odd stone under the tyres off the pavement, and whoever goes over the edge is heard going.
    No hiss: wind, insects and a tyre made of noise were tried and came across as noise (Christian, Dec 25).
-   Nothing is recorded: all of it is made here from simple tones and a little noise, so there is no file to load and nobody's recording to credit. The birds are invented, not real species. On unless switched off: Options, "Sound of the place"; the switch shows only on a ride that has these sounds ---------- */
+   Nothing is recorded: all of it is made here from simple tones and a little noise, so there is no file to load and nobody's recording to credit. The birds are invented, not real species. On unless switched off: Options, "Sound of the place". Who is near comes from world_hear.js ---------- */
 const PLACE=(()=>{
-  const rnd=Math.random;let ac=null,N=null,show=store.get('placesound')!==false,tick=0,quiet=1,bird=12,drip=8,horn=90,lately=null;
+  /* random numbers of its own: whether the sound is on must not change what happens on the road */
+  let seed=Date.now()>>>0;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};let ac=null,N=null,show=(store.get('placesound')??store.get('carsound'))!==false,tick=0,quiet=1,bird=12,drip=8,horn=90,call=6,ding=0,lately=null;const met=new WeakMap(),roll=new WeakMap(); /* who has made its sound already; who coasts */
   /* the instruments. ctx may also be an offline one, for the test */
   function make(ctx){const rate=ctx.sampleRate,buf=(sec,fn)=>{const b=ctx.createBuffer(1,rate*sec|0,rate),x=b.getChannelData(0);fn(x);return b},F=(type,f,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q||.7;return n},G=v=>{const n=ctx.createGain();n.gain.value=v;return n},chain=(...l)=>{l.reduce((a,b)=>(a.connect(b),b));return l[l.length-1]};
     const hiss=buf(5,x=>{for(let i=0;i<x.length;i++)x[i]=rnd()*2-1}),
@@ -3066,39 +3162,75 @@ const PLACE=(()=>{
       strokes=buf(2,x=>{const n=x.length;for(let k=0;k<48;k++){const at=(k/24+(rnd()-.5)*.003)*rate|0,a=(k%6===0?1:.72)*(.85+.3*rnd());for(const[f,ring,v]of[[72,.03,1],[155,.022,.8],[330,.012,.55],[640,.007,.32],[1180,.004,.14]]){const l=rate*ring*5|0,q=f*(.97+.06*rnd());for(let j=0;j<l;j++)x[(at+j+n)%n]+=.4*a*v*Math.exp(-j/rate/ring)*Math.sin(6.28318*q*j/rate)}}}),
       /* a freewheel: 23 clicks a second */
       ticks=buf(2,x=>{for(let k=0;k<46;k++){const at=k/23*rate|0,a=.7+.3*rnd(),l=rate*.006|0;for(let j=0;j<l&&at+j<x.length;j++)x[at+j]+=a*Math.exp(-j/rate/.0011)*(Math.sin(6.28318*3150*j/rate)+.5*Math.sin(6.28318*4700*j/rate))}});
+    const knock=(x,at,f,ring,a)=>{const l=rate*ring*6|0;for(let j=0;j<l;j++)x[(at*rate+j|0)%x.length]+=a*Math.min(1,j/(rate*.001))*Math.exp(-j/rate/ring)*Math.sin(6.28318*f*j/rate)},
+      /* a runner: 2.9 steps a second, left and right not quite alike */
+      feet=buf(1.38,x=>{for(let k=0;k<4;k++){const t=k*.345+.01;knock(x,t,k%2?128:140,.014,.8);knock(x,t+.012,k%2?310:350,.006,.3)}}),
+      /* wheels over the joints of the rails: two and two */
+      rails=buf(2.6,x=>{for(const t of[.05,.23,1.35,1.53]){knock(x,t,92,.05,.8);knock(x,t,205,.03,.45);knock(x,t+.004,610,.012,.16)}});
     const src=b=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.start(0,rnd()*2);return s},out=G(0),lim=ctx.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=8;chain(out,lim,ctx.destination);
-    const n=src(hiss),water=G(0),live=G(1),stones=src(grit),tyre=G(0),Pan=()=>ctx.createStereoPanner?ctx.createStereoPanner():G(1),motor=src(strokes),engine=G(0),epan=Pan(),wheel=src(ticks),free=G(0),fpan=Pan();chain(stones,F('highpass',900),F('lowpass',4500),tyre,out);chain(motor,F('lowpass',1500),engine,epan,out);chain(wheel,free,fpan,out);
+    const n=src(hiss),water=G(0),live=G(1),stones=src(grit),tyre=G(0),Pan=()=>ctx.createStereoPanner?ctx.createStereoPanner():G(1),motor=src(strokes),engine=G(0),epan=Pan(),wheel=src(ticks),free=G(0),fpan=Pan(),step1=src(feet),run=G(0),rpan=Pan(),clack=src(rails),train=G(0),tpan=Pan();chain(step1,run,rpan,out);chain(clack,F('lowpass',1400),train,tpan,out);chain(stones,F('highpass',900),F('lowpass',4500),tyre,out);chain(motor,F('lowpass',1500),engine,epan,out);chain(wheel,free,fpan,out);
     chain(n,F('highpass',350),F('lowpass',2600),water,out);live.connect(out);
     /* one tone that slides from f0 to f1 */
     const note=(t,len,f0,f1,v,pan,type)=>{const o=ctx.createOscillator(),g=G(0),p=ctx.createStereoPanner?ctx.createStereoPanner():G(1);if(p.pan)p.pan.value=pan;o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+Math.min(.02,len*.3));g.gain.exponentialRampToValueAtTime(.0004,t+len);chain(o,g,p,live);o.start(t);o.stop(t+len+.02)};
-    const songs=[(t,p,k)=>{for(let i=0;i<4;i++)note(t+i*.16,.12,(2600+i*140)*k,(3300-i*90)*k,.05,p)},(t,p,k)=>{note(t,.55,1900*k,1500*k,.05,p);note(t+.7,.7,1500*k,1720*k,.045,p)},(t,p,k)=>{for(let i=0;i<9;i++)note(t+i*.075,.05,3800*k,3300*k,.03,p)},(t,p,k)=>{note(t,.3,900*k,1150*k,.05,p);note(t+.42,.5,1150*k,820*k,.05,p)}];
+    const songs={andes:[(t,p,k)=>{for(let i=0;i<4;i++)note(t+i*.16,.12,(2600+i*140)*k,(3300-i*90)*k,.05,p)},(t,p,k)=>{note(t,.55,1900*k,1500*k,.05,p);note(t+.7,.7,1500*k,1720*k,.045,p)},(t,p,k)=>{for(let i=0;i<9;i++)note(t+i*.075,.05,3800*k,3300*k,.03,p)},(t,p,k)=>{note(t,.3,900*k,1150*k,.05,p);note(t+.42,.5,1150*k,820*k,.05,p)}],
+      /* a chickadee's two notes, a sparrow's whistle, a robin's turns */
+      north:[(t,p,k)=>{note(t,.42,3950*k,3850*k,.045,p);note(t+.5,.5,3400*k,3330*k,.042,p)},(t,p,k)=>{note(t,.4,2900*k,2880*k,.04,p);for(let i=0;i<5;i++)note(t+.48+i*.19,.13,3600*k,3560*k,.036,p)},(t,p,k)=>{for(let i=0;i<4;i++)note(t+i*.3,.2,(2100+(i%2)*500)*k,(2600-(i%2)*350)*k,.045,p)}],
+      /* a blackbird's flute, a great tit's see-saw, a cuckoo far off */
+      dutch:[(t,p,k)=>{note(t,.22,1700*k,2100*k,.045,p);note(t+.26,.3,2300*k,1850*k,.045,p);note(t+.62,.16,2500*k,3100*k,.03,p)},(t,p,k)=>{for(let i=0;i<4;i++){note(t+i*.32,.1,4300*k,4200*k,.034,p);note(t+.14+i*.32,.12,3300*k,3250*k,.034,p)}},(t,p,k)=>{for(let i=0;i<2;i++){note(t+i*1.15,.22,667*k,655*k,.032,p);note(t+.36+i*1.15,.3,530*k,522*k,.032,p)}}],
+      /* a hoopoe, a serin, a warbler */
+      med:[(t,p,k)=>{for(let i=0;i<3;i++)note(t+i*.2,.12,620*k,560*k,.045,p)},(t,p,k)=>{for(let i=0;i<8;i++)note(t+i*.07,.05,(4200+(i*977%700))*k,(4700-(i*577%600))*k,.024,p)},(t,p,k)=>{note(t,.12,2400*k,3000*k,.04,p);note(t+.16,.12,2900*k,2300*k,.04,p);note(t+.36,.25,2700*k,2650*k,.04,p)}]};
+    /* a throat: a buzzing tone through one or two resonances. Quacks, barks and croaks */
+    const throat=(t,len,f0,f1,v,pan,form)=>{const o=ctx.createOscillator(),g=G(0),p=Pan();if(p.pan)p.pan.value=clamp(pan,-.8,.8);o.type='sawtooth';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.setValueAtTime(v,t+len*.5);g.gain.exponentialRampToValueAtTime(.0004,t+len);for(const[f,q,a]of form)chain(o,F('bandpass',f,q),G(a),g);chain(g,p,out);o.start(t);o.stop(t+len+.03)};
+    const struck=(t,l,v,pan)=>{for(const[f,a,len]of l)note(t,len,f,f*.998,v*a,pan)}; // something of metal
+    const CALL={duck:(t,v,p)=>{for(let i=0;i<3;i++)throat(t+i*.21,.15,250-i*10,205,v*(1-.2*i),p,[[1150,4,2],[2300,6,.8]])},hen:(t,v,p)=>CALL.duck(t,v,p),coot:(t,v,p)=>throat(t,.09,620,540,v,p,[[1900,5,2]]),
+      goose:(t,v,p)=>{for(let i=0;i<2;i++){throat(t+i*.42,.14,330,400,v,p,[[900,4,2],[1700,5,1]]);throat(t+.13+i*.42,.2,520,470,v,p,[[1100,4,2],[2100,5,1]])}},
+      stork:(t,v,p)=>{for(let i=0;i<16;i++)struck(t+i*(.085-.0018*i),[[950,.5,.03],[1720,.35,.02]],v*(.5+.03*i),p)},
+      gull:(t,v,p)=>{for(let i=0;i<3;i++)throat(t+i*.42,.34,1150,760,v*(1-.2*i),p,[[1500,3,1.6],[2900,5,.7]])},
+      raven:(t,v,p)=>{for(let i=0;i<2;i++)throat(t+i*.5,.26,175,150,v,p,[[850,4,2.2],[1500,5,1.1]])},
+      goats:(t,v,p)=>{for(const[d,a]of[[0,1],[.23,.6],[.61,.85],[.78,.5],[1.3,.6]])struck(t+d,[[1480,.5,.22],[2230,.3,.14],[3710,.15,.08]],v*a,p)},sheep:(t,v,p)=>{for(const[d,a]of[[0,1],[.34,.6],[.9,.75]])struck(t+d,[[720,.55,.3],[1130,.3,.2],[2040,.15,.1]],v*a,p)},
+      dog:(t,v,p)=>{for(const d of[0,.27])throat(t+d,.13,430,250,v,p,[[750,3,2.2],[1500,4,1.2]])}};
     const low=F('lowpass',900),far=G(1);chain(low,far,out);
-    return{out,water,tyre,stones,motor,engine,epan,wheel,free,fpan,
+    return{out,water,tyre,stones,motor,engine,epan,wheel,free,fpan,run,rpan,train,tpan,calls:CALL,
+      /* a bicycle's bell, a tram's, and a train's horn far away */
+      bell(t,v,p){for(const d of[0,.11,.4,.51])struck(t+d,[[2250,.6,.5],[3390,.35,.35],[5200,.15,.2]],v,p)},clang(t,v,p){for(const d of[0,.42])struck(t+d,[[830,.5,.7],[1370,.4,.5],[2240,.2,.3],[3150,.1,.2]],v,p)},
+      whistle(t,v,p){for(const[a,l]of[[0,1.7],[2.2,1.7],[4.4,.5],[5.3,2.6]])for(const f of[311,370,415,494]){const o=ctx.createOscillator(),g=G(0),q=Pan();if(q.pan)q.pan.value=clamp(p,-.7,.7);o.type='triangle';o.frequency.value=f*(1+(rnd()-.5)*.004);g.gain.setValueAtTime(0,t+a);g.gain.linearRampToValueAtTime(v,t+a+.12);g.gain.setValueAtTime(v,t+a+l-.2);g.gain.linearRampToValueAtTime(0,t+a+l+.35);chain(o,g,q,low);o.start(t+a);o.stop(t+a+l+.4)}},
       /* someone goes over the edge: a yell from close by that drops, dulls and dies away, and the far wall gives a little of it back */
       yell(t,pan=0,k=1){const L=3.6,p=Pan(),l=F('lowpass',5200),g=G(0),e=ctx.createDelay(1),w=G(.22),o=ctx.createOscillator(),vib=ctx.createOscillator(),va=G(13);if(p.pan)p.pan.value=clamp(pan,-.7,.7);o.type='sawtooth';for(const[a,f]of[[0,330],[.16,560],[.7,610],[1.5,520],[L,250]])a?o.frequency.exponentialRampToValueAtTime(f*k,t+a):o.frequency.setValueAtTime(f*k,t);vib.frequency.value=6.3;chain(vib,va,o.frequency);
         g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.setValueAtTime(.2,t+.55);g.gain.exponentialRampToValueAtTime(.0005,t+L);l.frequency.setValueAtTime(5200,t+.5);l.frequency.exponentialRampToValueAtTime(450,t+L);
         for(const[f,q,v]of[[790,5,1.7],[1260,7,1.1],[2700,8,.5]])chain(o,F('bandpass',f,q),G(v),l);chain(l,g,p,out);e.delayTime.value=.55;chain(p,e,w,out);for(const x of[o,vib]){x.start(t);x.stop(t+L+.1)}},
-      sing(t){songs[rnd()*songs.length|0](t,rnd()*1.6-.8,.85+rnd()*.3)},drop(t){const f=900+rnd()*900;note(t,.07,f,f*1.9,.035,rnd()*1.6-.8)},
+      sing(t,where){const l=songs[where]||songs.andes;l[rnd()*l.length|0](t,rnd()*1.6-.8,.85+rnd()*.3)},drop(t){const f=900+rnd()*900;note(t,.07,f,f*1.9,.035,rnd()*1.6-.8)},
       honk(t,v){for(const[a,l]of rnd()<.5?[[0,.9]]:[[0,.35],[.5,.8]])for(const f of[277,349]){const o=ctx.createOscillator(),g=G(0);o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(0,t+a);g.gain.linearRampToValueAtTime(v,t+a+.05);g.gain.setValueAtTime(v,t+a+l-.08);g.gain.linearRampToValueAtTime(0,t+a+l+.25);chain(o,g,low);o.start(t+a);o.stop(t+a+l+.3);/* once more, softer, from the far wall */const e=ctx.createDelay(1),q=G(.25);e.delayTime.value=.62;chain(g,e,q,low)}}}}
   const ramp=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
   /* what can be heard at a place: y height, d metres of this ride, v speed in m/s. The water only from close by */
-  function mixAt(y,d,v=0){let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0;for(const f of R.andes.falls||[])w=Math.max(w,Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(Math.abs(d-f.d_m)/22)**4));
+  function mixAt(y,d,v=0){if(!R.andes)return{tyre:0,water:0,birds:P===S.winter?0:R.forest?1:.7,drips:0,old:false};let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0;for(const f of R.andes.falls||[])w=Math.max(w,Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(Math.abs(d-f.d_m)/22)**4));
     return{tyre:s==='gravel'&&v>.5?.042*Math.sqrt(clamp(v/9,.15,1.4)):0,water:w<.02?0:.016*w,birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
-  /* those who pass: the nearest vehicle within 90 m and the nearest bike within 16 m */
-  function pass(l){const by=q=>l.filter(q).sort((x,y)=>Math.abs(x.e)-Math.abs(y.e))[0],c=by(x=>x.car),b=by(x=>x.bike&&!x.a.off),f=c?Math.max(0,1-Math.hypot(c.e,c.o)/90):0,h=b?Math.max(0,1-Math.abs(b.e)/16):0,side=x=>clamp(x.o/(3+Math.abs(x.e)*.35),-.7,.7);
-    return{engine:f**2.6*(c&&c.big?.3:.17),turn:c?(c.big?.85:1.75)+.03*clamp(c.v,0,18):1,ep:c?side(c):0,free:b&&b.v>1?h*h*.035:0,fast:b?clamp(b.v/7,.5,1.6):1,fp:b?side(b):0}}
+  const land1=()=>R.andes?'andes':!R.dutch?'north':R.dutch.med?'med':'dutch';
+  /* those who pass: the loudest engine, the nearest bike within 16 m, 9 where there are many (one that keeps beside you does not tick on and on), a runner and a train */
+  /* where there are many bikes most of them pedal, without a sound, and one in three coasts */
+  const coasts=x=>{if(R.rocky||R.andes||x.rel===undefined)return true;if(!roll.has(x.a))roll.set(x.a,rnd()<.33);return roll.get(x.a)};
+  function pass(l){const by=q=>l.filter(q).sort((x,y)=>Math.abs(x.e)-Math.abs(y.e))[0],side=x=>clamp(x.o/(3+Math.abs(x.e)*.35),-.7,.7);let c=null,f=0;for(const x of l)if(x.car){const near=Math.max(0,1-Math.hypot(x.e,x.o)/(x.r||90))**2.6*(x.big?.3:.17)*(x.soft||1)*(x.v<.5?.35:1);if(near>f){f=near;c=x}}
+    const b=by(x=>x.bike&&!x.a.off&&Math.abs(x.o)<9&&coasts(x)),h=b?Math.max(0,1-Math.abs(b.e)/(R.rocky||R.andes?16:9))*(b.rel===undefined?1:clamp((b.rel-.6)/1.5,0,1)):0,u=by(x=>x.k==='run'&&Math.abs(x.o)<9),g=u?Math.max(0,1-Math.hypot(u.e,u.o)/14):0,t=by(x=>x.k==='train'),w=t?Math.max(0,1-Math.hypot(t.e,t.o)/(t.freight?420:220)):0;
+    return{engine:f,turn:c?(c.turn||(c.big?.85:1.75))+.03*clamp(c.v,0,18):1,ep:c?side(c):0,free:b&&b.v>1?h*h*.035:0,fast:b?clamp(b.v/7,.5,1.6):1,fp:b?side(b):0,run:g*g*.05,rp:u?side(u):0,train:w*w*.11*(t?clamp(t.v/8,0,1):0),tp:t?side(t):0}}
+  /* what sounds once: a bell when a bike comes past, a tram's when it comes near, a dog, the train's horn from afar, and now and then an animal by the road */
+  function greet(l,w,t,go){ding-=w;call-=w;for(const x of l){if(met.has(x.a))continue;const d=Math.hypot(x.e,x.o),p=clamp(x.o/6,-.7,.7);
+      if(x.k==='tram'){if(d<48&&x.v>1){met.set(x.a,1);if(ding<0){ding=9;N.clang(t+.05,.05,p)}}}
+      else if(x.k==='train'){if(x.freight&&d<560){met.set(x.a,1);N.whistle(t+.05,.035,0)}}
+      else if(x.bike&&x.rel!==undefined){if(go&&d<11&&x.rel>1&&'city lady bak kid tow'.includes(x.k)){met.set(x.a,1);if(ding<0&&rnd()<.3){ding=14;N.bell(t+.05,.032,p)}}}
+      else if(x.k==='dog'){if(d<12){met.set(x.a,1);if(ding<0&&rnd()<.3){ding=20;N.calls.dog(t+.05,.05,p)}}}}
+    if(call<0){const q=l.filter(x=>x.animal&&N.calls[x.k]);if(R.dutch&&DUTCHLIFE.on()&&DUTCHLIFE.gulls())q.push({k:'gull',e:20,o:rnd()*20-10});call=q.length?22+rnd()*38:3;if(q.length){const x=q[rnd()*q.length|0];N.calls[x.k](t+.05,.055*clamp(1.15-Math.hypot(x.e,x.o)/60,.3,1),clamp(x.o/12,-.7,.7))}}}
   const side0=x=>clamp(x.o/8,-.7,.7);
-  function wake(){if(ac||!show||!(R&&R.andes))return;try{ac=new(window.AudioContext||window.webkitAudioContext)();N=make(ac)}catch(e){ac=null}}
+  function wake(){if(ac||!show||!R)return;try{ac=new(window.AudioContext||window.webkitAudioContext)();N=make(ac)}catch(e){ac=null}}
   const bendAhead=d=>{const h=q=>Math.atan2(samp(R.x,Math.min(R.len,q+6))-samp(R.x,q),samp(R.z,Math.min(R.len,q+6))-samp(R.z,q));let a=Math.abs(h(d+20)-h(d+75));if(a>Math.PI)a=2*Math.PI-a;return a>1.1};
   /* with every picture; the mixing itself five times a second */
-  function step(dt){tick+=dt;if(tick<.2)return;const has=R&&R.andes?'':'none';if(but.style.display!==has)but.style.display=has;if(!ac)return;const w=tick;tick=0;const here=show&&R&&R.andes&&!document.hidden,t=ac.currentTime,S=(p,v,c)=>p.setTargetAtTime(v,t,c||.5);
+  function step(dt){tick+=dt;if(tick<.2)return;if(!ac)return;const w=tick;tick=0;const here=show&&R&&!document.hidden,t=ac.currentTime,S=(p,v,c)=>p.setTargetAtTime(v,t,c||.5);
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),d,v),still=v<.5;S(N.out.gain,(still?.45:.8)*(SURPRISE.busy()?.3:1),.6);S(N.water.gain,m.water,.6);S(N.tyre.gain,m.tyre,.35);S(N.stones.playbackRate,.72+.4*clamp(v/11,0,1.3),.5);
-    {const l=BOLIVIA.heard(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);S(N.wheel.playbackRate,q.fast,.2);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
-    if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05)}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
-  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.style.display='none';but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
+    {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);S(N.wheel.playbackRate,q.fast,.2);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
+    if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
+  const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
-  return{step,but,make,mixAt,pass,now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  /* for the whistle and the bell that other parts play: the sound switch silences them too */
+  return{ac:()=>{wake();return show?ac:null},step,but,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
 /* ---------- Road ends: what lies behind the start line and beyond the finish. A course is only a line from start to finish, so its road and painted lines used to stop right behind the rider.
    A piece is a line in the ride's own metres (so it also serves a ride that is ridden the other way round):
@@ -3724,7 +3856,7 @@ const SURPRISE=(()=>{
   /* one moment of riding: is it time? */
   const chance=dt=>(rest-=dt)<=0&&Math.random()<dt/MEAN;
   /* the start and the finish, where the crowds are, and other busy places are left alone; should it get crowded all the same, the shadows go first */
-  const crowded=q=>{if(q.bare||ren.info.render.triangles<345000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
+  const crowded=q=>{if(q.bare||ren.info.render.triangles<330000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
   /* with every picture, after the rider and the camera have their place */
   function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
     if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
@@ -3768,7 +3900,7 @@ function place(dt){
 }
 const SUN=V(-.62,.5,.6).normalize();
 function dress(){P=S[$('season').value]||S.summer;if(MED.on()&&P===S.winter)P=MED.MILD;CARVE.sun();FARM.palette();const low=C(P.low);scene.fog.color.copy(low);sky.material.uniforms.a.value.copy(C(P.top));sky.material.uniforms.b.value.copy(low);sky.material.uniforms.s.value.copy(SUN);sky.material.uniforms.g.value.copy(C(P.sun));sky.material.uniforms.fl.value.copy(C(P===S.winter?'#b9c6d2':P===S.autumn?'#a9aca0':'#9db0b2')).lerp(low,.25);sky.material.uniforms.fo.value=R&&R.forest?1:R&&R.road&&P!==S.winter?.3:0;if(R&&R.road&&P!==S.winter){sky.material.uniforms.a.value.copy(C('#3f7fc4'));sky.material.uniforms.b.value.copy(C('#d6e5ee'));scene.fog.color.copy(C('#d6e5ee'));sky.material.uniforms.fl.value.copy(C(P===S.autumn?'#8f9478':'#7d9680'))}LOOK.CK.value=R&&R.road?.18:1;hillMat.color.copy(C(P.hill)).lerp(low,.45);hemi.color.copy(C(P.sky));hemi.groundColor.copy(C(P.gnd));sun.color.copy(C(P.sun));sun.intensity=P.si;
-  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();BOLIVIA.plants();LOOK.bake();cam.far=16000;cam.updateProjectionMatrix();SCAN.dressed();DUTCH.show();DUTCHLIFE.show();if(R){if(!R.scan)buildFar();else{if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=false}LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WEEKEND.show();CARVE.show();WILD.clear();BOLIVIA.clear();BOLIVIA.show();HILLS.show()}st.k=null;roadAt=-1e9}
+  for(const m of chunks.values()){scene.remove(m);LOOK.drop(m)}chunks.clear();grid.clear();BOLIVIA.plants();LOOK.bake();cam.far=16000;cam.updateProjectionMatrix();SCAN.dressed();DUTCH.show();DUTCHLIFE.show();if(R){if(!R.scan)buildFar();else{if(farMesh){scene.remove(farMesh);farMesh.geometry.dispose();farMesh=null}hills.visible=false}LOOK.buildSite();LOOK.buildLots();PLACES.build();FARM.build();TRAFFIC.clear();TRAFFIC.show();CROWD.show();WEEKEND.show();COMPANY.show();CARVE.show();WILD.clear();BOLIVIA.clear();BOLIVIA.show();HILLS.show()}st.k=null;roadAt=-1e9}
 
 /* ---------- A carved mountain: four heads in granite, at the place the scene file gives them. Two versions, one for near and one for far.
    The sun always stands where the faces show best, so its light and the shade are worked out beforehand (tools/carving) and come with the shape;
@@ -3964,15 +4096,14 @@ if(a.dir===1&&!bike){const g=-e,rel=a.v-v0;if(g>-13-a.len/2&&g<75){const need=(g
     B.count=sh;B.visible=sh>0;B.instanceMatrix.needsUpdate=true}
 
   function clear(){cars=[];folk=[];herd=[];near.length=0;puffs=[];train=null;ran=0;last=null;nextHerd=0;trackAt=1e9;if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});if(blobs){blobs.material.map.dispose();blobs.material.dispose()}if(smoke){smoke.material.map.dispose();smoke.material.dispose()}}group=blobs=smoke=trackM=null;kinds={};L=null;railHash=null}
-  function show(){clear();if(on())$('traffic').hidden=$('carsound').hidden=false}
+  function show(){clear();if(on())$('traffic').hidden=false}
   function step(dt){if(!on()){if(group)clear();return}if(!group){L={...MAP.life};group=new T.Group();group.name='life';scene.add(group);railway();people()}dt=Math.min(dt||0,.1);t+=dt;const m=me(),v0=st.v||0;
     if(last===null||Math.abs(m-last)>150){cars=[];herd=[];puffs=[];train=null;nextHerd=m+rr(150,600);if(last!==null||m>400)ran=m<400?0:m<5200?1:m<12500?1:2;if(mode()!=='off')fill(m)}last=m;
-    if(mode()==='off')cars=[];else if(dt)arrive(dt,m,v0);if(dt){trains(dt,m,v0);drive(dt,m,v0);meet(m,v0);graze(dt,m)}stroll(dt,m);track();haul();steam(dt);draw();
-    let c=null,n=1e9;for(const a of cars)if(a.k!=='bike'&&Math.abs(a.d-m)<n){n=Math.abs(a.d-m);c=a}TRAFFIC.pass(c&&{v:c.v,big:c.len>7},n)}
+    if(mode()==='off')cars=[];else if(dt)arrive(dt,m,v0);if(dt){trains(dt,m,v0);drive(dt,m,v0);meet(m,v0);graze(dt,m)}stroll(dt,m);track();haul();steam(dt);draw();}
   /* what the photo of an animal is called, and whether the road is busy just here */
   const NAME={goat:'Mountain goats beside the road',doe:'Deer beside the road',buck:'Deer beside the road',turkey:'Wild turkeys beside the road',chipmunk:'A chipmunk beside the road'};
   const seen=()=>{const m=me(),q=herd.find(q=>q.d-m>8&&q.d-m<32);return q?NAME[q.k]:''};
-  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&(VISITOR.near()||cars.some(c=>Math.abs(c.d-me())<260)),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
+  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&(VISITOR.near()||cars.some(c=>Math.abs(c.d-me())<260)),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]}),/* where the engine of the train is */loco:()=>train&&{a:train,p:spot(train.s,0),v:train.v}};
 })();
 /* ---------- A visitor who passes once in a ride through the hills: a cartoon cyclist in a dark suit, a long red tie and a red cap, on a golden bicycle.
    He rings, comes past on the left, looks round, waves, and rides off. Where he may turn up is in the ride's map file ("life": guest), a list of [from, to] in metres;
@@ -4012,7 +4143,7 @@ const VISITOR=(()=>{
   function clear(){if(g&&body)scene.remove(body.g);g=null}
   function start(){if(!body)body=make();const m=me();g={d:Math.max(1,m-24),v:(st.v||0)+2.5,o:FARM.ride()-1,cr:0,roll:0,t:0,past:0,look:0,wave:0,bye:false};scene.add(body.g);done=true;bell()}
   /* he waits for a free road: nothing coming from behind, no train at a crossing and no other surprise */
-  const free=m=>!SURPRISE.busy()&&!HILLS.list().cars.some(c=>c.dir===1&&c.k!=='bike'&&c.d>m-260&&c.d<m+60)&&!HILLS.list().crossings.some(c=>c.d>m-40&&c.d<m+220);
+  const free=m=>!SURPRISE.busy()&&!RIVAL.here()&&!HILLS.list().cars.some(c=>c.dir===1&&c.k!=='bike'&&c.d>m-260&&c.d<m+60)&&!HILLS.list().crossings.some(c=>c.d>m-40&&c.d<m+220);
   function step(dt){const l=spans();if(!l){if(g)clear();return}const m=me();if(ride!==R||m<300&&last>=300){ride=R;done=false;due=null;clear()}last=m;
     if(due===null){let q=Math.random()*l.reduce((s,a)=>s+a[1]-a[0],0);for(const[a,b]of l){if(q<b-a){due=a+q;break}q-=b-a}}
     if(g&&Math.abs(g.d-m)>420)clear();if(!dt)return;dt=Math.min(dt,.1);
@@ -4092,10 +4223,9 @@ const RIVAL=(()=>{
     fin.hidden=!(a.riding&&on());if(!fin.hidden){const t=a.finish>0?time(a.finish):'–';if(fin.firstChild.textContent!==t)fin.firstChild.textContent=t}
     const g=a.ghost;box.hidden=!g||!g.title;if(!g)return;box.className=g.state===3?'won':'';if(box.children[0].textContent!==g.title)box.children[0].textContent=g.title;if(box.children[1].textContent!==g.text)box.children[1].textContent=g.text;
     a.pals=[...(a.pals||[]),{id:'ghost',name:'Silvio',kit:'ghost',key,d:g.d,v:g.v,lap:a.lap||0,w:g.w,riding:true,age:a.age||0}]}
-  /* see-through, and fading away when it leaves. Always the light model, without a shadow: Tremblant has no room for more */
-  const far=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414,transparent:true});
-  function veil(p){const g=A.ghost,o=g&&g.state===3?.6*clamp(g.left/6,0,1):.6;far.opacity=o;p.l.material=far;p.l.castShadow=false;p.t.material.opacity=Math.min(1,o*1.6)}
-  paint();return{raceB,ghostB,update,veil,on,here:()=>!!A.ghost};
+  /* drawn in full like a friend close by, where the scenery leaves room for it: about 25,000 triangles with the shadow */
+  const room=was=>{const i=ren.info.render;return i.triangles<(was?345000:315000)&&i.calls<(was?250:225)};
+  paint();return{raceB,ghostB,update,room,on,here:()=>!!A.ghost};
 })();
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
@@ -4107,7 +4237,7 @@ const APP=(()=>{
   $('dash').append(keys);
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
-  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),$('carsound'),CROWD.sel,WEEKEND.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
+  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
   menu.insertBefore(SURPRISE.but,speedB);
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
   $('opt').onclick=e=>{e.stopPropagation();openMenu(menu.hidden)};$('menux').onclick=()=>{openMenu(false);$('opt').focus({preventScroll:true})};
@@ -4191,7 +4321,7 @@ const APP=(()=>{
     for(const k of[...passing.keys()])if(!live.has(k))passing.delete(k)}
   function shift(id,d){let s=id==='me'?Math.max(WEEKEND.aside(),DUTCH.aside()):0;for(const[k,who]of passing){const[a,b]=k.split('|');if(a!==id&&b!==id)continue;if(who===id)s=Math.max(s,R&&R.road?1.7:1.35);else if(s===0&&!(R&&R.road))s=-.55}return s}
   let me=null;const pals=new Map();
-  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);COMPANY.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const K=rkey(),crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let near=0,tags=0;/* the closest riders are drawn in full, the others light */const line=(A.pals||[]).length>3?[...A.pals].sort((a,b)=>(pals.get(a.id)?.cd??1e9)-(pals.get(b.id)?.cd??1e9)):A.pals||[];for(const f of line){if(f.key!==K)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
@@ -4201,7 +4331,7 @@ const APP=(()=>{
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
       const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if((A.pals||[]).length>1&&Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
       const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
-      if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=f.id!=='ghost'&&(cd<9||cd<26&&near<1);near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}if(full)p.r.pose(p.cr,p.roll);else{p.l.turn(p.cr);p.l.castShadow=cd<22}if(f.id==='ghost')RIVAL.veil(p);
+      if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}if(full)p.r.pose(p.cr,p.roll);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
       const z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5&&(near+tags++<7||cd>120);p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);if(p.l)p.r.g.remove(p.l);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
@@ -4269,7 +4399,7 @@ const APP=(()=>{
   }
   return{key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,dutch:DUTCH,dutchlife:DUTCHLIFE,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,hear:HEAR,surprise:SURPRISE,scan:SCAN,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,company:COMPANY,dutch:DUTCH,dutchlife:DUTCHLIFE,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(t=>{frame(t);$('view').style.visibility=''})}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);

@@ -11,8 +11,7 @@ const RIVAL=(()=>{
     fin.hidden=!(a.riding&&on());if(!fin.hidden){const t=a.finish>0?time(a.finish):'–';if(fin.firstChild.textContent!==t)fin.firstChild.textContent=t}
     const g=a.ghost;box.hidden=!g||!g.title;if(!g)return;box.className=g.state===3?'won':'';if(box.children[0].textContent!==g.title)box.children[0].textContent=g.title;if(box.children[1].textContent!==g.text)box.children[1].textContent=g.text;
     a.pals=[...(a.pals||[]),{id:'ghost',name:'Silvio',kit:'ghost',key,d:g.d,v:g.v,lap:a.lap||0,w:g.w,riding:true,age:a.age||0}]}
-  /* see-through, and fading away when it leaves. Always the light model, without a shadow: Tremblant has no room for more */
-  const far=new T.MeshPhongMaterial({vertexColors:true,shininess:12,specular:0x141414,transparent:true});
-  function veil(p){const g=A.ghost,o=g&&g.state===3?.6*clamp(g.left/6,0,1):.6;far.opacity=o;p.l.material=far;p.l.castShadow=false;p.t.material.opacity=Math.min(1,o*1.6)}
-  paint();return{raceB,ghostB,update,veil,on,here:()=>!!A.ghost};
+  /* drawn in full like a friend close by, where the scenery leaves room for it: about 25,000 triangles with the shadow */
+  const room=was=>{const i=ren.info.render;return i.triangles<(was?345000:315000)&&i.calls<(was?250:225)};
+  paint();return{raceB,ghostB,update,room,on,here:()=>!!A.ghost};
 })();
