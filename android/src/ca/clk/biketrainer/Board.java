@@ -7,7 +7,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -15,11 +14,13 @@ import java.util.List;
  * Your best lap is sent again each time you look, which does no harm, so nothing is lost while the server is off.
  */
 final class Board {
-    private static final List<String> SHARED = Arrays.asList("champlain", "frank-kenny", "tremblant", "parkway", "moraine", "bolivia", "bolivia-up");
     static volatile JSONObject now, last; // what the 3D view shows; the lap just finished
     private static int asked;
 
     private Board() {}
+
+    /** Every course that comes with the app has a group leaderboard. Imported routes stay on this phone. */
+    private static boolean shared(String key) { return !key.equals("own") && !key.startsWith("pack-"); }
 
     private static String place(World w) { return "laps_" + ("own".equals(w.key) ? "own-" + Math.round(w.length) : w.key); }
 
@@ -57,7 +58,7 @@ final class Board {
         JSONArray mine = mine(c, w);
         String link = Store.prefs(c).getString("group", ""), key = w.key;
         int n = ++asked;
-        if (link.isEmpty() || !SHARED.contains(key.replaceFirst("\\.[0-9]+$", ""))) { now = list(key, false, mine, ""); return; }
+        if (link.isEmpty() || !shared(key)) { now = list(key, false, mine, ""); return; }
         now = list(key, true, new JSONArray(), "Loading…");
         JSONObject b = new JSONObject();
         try {
