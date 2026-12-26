@@ -222,7 +222,7 @@ class Check:
         if s.p.size(nm)!=sz:s.add('files','FAULT',text=f'{nm} has {s.p.size(nm)} bytes, the index says {sz}');continue
         if f in lay:
           N,st,q=lay[f]
-          try:s.G.setdefault(f,{})[k]=grid(gzip.decompress(s.p.raw(nm)),N,N,q)[0]
+          try:s.G.setdefault(f,{})[k]=grid(gzip.decompress(s.p.raw(nm)),N,N,q)[0]+(s.i.get('tile_base',0) if f!='n' else 0)
           except Exception as e:bad+=1;s.add('files','FAULT',text=f'{nm} cannot be read: {e}')
     s.lay=lay
     for f in lay:

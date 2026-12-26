@@ -199,6 +199,7 @@ mouth = lambda p: len(MO.query(Point(*p), predicate="intersects")) > 0
 def boundary(p):
     k = (int(p[0] // CELL), int(p[1] // CELL)); U = edgeof.get(k); return U.boundary.distance(Point(*p)) if U is not None else None
 own = lambda a: hyp(C - np.array(a["own"][:2])) < a["own"][2]
+SINGLE = (R.get("road") or {}).get("single", 4.6)   # half a road's width under which it is a single lane
 gaps = []; bz = lambda i: ZP.contains(Point(*C[i])) or ZP.intersects(Point(*C[i]).buffer(W[i] + 1))
 if farm:
     back = R["back"]
@@ -217,8 +218,8 @@ if farm:
                 if mouth(p) or near[i] < 90 and near[i] > (2.9 if wide else 2.4) and not hwy[i] and hyp(p - C[other[i]]) < W[other[i]] - .4: flag[s][i] = True
         if rv and (rv[0] - 8 < kd[i] < rv[0] + 45 or rv[1] - 45 < kd[i] < rv[1] + 8 or min(hyp(C[i] - C[int(np.searchsorted(kd, v))]) for v in rv) < 45): flag[0][i] = True   # no lane line through the mouth of the service road or the crossing to the highway
         if .6 < near[i] < 2 * W[i] + 1.2 and not hwy[i]: flag[0][i] = True   # two lanes side by side: the line lies between them
-        if W[i] < 4.6: flag[0][i] = flag[1][i] = flag[-1][i] = True   # a single lane gets its own lines below
-    g0 = [g for g in (R["road"].get("gaps0") or R["road"]["gaps"])]; R["road"]["gaps0"] = g0; g0 = [] if wide else g0
+        if W[i] < SINGLE: flag[0][i] = flag[1][i] = flag[-1][i] = True   # a single lane gets its own lines below
+    g0 = [g for g in (R["road"].get("gaps0") or R["road"]["gaps"])]; R["road"]["gaps0"] = g0; g0 = R["road"].get("bare", []) if wide else g0   # bare: where the scene wants no lines at all
     for s, f in flag.items():
         bi = np.array([next((n + 1 for n, b in enumerate(back) if b[0] < d + 2.5 <= b[1]), 0) for d in kd]); cut = np.where(f, bi + 1, 0); e = [(u, v) for u, v in zip(np.r_[0, np.flatnonzero(np.diff(cut)) + 1], np.r_[np.flatnonzero(np.diff(cut)) + 1, N]) if cut[u]]
         for a, b in e:
@@ -264,11 +265,12 @@ def ribbon(q, c, w=.12, on=0, off=0):
     d = 0
     while d + on <= s.length: paint[c].append(shapely.ops.substring(s, d, d + on).buffer(w / 2, cap_style=2)); d += on + off
 mine = np.any([own(a) for a in R.get("apron") or []] or [np.zeros(N, bool)], axis=0)
+for a, b in (R.get("road") or {}).get("bare", []): mine |= (kd >= a) & (kd <= b)
 if farm and wide:
     for s, c in ((1, "w"), (-1, "y")):
         run = []
         for i in range(N):
-            o = min(3.45, W[i] - .75); p = C[i] + nrm[i] * s * o; ok = W[i] < 4.6 and near[i] > 2.9; d = (boundary(p) if boundary(p) is not None else 1.) if ok else None; ok = ok and not mouth(p) and hyp(p - C[other[i]]) > W[other[i]] - .4 and d is not None and d > .15 and not mine[i]
+            o = min(3.45, W[i] - .75); p = C[i] + nrm[i] * s * o; ok = W[i] < SINGLE and near[i] > 2.9; d = (boundary(p) if boundary(p) is not None else 1.) if ok else None; ok = ok and not mouth(p) and hyp(p - C[other[i]]) > W[other[i]] - .4 and d is not None and d > .15 and not mine[i]
             if ok: run.append(p)
             else: ribbon(run, c); run = []
         ribbon(run, c)

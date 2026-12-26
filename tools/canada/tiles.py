@@ -13,6 +13,7 @@ def pack(h,step):
     v=np.where(bad.ravel(),0,np.arange(h.size));v=np.maximum.accumulate(v);f=np.nan_to_num(h).ravel()[v].reshape(h.shape)
   q=np.round(f/step).astype(np.int64);assert abs(q).max()<32767;p=np.pad(q,((1,0),(1,0)));d=(q-p[1:,:-1]-p[:-1,1:]+p[:-1,:-1])&0xffff
   return (d&255).astype('u1').tobytes()+(d>>8).astype('u1').tobytes()+np.packbits(bad.ravel(),bitorder='little').tobytes()
+HB=BUILD.get('tile_base') or 0   # high in the mountains: the tiles hold heights above this one, for they reach only 1638 m up or down
 def save(rel,b):
   z=gzip.compress(b,9,mtime=0);open(f'{O}/{rel}','wb').write(z);return len(z)
 def grid(ix,iz,s):return np.meshgrid(ix*512.+np.arange(0,513,s),iz*512.+np.arange(0,513,s))
@@ -72,12 +73,12 @@ def one(t):
     if dm>reach:continue
     x,z=grid(ix,iz,s);d=dist(x,z)
     if d.min()>reach:continue
-    F=Fine(ix*512-3,ix*512+515,iz*512-3,iz*512+515);h=F.at(x,z);miss=np.isnan(h)&(d<=reach);info['miss_'+nme]=int(miss.sum());h[d>reach]=np.nan;fl[nme]=save(f'{nme}/{ix}_{iz}.bin',pack(h,.05))
+    F=Fine(ix*512-3,ix*512+515,iz*512-3,iz*512+515);h=F.at(x,z);miss=np.isnan(h)&(d<=reach);info['miss_'+nme]=int(miss.sum());h[d>reach]=np.nan;fl[nme]=save(f'{nme}/{ix}_{iz}.bin',pack(h-HB,.05))
   if dm<=1500:
     x,z=grid(ix,iz,8);d=dist(x,z)
     if d.min()<=1500:
       g=MG.at(x,z);cn=np.clip(box_(lambda a,b:MS.at(a,b)-MG.at(a,b),x,z,8,2),0,63);info['miss_g8']=int((np.isnan(g)&(d<=1500)).sum());g[d>1500]=np.nan;cn=np.where(np.isfinite(g)&np.isfinite(cn),cn,0);cn[cn<1]=0
-      fl['g8']=save(f'g8/{ix}_{iz}.bin',pack(g,.05)+np.round(cn*4).astype('u1').tobytes())
+      fl['g8']=save(f'g8/{ix}_{iz}.bin',pack(g-HB,.05)+np.round(cn*4).astype('u1').tobytes())
   if dm<=600:
     out,un,F=tile_buildings(ix,iz);B=[]
     for id_,P,f,seen,tg,sh,ex in out:
@@ -98,7 +99,7 @@ if __name__=='__main__':
       x,z=np.meshgrid(ix*512+np.arange(0,513,64.),iz*512+np.arange(0,513,64.));d=max(dist(x,z).min()-46,0)
       if d<=1500:T.append((ix,iz,d))
   print(len(T),'tiles',flush=True)
-  with Pool(2) as p:R=p.map(one,T,chunksize=4)
+  with Pool(int(os.environ.get('RIDE_CORES',2))) as p:R=p.map(one,T,chunksize=4)
   R=[r for r in R if r[2]];pickle.dump(R,open(WORK+'tiles.pkl','wb'));tot=collections.Counter()
   for r in R:tot.update(r[2])
   print('bytes',dict(tot),'largest file',max((v,r[0],r[1],k) for r in R for k,v in r[2].items()));print('files',collections.Counter(k for r in R for k in r[2]))
