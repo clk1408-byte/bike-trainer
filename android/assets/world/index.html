@@ -1641,7 +1641,7 @@ const ROCKIES=(()=>{
    Only for the eyes: nobody here slows the ride. Everything is drawn here, no photo is used.
    Everyone has one place along the road ("s", metres from the first turning place to the second) and keeps to the right. ---------- */
 const WEEKEND=(()=>{
-  const {paint}=LOOK.kit,TAU=6.28318,FAR=460,NEAR=38;
+  const {paint}=LOOK.kit,TAU=6.28318,FAR=460,NEAR=38,FINE=16000; // FINE: the most triangles for people in full detail at once, nearest first
   let mode=store.get('weekend')||'busy',group=null,kinds=null,people=[],made=null,dodge=0;
   const on=()=>!!(R&&R.weekend&&R.fine&&R.fine.length>1);
   /* ---- colours: one list, so that every kind of person is a single drawing call ---- */
@@ -1714,7 +1714,9 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   function dog(q){const B=new Body(q);for(const[x,z,t]of[[-.07,.2,0],[.07,.2,Math.PI],[-.07,-.2,Math.PI],[.07,-.2,0]])B.rod([x,.4,z],[x,.02,z],.036,.022,LOW,{a:[.4,z,0,.5,t]});B.rod([0,.43,-.26],[0,.46,.26],.1,.12,LOW,{},q?9:5);B.rod([0,.5,.24],[0,.66,.38],.07,.06,LOW);B.ball([0,.7,.43],.085,LOW,[.9,.95,1.15]);B.rod([0,.68,.48],[0,.66,.58],.045,.032,LOW);for(const s of[-1,1])B.slab(.03,.09,.05,[s*.065,.76,.4],LOW);B.rod([0,.48,-.26],[0,.66,-.42],.025,.012,LOW,{a:[.48,-.26,0,.25,0]});B.rod([0,.6,.3],[.26,.8,-.45],.006,.006,F(5),{},3);return B}
   const KINDS={road:q=>cyclist(q,1,1,5),city:q=>cyclist(q,1,0,6),kid:q=>cyclist(q,.7,0,9),tow:trailer,walk:q=>walker(q,{long:0}),walk2:q=>walker(q,{long:1,hat:1}),run:q=>walker(q,{run:1}),skate:q=>walker(q,{skate:1,long:0}),pram:stroller,dog};
   const LEN={road:1.8,city:1.8,kid:1.3,tow:3.4,walk:.5,walk2:.5,run:.6,skate:.8,pram:1.2,dog:.9};
-  function meshes(){if(kinds)return;kinds={};for(const k in KINDS)kinds[k]=[1,0].map(q=>{const g=KINDS[k](q).geo(),cap=q?14:80,m=new T.InstancedMesh(g,mat,cap);for(const n of['iPal','iRun']){const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.visible=false;m.castShadow=!!q;m.customDepthMaterial=shade;m.receiveShadow=false;group.add(m);return m})}
+  /* three of every kind: the full and the light shape, and the light shape once more that is not seen and only throws the shadow of everybody near */
+  const ghost=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+  function meshes(){if(kinds)return;kinds={};for(const k in KINDS)kinds[k]=[1,0,2].map(q=>{const g=KINDS[k](q===1?1:0).geo(),cap=q===1?14:q?40:80,m=new T.InstancedMesh(g,q===2?ghost:mat,cap);m.userData.cost=g.attributes.position.count/3;for(const n of['iPal','iRun']){const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.visible=false;m.castShadow=q===2;m.customDepthMaterial=shade;m.receiveShadow=false;group.add(m);return m})}
   /* ---- who is out today: the whole road at once, so nobody appears or vanishes in plain sight ---- */
   const H=()=>R.fine[1][0]-R.fine[0][1],rnd=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.random()*l.length|0];
   function fill(){people=[];const me=mine(),n=mode==='busy'?1.35:.5,L=H(),put=(k,s,dir,o,v,x={})=>{const bike='road city kid tow'.includes(k),p={k,s:clamp(s,2,L-2),dir,o,o0:o,v,top:v,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,turn:0,k1:1,size:k==='dog'?rnd(.75,1.15):k==='kid'?rnd(.88,1.12):rnd(.94,1.05),
@@ -1734,10 +1736,13 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   /* s to a spot on the road */
   const at=(s,o)=>{const d=R.fine[0][1]+clamp(s,-6,H()+6),a=samp(R.x,d-4),b=samp(R.z,d-4),x=samp(R.x,d+4)-a,z=samp(R.z,d+4)-b,l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.y,d)+SCAN.tilt(d,o),samp(R.z,d)+x/l*o,Math.atan2(x,z),(samp(R.y,d+4)-samp(R.y,d-4))/8]};
   const mine=()=>{const d=st.real??st.d,[E,W]=R.fine;return d<E[1]?[Math.max(0,E[0]-d),-1]:d<=W[0]?[d-E[1],1]:[H()-Math.max(0,d-W[1]),-1]};
-  const Q=new T.Matrix4(),q0=new T.Quaternion(),e0=new T.Euler(0,0,0,'YXZ'),v0=new T.Vector3(),s0=new T.Vector3();
+  const look0=new T.Vector3(),Q=new T.Matrix4(),q0=new T.Quaternion(),e0=new T.Euler(0,0,0,'YXZ'),v0=new T.Vector3(),s0=new T.Vector3();
   function step(dt){if(!on()){if(group)clear();return}if(!group){group=new T.Group();scene.add(group);ends()}if(mode==='off'){if(people.length){people=[];for(const k in kinds||{})for(const m of kinds[k]){m.count=0;m.visible=false}}dodge=0;gate(dt);return}
-    meshes();if(made!==mode||!people.length){fill();made=mode}dt=Math.min(dt||0,.1);const[ms,md]=mine(),mv=st.v||0,L=H(),n={},close=[];let want=0;for(const k in kinds)n[k]=[0,0];
-    for(const p of people)if(Math.abs(p.s-ms)<70)close.push(p);
+    meshes();if(made!==mode||!people.length){fill();made=mode}dt=Math.min(dt||0,.1);const[ms,md]=mine(),mv=st.v||0,L=H(),n={},close=[];let want=0;for(const k in kinds)n[k]=[0,0,0];
+    for(const p of people){if(Math.abs(p.s-ms)<70)close.push(p);else p.fine=false}
+    /* only who the camera can see is drawn. Full detail for the nearest of them; who has it keeps it a little longer, so nobody flickers */
+    cam.getWorldDirection(look0);
+    {let left=FINE;for(const[,p]of close.map(p=>[(p.seen===false?500:0)+Math.abs(p.s-ms)-(p.fine?3:0),p]).sort((a,b)=>a[0]-b[0])){const c=kinds[p.k][0].userData.cost;p.fine=p.seen!==false&&left>=c;if(p.fine)left-=c}}
     for(const p of people){const e=p.s-ms,near=Math.abs(e)<70;let o=p.o0,v=p.top;
       if(!p.turn){const left=p.dir>0?L-p.s:p.s;if(near){
           /* the rider comes up from behind: they keep right, and the rider swings out a little */
@@ -1750,9 +1755,10 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
       const f=p.k==='walk'||p.k==='walk2'||p.k==='pram'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:p.k==='skate'?2.6+p.v*.35:p.k==='dog'?p.v*6:p.k==='road'?8.8:p.k==='kid'?7.6:6.4;if(p.v>.15)p.run+=f*dt;p.spin+=p.v*dt/.34;
       if(Math.abs(e)>FAR)continue;const sway=p.k==='skate'?.22*Math.sin(p.run):p.k==='kid'?.1*Math.sin(p.run*.31+p.ph):0,w=at(p.s,p.turn?p.lat*p.dir:(p.o+sway)*p.dir);
       let yaw=w[3]+(p.dir>0?0:Math.PI)-(p.turn?p.turn:0);if(p.yaw===null||p.turn)p.yaw=yaw;let g=yaw-p.yaw;g-=Math.round(g/TAU)*TAU;p.yaw+=g*Math.min(1,dt*5);
-      const dc=Math.hypot(w[0]-cam.position.x,w[2]-cam.position.z),K=kinds[p.k];let l=dc<NEAR&&n[p.k][0]<K[0].instanceMatrix.count?0:1;if(n[p.k][l]>=K[l].instanceMatrix.count)continue;const i=n[p.k][l]++,m=K[l],bob=p.k==='run'&&p.v>.2?.05*Math.abs(Math.sin(p.run)):p.k==='walk'||p.k==='walk2'?.02*Math.abs(Math.sin(p.run)):0;
-      e0.set(-Math.atan(w[4])*p.dir,p.yaw,p.k==='skate'?-.07*Math.sin(p.run):p.turn&&LEN[p.k]>1?.16:0);m.setMatrixAt(i,Q.compose(v0.set(w[0],w[1]+bob+.015,w[2]),q0.setFromEuler(e0),s0.set(p.size,p.size,p.size)));
-      m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.v>.15?p.run%TAU:0,p.spin%TAU,0,0],i*4)}
+      const dc=Math.hypot(w[0]-cam.position.x,w[2]-cam.position.z),K=kinds[p.k],ahead=((w[0]-cam.position.x)*look0.x+(w[2]-cam.position.z)*look0.z)/(Math.hypot(look0.x,look0.z)||1),bob=p.k==='run'&&p.v>.2?.05*Math.abs(Math.sin(p.run)):p.k==='walk'||p.k==='walk2'?.02*Math.abs(Math.sin(p.run)):0;
+      const put=l=>{if(n[p.k][l]>=K[l].instanceMatrix.count)return false;const i=n[p.k][l]++,m=K[l];m.setMatrixAt(i,Q);m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.v>.15?p.run%TAU:0,p.spin%TAU,0,0],i*4);return true};
+      e0.set(-Math.atan(w[4])*p.dir,p.yaw,p.k==='skate'?-.07*Math.sin(p.run):p.turn&&LEN[p.k]>1?.16:0);Q.compose(v0.set(w[0],w[1]+bob+.015,w[2]),q0.setFromEuler(e0),s0.set(p.size,p.size,p.size));
+      p.seen=look0.y<-.6||ahead>.45*Math.sqrt(Math.max(0,dc*dc-ahead*ahead))-4;if(p.seen&&!(dc<NEAR&&p.fine&&put(0)))put(1);if(dc<NEAR)put(2)}
     for(const k in kinds)kinds[k].forEach((m,l)=>{m.count=n[k][l];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.iPal.needsUpdate=m.geometry.attributes.iRun.needsUpdate=true}});
     dodge+=((want?1.05:0)-dodge)*Math.min(1,dt*2);gate(dt)}
   /* ---- the two ends. Places come from the ride's own scene (R.weekend), in metres like the scan: [x, z, a point it faces x, z, ...] ---- */
