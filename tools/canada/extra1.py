@@ -56,11 +56,12 @@ print('edges known',np.isfinite(L).mean().round(2),'left',np.nanpercentile(L,[5,
 if n>400:
   h2=n//2;t=cKDTree(C[h2+80:]);d,i=t.query(C[:h2-80]);k=d<1.;a=lean[:h2-80][k];b=lean[h2+80:][i[k]];g=np.isfinite(a)&np.isfinite(b);print('lean out v back (should cancel): median |sum|',np.median(abs(a+b)[g]).round(4) if g.sum() else None,'edges: left out v right back',np.nanmedian(abs(L[:h2-80][k]-Rr[h2+80:][i[k]])))
 # 5 conifer share
-sz={};al=[]
-for t in J['tiles']:
-  if 'g8' not in t['files']:continue
-  x,z=grid(t['ix'],t['iz'],8);se,sn=S18.transform(x+E0,N0-z);a=nd.map_coordinates(np.nan_to_num(NV,nan=-9),[(NT.f-sn)/10-.5,(se-NT.c)/10-.5],order=1,cval=-9);cn=box_(lambda a,b:MS.at(a,b)-MG.at(a,b),x,z,8,2)
-  v=np.where((a<-1)|~(cn>=3),255,np.clip((a-.47)/.13,0,1)*100);v=np.nan_to_num(v,nan=255).round().astype('u1');b=gzip.compress(v.tobytes(),9,mtime=0);open(f"{A}/c8/{t['ix']}_{t['iz']}.bin",'wb').write(b);sz[f"{t['ix']}_{t['iz']}"]=len(b);al.append(v[v<255])
+NV0=np.nan_to_num(NV,nan=-9)
+def conifer(t):
+  x,z=grid(t['ix'],t['iz'],8);se,sn=S18.transform(x+E0,N0-z);a=nd.map_coordinates(NV0,[(NT.f-sn)/10-.5,(se-NT.c)/10-.5],order=1,cval=-9);cn=box_(lambda a,b:MS.at(a,b)-MG.at(a,b),x,z,8,2)
+  v=np.where((a<-1)|~(cn>=3),255,np.clip((a-.47)/.13,0,1)*100);v=np.nan_to_num(v,nan=255).round().astype('u1');b=gzip.compress(v.tobytes(),9,mtime=0);open(f"{A}/c8/{t['ix']}_{t['iz']}.bin",'wb').write(b);return f"{t['ix']}_{t['iz']}",len(b),v[v<255]
+with Pool(int(os.environ.get('RIDE_CORES',2))) as p:q=p.map(conifer,[t for t in J['tiles'] if 'g8' in t['files']],chunksize=8)
+sz={k:m for k,m,_ in q};al=[v for _,_,v in q]
 al=np.concatenate(al);print('conifer share: mean',al.mean().round(1),'over 80',(al>80).mean().round(2),'under 20',(al<20).mean().round(2),'KB',sum(sz.values())//1000)
 # 2 far120 cover
 FS,FG=Coarse('far20m_surface.tif'),Coarse('far20m_ground.tif')

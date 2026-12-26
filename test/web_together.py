@@ -11,7 +11,7 @@ def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
 state = lambda g: json.loads(g.evaluate("App.state()")); ghost = lambda g: state(g).get("ghost") or {}
-draw = "()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05)};rideWorld.render()}"
+draw = "async()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05);if(i%6===5)await new Promise(r=>setTimeout(r))};rideWorld.render()}"   # with breathers, as in web_rival.py: the trainer has to be heard
 def until(g, js, t=150000): g.wait_for_function("(a=>{const G=a.ghost||{};return %s})(JSON.parse(App.state()))" % js, timeout=t)
 def seen():
     """What the server passes on, to somebody who only looks."""

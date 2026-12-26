@@ -7,7 +7,7 @@ import numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon
 R = os.path.dirname(os.path.abspath(__file__)) + "/../android/assets/world/"; S = sys.argv[1] if len(sys.argv) > 1 else None; bad = 0
 F = os.path.dirname(os.path.abspath(__file__)) + "/road_ends.json"; known = {} if S else json.load(open(F)); new = {}
-for ride in ("champlain", "frank-kenny", "tremblant", "parkway"):
+for ride in ("champlain", "frank-kenny", "tremblant", "parkway", "moraine"):
     r, m = (full(json.load(open(R + ride + e + ".json", encoding="utf-8"))) for e in ("", "-map")); P = np.array(r["pts"])[:, :2]; w = max(r["half"]) / 100 if "half" in r else 6 if r.get("road") else 3.5; shapes = [LineString(P[i:i + 21]).buffer(w) for i in range(0, len(P) - 1, 20)]
     for j in m["junctions"]:
         for f in j.get("fills") or ([j["fill"]] if j.get("fill") else []):

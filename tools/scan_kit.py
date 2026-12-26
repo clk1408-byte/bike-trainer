@@ -25,7 +25,7 @@ class Scan:
             f = s.B + "%s/%d_%d.bin" % (g, *k); s.kept[g, k] = None
             if os.path.exists(f):
                 r = np.frombuffer(gzip.open(f).read(), np.uint8); q = n * n; d = (r[:q].astype(np.uint16) | r[q:2 * q].astype(np.uint16) << 8).reshape(n, n)
-                s.kept[g, k] = np.cumsum(np.cumsum(d, 0, dtype=np.uint16), 1, dtype=np.uint16).astype(np.int16) * .05, np.unpackbits(r[2 * q:2 * q + (q + 7) // 8], bitorder="little")[:q].reshape(n, n)
+                s.kept[g, k] = np.cumsum(np.cumsum(d, 0, dtype=np.uint16), 1, dtype=np.uint16).astype(np.int16) * .05 + s.index.get("tile_base", 0), np.unpackbits(r[2 * q:2 * q + (q + 7) // 8], bitorder="little")[:q].reshape(n, n)
         return s.kept[g, k]
     def ground(s, x, z):
         k = (math.floor(x / 512), math.floor(z / 512))
@@ -95,13 +95,14 @@ class Scan:
         dry = cKDTree(C[~deck]); dn = np.where(~deck)[0]; D = C[~deck][::4]
         def onroad(w):
             d, j = dry.query(dens(w["outline"] + w["outline"][:1], 3)); o = np.array(w["outline"])[:, :2]; lo, hi = o.min(0), o.max(0)
-            return (d < W[dn[j]] + 1.5).sum() > 2 or any(poly_has(o, p) for p in D[(D >= lo).all(1) & (D <= hi).all(1)])
+            big = cv2.contourArea(o.astype(np.float32)) > 2e5   # a road along the shore of a lake does not lie in it
+            return not big and (d < W[dn[j]] + 1.5).sum() > 2 or any(poly_has(o, p) for p in D[(D >= lo).all(1) & (D <= hi).all(1)])
         r = [w for w in wat if not onroad(w)]; print("water: %d pieces, %d left out because they lie on the road" % (len(r), len(wat) - len(r))); return r
     def write(s, path, T, water, build=(), crops=False):
         blobs, LL = [], []
         def add(raw): blobs.append(raw); return len(raw)
         for t in s.index["tiles"]:
-            k = (t["ix"], t["iz"]); e = {"x": k[0], "z": k[1]}
+            k = (t["ix"], t["iz"]); e = {"x": k[0], "z": k[1]} | ({"b": s.index["tile_base"]} if s.index.get("tile_base") else {})
             for g in ("g8", "g2", "g1"):
                 if g in t["files"]: e[g] = add(open(s.B + "%s/%d_%d.bin" % (g, *k), "rb").read())
             a = T[(T[:, 6] == k[0]) & (T[:, 7] == k[1])]
