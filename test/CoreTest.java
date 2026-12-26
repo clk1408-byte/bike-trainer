@@ -154,6 +154,10 @@ public final class CoreTest {
         }
         lines.add("S,17672256"); // cut off by a crash
         Ride r = Ride.parse(lines);
+        check("title without a route", r.title().equals("GPX Ride World - " + r.plan.name));
+        r.route = "Champlain"; check("title of a workout on a route", r.title().equals("GPX Ride World - Champlain: " + r.plan.name));
+        r.route = r.plan.name; check("title of a ride on a route", r.title().equals("GPX Ride World - " + r.plan.name));
+        check("route kept", Ride.parse(java.util.Arrays.asList(Ride.header(1, 200, p), Ride.routeLine("Moraine Lake, Banff"))).route.equals("Moraine Lake, Banff"));
         check("plan kept", r.plan.name.equals("Test, with comma") && r.plan.text.equals(p.text) && r.ftp == 250);
         check("samples", r.samples.size() == p.total && r.movingS == p.total);
         check("pause", r.elapsedS == p.total + 60);
