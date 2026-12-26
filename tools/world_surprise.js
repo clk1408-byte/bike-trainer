@@ -166,7 +166,7 @@ const SURPRISE=(()=>{
         q.vol=.85*clamp(1.2-Math.abs(q.a)/90,0,1);q.side=-.5*Math.sign(mine)*clamp(1-Math.abs(q.a)/30,0,1);q.far=Math.abs(q.a)/120;return q.a<170}}};
 
   /* which of them may come here. Death Road is a place where people died: on the old road nothing of this kind happens, nor near the memorial */
-  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
+  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
   function drop(q){if(!q)return;q.over=true;if(q.sound)q.sound.end();for(const o of[q.g,q.extra])if(o){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material!==mat)m.material.dispose()})}}
   function clear(){drop(now);now=null}
   /* k: which one; without it, any that suits the place, but not one of the last two */

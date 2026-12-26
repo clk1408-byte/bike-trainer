@@ -13,12 +13,14 @@ def build(ride, s, D, out):
     deck = np.array(co["deck"]); q = np.flatnonzero(np.diff(np.r_[0, deck, 0])).reshape(-1, 2)
     tr = pyproj.Transformer.from_crs(4326, 25831, always_xy=True); E0, N0 = co["origin"]; tn = cKDTree(C)
     def xz(la, lo): e, n = tr.transform(lo, la); return r1(e - E0), r1(N0 - n)
-    along = lambda la, lo: r1(d[tn.query(xz(la, lo))[1]]); nm = [(along(a, b), t) for a, b, t in app["names"]]; assert nm == sorted(nm), nm
+    X = J(D + "extra.json") if os.path.exists(D + "extra.json") else None   # a ride that tells its places in metres along it (tools/mallorca/extra.py)
+    along = lambda la, lo: r1(d[tn.query(xz(la, lo))[1]]); nm = [(along(a, b), t) for a, b, t in app.get("names", [])]; assert nm == sorted(nm), nm
     def beside(la, lo):   # on the right side of the path, facing whoever comes
         i = min(int(tn.query(xz(la, lo))[1]), N - 2); v = C[i + 1] - C[max(i - 1, 0)]; v = v / np.hypot(*v); p = C[i] + np.array([-v[1], v[0]]) * (W[i] + 1.3); return [r1(p[0]), r1(p[1]), round(math.atan2(-v[0], -v[1]), 2)]
-    mills = [[*xz(a, b), h, base, .6 + n * 1.9, kind] for n, (a, b, h, base, kind) in enumerate(app["mills"])]; R = {"name": s["name"], "theme": "dutch", "flat": False, "version": s["version"], "scan": ride + "-scan.bin", "lane": 1, "pts": [[round(float(v), 2) for v in p] for p in Q], "bank": [0] * N, "half": [int(round(v * 100)) for v in W],
-         "dutch": {"keep": [int(round(v * 100)) for v in co["keep"]], "surf": runs(co["surface"]), "edge": "".join(str(a * 3 + b) for a, b in co["edge"]), "cycle": runs([a + 2 * b for a, b in zip(co["cycle"], co["oneway"])]), "mills": mills, "moor": [[*(int(round(v * 10)) for v in xz(a, b)), d, int(l * 10), int(w * 10), int(h * 10), int(y * 100), m] for a, b, d, l, w, h, y, m in app.get("moored", [])], "at": [[x, z, 1] for x, z, *_ in mills], "places": [[*beside(a, b), t, u] for a, b, t, u in app["places"]], "busy": [[*xz(a, b), r, v] for a, b, r, v in app["busy"]], "old": [[*xz(a, b), r] for a, b, r in app["old"]]},
+    mills = [[*xz(a, b), h, base, .6 + n * 1.9, kind] for n, (a, b, h, base, kind) in enumerate(app.get("mills", []))]; R = {"name": s["name"], "theme": "dutch", "flat": False, "version": s["version"], "scan": ride + "-scan.bin", "lane": 1, "pts": [[round(float(v), 2) for v in p] for p in Q], "bank": [0] * N, "half": [int(round(v * 100)) for v in W],
+         "dutch": {"keep": [int(round(v * 100)) for v in co["keep"]], "surf": runs(co["surface"]), "edge": "".join(str(a * 3 + b) for a, b in co["edge"]), "cycle": runs([a + 2 * b for a, b in zip(co["cycle"], co["oneway"])]), "mills": mills, "moor": [[*(int(round(v * 10)) for v in xz(a, b)), d, int(l * 10), int(w * 10), int(h * 10), int(y * 100), m] for a, b, d, l, w, h, y, m in app.get("moored", [])], "at": [[x, z, 1] for x, z, *_ in mills], "places": [[*beside(a, b), t, u] for a, b, t, u in app.get("places", [])], "busy": [[*xz(a, b), r, v] for a, b, r, v in app.get("busy", [])], "old": [[*xz(a, b), r] for a, b, r in app.get("old", [])]},
          "names": [[a, b, t] for (a, t), b in zip(nm, [q[0] for q in nm[1:]] + [r1(L + 5)])], "looks": [], "signs": [], "props": {"decks": [[r1(d[a]), r1(d[b - 1])] for a, b in q if b - a > 1]}}
+    if X: R.update(X["top"]); R["dutch"].update({k: X[k] for k in ("mills", "places", "busy", "edge", "med")}); R["dutch"]["at"] = [[x, z, 1] for x, z, *_ in X["mills"]]
     M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": [], "water": [], "areas": [], "build": [], "nodes": [], "names": R["names"], "turns": [], "junctions": [], "credit": app["credit"]}
     blobs, LL, nt = [], [], 0
     def add(b): blobs.append(b); return len(b)
@@ -33,6 +35,7 @@ def build(ride, s, D, out):
         if k in town: e["d"] = add(open(D + "d/%d_%d.bin" % k, "rb").read())
         LL.append(e)
     f = J(D + "far.json"); far = {g: {k: f[g][k] for k in ("x0", "z0", "step", "cols", "rows")} | {"n": add(open(D + "scan/%s.bin" % g, "rb").read())} | ({"c": add(open(D + "add/far120_cover.bin", "rb").read())} if g == "far120" else {}) for g in ("far40", "far120")}
-    head = gz(json.dumps({"tiles": LL, "far": far, "water": [], "build": []}, separators=(",", ":")).encode()); open(out + ride + "-scan.bin", "wb").write(b"SCN1" + struct.pack("<I", len(head)) + head + b"".join(blobs))
+    sea = {"sea": X["sea"] | {"n": add(open(D + "add/sea.bin", "rb").read())}} if X else {}
+    head = gz(json.dumps({"tiles": LL, "far": far, "water": [], "build": []} | sea, separators=(",", ":")).encode()); open(out + ride + "-scan.bin", "wb").write(b"SCN1" + struct.pack("<I", len(head)) + head + b"".join(blobs))
     for g, v in ((".json", R), ("-map.json", M)): json.dump(v, open(out + ride + g, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("trees %d, squares %d, with a town block %d" % (nt, len(LL), len(town)))
