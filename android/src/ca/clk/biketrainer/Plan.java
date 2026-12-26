@@ -124,6 +124,10 @@ public final class Plan {
                 "15:00@50-65 3x(1:00@88 1:00@48) 5:00@48 5:00@free 10:00@48 20:00@test 10:00@50");
     }
 
+    public static Plan freeRun() {
+        return new Plan("Free run", "The app records your run. Set speed and incline on the treadmill itself.", "180:00@free");
+    }
+
     public static Plan freeRide() {
         return new Plan("Free ride", "No targets. Feels like a road; use your gears.", "180:00@free");
     }
