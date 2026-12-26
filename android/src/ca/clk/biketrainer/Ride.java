@@ -17,6 +17,7 @@ import java.util.Locale;
  *   S,timeMs,watts,cadence,km/h,metres,heartRate,targetWatts,workoutSecond[,altitude]    (-1 = no value)
  *   W,place on the route (see World.place), so a ride can go on after a crash
  *   R,name of the route              (written when the ride gets one)
+ *   K,run                          (a run on a treadmill; without it, a ride)
  *   E,timeMs
  */
 public final class Ride {
@@ -32,7 +33,8 @@ public final class Ride {
     public long startMs, endMs;
     public int ftp;
     public Plan plan = Plan.freeRide();
-    public boolean finished;
+    public boolean finished, run;
+    static final String RUN = "K,run";
     public String route;             // name of the virtual route, or null
     public String place;             // last place on a virtual route, or null
     public final List<Sample> samples = new ArrayList<>();
@@ -85,6 +87,8 @@ public final class Ride {
                     r.samples.add(s);
                 } else if (line.startsWith("W,")) {
                     if (line.split(",", 8).length == 8) r.place = line.substring(2);
+                } else if (line.equals(RUN)) {
+                    r.run = true;
                 } else if (line.startsWith("R,")) {
                     if (line.length() > 2) r.route = line.substring(2);
                 } else if (line.startsWith("E,")) {

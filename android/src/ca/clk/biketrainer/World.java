@@ -12,6 +12,8 @@ final class World {
     private final float[] height, limit; // metres; comfortable speed in the bends, m/s
     final double length;
     double d, v;
+    double lane;                        // velodrome: metres up from the black line, set by the race
+    private final boolean track;
     double shelter;                     // share of the air drag saved behind another rider, 0 to MAX_SHELTER
     double clock, work;                 // seconds moving and joules since the start line
     long began;                         // when this lap began, ms; pauses count towards the lap time
@@ -21,6 +23,7 @@ final class World {
     World(String key, String name, float[] height, float[] limit, double start) {
         if (height.length < 2 || limit.length != height.length) throw new IllegalArgumentException("Bad route");
         this.key = key;
+        track = Track.here(key);
         this.name = name;
         this.height = height;
         this.limit = limit;
@@ -101,7 +104,7 @@ final class World {
     }
 
     /** What the trainer should feel, in % slope: the hill, less the wind the rider ahead takes away. */
-    double load(double kg) { return slope() - 100 * .5 * wind() * v * v * shelter / (kg * G); }
+    double load(double kg) { return (track ? -.1 : slope()) /* a wooden floor rolls easier */ - 100 * .5 * wind() * v * v * shelter / (kg * G); }
 
     boolean finished() { return d >= length; }
 
@@ -115,7 +118,24 @@ final class World {
         if (finished()) v = 0;
     }
 
+    /** On a treadmill: the belt's speed moves you, whatever the hill. */
+    void run(double seconds, double kmh) {
+        v = Math.max(0, Math.min(25, kmh / 3.6));
+        double t = finished() ? 0 : v > 0 ? Math.min(seconds, (length - d) / v) : seconds;
+        d = Math.min(length, d + v * t);
+        clock += t;
+        if (finished()) v = 0;
+    }
+
     private void roll(double dt, int watts, double kg) {
+        if (track) {
+            Track.Body b = new Track.Body();
+            b.d = d; b.v = v; b.shelter = shelter; b.lane = lane;
+            Track.roll(b, dt, watts, kg, wind());
+            v = b.v;
+            d = Math.min(length, b.d);
+            return;
+        }
         double power = Math.max(0, watts) * .975;
         double drag = kg * G * (CRR + Math.sin(Math.atan(slope() / 100))) + .5 * wind() * v * v * (1 - shelter);
         double to = v + (power / Math.max(v, WALK) - drag) / kg * dt;

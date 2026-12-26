@@ -123,7 +123,8 @@ final class WorldView extends WebView {
         JSONObject j = new JSONObject();
         try {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
-            j.put("riding", riding).put("ready", s != null && s.ready());
+            boolean run = riding ? s.run : Store.running(getContext());
+            j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
                     .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
             if (s != null && s.group != null) {
@@ -144,10 +145,10 @@ final class WorldView extends WebView {
                 j.put("level", hills ? "Hills " + Math.round(s.feel * 100) + "%"
                         : now != null && !now.erg() ? "Slope " + s.slope + "%" : Math.round(s.scale * 100) + "%");
                 j.put("paused", s.manualPause);
-                j.put("message", !s.ready() ? "Trainer disconnected. Reconnecting…"
-                        : s.phase == RideService.Phase.ARMED ? "Start pedalling"
+                j.put("message", !s.ready() ? (run ? "Treadmill disconnected. Reconnecting…" : "Trainer disconnected. Reconnecting…")
+                        : s.phase == RideService.Phase.ARMED ? (run ? "Start the belt" : "Start pedalling")
                         : s.waiting() ? "Finding your place on the route…"
-                        : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : "Paused. Pedal to continue.")
+                        : s.phase == RideService.Phase.PAUSED ? (s.askAgain ? "" : s.manualPause ? "Paused" : run ? "Paused. Start the belt to continue." : "Paused. Pedal to continue.")
                         : s.erg.backedOff ? "Load reduced. Spin up and it will come back." : s.message);
                 String back = s.back;
                 if (s.world == null && back != null) { // after a crash: the page opens this route at this place
@@ -157,6 +158,14 @@ final class WorldView extends WebView {
                 if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
+                Track track = s.track;
+                if (s.world != null && track != null) {
+                    String[] t = track.text(s.world);
+                    JSONArray field = new JSONArray();
+                    for (Track.Rival r : track.field) field.put(new JSONObject().put("id", r.id).put("name", r.name).put("d", r.d).put("v", moving ? r.v : 0).put("lane", r.lane));
+                    j.put("track", new JSONObject().put("state", track.state).put("surge", track.surge).put("place", track.place).put("lane", s.world.lane)
+                            .put("title", t[0]).put("text", t[1]).put("field", field));
+                }
                 if (s.world != null && s.race()) j.put("finish", s.finishAt);
                 if (s.world != null && s.ghost.state != Ghost.REST) {
                     String[] t = s.ghost.text(s.world);
