@@ -37,5 +37,5 @@ const TRAFFIC=(()=>{
   const sel=$('traffic');sel.value=mode;
   sel.onchange=()=>{mode=sel.value;store.set('traffic',mode);if(mode==='off')clear();else wait=2};
   const show=()=>{sel.hidden=!FARM.on()||!R.turn&&!R.rocky};
-  return{step,clear,show,add,list:()=>list};
+  return{step,clear,show,add,list:()=>list,kit:{block,wheels,lights},sound:()=>PLACE.ac()};
 })();

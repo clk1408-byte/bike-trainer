@@ -137,5 +137,9 @@ J=dict(format='GPX Ride World scan data',version=1,ride=RIDE,sample=False,origin
  dict(what='tree kind; water in far40',owner='European Union, Copernicus Sentinel-2',dates=list(dates)),dict(what='far40 cover',owner='Agriculture and Agri-Food Canada, Annual Crop Inventory 2025',licence='Open Government Licence - Canada'),
  dict(what='road lines, building outlines, water, walls, fences, power lines',owner='OpenStreetMap contributors',licence='ODbL')],
  credits=['Contains information licensed under the Open Government Licence - Canada (Natural Resources Canada; Agriculture and Agri-Food Canada)','Contains modified Copernicus Sentinel data 2024-2025','(c) OpenStreetMap contributors, ODbL'])
+if (SET.get('sources') or {}).get('country')=='USA':   # the files came from usa/fetch_convert.py
+ J.update(height_datum='NAVD88, metres',resampling='From the published 1 m UTM grid to EPSG:3979, bilinear, then once more to this grid.',sources=[dict(what='ground',owner='U.S. Geological Survey, 3D Elevation Program',licence='Public domain'),dict(what='trees',owner='Meta and World Resources Institute, canopy height map version 2',licence='CC BY 4.0'),dict(what='tree kind; water in far40',owner='European Union, Copernicus Sentinel-2',dates=list(dates)),J['sources'][-1]],
+  credits=['Ground heights: U.S. Geological Survey, 3D Elevation Program (public domain)','Trees: Meta and World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0)','Contains modified Copernicus Sentinel data 2024','(c) OpenStreetMap contributors, ODbL'])
+if BASE:J['height_base']=BASE   # add this to every height in g1, g2 and g8
 json.dump(J,open(O+'/index.json','w'),separators=(',',':'))
 print(RIDE,'km',KM,'total MB',sum(os.path.getsize(os.path.join(a,f)) for a,_,c in os.walk(O) for f in c)/1e6,'walls',len(walls),'fences',len(fences),'power',len(power),len(towers),'poles',len(poles))

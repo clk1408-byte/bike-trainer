@@ -3,13 +3,15 @@
 const HEAR=(()=>{
   const ENGINE={car:{turn:1.75},van:{turn:1.45},truck:{turn:.85,big:1},bus:{turn:1,big:1},moto:{turn:2.7},tractor:{turn:.6,big:1,r:80},boat:{turn:.42,r:45,soft:.5}};
   /* the names the vehicles have on the different rides */
-  const KIND={dump:'truck',box:'truck',rv:'van',caravan:'van',shuttle:'bus',bus:'bus',moto:'moto',van:'van',truck:'truck',tractor:'tractor',sloop:'boat',tour:'boat',t0:'van',t1:'van'};
+  const KIND={sedan:'car',suv:'car',pickup:'car',coach:'bus',dump:'truck',box:'truck',rv:'van',caravan:'van',shuttle:'bus',bus:'bus',moto:'moto',van:'van',truck:'truck',tractor:'tractor',sloop:'boat',tour:'boat',t0:'van',t1:'van'};
   const engine=(a,name,e,o,v,x)=>{const k=KIND[name]||'car',q=ENGINE[k];return{a,k,car:true,r:90,...q,e,o,v,...x}};
   /* a place in the world, seen from the rider */
   function from(x,z){const p=bike.position,s=Math.sin(st.yaw||0),c=Math.cos(st.yaw||0),dx=x-p.x,dz=z-p.z;return[dx*s+dz*c,dz*s-dx*c]}
   function around(){const l=[],me=st.real??st.d,v=st.v||0,ride=FARM.ride();if(!R)return l;
     if(R.andes)return BOLIVIA.heard();
     {const T1=TRAFFIC.list();if(T1.length){const open=!R.rocky&&R.turn,d=open?FARM.outD(me):me,w=open&&FARM.isBack(me)?-1:1;for(const c of T1){const e=(c.d-d)*w,with1=c.dir===w;l.push(engine(c,c.k,e,(with1?c.o:-c.o)-ride,c.v))}}}
+    if(HILLS.on()){for(const q of HILLS.list().cars){const e=q.d-me,o=q.o-ride;if(q.k==='bike')l.push({a:q,k:'race',bike:true,e,o,v:q.v,rel:Math.abs(q.v*q.dir-v)});else l.push(engine(q,q.k,e,o,q.v))}
+      const t=HILLS.loco();if(t){const[e,o]=from(t.p[0],t.p[2]);l.push({a:t.a,k:'train',e,o,v:t.v})}}
     if(R.rocky){for(const b of ROCKIES.bikes())l.push({a:b,k:'race',bike:true,e:b.d-me,o:b.o*b.dir-ride,v:b.s||0,rel:Math.abs((b.s||0)*b.dir-v)});const t=ROCKIES.heard();if(t)l.push({a:t.a,k:'train',freight:true,e:t.d,o:0,v:t.v})}
     if(WEEKEND.on()){const[s,w]=WEEKEND.mine();for(const p of WEEKEND.people()){const e=(p.s-s)*w;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:'road city kid tow'.includes(p.k),e,o:p.o*p.dir*w-ride,v:p.v,rel:Math.abs(p.v*p.dir*w-v)})}}
     if(DUTCH.on()){for(const p of DUTCH.folk()){const e=p.d-me;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:!p.walk&&p.k!=='angler',e,o:p.o*p.dir-ride,v:p.v,rel:Math.abs(p.v*p.dir-v)})}

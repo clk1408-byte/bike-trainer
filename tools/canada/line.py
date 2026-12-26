@@ -270,5 +270,14 @@ for i,(q,t) in W.items():
 over.sort(key=lambda o:o['at_point'])
 if not np.isfinite(f_h).all():
   b=np.where(~np.isfinite(f_h))[0];print('no scan under',len(b),'points, first at km',round(b[0]*.005,2),'- heights filled in between');g_=np.isfinite(f_h);f_h=np.interp(np.arange(len(f_h)),np.where(g_)[0],f_h[g_])
+if BUILD.get('fill_gaps'):   # ground models with the bridges taken out: carry the road straight over a short gap this deep, on a deck
+  up=nd.grey_closing(f_h,13);lb,k=nd.label(up-f_h>.25)
+  for a in range(1,k+1):
+    j=np.where(lb==a)[0];d_=float((up-f_h)[j].max())
+    if d_<BUILD['fill_gaps']:continue
+    i0,i1=max(j[0]-1,0),min(j[-1]+1,len(C)-1);f_h[i0:i1+1]=np.interp(np.arange(i0,i1+1),[i0,i1],[f_h[i0],f_h[i1]]);old=[b for b in bridges if b['from_point']<=j[-1]+1 and b['to_point']>=j[0]-1]
+    if old:old[0].update(from_point=int(min(j[0],old[0]['from_point'])),to_point=int(max(j[-1],old[0]['to_point'])),deck_height=round(float(np.median(f_h[j])),2),height_over_ground=round(d_,1),from_='road carried over the gap')
+    else:bridges.append(dict(from_point=int(j[0]),to_point=int(j[-1]),name=None,deck_height=round(float(np.median(f_h[j])),2),height_over_ground=round(d_,1),from_='road carried over the gap'))
+  bridges.sort(key=lambda b:b['from_point'])
 pickle.dump(dict(bridges=bridges,over=over,C=C,h=f_h,w=w5,m=m5,way=list(way),M=None),open(WORK+'course.pkl','wb'))
 print('points',len(C),'bridges',len(bridges),'overpasses',len(over),'steepest 5 m',round(float(np.abs(np.diff(f_h)).max()/5*100),1),'%')
