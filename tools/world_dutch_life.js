@@ -113,5 +113,5 @@ const DUTCHLIFE=(()=>{
     for(const k in inst)inst[k].count=0;cam.getWorldDirection(fw);if(Math.abs(fw.y)>.9)fw.set(0,0,0);
     if(dt)for(const c of go)drive(c,dt,me,mv);go=go.filter(c=>Math.hypot(c.x-x,c.z-z)<(c.k===2?760:c.gone===2?0:430));let shown=0;for(const c of go)if(!DUTCH.lean()||Math.hypot(c.x-x,c.z-z)<140||shown++<3)show1(c,dt);visit(dt,me);sailing(dt,x,z);creatures(dt,me,x,z);first=false;
     for(const k in inst){const m=inst[k];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}}
-  return{on,show,clear,step,most:12,stat:()=>({go:go.map(c=>[c.type,+c.x.toFixed(1),+(c.y||0).toFixed(1),+c.z.toFixed(1),+c.v.toFixed(1),c.held|0]),guest,sails:sails.length,live:[...slots.values()].flat().reduce((o,c)=>(o[c.kind]=(o[c.kind]||0)+1,o),{})}),go:()=>go,kit:()=>inst,call:()=>wait=0,slots:()=>slots};
+  return{on,show,clear,step,most:12,stat:()=>({go:go.map(c=>[c.type,+c.x.toFixed(1),+(c.y||0).toFixed(1),+c.z.toFixed(1),+c.v.toFixed(1),c.held|0]),guest,sails:sails.length,live:[...slots.values()].flat().reduce((o,c)=>(o[c.kind]=(o[c.kind]||0)+1,o),{})}),go:()=>go,kit:()=>inst,call:()=>wait=0,slots:()=>slots,guest:()=>guest,/* are gulls circling here? */gulls:()=>!!flock&&(flock.a||0)>.6};
 })();
