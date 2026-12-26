@@ -158,13 +158,12 @@ if(a.dir===1&&!bike){const g=-e,rel=a.v-v0;if(g>-13-a.len/2&&g<75){const need=(g
     B.count=sh;B.visible=sh>0;B.instanceMatrix.needsUpdate=true}
 
   function clear(){cars=[];folk=[];herd=[];near.length=0;puffs=[];train=null;ran=0;last=null;nextHerd=0;trackAt=1e9;if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});if(blobs){blobs.material.map.dispose();blobs.material.dispose()}if(smoke){smoke.material.map.dispose();smoke.material.dispose()}}group=blobs=smoke=trackM=null;kinds={};L=null;railHash=null}
-  function show(){clear();if(on())$('traffic').hidden=$('carsound').hidden=false}
+  function show(){clear();if(on())$('traffic').hidden=false}
   function step(dt){if(!on()){if(group)clear();return}if(!group){L={...MAP.life};group=new T.Group();group.name='life';scene.add(group);railway();people()}dt=Math.min(dt||0,.1);t+=dt;const m=me(),v0=st.v||0;
     if(last===null||Math.abs(m-last)>150){cars=[];herd=[];puffs=[];train=null;nextHerd=m+rr(150,600);if(last!==null||m>400)ran=m<400?0:m<5200?1:m<12500?1:2;if(mode()!=='off')fill(m)}last=m;
-    if(mode()==='off')cars=[];else if(dt)arrive(dt,m,v0);if(dt){trains(dt,m,v0);drive(dt,m,v0);meet(m,v0);graze(dt,m)}stroll(dt,m);track();haul();steam(dt);draw();
-    let c=null,n=1e9;for(const a of cars)if(a.k!=='bike'&&Math.abs(a.d-m)<n){n=Math.abs(a.d-m);c=a}TRAFFIC.pass(c&&{v:c.v,big:c.len>7},n)}
+    if(mode()==='off')cars=[];else if(dt)arrive(dt,m,v0);if(dt){trains(dt,m,v0);drive(dt,m,v0);meet(m,v0);graze(dt,m)}stroll(dt,m);track();haul();steam(dt);draw();}
   /* what the photo of an animal is called, and whether the road is busy just here */
   const NAME={goat:'Mountain goats beside the road',doe:'Deer beside the road',buck:'Deer beside the road',turkey:'Wild turkeys beside the road',chipmunk:'A chipmunk beside the road'};
   const seen=()=>{const m=me(),q=herd.find(q=>q.d-m>8&&q.d-m<32);return q?NAME[q.k]:''};
-  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&(VISITOR.near()||cars.some(c=>Math.abs(c.d-me())<260)),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]})};
+  return{on,bed,step,show,clear,seen,call,start,add,busy:()=>on()&&(VISITOR.near()||cars.some(c=>Math.abs(c.d-me())<260)),list:()=>({cars,folk,herd,train,crossings:L?L.at:[]}),/* where the engine of the train is */loco:()=>train&&{a:train,p:spot(train.s,0),v:train.v}};
 })();
