@@ -84,6 +84,15 @@ def roof(P,X,Z,H,G,ok):
   else:_,ea,ri,ln=res[n]
   if n in('gable','hip','shed'):ea=max(ea,min(1.,ri));
   return dict(base=round(base,2),eave=round(base+float(ea),2),ridge=round(base+float(ri),2),roof=n,ridge_line=[[round(a,1) for a in q] for q in ln] if ln else None,fit_rms=round(res[n][0],2) if n!='complex' else None,k=int(k.sum()))
+GUESS=BUILD.get('guess_buildings')
+def guess(P,g):
+  if not np.isfinite(g).any() or P.area<18:return None
+  c=np.array(P.minimum_rotated_rectangle.exterior.coords)[:4];e,f=c[1]-c[0],c[2]-c[1]
+  if np.hypot(*e)<np.hypot(*f):e,f=f,e
+  L,w=np.hypot(*e),np.hypot(*f);A=P.area;base=float(np.nanmedian(g));q=(int(abs(c[0][0]*7+c[0][1]*13))%100)/100;box=A>.82*L*w
+  if A>420 or not box:return dict(base=round(base,2),eave=round(base+(4.2 if A>420 else 3.4)+q*1.6,2),ridge=round(base+(4.2 if A>420 else 3.4)+q*1.6,2),roof='flat',ridge_line=None,fit_rms=0.,k=0)
+  ea=2.4+.3*q if A<60 else 2.9+(2.6 if q>.72 and A>110 else .5*q);n=e/L*L/2;m=c.mean(0)
+  return dict(base=round(base,2),eave=round(base+ea,2),ridge=round(base+ea+w*(.24+.1*q),2),roof='gable',ridge_line=[[round(float(a),1) for a in m-n],[round(float(a),1) for a in m+n]],fit_rms=0.,k=0)
 def tile_buildings(ix,iz,M=45):
   x0,z0=ix*512-M,iz*512-M;n=int((512+2*M)/S_);X,Z=np.meshgrid(x0+np.arange(n)*S_,z0+np.arange(n)*S_);F=Fine(x0,x0+n*S_,z0,z0+n*S_)
   if np.isnan(F.h).all():return [],[],F
@@ -113,9 +122,11 @@ def tile_buildings(ix,iz,M=45):
       used[s]|=contains_xy(P2.buffer(1.5),X[s],Z[s])
       c=(P2.centroid.x,P2.centroid.y)
       if not inn(c):continue
-      f=roof(P2,X[s],Z[s],h[s],G[s],okm) if cov>.5 else None
+      if GUESS:P2=P;f=guess(P,G[s][m])   # tree heights only, no roofs in them: walls and roof by size
+      else:f=roof(P2,X[s],Z[s],h[s],G[s],okm) if cov>.5 else None
       if f:out.append((id_,P2,f,'scan',t,(di*S_,dj*S_),None))
       else:un.append(dict(id=id_,outline=[[round(a,1),round(b_,1)] for a,b_ in P.exterior.coords[:-1]],use=None if t.get('building')=='yes' else t.get('building')))
+  if GUESS:return out,un,F
   lb,k=nd.label(core&~used)
   DBG=os.environ.get('DBG')
   for l,s in enumerate(nd.find_objects(lb),1):

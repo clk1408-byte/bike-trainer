@@ -316,11 +316,28 @@ public final class RideService extends Service implements GattLink.Listener {
     /** Race mode, chosen in the road view: no drafting, no ghost, and a predicted finish time. */
     boolean race() { return world != null && World.race(world.key) && Store.prefs(this).getBoolean("race", false); }
 
-    /** The ghost comes on free rides, when you are alone on the road. */
-    private boolean ghostMay(long now) {
-        if (!hills() || race() || !Store.prefs(this).getBoolean("ghost", true)) return false;
-        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key)) return false;
-        return true;
+    /** The ghost comes on free rides, alone or with your group. There it takes a place on the server. */
+    private boolean ghostMay() {
+        return hills() && !race() && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.pals.size() < 9);
+    }
+
+    private static double soon(GroupRide.Pal p, long now) { return p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0); }
+
+    /** Friends on this road: where they are now, and their watts. */
+    private double[][] onRoad(long now) {
+        java.util.List<double[]> l = new java.util.ArrayList<>();
+        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key)) l.add(new double[]{soon(p, now), p.watts});
+        return l.toArray(new double[0][]);
+    }
+
+    /** One second of the ghost: a friend's, when there is one to follow, or our own. If two apps bring one at the same moment, the lower id stays. */
+    private String ghostStep(long now, double dt) {
+        GroupRide.Pal p = group == null ? null : group.ghost;
+        if (p != null && Store.prefs(this).getBoolean("ghost", true) && !race() && p.key.equals(world.key) && now - p.at < 6000
+                && (ghost.state == Ghost.REST || ghost.guest || p.id.compareTo(GroupRide.ghostId(GroupRide.id(this))) < 0))
+            return ghost.follow(world, dt, watts, p.state, p.left, soon(p, now), p.v, p.watts, hills());
+        ghost.unfollow();
+        return ghost.step(world, dt, watts, Store.totalKg(this), ghostMay(), onRoad(now));
     }
 
     /** Another lap of the route. */
@@ -508,6 +525,10 @@ public final class RideService extends Service implements GattLink.Listener {
                     .put("kit", Store.kit(this)).put("key", w == null ? "" : w.key).put("d", w == null ? 0 : Math.round(w.d * 10) / 10.0)
                     .put("v", phase == Phase.RIDING && w != null ? Math.round(w.v * 100) / 100.0 : 0).put("lap", w == null ? 0 : w.laps)
                     .put("w", phase == Phase.RIDING ? Math.max(0, watts) : 0).put("riding", phase == Phase.RIDING);
+            boolean ours = phase == Phase.RIDING && world != null && ghost.state != Ghost.REST && !ghost.guest && onRoad(System.currentTimeMillis()).length > 0;
+            group.myGhost = !ours ? null : new JSONObject().put("id", GroupRide.ghostId(GroupRide.id(this))).put("name", "Silvio")
+                    .put("kit", "ghost." + ghost.state + "." + (int) Math.max(0, Math.ceil(ghost.left))).put("key", world.key).put("d", Math.round(ghost.d() * 10) / 10.0)
+                    .put("v", Math.round(ghost.v() * 100) / 100.0).put("lap", world.laps).put("w", ghost.watts).put("riding", true);
         } catch (org.json.JSONException ignored) { }
     }
 
@@ -527,7 +548,7 @@ public final class RideService extends Service implements GattLink.Listener {
             world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
             kmhShown = world.v * 3.6;
-            String news = ghost.step(world, dt, watts, Store.totalKg(this), ghostMay(now));
+            String news = ghostStep(now, dt);
             if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
             if (!race() || world.clock < 120) finishAt = -1;
             else if (finishAt < 0 || movingS % 10 == 0) {
