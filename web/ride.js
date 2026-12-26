@@ -67,7 +67,7 @@ const App = (() => {
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
   // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, when you are alone on the road
-  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), WARM_UP = /[?&]ghost\b/.test(location.search) ? 20 : 600, newGhost = () => { S.ghost = C.ghost(Math.random, WARM_UP); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && !group.pals.some(p => p.riding && p.key === S.world.key);
+  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && !group.pals.some(p => p.riding && p.key === S.world.key);
   const target = () => S.plan ? Math.min(C.MAX_WATTS, Math.round(cfg.ftp * (step() ? S.plan.percentAt(S.pos) : 45) / 100 * S.scale)) : 0;
   function command(key, list) { const now = Date.now(); if (!ready() || key === S.sent && now - S.sentAt < 10000) return; if (key !== S.sent) note('send ' + key); S.sent = key; S.sentAt = now; if (S.demo) S.goal = key[0] === 't' ? +key.slice(7) : key === 'release' ? 60 : 200; else list.forEach(send); }
   const release = () => command('release', kind === C.TACX ? [C.FEC.basicResistance(0)] : C.SMART.release(kind, mass()));
@@ -110,7 +110,7 @@ const App = (() => {
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
-    const news = S.ghost.step(w, dt, S.watts, mass(), ghostMay()); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news !== 'race') beep(1); }
+    const news = S.ghost.step(w, dt, S.watts, mass(), ghostMay()); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now;
@@ -128,6 +128,8 @@ const App = (() => {
     try { if (Date.now() - (+sessionStorage.getItem('renewed') || 0) < 6e5) return; sessionStorage.setItem('renewed', Date.now()); } catch (e) { return; }
     location.reload();
   }
+  /* listening from the start: on a slow computer the new version can be there before register() below has answered */
+  if (hadHelper) navigator.serviceWorker.addEventListener('controllerchange', () => { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(renew, 0)); else renew(); });
   addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
 
   // ---- rides kept on this laptop ----
@@ -258,7 +260,7 @@ const App = (() => {
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
       const ask = () => { if (reg && !document.hidden && S.phase === 'idle') reg.update().catch(() => 0); }; ask(); document.addEventListener('visibilitychange', ask); // the browser itself asks for a new version only now and then
-      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', () => { keep(); renew(); }); // the very first visit loads its ride before this helper is awake: it keeps that one too
+      const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', keep); // the very first visit loads its ride before this helper is awake: it keeps that one too
       w.addEventListener('message', e => { if (e.data.mb && window.rideProgress) window.rideProgress(); if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
     });
   });
