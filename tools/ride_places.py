@@ -47,7 +47,7 @@ def remap(R, M, f):
     p = R.get("props") or {}; each(R.get("names"), 0, 1); each(R.get("looks"), 0); own(R.get("site"), "lane"); each(p.get("rails"), 0, 1); each(p.get("signs"), 0); each(p.get("edge"), 0, 1); each(p.get("bare"), 0, 1)
     for k in ("turn", "ring", "hwy"): own(R, k)
     each(R.get("back"), 0, 1, 2); each(R.get("fine"), 0, 1); each(R.get("turns"), 0, 1)
-    for k in ("edge", "centre", "gaps"): each((R.get("road") or {}).get(k), 0, 1)
+    for k in ("edge", "centre", "gaps", "bare"): each((R.get("road") or {}).get(k), 0, 1)
     each(M.get("names"), 0, 1); each(M.get("turns"), 0); s = M.get("scene") or {}
     for t in s.get("items") or []: each([t], *((1, 2) if t[0] in PAIR else (1,)))
     each(s.get("crowd"), 0); each(s.get("crops"), 0, 1); each(s.get("mown"), 0, 1)

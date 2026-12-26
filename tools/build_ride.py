@@ -82,7 +82,7 @@ def build(ride, data, out=OUT):
     elif app.get("widths") == "steps":
         for a, b, w in R.pop("wide"): W[(L.d >= L.at(a) - 1) & (L.d <= L.at(b) + 1)] = w
         W = np.convolve(np.pad(W, 6, "edge"), np.ones(13) / 13, "valid"); R["half"] = [int(round(v * 100)) for v in W]
-    elif isinstance(app.get("widths"), (int, float)): W = np.full(N, float(app["widths"])); R["road"]["gaps"] = []; R["half"] = [int(round(v * 100)) for v in W]
+    elif isinstance(app.get("widths"), (int, float)): W = np.full(N, float(app["widths"])); R["road"]["gaps"] = list(R["road"].get("bare", [])); R["half"] = [int(round(v * 100)) for v in W]
     q = np.flatnonzero(np.diff(np.r_[0, deck.astype(int), 0])).reshape(-1, 2); P["decks"] = [[r1(L.d[a]), r1(L.d[b - 1])] for a, b in q if b - a > 1]
     tn = cKDTree(C); fills = [np.array(j["fill"], float).reshape(-1, 2) / 10 for j in M.get("junctions") or []]
     if app.get("overpasses"):
@@ -99,6 +99,17 @@ def build(ride, data, out=OUT):
     if app.get("parking") == "map": M["areas"] = [["parking", [[r1(v) for p in a["outline"] for v in p]]] for a in sc.sides["areas"] if a["kind"] == "parking"]
     M.setdefault("roads", []); M["water"] = []; b = buildings(sc, app, C, W, scene.get("buildings") or {}, fills); M["build"] = [] if app["buildings"] == "plain" else b
     T = sc.trees(); n0 = len(T); e, j = tn.query(T[:, :2]); c, d, cr = app["tree_clear"]; ok = (e > W[j] + c) & ~((e < d) & (T[:, 3] < cr))
+    if app.get("infill"):
+        # [share, from, to]: a height map with a few metres to a pixel shows only the tallest trees of a stand. Smaller ones are put between them, where at least two others stand close
+        sh, near, far = app["infill"]; rg = np.random.default_rng(7); kt = cKDTree(T[:, :2]); q = np.where((e > near) & (e < far) & (kt.query(T[:, :2], 3)[0][:, 2] < 14))[0]; q = q[rg.random(len(q)) < sh]
+        A = T[q].copy(); an = rg.random(len(q)) * 2 * np.pi; ra = 3 + 4.5 * rg.random(len(q)); A[:, 0] += np.cos(an) * ra; A[:, 1] += np.sin(an) * ra; k = .5 + .42 * rg.random(len(q)); A[:, 2] *= k; A[:, 3] *= .75 + .25 * k
+        solid = [np.array(v[2], float).reshape(-1, 2) for v in b if isinstance(v, list)]
+        solid += [np.array(a["outline"], float) for a in sc.sides["areas"]] + [np.array(w["outline"], float) for w in sc.extra.get("water", []) if "outline" in w]
+        g = (kt.query(A[:, :2])[0] > 2.2) & (tn.query(A[:, :2])[0] > near)
+        for f in solid:
+            lo, hi = f.min(0), f.max(0)
+            for i in np.where(g & (A[:, :2] >= lo).all(1) & (A[:, :2] <= hi).all(1))[0]: g[i] = not poly_has(f, A[i, :2])
+        A = A[g]; A[:, 6:8] = np.floor(A[:, :2] / 512); T = np.r_[T, A]; ee, _ = tn.query(A[:, :2]); e = np.r_[e, ee]; ok = np.r_[ok, np.ones(len(A), bool)]
     for f in fills + [np.array(q, float) for q in scene.get("no_trees") or []]: lo, hi = f.min(0), f.max(0); q = np.where(ok & (T[:, :2] >= lo).all(1) & (T[:, :2] <= hi).all(1))[0]; ok[[i for i in q if poly_has(f, T[i, :2])]] = False
     if app.get("trees") == "pines": T[(T[:, 4] == 0), 4] = 1; R["pines"] = 1   # where the satellite can't tell, it is a pine
     T = sc.kinds(T[ok]); ch = 0

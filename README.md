@@ -1,12 +1,14 @@
 # GPX Ride World
 
-A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, and for group rides you join.
+A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, for group rides you join, and to look for a new version of the app.
 
 Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (written from the protocols, not yet tested on a real one).
 
 ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, crash-safe recording, Strava upload.
 
 Install: open `apk/BikeTrainer.apk` on the phone and tap Download.
+
+Update: when there is a new version, the home screen shows an Update button (also in Settings, "Check for updates"). It installs over the old one: never uninstall first, because that deletes your rides and settings. On the laptop the page renews itself when you open it, and Setup has the same button. `Updater.java` reads `apk/version.json`, which `android/build.sh` writes; `test/update.sh` tries a whole update in an emulator.
 
 ## Laptop version
 https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files; with a Pi set up for it, they go to Strava by themselves (see Group rides).
@@ -38,6 +40,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - Race mode, Mont-Tremblant only (Options): no drafting, no ghost, and a predicted finish time from your average watts so far (`World.toFinish`).
 - `tools/world_crowd.js`: spectators on the Tremblant course: signs with the names of whoever is riding (from the app, never in this repository), cheering and cowbells made in the page. `lane` in a route file puts riders in the lane instead of on the shoulder.
 - Sir George-Étienne Cartier Parkway, Ottawa (`parkway.json`): 14.9 km, out and back, as on a summer weekend when it is closed to cars. `tools/world_weekend.js` draws the cyclists, families, walkers, runners and inline skaters (they never slow the ride), and at both ends the sawhorses, signs and volunteers. A wide turn is `"w"` in `fine`; `apron` is the open pavement at the ends. What is measured and what is guessed: `credits/parkway.md`.
+- Moraine Lake, Banff (`moraine.json`): 91 km from Castle Junction by the Bow Valley Parkway, the ski hill road, Lake Louise and Moraine Lake, and back. There is no laser scan of Banff: heights come from a 30 m model, trees from a canopy map. `tools/world_rockies.js` draws rock, snow, the blue lakes, the hotel and the canoes, a freight train by the river, and which vehicles drive where (only buses on Moraine Lake Road, as in real life). Its places are in `rocky` in the scene. What is measured and what is guessed: `credits/moraine.md`.
 - Mount Rushmore loop, South Dakota (`rushmore.json`): 40.5 km from Keystone by Hill City and Highway 244. `tools/world_rushmore.js` shows the carved mountain (`tools/rides/carvings/rushmore.json`, made by `tools/carving`) and turns the camera to it where it comes into view. `tools/usa/fetch_convert.py` turns the open US files into what `make_package.py` reads. Measured and guessed: `credits/rushmore.md`.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
 - `tools/world_hills.js`: life along a ride through the hills (now Mount Rushmore): traffic in both directions that gives the rider room, people in the towns and at the viewpoints, a steam train on the railway beside the road, and animals. Where they may be is the `life` block of the ride's scene file. `test/web_hills.py` rides the course at three speeds and checks that nobody drives through anybody.

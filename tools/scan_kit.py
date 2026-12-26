@@ -17,7 +17,7 @@ def poly_has(o, p): return cv2.pointPolygonTest(np.array(o, np.float32)[:, :2].r
 class Scan:
     def __init__(s, folder, add):
         s.B, s.ADD = folder.rstrip("/") + "/", add.rstrip("/") + "/"; s.index, s.course, s.extra = (J(s.B + f + ".json") for f in ("index", "course", "extras")); s.sides, s.edges = J(s.ADD + "sides.json"), J(s.ADD + "edges.json")
-        s.geo = Geo(s.index); s.kept = {}; s.base = s.index.get("height_base") or 0; assert s.geo.ok and (s.geo.err or 0) < .3, "check points are %.2f m off" % s.geo.err
+        s.geo = Geo(s.index); s.kept = {}; s.base = s.index.get("tile_base") or s.index.get("height_base") or 0; assert s.geo.ok and (s.geo.err or 0) < .3, "check points are %.2f m off" % s.geo.err
         s.Q = np.array(s.course["points"], float); s.deck = np.zeros(len(s.Q), bool)
         for b in s.course.get("bridges") or []: s.deck[b["from_point"]:b["to_point"] + 1] = True
     def tile(s, g, k, n):
@@ -95,7 +95,8 @@ class Scan:
         dry = cKDTree(C[~deck]); dn = np.where(~deck)[0]; D = C[~deck][::4]
         def onroad(w):
             d, j = dry.query(dens(w["outline"] + w["outline"][:1], 3)); o = np.array(w["outline"])[:, :2]; lo, hi = o.min(0), o.max(0)
-            return (d < W[dn[j]] + 1.5).sum() > 2 or any(poly_has(o, p) for p in D[(D >= lo).all(1) & (D <= hi).all(1)])
+            big = cv2.contourArea(o.astype(np.float32)) > 2e5   # a road along the shore of a lake does not lie in it
+            return not big and (d < W[dn[j]] + 1.5).sum() > 2 or any(poly_has(o, p) for p in D[(D >= lo).all(1) & (D <= hi).all(1)])
         r = [w for w in wat if not onroad(w)]; print("water: %d pieces, %d left out because they lie on the road" % (len(r), len(wat) - len(r))); return r
     def write(s, path, T, water, build=(), crops=False):
         blobs, LL = [], []

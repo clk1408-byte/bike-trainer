@@ -12,6 +12,10 @@ One command builds a ride: `tools/build_ride.py <ride> <data folder>`, then `too
 
 The scan data is not in the repository (about 100 MB): `<data folder>/<ride>/scan`, `add`, `cross` and `notes.json`.
 
+## High mountains
+
+`theme: "rockies"` with a block `rocky` in the scene's `ride` turns on `tools/world_rockies.js`: `lakes` (`[x, z, radius, colour, height]`), `hotels`, `lodges`, `piles` (boulders), `docks` (`out`: canoes on the water, `by`: `[x, z, radius]` where they are, `red`: all of them red; none in winter or spring), `folk`, `buses`, `cars`, `closed` (`[from, to, "bus"]`: only shuttle buses drive there) and `rail` (a point every 25 m). `build.tile_base` in the settings is taken off every height in the scan's squares: they only hold heights up to 1,638 m. Everything that reads them adds it again.
+
 ## The block `app` in the settings
 
 | Field | What |
@@ -25,5 +29,6 @@ The scan data is not in the repository (about 100 MB): `<data folder>/<ride>/sca
 | `tree_clear` | `[a, b, c]`: no trees within `a` m of the road's edge, and none with a crown under `c` m within `b` m of its middle (posts and wires) |
 | `trees: "pines"` | Pine country: trees of unknown kind are pines, far woods are dark, the grass is dry |
 | `buildings` | `plain`, `farm` or `town`: which look a building gets when no photo shows it |
+| `infill` | `[share, a, b]`: smaller trees between the tall ones, `a` to `b` m from the road. For tree heights with a few metres to a pixel, which only show the tallest |
 | `roads: "scene"` | Side roads come from the scene instead of the map |
 | `crops`, `power_lines`, `overpasses`, `parking: "map"` | Take these from the data |

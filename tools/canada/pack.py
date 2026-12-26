@@ -26,10 +26,21 @@ for i,(q,t) in W.items():
   if t.get('piste:type')=='downhill' and len(q)>1:
     A=wxz(i);SK.append(Polygon(A).buffer(0) if (q[0]==q[-1] and len(A)>3 and t.get('area')!='no') else LineString(A).buffer(18))
 SKU=unary_union(SK) if SK else None;far={}
-for nme,s,lo,hi in(('far40',40,1300,5000),('far120',120,4800,15000)):
+FR=BUILD.get('far40_to') or 5000   # mountains need the finer of the two grids further out
+LC=None
+if os.path.exists(D+'cover.tif'):   # land cover for a ride in the mountains (ESA WorldCover classes): rock and ice as well as woods
+  with rasterio.open(D+'cover.tif') as f:LC=f.read(1);LT=f.transform
+def landcover(x,z,s):
+  l,t_=U2L.transform(x+E0,N0-z);best=np.zeros(x.shape);c=np.full(x.shape,2,'u1');o=(np.arange(3)-1)*s/3
+  R_=[LC[np.clip(((LT.f-t_-b)/10).astype(int),0,LC.shape[0]-1),np.clip(((l+a-LT.c)/10).astype(int),0,LC.shape[1]-1)] for a in o for b in o]
+  for code,out in((10,1),(60,6),(70,7),(80,3)):
+    n_=np.sum([q==code for q in R_],0);c=np.where((n_>best)&(n_>=3),out,c);best=np.maximum(best,n_)
+  return c
+for nme,s,lo,hi in(('far40',40,1300,FR),('far120',120,FR-200,15000)):
   x0,x1=[int(q//s*s) for q in(C[:,0].min()-hi,C[:,0].max()+hi+s)];z0,z1=[int(q//s*s) for q in(C[:,1].min()-hi,C[:,1].max()+hi+s)]
   x,z=np.meshgrid(np.arange(x0,x1+1.,s),np.arange(z0,z1+1.,s));d=dist(x,z);q=box_(FS.at,x,z,s,s//20);hole=np.isnan(q)&(d>=lo)&(d<=hi);q[(d<lo)|(d>hi)]=np.nan;b=pack(q,.25)
   far[nme]=dict(x0=x0,z0=z0,step=s,cols=x.shape[1],rows=x.shape[0],from_m=lo,to_m=hi,empty_samples_inside_band=int(hole.sum()),share_empty=round(float(hole.sum()/((d>=lo)&(d<=hi)).sum()),4))
+  if nme=='far120' and LC is not None:np.save(WORK+'cover120.npy',np.where((d<=hi)&(d>=lo),landcover(x,z,s),0).astype('u1'))
   if nme=='far40':
     can=box_(lambda a,b:FS.at(a,b)-FG.at(a,b),x,z,s,2);cv=np.where(np.isnan(can),0,np.where(can>3,1,2)).astype('u1')
     l,t_=U2L.transform(x+E0,N0-z);r=((ct.f-t_)/30).astype(int);g=((l-ct.c)/30).astype(int);ok=(r>=0)&(r<cr.shape[0])&(g>=0)&(g<cr.shape[1]);k_=np.zeros(x.shape,int);k_[ok]=cr[r[ok],g[ok]]
@@ -38,7 +49,9 @@ for nme,s,lo,hi in(('far40',40,1300,5000),('far120',120,4800,15000)):
     if not BUILD.get('flat_land'):wet|=(rough<.06)&(can<.3)
     cv[wet]=3
     if SKU is not None:cv[contains_xy(SKU,x,z)&(can<=8)]=5
-    cv[np.isnan(q)]=0;b+=cv.tobytes();print('cover',np.bincount(cv.ravel(),minlength=6))
+    cv[np.isnan(q)]=0
+    if LC is not None:cv=np.where(d<=hi,landcover(x,z,s),0).astype('u1')
+    b+=cv.tobytes();print('cover',np.bincount(cv.ravel(),minlength=8))
   far[nme]['bytes']=save(nme+'.bin',b);print(nme,far[nme])
 # water
 polys=[]
@@ -117,7 +130,7 @@ tiles=[dict(ix=r[0],iz=r[1],files=r[2]) for r in R]
 dates=BUILD.get('satellite_dates') or []
 J=dict(format='GPX Ride World scan data',version=1,ride=RIDE,sample=False,origin=dict(E0=E0,N0=N0),crs='EPSG:%d, NAD83(CSRS) / UTM zone %dN'%(EPSG,ZONE),x='easting - E0',z='-(northing - N0)',height_datum='CGVD2013, metres',
  wgs84_to_nad83=dict(method='PROJ, EPSG operation "NAD83(CSRS) to WGS 84 (2)" run backwards, then UTM zone %dN'%ZONE,proj=G2N.definition),resampling='From the published EPSG:3979 grid, bilinear, once.',
- length_km=round(KM,3),check_points=ckp,tiles=tiles,far=far,far_layout='x = x0 + c*step, z = z0 + r*step. far40 has rows*cols cover bytes after the mask.',mask='1 = no data, lowest bit first, padded once at the end of the grid',canopy='g8 canopy is the average height above ground over 8 m',
+ length_km=round(KM,3),check_points=ckp,tiles=tiles,**(dict(tile_base=HB) if HB else {}),far=far,far_layout='x = x0 + c*step, z = z0 + r*step. far40 has rows*cols cover bytes after the mask.',mask='1 = no data, lowest bit first, padded once at the end of the grid',canopy='g8 canopy is the average height above ground over 8 m',
  tree_kind='0 unknown, 1 conifer, 2 broadleaf. From a leafless November satellite picture with 10 m pixels, cut-offs set with the photo notes: conifer above 0.60, broadleaf below 0.47, unknown between, and unknown wherever trees cover less than 45% of the ground around. Larch and tamarack drop their needles, so they read as broadleaf.',
  water=water,walls=walls,gaps=dict(scan_samples_missing_inside_bands={k:sum(r[3].get(k,0) for r in R) for k in('miss_g1','miss_g2','miss_g8')},water_cut_at_map_edge=partial),
  sources=[dict(what='ground, surface, buildings, trees',owner='Natural Resources Canada, HRDEM Mosaic (CanElevation)',licence='Open Government Licence - Canada',year=None,year_note='The coverage file gives no survey dates.'),
