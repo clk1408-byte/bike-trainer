@@ -1,7 +1,7 @@
 /* ---------- Cars and trucks on the open farm road. Only for the eyes: they keep to their lane and stop at the all-way stops. ---------- */
 const TRAFFIC=(()=>{
   const {rr}=LOOK.kit,kit=LOOK.kit,STOPS=[6116,12278,15350],LANE=1.75;let list=[],wait=6,last=null,mode=store.get('traffic')||'light',loud=store.get('carsound')!==false;
-  const GAP={light:[18,55],normal:[7,22]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
+  const GAP={light:[18,55],normal:[7,22]},BUSY={light:[5,13,7],normal:[3,8,10]},COL=['#e8eaea','#e8eaea','#23272b','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#3d5a4a','#8a7f6e'];
   const wheelS=shape([[cyl(.5,.5,.3,0,0,0,14).rotateZ(1.5708),0],[cyl(.24,.24,.32,0,0,0,10).rotateZ(1.5708),1]]);
   /* a box l long, w wide, h high, its middle a ahead of the centre */
   function block(G,l,w,h,a,y,c,x=0){const q=(i,j,k)=>[x+i*w/2,y+k*h,a+j*l/2],k=C(c);G.quad(q(-1,-1,0),q(1,-1,0),q(1,-1,1),q(-1,-1,1),k,1);G.quad(q(1,1,0),q(-1,1,0),q(-1,1,1),q(1,1,1),k,1);G.quad(q(-1,1,0),q(-1,-1,0),q(-1,-1,1),q(-1,1,1),k,1);G.quad(q(1,-1,0),q(1,1,0),q(1,1,1),q(1,-1,1),k,1);G.quad(q(-1,-1,1),q(1,-1,1),q(1,1,1),q(-1,1,1),k,1)}
@@ -21,9 +21,9 @@ const TRAFFIC=(()=>{
   function add(dir,d){const q=rr(0,1),day=R.rocky?ROCKIES.pick(d,q):q<.78?'car':q<.87?'dump':q<.96?'box':'bus',G=new Geo();MAKE[day](G);const m=G.mesh(true),g=new T.Group();g.add(m);scene.add(g);list.push({g,dir,d,v:(day==='car'?rr(20.5,24):rr(18.5,21))*(R.rocky?.72:1),top:0,o:LANE,len:{car:5,canoe:5,park:5.6,moto:2.4,rv:7.6,caravan:12,shuttle:12}[day]||10,big:!'car canoe park moto'.includes(day),held:0,passed:{}});const c=list[list.length-1];c.top=c.v}
   const drop=c=>{scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose()})};
   function clear(){list.forEach(drop);list=[];wait=5}
-  function step(dt){if(mode==='off'||!FARM.on()||!R.turn&&!R.rocky){if(list.length)clear();if(!HILLS.on())hush();return}const open=!R.rocky,at=st.d,d=open?FARM.outD(at):at,me=open&&FARM.isBack(at)?-1:1,[A,E]=open?[0,R.turn[0]]:ROCKIES.run(at); // in the mountains a car follows the course itself, as far as the next turning place
+  function step(dt){if(mode==='off'||!FARM.on()||!R.turn&&!R.rocky){if(list.length)clear();if(!HILLS.on())hush();return}const open=!R.rocky,at=st.d,d=open?FARM.outD(at):at,me=open&&FARM.isBack(at)?-1:1,[A,E]=open?[0,R.turn[0]]:ROCKIES.run(at),busy=!open&&ROCKIES.town(at); // in the mountains a car follows the course itself, as far as the next turning place
     if(last!==null&&Math.abs(at-last)>120)clear();last=at;if(!dt)return;dt=Math.min(dt,.1);
-    if((wait-=dt)<0&&list.length<(mode==='light'?3:6)){const g=GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
+    if((wait-=dt)<0&&list.length<(busy?BUSY[mode][2]:mode==='light'?3:6)){const g=busy?BUSY[mode]:GAP[mode];wait=rr(g[0],g[1]);const dir=rr(0,1)<.5?me:-me,from=dir===me?d-me*230:d+me*760,ahead=dir===me?(me>0?E-d:d):1e9;
       // none that would have to appear or vanish in plain sight near the ends of the road
       if(from>A+12&&from<E-12&&ahead>700&&(open||dir===me||E-d>800)&&!list.some(c=>c.dir===dir&&Math.abs(c.d-from)<45))add(dir,from)}
     let near=null,nd=1e9;for(const c of list){let v=c.top;const b=c.d*c.dir;if(c.d>15800&&c.d<16430)v=Math.min(v,19);
