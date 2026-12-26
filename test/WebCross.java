@@ -73,6 +73,19 @@ public final class WebCross {
             s.append(host.state).append(",").append(host.d()).append(",").append(host.watts).append(",").append(c).append(",").append(guest.state).append(",").append(x).append(",").append(host.text(w)[0]).append(",").append(guest.text(pal)[0]).append(";");
         }
         o.add(s.toString());
+        // the velodrome: a race of 30 laps, ridden behind the others and with a hard end
+        w = new World("velodrome", "n", new float[1501], Arrays.copyOf(free, 1501), 0);
+        n[0] = 1;
+        Track t = new Track(200, () -> (n[0] = (n[0] * 7 + 3) % 101) / 101.0);
+        s = new StringBuilder("track ");
+        for (int i = 0; i < 2000 && !w.finished(); i++) {
+            double wheel = t.ahead(w), left = w.length - w.d;
+            w.follow(wheel);
+            w.ride(1, left < 750 ? 280 : wheel > 0 && wheel < 4 ? 165 : 195, 85);
+            String c = t.step(w, 1, 85, true, true);
+            s.append(w.d).append("|").append(w.v).append("|").append(w.lane).append("|").append(t.field.get(3).d).append("|").append(t.place).append("|").append(c).append("|").append(String.join("|", t.text(w))).append(";");
+        }
+        o.add(s.toString());
         List<String> j = new ArrayList<>();
         Plan p = Plan.library().get(10);
         for (int k = 0; k < 2; k++) {

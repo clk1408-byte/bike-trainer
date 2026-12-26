@@ -67,7 +67,7 @@ const App = (() => {
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const ready = () => S.demo || trainer.state === 'on' && controlled, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
   // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
-  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; }, ghostMay = () => hills() && !race() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
+  const race = () => !!(S.world && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; S.track = onTrack() ? C.track(cfg.ftp, Math.random) : null; }, onTrack = () => !!S.world && C.onTrack(S.world.key), ghostMay = () => hills() && !race() && !onTrack() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
   /* friends on this road: where they are now, and their watts */
   const onRoad = now => group.pals.filter(p => p.riding && p.key === S.world.key).map(p => [soon(p, now), p.w]), soon = (p, now) => p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000);
   /* the ghost of a friend's app, when that is the one to follow. If two apps bring one at the same moment, the lower id stays */
@@ -86,10 +86,10 @@ const App = (() => {
     if (S.phase !== 'idle' || !S.route) return;
     if (S.back) { S.demo = DEMO; openSetup('First continue your unfinished ride, or save it.'); return; }
     if (!ready()) { openSetup('Connect your trainer first, or try a ride without one.'); return; }
-    S.plan = C.plan(...C.LIBRARY[cfg.plan]); S.world = S.route; S.world.laps = 0; S.world.seek(S.world.finished() ? 0 : S.world.d);
+    S.plan = C.plan(...C.LIBRARY[cfg.plan]); S.world = S.route; S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d);
     Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup();
   }
-  function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.ghost.cancel(); S.pausedAt = Date.now(); release(); flush(); }
+  function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
     if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
@@ -110,11 +110,12 @@ const App = (() => {
     group.tell();
   }
   /* metres to the nearest moving rider ahead on this road, 0 when there is none */
-  function ahead(now) { let best = 0; const w = S.world; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000) - w.d; if (g > .5 && g < 60 && (!best || g < best)) best = g; } return best; }
+  function ahead(now) { const w = S.world; let best = S.track ? S.track.ahead(w) : 0; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000) - w.d; if (g > .5 && g < 60 && (!best || g < best)) best = g; } return best; }
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
     const s0 = theirs(now); if (!s0) S.ghost.unfollow(); const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
+    if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now;
@@ -339,6 +340,7 @@ const App = (() => {
         const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
         Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
           message: !ready() ? 'Trainer disconnected. Reconnecting…' : S.phase === 'armed' ? 'Start pedalling' : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask, last: S.ask ? S.last : null, d: w.d, v: m ? w.v : 0, shelter: m ? w.shelter : 0, ahead: m ? ahead(now) : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
+        if (S.track) { const t = S.track, [title, text] = t.text(w); j.track = { state: t.state, surge: t.surge, place: t.place, lane: w.lane, title, text, field: t.field.map(r => ({ id: r.id, name: r.name, d: r.d, v: S.phase === 'riding' ? r.v : 0, lane: r.lane })) }; }
         if (race()) j.finish = S.finishAt; if (S.ghost.state) { const g = S.ghost, [title, text] = g.text(w); j.ghost = { state: g.state, d: g.d(), v: g.v(), w: g.watts, left: g.left, won: g.won, title, text }; }
       }
       return JSON.stringify(j);

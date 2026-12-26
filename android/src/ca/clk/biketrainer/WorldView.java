@@ -157,6 +157,14 @@ final class WorldView extends WebView {
                 if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
+                Track track = s.track;
+                if (s.world != null && track != null) {
+                    String[] t = track.text(s.world);
+                    JSONArray field = new JSONArray();
+                    for (Track.Rival r : track.field) field.put(new JSONObject().put("id", r.id).put("name", r.name).put("d", r.d).put("v", moving ? r.v : 0).put("lane", r.lane));
+                    j.put("track", new JSONObject().put("state", track.state).put("surge", track.surge).put("place", track.place).put("lane", s.world.lane)
+                            .put("title", t[0]).put("text", t[1]).put("field", field));
+                }
                 if (s.world != null && s.race()) j.put("finish", s.finishAt);
                 if (s.world != null && s.ghost.state != Ghost.REST) {
                     String[] t = s.ghost.text(s.world);

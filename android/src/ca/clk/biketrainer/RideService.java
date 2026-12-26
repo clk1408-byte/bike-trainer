@@ -270,6 +270,8 @@ public final class RideService extends Service implements GattLink.Listener {
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
         ghost = new Ghost(Math::random, Ghost.first());
+        newTrack();
+        if (track != null) world.seek(0); // a race begins at the start
         finishAt = -1;
         justFinished = null;
         message = "";
@@ -294,6 +296,7 @@ public final class RideService extends Service implements GattLink.Listener {
         pausedSince = System.currentTimeMillis();
         if (world != null) world.v = 0;
         ghost.cancel();
+        if (track != null) track.stop();
         release();
         updateNotification();
     }
@@ -311,6 +314,10 @@ public final class RideService extends Service implements GattLink.Listener {
     }
 
     Ghost ghost = new Ghost(Math::random, Ghost.first());
+    Track track;                             // the race on the velodrome, or null on a road
+
+    private void newTrack() { track = world != null && Track.here(world.key) ? new Track(Store.ftp(this), Math::random) : null; }
+
     int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
 
     /** Race mode, chosen in the road view: no drafting, no ghost, and a predicted finish time. */
@@ -318,7 +325,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** The ghost comes on free rides, alone or with your group. There it takes a place on the server. */
     private boolean ghostMay() {
-        return hills() && !race() && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.pals.size() < 9);
+        return hills() && !race() && track == null && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.pals.size() < 9);
     }
 
     private static double soon(GroupRide.Pal p, long now) { return p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0); }
@@ -433,6 +440,7 @@ public final class RideService extends Service implements GattLink.Listener {
             pausedSince = System.currentTimeMillis();
             erg.restart();
             ghost = new Ghost(Math::random, Ghost.first());
+            newTrack();
             finishAt = -1;
             keepAwake();
             message = "Ride recovered. Pedal to continue.";
@@ -447,6 +455,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (back != null && w.restore(back)) DiagLog.add("Back at " + Math.round(w.d) + " m");
         back = null;
         world = w;
+        newTrack();
         if (w.finished()) { // stopped while it asked about another lap
             if (hills()) { askAgain = true; manualPause = true; } else w.again();
         }
@@ -506,8 +515,8 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** Metres to the nearest moving rider ahead on this road, or 0 when there is none. */
     double ahead(long now) {
-        double best = 0;
-        if (group == null || world == null) return 0;
+        double best = track != null && world != null ? track.ahead(world) : 0;
+        if (group == null || world == null) return best;
         for (GroupRide.Pal p : group.pals) {
             if (!p.riding || p.v < 2 || !p.key.equals(world.key)) continue;
             double gap = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0) - world.d;
@@ -550,6 +559,10 @@ public final class RideService extends Service implements GattLink.Listener {
             kmhShown = world.v * 3.6;
             String news = ghostStep(now, dt);
             if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
+            if (track != null) {
+                String t = track.step(world, dt, Store.totalKg(this), hills(), Store.prefs(this).getBoolean("draft", true));
+                if (!t.isEmpty()) { DiagLog.add("Track " + t); if (t.equals("gun")) beep(true); }
+            }
             if (!race() || world.clock < 120) finishAt = -1;
             else if (finishAt < 0 || movingS % 10 == 0) {
                 int rest = world.toFinish(world.lapWatts(), Store.totalKg(this));
