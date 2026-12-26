@@ -1,0 +1,38 @@
+{
+ "ride": "pollenca",
+ "name": "Port de Pollença, Mallorca",
+ "version": 1,
+ "length_km": 34.72,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "bay, old town, headland",
+ "season": "summer",
+ "line": {
+  "gpx": "Port_de_Pollenca_Waterfront_La_Victoria.gpx",
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Spain",
+  "ground": "Copernicus GLO-30, 30 m, with trees and houses taken off",
+  "map": "OpenStreetMap",
+  "houses": "Overture Maps (OpenStreetMap, IGN Spain, Microsoft); heights partly guessed",
+  "trees": "Meta and WRI canopy height, about 1 m",
+  "satellite": "ESA WorldCover (far land only)",
+  "photos": "none",
+  "height_datum": "EGM2008"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {},
+ "credits_extra": [
+  "Contains Overture Maps data, ODbL",
+  "Canopy height by Meta and World Resources Institute, CC BY 4.0"
+ ],
+ "app": {
+  "package": "dutch",
+  "credit": "Map: OpenStreetMap contributors and Overture Maps, ODbL. Trees: Meta and WRI, CC BY 4.0. Ground: Copernicus DEM. Land cover: ESA WorldCover 2021, CC BY 4.0"
+ }
+}
