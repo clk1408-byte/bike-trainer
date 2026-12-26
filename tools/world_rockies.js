@@ -46,11 +46,11 @@ const ROCKIES=(()=>{
     for(const p of K.piles||[])later(p[0],p[1],900,()=>{setSeed(77);const l=[],[x,z,a,b,ry,n]=p,u=Math.cos(ry),v=Math.sin(ry);for(let i=0;i<n;i++){const r=Math.sqrt(rr(0,1)),t=rr(0,6.28),e=r*Math.cos(t)*a,f=r*Math.sin(t)*b,X=x+e*u-f*v,Z=z+e*v+f*u,s=rr(.7,1.5)*(rr(0,1)<.16?2.4:1);if(land(X,Z).d<7)continue;l.push({x:X,y:Y(X,Z)+s*.12,z:Z,w:s,h:s*rr(.55,.9),r:rr(0,6),tx:rr(-.4,.4),c:C(win()?'#d8dde2':['#a39a8d','#8f877d','#b3a898','#7d776f'][i%4])})}
       put(inst(new T.DodecahedronGeometry(1,0),boulderM,l,new T.Sphere(new T.Vector3(x,Y(x,z),z),Math.max(a,b)+6),true),800)});
     for(const d of K.docks||[])later(d.x,d.z,900,()=>{const g=new Geo(),u=Math.sin(d.a*Math.PI/180),v=Math.cos(d.a*Math.PI/180),wood=C('#9a8a72'),q=(a,b,h)=>[d.x+u*a+v*b,d.y+h,d.z+v*a-u*b],slab=(a0,a1,b0,b1)=>{g.quad(q(a0,b0,.5),q(a1,b0,.5),q(a1,b1,.5),q(a0,b1,.5),wood);for(const[A,B]of[[[a0,b0],[a1,b0]],[[a1,b0],[a1,b1]],[[a1,b1],[a0,b1]],[[a0,b1],[a0,b0]]])g.quad(q(...A,-.4),q(...B,-.4),q(...B,.5),q(...A,.5),wood,.7)};slab(-14,d.len,-1.6,1.6);slab(d.len-3,d.len,-d.w/2,d.w/2);
-      setSeed(5);let k=0;for(let b=-d.w/2+1;b<d.w/2;b+=1.35)for(const s of[0,1]){const p=q(d.len+(s?3.4:-6.6),b,s?-.05:-.05);if(!s&&Math.abs(b)<2.6)continue;g.stamp(canoeS,...p,1,1,d.a*Math.PI/180+rr(-.06,.06),[C(CAN[k++%5]),C('#d8c69a')])}
-      for(let i=0;i<(d.out||0);i++){const p=q(d.len+rr(45,260),rr(-150,120),-.05);g.stamp(canoeS,...p,1,1,rr(0,6),[C(CAN[i%5]),C('#d8c69a')])}put(g.mesh(true),850)});
+      if(P===S.summer||P===S.autumn){ /* both lakes are frozen in winter: no canoes */const CO=d.red?['#e8261c','#dc2a1e','#f03226']:CAN,L=CO.length;setSeed(5);let k=0;for(let b=-d.w/2+1;b<d.w/2;b+=1.35)for(const s of[0,1]){const p=q(d.len+(s?3.4:-6.6),b,s?-.05:-.05);if(!s&&Math.abs(b)<2.6)continue;g.stamp(canoeS,...p,1,1,d.a*Math.PI/180+rr(-.06,.06),[C(CO[k++%L]),C('#d8c69a')])}
+      for(let i=0;i<(d.out||0);i++){let p=q(d.len+rr(35,260),rr(-150,120),-.05);if(d.by)for(let n=0;n<20;n++){const t=rr(0,6.3),e=d.by[2]*Math.sqrt(rr(0,1));p=[d.by[0]+Math.cos(t)*e,d.y-.05,d.by[1]+Math.sin(t)*e];if(Y(p[0]-6,p[2])<d.y+.1&&Y(p[0]+6,p[2])<d.y+.1&&Y(p[0],p[2]-6)<d.y+.1&&Y(p[0],p[2]+6)<d.y+.1)break}const r=rr(0,6);g.stamp(canoeS,...p,1,1,r,[C(CO[i%L]),C('#d8c69a')]);for(const s of i%4===3?[-1.2]:[-1.2,1.15])folk(g,p[0]+Math.sin(r)*s,p[1]-.62,p[2]+Math.cos(r)*s,r,i*3+(s>0?1:0))}}const m=g.mesh(true);m.userData.boats=P===S.winter?0:d.out;m.userData.red=!!d.red;put(m,850)});
     for(const[i,f]of(K.folk||[]).entries())later(f[0],f[1],420,()=>{setSeed(i+9);const g=new Geo();for(let k=0;k<f[4];k++){const t=rr(0,1),x=mix(f[0],f[2],t)+rr(-2.2,2.2),z=mix(f[1],f[3],t)+rr(-2.2,2.2);if(land(x,z).d<14||(R.rocky.lakes||[]).some(l=>Math.hypot(x-l[0],z-l[1])<l[2]&&Y(x,z)<l[4]+.25))continue;folk(g,x,Y(x,z)+.02,z,f[5]*Math.PI/180+rr(-1.1,1.1)+(rr(0,1)<.25?3:0),k+i*7)}put(g.mesh(true),380)});
     for(const[i,b]of(K.buses||[]).entries())later(b[0],b[1],700,()=>{const g=new Geo();busAt(g,b[0],Y(b[0],b[1])+.08,b[1],b[2]*Math.PI/180,b[3]??i);put(g.mesh(true),650)});
-    for(const l of K.cars||[]){const x=l.reduce((a,c)=>a+c[0],0)/l.length,z=l.reduce((a,c)=>a+c[1],0)/l.length;later(x,z,620,()=>{const g=new Geo();for(const c of l){const y=Y(c[0],c[1])+.1,a=c[2]*Math.PI/180+(c[3]%2?Math.PI:0),w=CARS[c[3]%CARS.length];if(land(c[0],c[1]).d<18)car(g,c[0],y,c[1],a,w,c[3]%3);else g.stamp(farcar,c[0],y,c[1],1,c[3]%3===2?1.12:1,a,[C(w),C('#20262b')])};put(g.mesh(true),560)})}
+    for(const l of K.cars||[]){const x=l.reduce((a,c)=>a+c[0],0)/l.length,z=l.reduce((a,c)=>a+c[1],0)/l.length;later(x,z,620,()=>{const g=new Geo();for(const c of l){const y=Y(c[0],c[1])+.1,a=c[2]*Math.PI/180+(c[3]%2?Math.PI:0),w=CARS[c[3]%CARS.length];if(land(c[0],c[1]).d<18)car(g,c[0],y,c[1],a,w,c[3]%3);else g.stamp(farcar,c[0],y,c[1],1,c[3]%3===2?1.12:1,a,[C(w),C('#20262b')]);if(h2(c[0]|0,c[1]|0)<(l.length>50?.05:.16))for(let j=0;j<1+(c[3]%3);j++){const X=c[0]+Math.sin(a)*(3+j*.5)+Math.cos(a)*(j-.7)*.8,Z=c[1]+Math.cos(a)*(3+j*.5)-Math.sin(a)*(j-.7)*.8;if(land(X,Z).d>6)folk(g,X,Y(X,Z)+.08,Z,rr(0,6),c[3]+j*5)}/* people by their cars */};put(g.mesh(true),560)})}
     if(K.rail)track(later,put);wheels=null}
   const CARS=['#e8eaea','#23272b','#7d8489','#aeb4b7','#7c1f24','#27466e','#e8eaea','#3d5a4a'];
   /* a parked car seen from further than 18 m: a body, a glass cabin and its roof. The full one has twenty times as many triangles */
@@ -72,7 +72,8 @@ const ROCKIES=(()=>{
   /* where on the railway the rider is nearest to */
   let nearS=0,nearD=1e9,look=0;
   function nearest(){const x=samp(R.x,st.d),z=samp(R.z,st.d);nearD=1e9;line0.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[2]-z);if(d<nearD){nearD=d;nearS=i*RSTEP}})}
-  function step(dt){if(!on()||!line0){if(train)clear();line0=on()?line0:null;return}if(!dt)return;
+  function step(dt){if(on()){cyclists(dt);ravens(dt)}else if(bikes.length||birds){dropBikes();if(birds){for(const b of birds.l)scene.remove(b.g);birds=null}}
+    if(!on()||!line0){if(train)clear();line0=on()?line0:null;return}if(!dt)return;
     if((look-=dt)<0){look=2;nearest()}
     if(!train){if(st.v>1&&nearD<420&&(wait-=dt)<0){const dir=rr(0,1)<.5?1:-1;const s=nearS-dir*rr(700,900),L=(line0.length-1)*RSTEP;if(s>1000&&s<L-1000)start(s,dir);else wait=20}return}
     move(Math.min(dt,.1));const gone=(train.s-train.len*train.dir-nearS)*train.dir;if(gone>1500||nearD>2500||train.s<30||train.s>(line0.length-1)*RSTEP-30){clear();wait=rr(420,900)}}
@@ -81,5 +82,27 @@ const ROCKIES=(()=>{
   const zone=d=>{for(const[a,b,k]of R.rocky.closed||[])if(d>=a&&d<=b)return k;return''};
   /* the stretch of course around d without a turning place in it: nothing may drive through one */
   function run(d){let a=0,b=R.len;for(const f of R.turns||[]){const m=(f[0]+f[1])/2;if(m<=d)a=Math.max(a,f[1]);else b=Math.min(b,f[0])}return[a,b]}
-  return{on,above,GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
+  const boats=()=>{let n=0;scene.traverse(o=>{if(o.userData.red)n+=o.userData.boats});return n};
+  const near=(d,r)=>(R.turns||[]).some(f=>Math.abs((f[0]+f[1])/2-d)<r);
+  /* which vehicle comes next. Only buses, and the park's own trucks, on the road that is closed to cars */
+  function pick(d,q){if(zone(d)==='bus')return q<.9?'shuttle':'park';const cold=P===S.winter;return q<.5?'car':q<.58?(cold?'car':'canoe'):q<.7?(cold?'car':'rv'):q<.78?(cold?'car':'caravan'):q<.86?(cold?'park':'moto'):q<.9?'park':q<.95?'box':'shuttle'}
+
+  /* ---- other cyclists: now and then one or two, mostly the other way, and none in winter ---- */
+  let bikes=[],next=25,was=null;const KIT=['coral','forest','sky','sunny','stripe','olive','grey','violet','ruby'];
+  function dropBikes(){for(const b of bikes)scene.remove(b.g);bikes=[]}
+  function cyclists(dt){const d=st.real??st.d;if(win()||was!==null&&Math.abs(d-was)>120)dropBikes();was=d;if(win()||!dt)return;const[A,E]=run(d);
+    if((next-=dt)<0&&!bikes.length&&st.v>1){next=rr(50,130);const dir=rr(0,1)<.68?-1:1,n=rr(0,1)<.35?2:1,v=dir<0?rr(7,11):clamp(st.v*.72,2.5,8),from=d+(dir<0?420:260);
+      if(from>A+20&&from<E-20)for(let i=0;i<n;i++){const g=new T.Group(),m=RIDER.lite(KIT[rr(0,KIT.length)|0]);g.add(m);scene.add(g);bikes.push({g,m,dir,v,d:from-dir*i*4.5,o:Math.min(FARM.ride()+1.05,3.25)-i*.25,cr:rr(0,6),i})}}
+    for(const b of bikes){const up=slope(clamp(b.d,1,R.len-1))*b.dir,v=clamp(b.v*(1-up*6),2.6,14);b.s=(b.s??v)+(v-(b.s??v))*Math.min(1,dt*.4);b.d+=b.dir*b.s*dt;if(up>-.03)b.cr+=dt*(5+b.s*.35);b.m.turn(b.cr);const e=b.d-d;b.gone=e<-90||e>620||b.d<A+8||b.d>E-8;if(b.gone){scene.remove(b.g);continue}
+      const p=FARM.pt(b.d,b.o*b.dir);b.g.position.set(p[0],samp(R.y,b.d)+.01,p[1]);b.g.rotation.set(-Math.atan(slope(b.d))*b.dir,FARM.head(b.d)+(b.dir>0?0:Math.PI),0,'YXZ');b.g.visible=Math.abs(e)<450}
+    bikes=bikes.filter(b=>!b.gone)}
+
+  /* ---- a pair of ravens circling over the valley for a while ---- */
+  let birds=null,rest=70;const birdM=new T.MeshLambertMaterial({color:0x15161a,side:T.DoubleSide});
+  const wing=s=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,.16,s*.36,0,.2,0,0,-.14, s*.36,0,.2,s*.34,0,-.12,0,0,-.14, s*.36,0,.2,s*.66,0,.02,s*.34,0,-.12],3));g.computeVertexNormals();return g};
+  function ravens(dt){if(birds&&(birds.t-=dt)<0||birds&&Math.hypot(birds.x-samp(R.x,st.d),birds.z-samp(R.z,st.d))>420){for(const b of birds.l){scene.remove(b.g);b.g.traverse(o=>o.geometry&&o.geometry.dispose())}birds=null;rest=rr(90,260)}
+    if(!birds){if(!dt||(rest-=dt)>0||st.v<1)return;const d=Math.min(R.len-5,st.d+150),i=clamp(d,5,R.len-5),h=FARM.head(i),s=rr(0,1)<.5?-1:1;birds={t:rr(45,80),x:samp(R.x,i)+Math.cos(h)*22*s,z:samp(R.z,i)-Math.sin(h)*22*s,y:samp(R.y,i)+rr(17,26),l:[0,1].map(k=>{const g=new T.Group(),W=[-1,1].map(e=>{const m=new T.Mesh(wing(e),birdM);g.add(m);return m}),b=new T.Mesh(new T.ConeGeometry(.09,.85,6).rotateX(1.5708),birdM);g.add(b);g.scale.setScalar(1.15);scene.add(g);return{g,W,a:k*2.4,r:rr(16,26),k}})}}
+    for(const b of birds.l){b.a+=dt*8/b.r;const f=Math.sin(birds.t*.8+b.k*2)>.45,w=f?Math.sin(birds.t*13+b.k)*.55:.13;b.g.position.set(birds.x+Math.cos(b.a)*b.r,birds.y+b.k*3+Math.sin(b.a*.7)*2,birds.z+Math.sin(b.a)*b.r);b.g.rotation.set(0,-b.a,-.3,'YXZ');b.W[0].rotation.z=-w;b.W[1].rotation.z=w}}
+
+  return{on,above,near,boats,canoe:canoeS,pick,bikes:()=>bikes,soon:()=>{next=0;rest=0},GRASS,paint,lake,things,step,clear,zone,run,busAt,start:(dir=1)=>{clear();nearest();start(nearS-dir*200,dir)},train:()=>train};
 })();

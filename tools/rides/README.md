@@ -14,7 +14,7 @@ The scan data is not in the repository (about 100 MB): `<data folder>/<ride>/sca
 
 ## High mountains
 
-`theme: "rockies"` with a block `rocky` in the scene's `ride` turns on `tools/world_rockies.js`: `lakes` (`[x, z, radius, colour, height]`), `hotels`, `lodges`, `piles` (boulders), `docks`, `folk`, `buses`, `cars`, `closed` (`[from, to, "bus"]`: only shuttle buses drive there) and `rail` (a point every 25 m). `build.tile_base` in the settings is taken off every height in the scan's squares: they only hold heights up to 1,638 m. Everything that reads them adds it again.
+`theme: "rockies"` with a block `rocky` in the scene's `ride` turns on `tools/world_rockies.js`: `lakes` (`[x, z, radius, colour, height]`), `hotels`, `lodges`, `piles` (boulders), `docks` (`out`: canoes on the water, `by`: `[x, z, radius]` where they are, `red`: all of them red; none in winter or spring), `folk`, `buses`, `cars`, `closed` (`[from, to, "bus"]`: only shuttle buses drive there) and `rail` (a point every 25 m). `build.tile_base` in the settings is taken off every height in the scan's squares: they only hold heights up to 1,638 m. Everything that reads them adds it again.
 
 ## The block `app` in the settings
 

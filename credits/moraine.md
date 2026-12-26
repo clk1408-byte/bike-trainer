@@ -19,5 +19,6 @@ The line of the roads, the lakes, rivers and railway, where the buildings and pa
 - The smaller trees between the tall ones: the height map only shows the tallest of a stand.
 - The height, colours and windows of the hotel at Lake Louise and of all other buildings.
 - The canoes, docks, boulders of the Rockpile, people, parked cars and buses: how many and where exactly.
+- Life on the road: the motorhomes, caravans, motorcycles, cars with canoes and park trucks, the other cyclists, the elk, bighorn sheep, deer, ground squirrels and ravens, and the black bear that runs across the road once a ride. What lives and drives there is real; how many and where is made up. Canoes are out in summer and autumn only.
 - The signs and where they stand, and which parts of the yellow line are broken.
 - How often a train, a car, a bus or an animal comes by. Moraine Lake Road is closed to private cars, so only buses drive there.
