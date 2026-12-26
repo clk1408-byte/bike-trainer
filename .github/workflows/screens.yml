@@ -3,7 +3,7 @@ name: Check screens
 on:
   workflow_dispatch:
   push:
-    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh']
+    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh', 'test/update.sh', 'android/build.sh', 'android/res/**', 'android/AndroidManifest.xml']
 permissions:
   contents: write
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: bash android/build.sh
@@ -30,7 +30,10 @@ jobs:
           sleep 15; tail -20 shots/emu.txt; $ANDROID_HOME/emulator/emulator -list-avds
           $ANDROID_HOME/platform-tools/adb wait-for-device
           until [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
+      - name: Update the app with its own button
+        run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/update.sh
       - name: Ride with the simulated trainer
+        if: ${{ !cancelled() }}
         run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/screens.sh
       - name: Keep the pictures with this run
         if: always() && github.ref != 'refs/heads/main'
