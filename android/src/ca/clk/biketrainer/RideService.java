@@ -332,7 +332,7 @@ public final class RideService extends Service implements GattLink.Listener {
     Ghost ghost = new Ghost(Math::random, Ghost.first());
     Track track;                             // the race on the velodrome, or null on a road
 
-    private void newTrack() { track = world != null && Track.here(world.key) ? new Track(Store.ftp(this), Math::random) : null; }
+    private void newTrack() { track = !run && world != null && Track.here(world.key) ? new Track(Store.ftp(this), Math::random) : null; }
 
     int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
 
