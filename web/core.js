@@ -197,7 +197,7 @@ const CORE = (() => {
         }
         if (g.state === COMING) { const to = last(w, others); r.v = w.v + clamp((to - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < to - 1) return ''; if (r.d < to + 5) r.d = to; r.v = w.v; g.state = RACE; return 'race'; }
         g.left -= sec;
-        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && (others.length || ahead < 40 && ahead > -60)) return ''; g.won = ahead >= 0; g.state = LEAVING; away = !g.won || others.some(o => o[0] < r.d && r.d - o[0] < 500); g.left = away ? 40 : 10; said = 10; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
+        if (g.state === RACE) { r.ride(sec, g.watts, kg); const ahead = w.d - r.d; if (g.left > 0 && (others.length || ahead < 40 && ahead > -60)) return ''; g.won = ahead >= 0; g.state = LEAVING; away = !g.won || others.some(o => o[0] < r.d && r.d - o[0] < 500); g.left = away ? 40 : 25; said = 10; wait = 3600 + 600 * dice(); /* about one visit an hour */ return g.won ? 'won' : 'lost'; }
         said -= sec; r.v = !away ? Math.max(0, w.v - 3) : Math.min(w.v + 6, Math.max(w.v, r.v) + .5 * sec); // beaten by everybody, it drops back; otherwise it speeds up and is gone in the distance
         r.d = clamp(r.d + r.v * sec, 0, r.length); if (g.left <= 0) g.cancel(); return '';
       },

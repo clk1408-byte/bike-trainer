@@ -116,7 +116,7 @@ final class Ghost {
             state = LEAVING;
             away = !won;
             for (double[] o : others) if (o[0] < rider.d && rider.d - o[0] < 500) away = true;
-            left = away ? 40 : 10;
+            left = away ? 40 : 25;
             said = 10;
             wait = HOUR + 600 * dice.getAsDouble();
             return won ? "won" : "lost";
