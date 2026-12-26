@@ -3058,7 +3058,7 @@ const SURPRISE=(()=>{
   /* one moment of riding: is it time? */
   const chance=dt=>(rest-=dt)<=0&&Math.random()<dt/MEAN;
   /* the start and the finish, where the crowds are, and other busy places are left alone; should it get crowded all the same, the shadows go first */
-  const crowded=q=>{if(q.bare||ren.info.render.triangles<345000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
+  const crowded=q=>{if(q.bare||ren.info.render.triangles<330000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
   /* with every picture, after the rider and the camera have their place */
   function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
     if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
