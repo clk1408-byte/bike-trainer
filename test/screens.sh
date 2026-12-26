@@ -36,7 +36,8 @@ tap Back; tap History; shot 10-history
 tap Back; tap Join; shot 18-group
 # Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
-press world; sleep 90; shot 11-world
+press world; for i in 1 2 3; do shot 11-world-first-$i; done   # right after "Choose a route": the route list, never a second title
+sleep 85; shot 11-world
 press start; sleep 45; shot 12-world-ride
 press end; sleep 25; shot 16-ask-again; press again; sleep 12; shot 17-again
 press numbers; sleep 3; shot 13-world-numbers
