@@ -456,6 +456,7 @@ public final class RideService extends Service implements GattLink.Listener {
         back = null;
         world = w;
         newTrack();
+        write(Ride.routeLine(w.name));
         if (w.finished()) { // stopped while it asked about another lap
             if (hills()) { askAgain = true; manualPause = true; } else w.again();
         }
@@ -486,6 +487,7 @@ public final class RideService extends Service implements GattLink.Listener {
             try {
                 journal = new FileOutputStream(Store.activeJournal(this), false);
                 write(Ride.header(now, ftp, plan));
+                if (world != null) write(Ride.routeLine(world.name));
             } catch (IOException e) {
                 message = "Couldn't save to the phone's storage";
             }
