@@ -13,14 +13,14 @@ const WILD=(()=>{
     fox:{H:.4,L:.62,r:.095,leg:.017,c:['#c65f22','#c0642c'],belly:'#efe6d8',neck:[.09,.15],head:[.062,.055,.07],ear:.075,tail:'brush',sock:'#241c18',snout:.075},
     wolf:{H:.8,L:1.12,r:.165,leg:.033,c:['#8b8479','#96918a'],belly:'#cfc8ba',neck:[.16,.26],head:[.095,.09,.11],ear:.09,tail:'brush',back:'#4c4842',snout:.12},
     squirrel:{H:.12,L:.23,r:.052,leg:.012,c:['#5f5a54','#5f5a54'],belly:'#cfc8bc',neck:[.035,.05],head:[.036,.034,.045],ear:.03,tail:'plume'}};
-  function make(kind,col){const s=SPEC[kind],c=col||s.c[P===S.summer?0:1],g=new T.Group(),B=new M3(),h=s.H,l=s.L/2,r=s.r,y=h-r*.75,back=s.back||c;
+  function make(kind,col,own){const s=own||SPEC[kind],c=col||s.c[P===S.summer?0:1],g=new T.Group(),B=new M3(),h=s.H,l=s.L/2,r=s.r,y=h-r*.75,back=s.back||c;
     // body: rump, belly, chest; a lighter underside
     B.loft([[[0,y+.0,-l],r*.45,r*.5,c],[[0,y+r*.05,-l*.82],r*.86,r*.95,c],[[0,y,-l*.4],r*.95,r*1.02,c],[[0,y-r*.05,l*.1],r*.92,r*1.03,c],[[0,y,l*.55],r*.9,r*1.12,c],[[0,y+r*.12,l*.86],r*.6,r*.8,c],[[0,y+r*.2,l*1.0],r*.3,r*.4,c]],14);if(s.back)B.loft([[[0,y+r*.5,-l*.8],r*.3,r*.3,back],[[0,y+r*.5,-l*.3],r*.62,r*.6,back],[[0,y+r*.5,l*.3],r*.64,r*.66,back],[[0,y+r*.6,l*.72],r*.3,r*.34,back]],10);
     B.loft([[[0,y-r*.42,-l*.6],r*.55,r*.55,s.belly],[[0,y-r*.5,0],r*.68,r*.62,s.belly],[[0,y-r*.45,l*.62],r*.5,r*.6,s.belly]],10);
     if(s.tail==='deer'){B.loft([[[0,y+r*.55,-l*.98],.035,.03,c],[[0,y+r*.1,-l-.09],.055,.03,c],[[0,y-r*.55,-l-.08],.02,.015,c]],8);B.loft([[[0,y+r*.35,-l*.99],.04,.02,'#f4f1ea'],[[0,y-r*.5,-l-.03],.035,.02,'#f4f1ea']],8)}
     else if(s.tail==='stub'){if(s.mane)B.loft([[[0,y+r*.25,-l*.93],r*.5,r*.6,'#dcc7a0'],[[0,y+r*.1,-l*1.02],r*.42,r*.55,'#dcc7a0'],[[0,y,-l*1.05],r*.1,r*.1,'#dcc7a0']],10)}
     else if(s.tail==='brush')B.loft([[[0,y+r*.3,-l*.95],r*.28,r*.28,c],[[0,y-r*.1,-l-h*.28],r*.55,r*.55,c],[[0,y-r*.7,-l-h*.62],r*.6,r*.6,c],[[0,y-r*1.05,-l-h*.85],r*.36,r*.36,kind==='fox'?'#f2ece0':back],[[0,y-r*1.2,-l-h*.98],r*.08,r*.08,back]],10);
-    else B.loft([[[0,y,-l*.95],.02,.02,c],[[0,y+.02,-l-.045],.033,.036,c],[[0,y+.07,-l-.08],.044,.048,c],[[0,y+.12,-l-.09],.05,.05,c],[[0,y+.17,-l-.08],.05,.05,c],[[0,y+.21,-l-.052],.045,.045,c],[[0,y+.235,-l-.01],.034,.034,c],[[0,y+.235,-l+.03],.012,.012,c]],10);
+    else if(s.tail!=='none')B.loft([[[0,y,-l*.95],.02,.02,c],[[0,y+.02,-l-.045],.033,.036,c],[[0,y+.07,-l-.08],.044,.048,c],[[0,y+.12,-l-.09],.05,.05,c],[[0,y+.17,-l-.08],.05,.05,c],[[0,y+.21,-l-.052],.045,.045,c],[[0,y+.235,-l-.01],.034,.034,c],[[0,y+.235,-l+.03],.012,.012,c]],10);
     g.add(B.mesh());
     // neck and head turn together
     const N=new T.Group(),H=new M3(),[ny,nz]=s.neck,hd=s.head,q=[0,ny,nz];N.position.set(0,y+r*.2,l*.72);

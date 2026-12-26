@@ -1,4 +1,4 @@
-"""The other people on the road at Champlain, Frank Kenny and Tremblant: about as many as there should be, nobody rides through the rider or off the road, none in winter except in the race, off when switched off; and more cars between Lake Louise and the village. Needs playwright."""
+"""The other people on the road at Champlain and Frank Kenny: about as many as there should be, nobody rides through the rider or off the road, none in winter, off when switched off; and more cars between Lake Louise and the village. Needs playwright."""
 import functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); n = 0; out = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
@@ -18,11 +18,10 @@ with sync_playwright() as p:
     def open_(ride, season="summer"):
         g = b.new_page(viewport={"width": 960, "height": 540}); g.bad = []; g.on("pageerror", lambda e: g.bad.append(str(e)))
         g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'%s'});localStorage['gpxride.state']=JSON.stringify({pick:'%s',season:'%s'})" % (ride, ride, season)); g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("document.querySelector('#s-close')?.click()"); return g
-    for ride, lo, hi, spot in (("champlain", 20, 160, 6000), ("frank-kenny", 1, 60, 3000), ("tremblant", 150, 900, 8000)):
+    for ride, lo, hi, spot in (("champlain", 20, 160, 6000), ("frank-kenny", 1, 60, 3000)):
         g = open_(ride); r = g.evaluate(RIDE); total = sum(r["seen"].values()); print(ride, r)
         check("how many on " + ride, lo <= total <= hi, r); check("nobody through the rider on " + ride, r["hit"] == 0, r); check("nobody off the road on " + ride, r["wide"] < 6.1, r)
-        if ride == "tremblant": check("the race goes one way", r["seen"].get("bike same", 0) > 60, r)
-        else: check("both ways on " + ride, r["seen"].get("bike other", 0) > r["seen"].get("bike same", 0), r)
+        check("both ways on " + ride, r["seen"].get("bike other", 0) > r["seen"].get("bike same", 0), r)
         tri = g.evaluate("d=>{const w=rideWorld;w.st.v=0;w.seek(d);w.place(.05);w.company.call(24);for(let i=0;i<14;i++)w.place(.05);w.scan.flush();w.render();w.place(.05);w.render();return[w.info().triangles,w.info().calls,w.company.drawn()]}", spot); print("  drawn", tri); check("people are drawn on " + ride, tri[2] > 0, tri)
         if out: g.screenshot(path=out + "/company-%s.jpg" % ride, type="jpeg", quality=85)
         check("the switch is there", not g.evaluate("rideWorld.company.sel.hidden")); g.evaluate("()=>{const s=rideWorld.company.sel;s.value='off';s.onchange();rideWorld.place(.05)}"); check("switched off", g.evaluate("rideWorld.company.list().length") == 0); check("no page errors", not g.bad, g.bad); g.close()

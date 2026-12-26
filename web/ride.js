@@ -7,7 +7,7 @@ const App = (() => {
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
-  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'moraine', 'bolivia', 'bolivia-up', 'amsterdam', 'pollenca'];
+  const laps = read('laps'), SHARED = ['champlain', 'frank-kenny', 'tremblant', 'parkway', 'moraine', 'rushmore', 'bolivia', 'bolivia-up', 'amsterdam', 'pollenca'];
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -227,7 +227,7 @@ const App = (() => {
       if (this.busy) return tell('Another ride is on its way. Try again in a moment.'); this.busy = true; tell('Sending to Strava…');
       try {
         const f = C.fit(r, -new Date(r.start).getTimezoneOffset() * 60); let s = ''; for (let i = 0; i < f.length; i += 8192) s += String.fromCharCode(...f.subarray(i, i + 8192));
-        let j = await this.ask({ do: 'upload', start: r.start, name: r.plan[0] === 'Free ride' ? r.name : r.name + ': ' + r.plan[0], fit: btoa(s) });
+        let j = await this.ask({ do: 'upload', start: r.start, name: 'GPX Ride World - ' + (r.plan[0] === 'Free ride' ? r.name : r.name + ': ' + r.plan[0]), fit: btoa(s) });
         for (let i = 0; !j.activity && i < 30; i++) { await new Promise(k => setTimeout(k, 2000)); j = await this.ask({ do: 'check', upload: j.upload }); }
         if (!j.activity) throw Error('Strava is still working on it. Look on Strava in a few minutes.'); r.strava = j.activity; await rides.add(r); tell('On Strava.'); return true;
       } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
