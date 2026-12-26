@@ -101,6 +101,12 @@ const BOLIVIA=(()=>{
             else if((o||half(me)<2.6)&&w!==a.dir&&g>-5&&g<46&&half(a.d)>1.9)v=Math.min(v,g<30?0:2)}}
         else if(a.dir===1&&b>-3&&b<15&&v0>a.v)want=o?half(a.d)-.75:Math.min(half(a.d)-.35,mine+1.15);
         else if(a.dir===1&&b>-24&&b<5&&a.top>v0)want=o?Math.min(half(a.d)-.6,mine+1.35+(a.lane||0)*.3):mine-1.3+(a.lane||0)*.3; // and when they come past you // they move over when you come past
+        /* nobody rides through a truck: bikes and walkers keep to the free side of every vehicle they come up to. No overtaking you while one is near: they wait behind you until it has gone by */
+        if(!car){const edge=half(a.d)-.35;for(const c of live){if(!kinds[c.k].car||Math.abs(c.o)>half(c.d))continue;const L=(kinds[c.k].len+q.len)/2,g=(c.d-a.d)*a.dir,w=(BIG[c.k]?1.25:1.05)+.55,on=c.dir!==a.dir||c.v<a.v;if(g<-L-1||g>(on?34:L+4))continue;
+            const l=c.o-w,r=c.o+w,goL=l>=-edge,goR=r<=edge;if(Math.abs(want-c.o)<w)want=goL&&(!goR||c.o>=0)?Math.min(want,l):goR?Math.max(want,r):c.o>=0?-edge:edge;
+            if(on&&g>0&&Math.abs(a.o-c.o)<w-.15)v=Math.min(v,Math.max(.6,(g-L-1.5)*.55))}
+          /* far enough back not to stand between you and the camera; whoever is already beside you finishes passing if the truck is still far */
+          if(a.dir===1&&b>-28&&b<1.6&&a.top>v0){let n=1e9;for(const c of live)if(kinds[c.k].car&&c.dir!==a.dir&&!c.stay&&c.d-me>-9)n=Math.min(n,c.d-me);if(n<(b>-4.5?42:85)){v=Math.min(v,b>-7.8?Math.max(0,v0-2.4):v0+clamp((-b-8.6)*.35,0,2));if(b<-2.4)want=mine-.05}}}
         a.v+=clamp(v-a.v,-(car?4:2.5)*dt,(BIG[a.k]?.8:1.6)*dt);a.v=Math.max(0,a.v);a.d+=a.dir*a.v*dt;a.o+=clamp(want-a.o,-1.3*dt,1.3*dt);a.run+=a.v*dt/(a.k==='rider'||a.k==='guide'?.36:.33);a.ph+=dt*(a.k==='hiker'?5.6:0);
         if(e<-240||e>620||a.hwy&&old(a.d)||a.d<6||a.d>R.len-6)a.gone=1}
       live=live.filter(a=>!a.gone)}
@@ -175,5 +181,5 @@ const BOLIVIA=(()=>{
     const leafM=(t,s)=>LOOK.kit.leafy(t,s);return{3:{leaf:rib([...arch(9,.8,.17,.5,.2,.085,3,0),...arch(5,.8,.24,.3,.06,.07,2,.5)],[0,.55,0]),m:leafM(frond,.014),trunk:pole(.022,.016,.82)},4:{leaf:K.cards(umb),m:leafM(hand,.011),trunk:pole(.012,.006,.97)},7:{leaf:rib([...arch(6,.42,.5,.46,.34,.1,3,0),...arch(3,.45,.55,.2,.05,.085,2,.7)],[0,.3,0]),m:leafM(paddle,.03),trunk:pole(.035,.024,.5)}}}
   function plants(){const K=LOOK.kit.KIND;if(on()){if(!mine)mine=shapes();if(!theirs)theirs={3:K[3],4:K[4],7:K[7]};for(const i in mine)K[i]=mine[i]}else if(theirs){for(const i in theirs)K[i]=theirs[i];theirs=null}}
   const plantOf={11:[3,.5],12:[4,.42],15:[7,.48]};
-  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
+  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,/* who can be heard: everybody on the move */heard:()=>live.filter(a=>!a.stay&&kinds[a.k]).map(a=>({a,car:!!kinds[a.k].car,big:!!BIG[a.k],bike:a.k==='rider'||a.k==='guide',e:a.d-(st.real??st.d),o:a.o-FARM.ride(),v:a.v})),tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
 })();
