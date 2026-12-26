@@ -227,7 +227,7 @@ const App = (() => {
       if (this.busy) return tell('Another ride is on its way. Try again in a moment.'); this.busy = true; tell('Sending to Strava…');
       try {
         const f = C.fit(r, -new Date(r.start).getTimezoneOffset() * 60); let s = ''; for (let i = 0; i < f.length; i += 8192) s += String.fromCharCode(...f.subarray(i, i + 8192));
-        let j = await this.ask({ do: 'upload', start: r.start, name: r.plan[0] === 'Free ride' ? r.name : r.name + ': ' + r.plan[0], fit: btoa(s) });
+        let j = await this.ask({ do: 'upload', start: r.start, name: 'GPX Ride World - ' + (r.plan[0] === 'Free ride' ? r.name : r.name + ': ' + r.plan[0]), fit: btoa(s) });
         for (let i = 0; !j.activity && i < 30; i++) { await new Promise(k => setTimeout(k, 2000)); j = await this.ask({ do: 'check', upload: j.upload }); }
         if (!j.activity) throw Error('Strava is still working on it. Look on Strava in a few minutes.'); r.strava = j.activity; await rides.add(r); tell('On Strava.'); return true;
       } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
