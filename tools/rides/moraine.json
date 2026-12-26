@@ -1,0 +1,78 @@
+{
+ "ride": "moraine",
+ "name": "Moraine Lake, Banff",
+ "version": 1,
+ "length_km": 90.9,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "rockies",
+ "season": "summer",
+ "line": {
+  "file": "lines/moraine.json",
+  "gpx": "moraine.gpx",
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "MRDEM-30 (Natural Resources Canada); no 1 m laser scan in Banff, so the road's height is a smooth line through 30 m heights and its cut and fill are worked out",
+  "map": "OpenStreetMap",
+  "satellite": "Sentinel-2, September 17, 2025",
+  "crops": "ESA WorldCover 2021 (land cover)",
+  "trees": "Canopy height map v2 (Meta and World Resources Institute)",
+  "photos": "none could be fetched",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [
+  {
+   "check": "kink",
+   "lat": 51.268867,
+   "lon": -115.918697,
+   "radius_m": 120,
+   "why": "two real corners at the junction, out of the parking lot side road and onto the parkway"
+  },
+  {
+   "check": "kink",
+   "lat": 51.417129,
+   "lon": -116.21082,
+   "radius_m": 120,
+   "why": "two real corners on the way into the Lake Louise lakefront"
+  },
+  {
+   "check": "bike_path",
+   "lat": 51.41662,
+   "lon": -116.21665,
+   "radius_m": 90,
+   "why": "the GPX goes down the paved lakefront path and turns round there"
+  }
+ ],
+ "limits": {},
+ "build": {
+  "far40_to": 8000,
+  "tile_base": 2200,
+  "satellite_dates": [
+   "2025-09-17"
+  ]
+ },
+ "app": {
+  "widths": 3.7,
+  "tree_clear": [
+   1.6,
+   9,
+   0.8
+  ],
+  "buildings": "farm",
+  "both_ways": "find",
+  "power_lines": true,
+  "overpasses": true,
+  "parking": "map",
+  "infill": [
+   0.75,
+   13,
+   420
+  ]
+ }
+}

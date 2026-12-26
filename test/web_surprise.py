@@ -4,7 +4,7 @@ test/web_surprise.py [out folder, not used] [ride ...]"""
 import base64, functools, http.server, os, sys, threading
 import numpy as np
 from playwright.sync_api import sync_playwright
-here = os.path.dirname(os.path.abspath(__file__)); n = 0; RIDES = sys.argv[2:] or ["champlain", "frank-kenny", "tremblant", "parkway", "bolivia", "amsterdam"]
+here = os.path.dirname(os.path.abspath(__file__)); n = 0; RIDES = sys.argv[2:] or ["champlain", "frank-kenny", "tremblant", "parkway", "moraine", "bolivia", "amsterdam", "pollenca"]
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
