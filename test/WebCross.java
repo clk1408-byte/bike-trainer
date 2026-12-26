@@ -60,6 +60,19 @@ public final class WebCross {
         s = new StringBuilder("ghost ");
         for (int i = 0; i < 16000; i++) { int q = i > 610 && i < 2000 ? 260 : 180; w.ride(1, q, 85); String c = g.step(w, 1, q, 85, true); s.append(g.state).append(",").append(g.d()).append(",").append(g.left).append(",").append(g.watts).append(",").append(c).append(" "); }
         o.add(s.toString().trim());
+        // in a group: this app moves the ghost, and a slower friend's app follows what it sends
+        w = new World("k", "n", flat, free, 0);
+        World pal = new World("k", "n", flat, free, 0);
+        Ghost host = new Ghost(() -> .5, 600), guest = new Ghost(() -> .5, 1e9);
+        s = new StringBuilder("pack ");
+        for (int i = 0; i < 1000; i++) {
+            int q = i > 640 ? 280 : 180;
+            w.ride(1, q, 85); pal.ride(1, 178, 85);
+            String c = host.step(w, 1, q, 85, true, new double[][]{{pal.d, 178}}), x = "";
+            if (host.state != Ghost.REST) x = guest.follow(pal, 1, 178, host.state, host.left, host.d(), host.v(), host.watts, true); else guest.unfollow();
+            s.append(host.state).append(",").append(host.d()).append(",").append(host.watts).append(",").append(c).append(",").append(guest.state).append(",").append(x).append(",").append(host.text(w)[0]).append(",").append(guest.text(pal)[0]).append(";");
+        }
+        o.add(s.toString());
         List<String> j = new ArrayList<>();
         Plan p = Plan.library().get(10);
         for (int k = 0; k < 2; k++) {

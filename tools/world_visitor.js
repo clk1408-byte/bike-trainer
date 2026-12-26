@@ -36,7 +36,7 @@ const VISITOR=(()=>{
   function clear(){if(g&&body)scene.remove(body.g);g=null}
   function start(){if(!body)body=make();const m=me();g={d:Math.max(1,m-24),v:(st.v||0)+2.5,o:FARM.ride()-1,cr:0,roll:0,t:0,past:0,look:0,wave:0,bye:false};scene.add(body.g);done=true;bell()}
   /* he waits for a free road: nothing coming from behind, no train at a crossing and no other surprise */
-  const free=m=>!SURPRISE.busy()&&!HILLS.list().cars.some(c=>c.dir===1&&c.k!=='bike'&&c.d>m-260&&c.d<m+60)&&!HILLS.list().crossings.some(c=>c.d>m-40&&c.d<m+220);
+  const free=m=>!SURPRISE.busy()&&!RIVAL.here()&&!HILLS.list().cars.some(c=>c.dir===1&&c.k!=='bike'&&c.d>m-260&&c.d<m+60)&&!HILLS.list().crossings.some(c=>c.d>m-40&&c.d<m+220);
   function step(dt){const l=spans();if(!l){if(g)clear();return}const m=me();if(ride!==R||m<300&&last>=300){ride=R;done=false;due=null;clear()}last=m;
     if(due===null){let q=Math.random()*l.reduce((s,a)=>s+a[1]-a[0],0);for(const[a,b]of l){if(q<b-a){due=a+q;break}q-=b-a}}
     if(g&&Math.abs(g.d-m)>420)clear();if(!dt)return;dt=Math.min(dt,.1);
