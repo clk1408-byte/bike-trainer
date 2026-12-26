@@ -107,7 +107,7 @@ const SURPRISE=(()=>{
   const at=(d,o)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,clamp(d,0,R.len))-z/l*o,samp(R.z,clamp(d,0,R.len))+x/l*o,Math.atan2(x,z)]};
   const floor=(x,z,d)=>land(x,z).d<4.6?samp(R.y,clamp(d,0,R.len))+.01:ground(x,z)-.02,half=d=>R.scan?SCAN.half(d):R.road?6:3.6;
   /* open, fairly level ground beside the road, with nothing on it */
-  function free(d,o,step){if(d<80||d>R.len-80)return false;const p=at(d,o);if(R.dutch&&![4,7,9,11].includes(DUTCH.klass(p[0],p[1])))return false;   // not in a canal, a street or a house
+  function free(d,o,step){if(d<80||d>R.len-80)return false;const p=at(d,o);if(R.dutch&&!(DUTCH.med()?[0,4,9,10,11,12,14,20]:[4,7,9,11]).includes(DUTCH.klass(p[0],p[1])))return false;   // not in a canal, a street or a house
     const y=ground(p[0],p[1])-samp(R.y,d);if(Math.abs(y)>step||PLACES.keep(p[0],p[1])||nearRoad(p[0],p[1],1)||useMap&&MAP&&MAP.wd&&near(MAP.wd,p[0],p[1])<1.2||R.scan&&(SCAN.canopy(p[0],p[1])>2.5||SCAN.paved(p[0],p[1])))return false;
     const i=Math.floor(p[0]/CH),j=Math.floor(p[1]/CH);if(useMap&&MAP&&MAP.ch)for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const c=MAP.ch.get(a+','+b);if(c)for(const h of c.build)if(Math.hypot(h.m[0]-p[0],h.m[1]-p[1])<16)return false}return true}
   /* the road comes near itself again: a hairpin, or the way back beside the way out */
@@ -167,7 +167,7 @@ const SURPRISE=(()=>{
         q.vol=.85*clamp(1.2-Math.abs(q.a)/90,0,1);q.side=-.5*Math.sign(mine)*clamp(1-Math.abs(q.a)/30,0,1);q.far=Math.abs(q.a)/120;return q.a<170}}};
 
   /* which of them may come here. Death Road is a place where people died: on the old road nothing of this kind happens, nor near the memorial */
-  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
+  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0;return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
   function drop(q){if(!q)return;q.over=true;if(q.sound)q.sound.end();for(const o of[q.g,q.extra])if(o){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material!==mat)m.material.dispose()})}}
   function clear(){drop(now);now=null}
   /* k: which one; without it, any that suits the place, but not one of the last two */
