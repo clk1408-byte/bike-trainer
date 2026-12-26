@@ -139,10 +139,23 @@ const CORE = (() => {
   const shelter = gap => !(gap > .5) || gap >= 12 ? 0 : gap <= 3 ? .3 : .3 * (12 - gap) / 9;
   const CDA = .32, WALK = 1.2, air = h => 1.225 * Math.pow(1 - 2.25577e-5 * clamp(h, 0, 6000), 4.2559), WIND = air(0) * CDA; // thinner air the higher you are
   const race = key => /^tremblant(\.|$)/.test(key); // race mode is for the triathlon course
+
+  // ---- the velodrome (Track.java): 250 m on the black line, two straights and two bends of 22 m radius, eased in and out over 15 m ----
+  const LAP = 250, G = 9.81, BOARDS = .002, TALL = 1.1, onTrack = key => /^velodrome(\.|$)/.test(key); // rolling resistance of the wooden floor; height of the rider's weight above it
+  const bend = d => { const m = (d % 125 + 125) % 125; return clamp((11 * Math.PI + 7.5 - Math.abs(m - 62.5)) / 15, 0, 1) / 22; }; // 1 / radius
+  /* leaning into a bend: the weight takes a shorter way than the wheels, sits lower, and presses harder on the floor */
+  const lean = (d, v) => { const b = bend(d), t = v * v * b / G, c = 1 / Math.sqrt(1 + t * t); return { short: 1 - b * TALL * t * c, high: TALL * c, press: 1 / c, bend: b }; };
+  const floorDrag = (o, a, kg, wind) => { const u = o.v * a.short; return kg * G * BOARDS * a.press + .5 * wind * u * u * (1 - o.shelter); };
+  /* one step on the track for anything with d, v, shelter and lane (metres up from the black line: the longer way round) */
+  function lapRoll(o, dt, watts, kg, wind) {
+    const a = lean(o.d, o.v), u = o.v * a.short, to = o.d + o.v * dt / (1 + a.bend * o.lane), b = lean(to, o.v);
+    const w = u + (Math.max(0, watts) * .975 / Math.max(u, WALK) - floorDrag(o, a, kg, wind)) / kg * dt - G * (b.high - a.high) / Math.max(u, 3);
+    o.v = clamp(w / b.short, 0, 25); o.d = to;
+  }
   function world(key, name, h, lim, start) {
     if (h.length < 2 || lim.length !== h.length || !h.concat(lim).every(Number.isFinite)) throw Error('Bad route');
-    const STEP = 5, G = 9.81, at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
-    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, height: (d = w.d) => at(h, d), wind: () => air(at(h, w.d)) * CDA,
+    const STEP = 5, track = onTrack(key), at = (a, d) => { const f = clamp(d / STEP, 0, a.length - 1.001), i = Math.floor(f); return a[i] + (a[i + 1] - a[i]) * (f - i); };
+    const w = { key, name, length: (h.length - 1) * STEP, clock: 0, work: 0, began: 0, whole: false, d: 0, v: 0, laps: 0, shelter: 0, lane: 0, height: (d = w.d) => at(h, d), wind: () => air(at(h, w.d)) * CDA,
       twin() { const t = world(key, name, h, lim, w.d); t.v = w.v; return t; },
       slope() { const a = Math.max(0, w.d - 12), b = Math.min(w.length, w.d + 12); return 100 * (at(h, b) - at(h, a)) / (b - a); },
       again() { w.d = 0; w.v = 4; w.shelter = 0; w.laps++; w.clock = w.work = w.began = 0; w.whole = true; }, seek(d) { w.d = clamp(d || 0, 0, w.length); w.v = 0; w.shelter = 0; w.clock = w.work = w.began = 0; w.whole = w.d < 30; },
@@ -152,7 +165,7 @@ const CORE = (() => {
       lap: now => w.finished() && w.whole ? { secs: Math.round(Math.max(w.clock, w.began ? (now - w.began) / 1000 : 0)), moving: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
       /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
       follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
-      load(kg) { return w.slope() - 100 * .5 * w.wind() * w.v * w.v * w.shelter / (kg * G); },
+      load(kg) { return (track ? -.1 : w.slope()) /* a wooden floor rolls easier */ - 100 * .5 * w.wind() * w.v * w.v * w.shelter / (kg * G); },
       ride(sec, watts, kg) {
         const dt = .1;
         for (let i = 0, n = Math.round(sec / dt); i < n && !w.finished(); i++) {
@@ -161,6 +174,7 @@ const CORE = (() => {
         if (w.finished()) w.v = 0;
       },
       roll(dt, watts, kg) {
+        if (track) { lapRoll(w, dt, watts, kg, w.wind()); w.d = Math.min(w.length, w.d); return; }
         const power = Math.max(0, watts) * .975, drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * w.wind() * w.v * w.v * (1 - w.shelter); let to = w.v + (power / Math.max(w.v, WALK) - drag) / kg * dt;
         if (power < drag * WALK) to = Math.max(to, power / drag); // too steep for this power at walking pace: go on at the slower speed it can hold, instead of stopping for good
         w.v = clamp(to, 0, 25); const m = at(lim, w.d + w.v * 1.6); if (w.v > m) w.v = Math.max(m, w.v - 3 * dt); w.d = Math.min(w.length, w.d + w.v * dt);
@@ -208,6 +222,82 @@ const CORE = (() => {
         return g.state === LEAVING && g.won && said > 0 ? ['You beat Silvio!', 'Silvio will be back.'] : ['', '']; // when it won, nothing: it just rides away
       } };
     return g;
+  }
+
+  // ---- the race on the velodrome: seven rivals as strong as your FTP says you are (Track.java) ----
+  const ROLLING = 0, RACING = 1, DONE = 2, WHEEL = 2.3, FIELD = ['Kenji', 'Lucia', 'Jonas', 'Priya', 'Tomas', 'Ingrid', 'Mateo'], FORM = [1.04, 1, .97, .94, .91, .88, .84];
+  const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function track(ftp, dice) {
+    let clock = 0, lap = -1, was = 0, seen = 0, turn = 0, surges = [];
+    const t = { state: ROLLING, field: [], place: 0, surge: false, gap: 0,
+      /* the seven around you, three ahead and four behind; also after a crash, in the middle of a race */
+      line(w) {
+        lap = w.laps; was = w.d; seen = w.clock; clock = 0; turn = 0; w.lane = 0; t.place = 0; t.surge = false; t.state = w.d < LAP ? ROLLING : w.finished() ? DONE : RACING;
+        const order = FORM.map((f, i) => [dice(), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        t.field = order.map(([, i], k) => ({ name: FIELD[i], id: i, form: FORM[i] * (.98 + .04 * dice()), kick: 170 + 90 * dice(), d: w.d + WHEEL * (k < 3 ? 3 - k : 2 - k), v: w.v, shelter: 0, lane: 0, watts: 0, swing: false, at: -1 }));
+        surges = [6, 12, 18].map(l => (l + 4 * dice()) * LAP);
+      },
+      /* metres to the wheel ahead of you, 0 when there is none */
+      ahead(w) { let g = 0; for (const r of t.field) { const e = r.d - w.d; if (e > .5 && e < 60 && (!g || e < g)) g = e; } return g; },
+      stop() { for (const r of t.field) r.v = r.watts = 0; },
+      /* once a second, after your own second. racing: false in a workout, then they only ride along. Tells what begins: 'gun', 'surge', 'bell', 'won', 'done' or '' */
+      step(w, sec, kg, racing, drafting) {
+        if (lap !== w.laps || Math.abs(w.d - was) > 60 || !t.field.length) t.line(w);
+        const from = was, used = Math.max(.05, w.clock - seen), old = t.state; was = w.d; seen = w.clock; let news = '';
+        for (let i = 0, n = Math.round(sec * 10); i < n; i++) { const f = Math.min(1, (i + 1) * .1 / used); move(w, from + (w.d - from) * f, kg, racing, drafting); }
+        const togo = w.length - w.d;
+        if (!racing) { t.state = ROLLING; t.surge = false; return ''; }
+        if (t.state === ROLLING && w.d >= LAP) { t.state = RACING; news = 'gun'; }
+        if (t.state === RACING) {
+          const lead = Math.max(w.d, ...t.field.map(r => r.d)), s = surges.some(x => lead > x && lead < x + 330); if (s && !t.surge) news = 'surge'; t.surge = s; if (from < w.length - LAP && togo <= LAP) news = 'bell';
+          t.place = 1 + t.field.filter(r => r.d > w.d).length;
+          if (w.finished()) { const mine = clock - n10(sec) + Math.min(used, sec); t.place = 1 + t.field.filter(r => r.at >= 0 && r.at < mine).length; const first = Math.min(...t.field.map(r => r.at < 0 ? 1e9 : r.at)); t.gap = t.place > 1 ? mine - first : w.length - Math.max(...t.field.map(r => Math.min(r.d, w.length))); t.state = DONE; news = t.place === 1 ? 'won' : 'done'; }
+        }
+        return news;
+      },
+      /* two lines for the screen */
+      text(w) {
+        const n = Math.ceil((w.length - w.d) / LAP), go = n + (n === 1 ? ' lap' : ' laps') + ' to go';
+        if (t.state === ROLLING) return ['Rolling lap', 'The race starts when you pass the line'];
+        if (t.state === DONE) return t.place === 1 ? ['You won the race!', t.gap < .1 ? 'By the width of a tyre' : 'By ' + t.gap.toFixed(1) + ' m'] : ['You came ' + nth(t.place) + ' of 8', t.gap.toFixed(1) + ' s behind the winner'];
+        const a = t.field.filter(r => r.d > w.d).map(r => r.d - w.d), b = t.field.filter(r => r.d <= w.d).map(r => w.d - r.d), m = a.length ? Math.round(Math.max(...a)) + ' m to the front' : 'You are on the front, in the wind: ' + Math.round(Math.min(...b)) + ' m ahead';
+        return [nth(t.place || 1) + ' of 8 · ' + (n === 1 ? 'last lap!' : go), t.surge ? 'The pace goes up. Stay on the wheel!' : m];
+      } };
+    const n10 = sec => Math.round(sec * 10) / 10;
+    /* what the front of the race rides, as a share of FTP. Behind somebody you need about a quarter less */
+    const pace = togo => togo < 2 * LAP ? 1.18 : togo < 5 * LAP ? 1.1 : 1.02;
+    const cruise = (watts, kg, wind) => { let a = 0, b = 25; for (let i = 0; i < 24; i++) { const v = (a + b) / 2; if (watts * .975 > v * (kg * G * BOARDS + .5 * wind * v * v)) a = v; else b = v; } return a; };
+    /* a tenth of a second for all seven; me: where you are by then */
+    function move(w, me, kg, racing, drafting) {
+      const dt = .1, wind = w.wind(), going = racing && t.state === RACING, less = drafting ? 1 : .8, F = t.field, you = { d: me, v: w.v, lane: w.lane, you: true }, all = F.concat([you]); clock += dt; turn += dt;
+      const lead = Math.max(...all.map(r => r.d)), chase = lead - Math.max(...F.map(r => r.d)) > 8 ? 1.05 : 1, front = ftp * less * (t.surge ? Math.max(1.18, pace(w.length - lead)) : pace(w.length - lead)) * chase, slow = cruise(front, kg, wind) - .7;
+      const first = F.reduce((a, r) => r.swing || a && a.d > r.d ? a : r, null); // the one at the front takes a turn of about a lap, then swings up the banking and drops to the back
+      if (going && turn > 24 && first && first.d > me && w.length - lead > 5 * LAP) { first.swing = true; turn = 0; }
+      for (const r of F) {
+        const togo = w.length - r.d, dash = going && togo < r.kick; let wheel = null, last = true;
+        for (const o of all) { if (o === r) continue; const g = o.d - r.d; if (g < -.5 && g > -14 && !o.swing) last = false; if (g > .3 && g < 30 && !o.swing && (!going || o.v > slow) && (!wheel || o.d < wheel.d)) wheel = o; }
+        if (r.swing && last || r.swing && w.length - lead < 5 * LAP) r.swing = false;
+        let near = 0; for (const o of all) { const g = o.d - r.d; if (o !== r && g > .5 && (!near || g < near)) near = g; }
+        r.shelter += ((r.v > 3 && !r.swing ? shelter(near) : 0) - r.shelter) * .05;
+        const a = lean(r.d, r.v), u = r.v * a.short, hold = floorDrag(r, a, kg, wind) * u / .975, to = v => hold + kg * Math.max(u, WALK) * (v - r.v) * 1.2; let p;
+        if (togo <= 0) p = ftp * .4;
+        else if (dash) p = ftp * less * r.form * 1.4;
+        else if (!going) p = clamp(to(wheel ? wheel.v + .5 * (wheel.d - r.d - WHEEL) : w.v + .4 * (me + 3 * WHEEL - r.d)), 0, 900);
+        else if (r.swing) p = clamp(to(cruise(front, kg, wind) - 1.1), 0, front);
+        else if (wheel) p = clamp(to(wheel.v + .5 * (wheel.d - r.d - WHEEL)), 0, ftp * less * r.form * (togo < 2 * LAP ? 1.15 : togo < 5 * LAP ? 1.2 : 1.4));
+        else p = Math.min(front, ftp * less * r.form * (lead - r.d > 30 ? 1 : 1.3));
+        r.watts = p; const x = r.d; lapRoll(r, dt, p, kg, wind); if (x < w.length && r.d >= w.length) r.at = clock - dt * (r.d - w.length) / Math.max(.1, r.d - x);
+      }
+      lanes(all, dt); w.lane = you.lane;
+    }
+    /* nobody rides through anybody: whoever is down on the black line stays there, and the others go round higher up */
+    function lanes(all, dt) {
+      const put = []; for (const r of all.slice().sort((a, b) => b.d + (b.lane < .45 ? 2.5 : 0) - a.d - (a.lane < .45 ? 2.5 : 0))) {
+        let l = r.swing ? 1.8 : 0; while (l < 4.5 && put.some(q => Math.abs(q[0].d - r.d) < 2 && Math.abs(q[1] - l) < .8)) l += .9; put.push([r, l]);
+      }
+      for (const [r, l] of put) r.lane += clamp(l - r.lane, -.8 * dt, 1.4 * dt);
+    }
+    return t;
   }
 
   // ---- a recorded ride. Sample: [time ms, watts, cadence, km/h, metres, heart rate, target, second of the workout, altitude or null] ----
@@ -262,6 +352,6 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, ghost, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

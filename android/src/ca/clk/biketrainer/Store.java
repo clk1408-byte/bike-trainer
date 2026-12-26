@@ -93,6 +93,12 @@ final class Store {
         ride.delete();
     }
 
+    /** Running on a treadmill instead of riding a bike trainer. */
+    static boolean running(Context c) { return "run".equals(prefs(c).getString("sport", "ride")); }
+
+    /** Where the chosen machine's address is kept. */
+    static String machine(Context c) { return running(c) ? "treadmill" : "trainer"; }
+
     static int ftp(Context c) { return prefs(c).getInt("ftp", 0); }
 
     /** Your outfit in the 3D view; see RIDER in tools/world_places.js. */
