@@ -14,6 +14,7 @@ const HEAR=(()=>{
       const t=HILLS.loco();if(t){const[e,o]=from(t.p[0],t.p[2]);l.push({a:t.a,k:'train',e,o,v:t.v})}}
     if(R.rocky){for(const b of ROCKIES.bikes())l.push({a:b,k:'race',bike:true,e:b.d-me,o:b.o*b.dir-ride,v:b.s||0,rel:Math.abs((b.s||0)*b.dir-v)});const t=ROCKIES.heard();if(t)l.push({a:t.a,k:'train',freight:true,e:t.d,o:0,v:t.v})}
     if(WEEKEND.on()){const[s,w]=WEEKEND.mine();for(const p of WEEKEND.people()){const e=(p.s-s)*w;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:'road city kid tow'.includes(p.k),e,o:p.o*p.dir*w-ride,v:p.v,rel:Math.abs(p.v*p.dir*w-v)})}}
+    if(COMPANY.on()){for(const p of COMPANY.list()){const e=p.d-me;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:!p.foot,e,o:p.o*p.dir-ride,v:p.v,rel:Math.abs(p.v*p.dir-v)})}}
     if(DUTCH.on()){for(const p of DUTCH.folk()){const e=p.d-me;if(Math.abs(e)<40)l.push({a:p,k:p.k,bike:!p.walk&&p.k!=='angler',e,o:p.o*p.dir-ride,v:p.v,rel:Math.abs(p.v*p.dir-v)})}
       if(DUTCH.med())for(const q of DUTCH.cars())l.push(engine(q,q.k,q.d-me,q.o-ride,q.v,{r:q.k==='bus'?80:65}));}
     if(DUTCHLIFE.on()){for(const c of DUTCHLIFE.go()){if(c.type==='tram'||c.type==='train'){let n=from(c.x,c.z);for(const s of c.seg){const q=from(s[0],s[1]);if(Math.hypot(...q)<Math.hypot(...n))n=q}l.push({a:c,k:c.type,e:n[0],o:n[1],v:c.v})}
