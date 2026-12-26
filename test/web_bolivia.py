@@ -41,6 +41,10 @@ with sync_playwright() as p:
         for _ in range(4):
           q = g.evaluate("""()=>{const W=rideWorld,B=W.bolivia,up=W.R.up>1000,DN=d=>up?W.R.len-d:d,out=[];W.st.on=false;W.seek(30);W.st.real=undefined;W.place(.05);const plan=[...B.info().plan];for(const k of plan){const at=DN(k);W.seek(at-20);W.st.v=6;const n0=B.info().slips;let f=null,t=0;for(;t<9000&&(B.info().slips===n0||B.live().some(a=>a.off));t++){W.st.d+=.6;W.st.real=undefined;W.st.v=6;B.step(.1);const a=B.live().find(a=>a.off);if(a&&!f)f=[DN(a.d),a.d-W.st.d]}out.push([B.info().slips-n0,f,t/10])}W.st.v=0;return{plan,out,left:B.info().plan.length}}""")
           check("one or two careless riders", len(q["plan"]) in (1, 2) and all(34000 < k < 47000 for k in q["plan"]) and q["left"] == 0 and all(o[0] == 1 and 32500 < o[1][0] < 49000 and 10 < o[1][1] < 130 for o in q["out"]), q)
+        # riders meet trucks and vans on the old road, with you between them: they go round, nobody goes through
+        q = g.evaluate("""()=>{const W=rideWorld,B=W.bolivia,u=W.R.up>1000?-1:1,DN=d=>u<0?W.R.len-d:d,o={n:0,hit:0,stuck:0};W.st.on=false;for(const w of[32500,35500,37600,41000,44500,50000,56000])for(const[k,dir]of[['stake',-u],['van',-u],['stake',u]]){W.seek(DN(w));W.st.v=6;W.place(.05);B.live().length=0;const me=W.st.d,S=W.scan.half(me)-1.15,car=B.add(k,me+(dir>0?-60:100),-dir*Math.max(.55,S),{v:dir>0?7.5:4,dir,top:dir>0?7.5:4}),l=[0,1,2].map(j=>B.add('rider',u>0?me-14-9*j:me+30+9*j,0,{v:7.6,dir:u,top:7.6,lane:.3*j-.3,q:.5}));o.n++;
+          for(let i=0;i<500;i++){W.st.d+=.3;W.place(.05);for(const b of l)if(!b.gone&&!car.gone){if(Math.abs(b.d-car.d)<3.4&&Math.abs(b.o-car.o)<1.3)o.hit++;if(b.v<.3)o.stuck++}}}B.live().length=0;return o}""")
+        check("riders go round trucks", q["n"] == 21 and q["hit"] == 0 and q["stuck"] < 100, q)
         g.screenshot(path=out + "/%s.png" % ride); check("no errors", not bad, bad[:3]); c.close(); print("%s: %.1f km, %d m of climbing, gradient changes at most %.2f%% per 5 m, %d gradients sent over the join" % (name, r["len"] / 1000, r["up"], r["jump"], len(s)), flush=True)
     b.close()
 print("Death Road both ways: %d checks passed" % n)
