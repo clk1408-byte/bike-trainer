@@ -1,13 +1,55 @@
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
 const App = (() => {
   const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
-  const cfg = Object.assign({ name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true }, read('settings'));
+  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true }, read('settings'));
   function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
   const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
   const laps = read('laps'); // laps: your ten best of each course
+
+  // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
+  const tlog = (() => {
+    const TO = window.__trainerLog || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac/.test(ua) && navigator.maxTouchPoints > 1, mac = !ios && /Mac/.test(ua), android = /Android/.test(ua);
+    const system = () => (ios ? 'iPhone or iPad' : mac ? 'Mac' : android ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : 'Linux') + ', ' + (/Bluefy/.test(ua) ? 'Bluefy' : /Edg/.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'another browser');
+    /* the name a trainer sends, without an owner's name or a serial number */
+    const model = n => String(n || '').replace(/\S+['’]s\b\s*/g, '').replace(/[ _#:-]+(?=[0-9A-F]*[0-9])[0-9A-F]{3,}(?![0-9A-Za-z])/gi, '').slice(0, 40);
+    const about = () => ({ device: ios || android ? 'phone' : 'laptop', system: system(), app: 'web ' + (window.BUILD || '') });
+    let now = null /* the trainer connected */, busy = false;
+    const post = async () => {
+      if (busy || !TO || !cfg.tell) return; busy = true;
+      try {
+        for (let l; (l = read('tout').list) && l.length;) {
+          const r = await fetch(TO, { method: 'POST', body: JSON.stringify(l[0]), headers: { 'Content-Type': 'text/plain' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+          if (!r.ok && r.status !== 400 && r.status !== 413) break; // the Pi is full or not ready: another time
+          write('tout', { list: (read('tout').list || []).slice(1) });
+        }
+      } catch (e) { note('trainer list: ' + e); } finally { busy = false; }
+    };
+    const queue = o => { if (!cfg.tell) return; write('tout', { list: (read('tout').list || []).concat(Object.assign(o, about())).slice(-20) }); post(); };
+    return {
+      ios, mac, android, post,
+      /* a connection that didn't work: told once a day */
+      failed(result) { const said = read('tsaid'), day = new Date().toDateString(), k = result + ' ' + (now ? now.model : ''); if (said[k] === day || !TO || !cfg.tell) return; write('tsaid', Object.assign(said, { [k]: day })); queue(Object.assign({ result }, now && { model: now.model, kind: now.kind })); },
+      connected(name, kind) { now = { model: model(name), kind: ['Tacx', 'FTMS', 'Wahoo'][kind] }; const at = Date.now(), me = now; setTimeout(() => { if (now === me && trainer.state === 'on' && !(S.dataAt > at)) this.failed('no-watts'); }, 90000); },
+      forget() { now = null; },
+      resistance(ok) { if (now && (!ok || now.resistance !== 'refused')) now.resistance = ok ? 'confirmed' : 'refused'; },
+      /* once a second while riding; written down every ten, so a ride that is cut short is told at the next opening */
+      second(watts, cadence, kmh) {
+        if (!now || !cfg.tell) return; let r = this.ride || read('tlog');
+        if (!r.result || r.model !== now.model) { if (r.result) this.end(); r = { result: 'rode', model: now.model, kind: now.kind, secs: 0, drops: 0 }; }
+        this.ride = r; r.secs++;
+        if (watts > 0) r.watts = true; if (cadence > 0) r.cadence = true; if (kmh > 0) r.speed = true; r.resistance = now.resistance || (S.sent ? 'sent' : r.resistance); if (r.secs % 10 === 1) write('tlog', r);
+      },
+      dropped() { if (this.ride) this.ride.drops++; },
+      /* the ride is over, finished or not */
+      end() { const r = this.ride || read('tlog'); this.ride = null; write('tlog', {}); if (!r.result || r.secs < 10 || !r.watts) return; const { secs, ...o } = r; queue(Object.assign(o, { mins: Math.max(1, Math.round(secs / 60)) })); }
+    };
+  })();
+  /* what to use instead, when this browser has no Bluetooth */
+  const noBt = () => tlog.ios ? 'This iPhone or iPad browser can\'t connect to a trainer. Install the free Bluefy browser from the App Store and open this same link in it. (Bluefy has not been tried with this app yet.)' : tlog.mac ? 'This browser can\'t connect to a trainer. On a Mac, open this page in Google Chrome or Microsoft Edge, not Safari or Firefox.' : tlog.android ? 'This browser can\'t connect to a trainer. Open this page in Google Chrome.' : 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer with Bluetooth.';
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -16,16 +58,17 @@ const App = (() => {
   const trainer = link('trainer'), strap = link('strap'); let kind = C.TACX, meter = C.SMART.meter(), controlled = false;
   const canBt = () => !!navigator.bluetooth;
   async function pick(l, any) {
+    if (!canBt()) { say2(noBt()); return; }
     const opt = l === trainer ? [ID.fec, ID.ftms, ID.power] : [ID.hr];
     const filters = l === trainer ? [{ services: [ID.fec] }, { services: [ID.ftms] }, { services: [ID.power] }, { namePrefix: 'Tacx' }, { namePrefix: 'KICKR' }, { namePrefix: 'Wahoo' }] : [{ services: [ID.hr] }, { namePrefix: 'HRM' }];
     let d; try { d = await navigator.bluetooth.requestDevice(any ? { acceptAllDevices: true, optionalServices: opt } : { filters, optionalServices: opt }); }
-    catch (e) { note(l.label + ' choice: ' + e); if (e.name !== 'NotFoundError') l.state = 'failed'; else if (/adapter|turned off/i.test(e.message)) l.state = 'nobt'; paint(); return; }
+    catch (e) { note(l.label + ' choice: ' + e); if (l === trainer) { tlog.forget(); tlog.failed(e.name === 'NotFoundError' && !/adapter|turned off/i.test(e.message) ? 'not-picked' : 'bluetooth-off'); } if (e.name !== 'NotFoundError') l.state = 'failed'; else if (/adapter|turned off/i.test(e.message)) l.state = 'nobt'; paint(); return; }
     use(l, d);
   }
   function use(l, d) {
     if (l.dev && l.dev !== d) { l.wanted = false; try { l.dev.gatt.disconnect(); } catch (e) { } }
-    l.dev = d; l.name = d.name || 'device'; l.wanted = true; l.tries = 0;
-    if (!d.__heard) { d.__heard = true; d.addEventListener('gattserverdisconnected', () => { if (l.dev !== d) return; note(l.label + ' disconnected'); l.out = null; lost(l); if (l.wanted) { l.state = 'retry'; setTimeout(() => connect(l), 1500); } else l.state = 'off'; paint(); }); }
+    l.dev = d; l.name = d.name || 'device'; l.wanted = true; l.tries = 0; if (l === trainer) tlog.forget();
+    if (!d.__heard) { d.__heard = true; d.addEventListener('gattserverdisconnected', () => { if (l.dev !== d) return; note(l.label + ' disconnected'); if (l === trainer && S.phase !== 'idle') tlog.dropped(); l.out = null; lost(l); if (l.wanted) { l.state = 'retry'; setTimeout(() => connect(l), 1500); } else l.state = 'off'; paint(); }); }
     connect(l);
   }
   const lost = l => { if (l === trainer) { S.watts = S.cadence = -1; S.kmh = 0; controlled = false; } else S.hr = -1; };
@@ -35,10 +78,11 @@ const App = (() => {
       const g = await Promise.race([d.gatt.connect(), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 20000))]);
       if (l === trainer) await greet(l, g); else await listen(g, ID.hr, ID.hrm, b => { S.hr = C.heartRate(b); S.hrAt = Date.now(); });
       if (l.dev !== d || !d.gatt.connected) throw Error('dropped');
-      l.state = 'on'; l.tries = 0; note(l.label + ' ready: ' + l.name); if (l === trainer) { S.sent = ''; S.erg.restart(); }
+      l.state = 'on'; l.tries = 0; note(l.label + ' ready: ' + l.name); if (l === trainer) { S.sent = ''; S.erg.restart(); tlog.connected(l.name, kind); }
     } catch (e) {
       note(l.label + ': ' + e); l.out = null; try { d.gatt.disconnect(); } catch (x) { }
-      if (e.fatal) { l.state = 'unfit'; l.wanted = false; } else if (++l.tries > (S.phase === 'idle' ? 4 : 200)) { l.state = 'failed'; l.wanted = false; } else { l.state = 'retry'; setTimeout(() => connect(l), Math.min(8000, 1000 * l.tries)); }
+      const gone = why => { if (l === trainer && S.phase === 'idle') { tlog.connected(l.name, kind); tlog.failed(why); tlog.forget(); } };
+      if (e.fatal) { l.state = 'unfit'; l.wanted = false; gone('no-control'); } else if (++l.tries > (S.phase === 'idle' ? 4 : 200)) { l.state = 'failed'; l.wanted = false; gone('connect-failed'); } else { l.state = 'retry'; setTimeout(() => connect(l), Math.min(8000, 1000 * l.tries)); }
     }
     l.busy = false; paint();
   }
@@ -57,9 +101,9 @@ const App = (() => {
     }
     controlled = true; note('trainer control: ' + ['Tacx', 'standard (FTMS)', 'Wahoo'][kind]);
   }
-  const answer = b => { const p = C.SMART.problem(kind, b); if (p) note('trainer: ' + p); };
+  const answer = b => { const p = C.SMART.problem(kind, b); if (p) note('trainer: ' + p); if (b.length >= 3) tlog.resistance(!p); };
   function reading(r) { if (!r || r.watts < 0) return; S.watts = r.watts; S.cadence = r.cadence === 0 && r.watts > 20 ? -1 : r.cadence; if (r.kmh >= 0) S.kmh = r.kmh; S.dataAt = Date.now(); }
-  function onTacx(b) { const r = C.FEC.parse(b); if (!r) return; if (r.page === 0x19) { S.watts = r.watts; S.cadence = r.cadence; S.dataAt = Date.now(); } else if (r.page === 0x10 && r.kmh >= 0) S.kmh = r.kmh; else if (r.page === 0x47 && r.status > 0 && r.status < 4) note('trainer: command 0x' + r.last.toString(16) + ' not accepted, ' + r.status); }
+  function onTacx(b) { const r = C.FEC.parse(b); if (!r) return; if (r.page === 0x19) { S.watts = r.watts; S.cadence = r.cadence; S.dataAt = Date.now(); } else if (r.page === 0x10 && r.kmh >= 0) S.kmh = r.kmh; else if (r.page === 0x47 && r.status === 0) tlog.resistance(true); else if (r.page === 0x47 && r.status < 4) { tlog.resistance(false); note('trainer: command 0x' + r.last.toString(16) + ' not accepted, ' + r.status); } }
   /* one at a time: a second write while the first is under way is refused by the browser */
   function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
 
@@ -92,7 +136,7 @@ const App = (() => {
   function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
-    if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
+    if (S.phase === 'idle') return; tlog.end(); S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
     const p = S.plan, x = S.samples, demo = S.demo; S.message = ''; if (demo) { if (!DEMO) S.demo = false; S.watts = S.cadence = S.hr = -1; openSetup('Practice ride finished. Practice rides are not saved.'); return; }
     if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
     const ride = { start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x, photos: S.photos }; let ok = true; try { await flush(); await rides.add(ride); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
@@ -118,7 +162,7 @@ const App = (() => {
     if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
-    S.tickAt = now;
+    S.tickAt = now; if (!S.demo) tlog.second(S.watts, S.cadence, S.kmh);
     const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), hills() || S.ask ? +w.height().toFixed(2) : null];
     S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
     S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); }
@@ -165,7 +209,7 @@ const App = (() => {
     } catch (e) { note('rescue: ' + e); }
   }
   function offerBack() { const b = S.back, e = $id('s-back'); if (!e) return; e.hidden = !b; if (!b) return; const m = C.summary(b.samples); $id('s-bt').textContent = 'Your last ride was cut short: ' + b.head.name + ', ' + (m.distM / 1000).toFixed(1) + ' km, ' + C.hms(m.movingS) + '.' + (b.place ? ' Continue takes you back to the same place.' : ''); $id('s-bc').hidden = !b.place; }
-  async function saveBack() { const b = S.back; if (!b) return; try { await rides.add(Object.assign({ start: b.samples[0][0], samples: b.samples, photos: b.photos }, b.head)); await rides.clearActive(); S.back = null; if (S.route) $id('pick').dispatchEvent(new Event('change')); offerBack(); openSetup('Ride saved on this laptop.'); } catch (e) { bad(e); say2('The ride could not be saved. ' + e.message); } }
+  async function saveBack() { const b = S.back; if (!b) return; tlog.end(); try { await rides.add(Object.assign({ start: b.samples[0][0], samples: b.samples, photos: b.photos }, b.head)); await rides.clearActive(); S.back = null; if (S.route) $id('pick').dispatchEvent(new Event('change')); offerBack(); openSetup('Ride saved on this laptop.'); } catch (e) { bad(e); say2('The ride could not be saved. ' + e.message); } }
   /* back on the road where the ride stopped; the recording goes on in the same ride */
   async function goBack() {
     const b = S.back; if (!b || S.phase !== 'idle' || b.busy) return; if (!ready()) return say2('Connect your trainer first, then press Continue.'); b.busy = true;
@@ -252,7 +296,7 @@ const App = (() => {
   panel.innerHTML = `<div class="in"><header><h2>GPX Ride World</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><div id="s-new" hidden><b>A new version is ready.</b> <span>It opens in a few seconds. Rides and settings stay, and you connect the trainer again.</span><div><button id="s-nb" class="main">Update now</button></div></div><div id="s-back" hidden><b id="s-bt"></b><div><button id="s-bc" class="main">Continue ride</button><button id="s-bs">End it and save</button></div></div><button id="s-ftp" class="main" hidden></button>
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
-   <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
+   <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
    <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label>Bike weight <input id="s-bike" type="number" step="0.1"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit" class="main">Choose Rider</button></div></section>
    <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
    <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts, and your best laps on the leaderboard. Never your heart rate.</p></section></div>
@@ -270,14 +314,15 @@ const App = (() => {
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
+    $id('s-tell').checked = cfg.tell; $id('s-tell').onchange = e => { cfg.tell = e.target.checked; save(); if (!cfg.tell) { write('tlog', {}); write('tout', {}); } };
     $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
     $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };
     $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'gpx-ride-world-report.txt'; a.click(); };
-    if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer.'; } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
-    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(offerBack); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
+    if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = noBt(); } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {

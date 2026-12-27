@@ -4,6 +4,7 @@ import gzip, json, math, os, pickle, struct
 import numpy as np
 import pyproj
 from scipy.spatial import cKDTree
+import road_clear
 J = lambda p: json.load(open(p, encoding="utf-8")); gz = lambda b: gzip.compress(b, 9, mtime=0); r1 = lambda v: round(float(v), 1)
 
 def build(ride, s, D, out):
@@ -22,7 +23,7 @@ def build(ride, s, D, out):
          "names": [[a, b, t] for (a, t), b in zip(nm, [q[0] for q in nm[1:]] + [r1(L + 5)])], "looks": [], "signs": [], "props": {"decks": [[r1(d[a]), r1(d[b - 1])] for a, b in q if b - a > 1]}}
     if X: R.update(X["top"]); R["dutch"].update({k: X[k] for k in ("mills", "places", "busy", "edge", "med")}); R["dutch"]["at"] = [[x, z, 1] for x, z, *_ in X["mills"]]
     M = {"box": [r1(v) for v in (C[:, 0].min(), C[:, 0].max(), C[:, 1].min(), C[:, 1].max())], "roads": [], "water": [], "areas": [], "build": [], "nodes": [], "names": R["names"], "turns": [], "junctions": [], "credit": app["credit"]}
-    blobs, LL, nt = [], [], 0
+    blobs, LL, nt, road = [], [], 0, road_clear.Road(Q, R["half"]) if X else None
     def add(b): blobs.append(b); return len(b)
     have = {t[:2]: t[2] for t in pickle.load(open(D + "tiles.pkl", "rb"))}; town = {tuple(map(int, f[:-4].split("_"))) for f in os.listdir(D + "d")}
     for k in sorted(set(have) | town):
@@ -32,7 +33,10 @@ def build(ride, s, D, out):
         if "t" in fl:
             raw = gzip.open(D + "scan/t/%d_%d.bin" % k).read(); n = struct.unpack("<I", raw[:4])[0]; a = np.frombuffer(raw[4:4 + 4 * n], "<u2").reshape(2, n); o = np.frombuffer(raw[4 + 4 * n:], np.uint8).reshape(4, n); x, z = a * .1 + np.array(k)[:, None] * 512; h, j = tn.query(np.c_[x, z]); ok = (h > W[j] + .7) & ~((h < W[j] + 2.6) & (o[0] * .25 < 4)); nt += int(ok.sum())
             if ok.any(): e["t"] = add(gz(struct.pack("<I", int(ok.sum())) + a[:, ok].tobytes() + o[:, ok].tobytes()))
-        if k in town: e["d"] = add(open(D + "d/%d_%d.bin" % k, "rb").read())
+        if k in town:
+            b = open(D + "d/%d_%d.bin" % k, "rb").read()
+            if X: b = road_clear.pack(road_clear.clear(road, json.loads(gzip.decompress(b)), (k[0] * 512, k[1] * 512), {}))   # Mallorca's map put things on the road
+            e["d"] = add(b)
         LL.append(e)
     f = J(D + "far.json"); far = {g: {k: f[g][k] for k in ("x0", "z0", "step", "cols", "rows")} | {"n": add(open(D + "scan/%s.bin" % g, "rb").read())} | ({"c": add(open(D + "add/far120_cover.bin", "rb").read())} if g == "far120" else {}) for g in ("far40", "far120")}
     sea = {"sea": X["sea"] | {"n": add(open(D + "add/sea.bin", "rb").read())}} if X else {}

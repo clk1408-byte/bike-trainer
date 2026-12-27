@@ -129,6 +129,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (world != null && screen == Screen.WORLD) world.onResume();
         checkUnfinished();
+        TrainerLog.tidy(this);
         ensureService();
         handler.post(refresh);
         getSystemService(android.app.NotificationManager.class).cancel(UpdateReceiver.NOTE);
@@ -157,7 +158,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         if (hasPermissions()) ensureService();
-        else toast("Allow \"Nearby devices\" so the app can talk to the trainer.");
+        else { toast("Allow \"Nearby devices\" so the app can talk to the trainer."); TrainerLog.forget(); TrainerLog.failed(this, "bluetooth-off"); }
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
@@ -193,10 +194,10 @@ public final class MainActivity extends Activity {
                 .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + ", " + Ride.km(r.distM) + " km. The app stopped before you finished."
                         + (r.place == null ? "" : " Continue takes you back to the same place on the route."))
                 .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); if (r.place != null) showWorld(); else showLive(); })
-                .setNeutralButton("Save it", (d, x) -> { File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
+                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
                 .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
                         .setCancelable(false)
-                        .setPositiveButton("Delete", (d2, x2) -> j.delete())
+                        .setPositiveButton("Delete", (d2, x2) -> { j.delete(); TrainerLog.end(this); })
                         .setNegativeButton("Keep", (d2, x2) -> checkUnfinished()).show())
                 .show();
     }
@@ -220,6 +221,7 @@ public final class MainActivity extends Activity {
             }
             // Android's question about an update waits until nobody is riding or choosing a road
             if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
+            if (Updater.step == Updater.Step.READY && screen == Screen.HOME && !riding()) offerUpdate();
             if (updater != null) updater.run();
             handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
         }
@@ -249,6 +251,22 @@ public final class MainActivity extends Activity {
         Updater.question = null;
         if (q == null) Updater.step = Updater.Step.READY; // the question is gone: start over
         else startActivity(q);
+    }
+
+    private AlertDialog offer;
+
+    /** A new version and the home screen in front: ask once. "Later" is left in peace until the next day. */
+    private void offerUpdate() {
+        SharedPreferences p = Store.prefs(this);
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+        if (RideService.demo || (offer != null && offer.isShowing()) || !hasWindowFocus() || Store.activeJournal(this).exists() || today.equals(p.getString("update_asked", ""))) return;
+        Runnable asked = () -> p.edit().putString("update_asked", today).apply();
+        offer = new AlertDialog.Builder(this).setTitle("A new version is ready")
+                .setMessage("Version " + Updater.name + " is ready. Update the app now? Your rides and settings stay.")
+                .setPositiveButton("Update now", (d, x) -> { asked.run(); update(); })
+                .setNegativeButton("Later", (d, x) -> asked.run())
+                .setOnCancelListener(d -> asked.run())
+                .show();
     }
 
     private void update() {
@@ -996,6 +1014,16 @@ public final class MainActivity extends Activity {
             toast("Saved");
         }), matchWrap(dp(8)));
 
+        Switch tell = new Switch(this);
+        tell.setText("Report which trainer worked");
+        tell.setTextColor(TEXT);
+        tell.setTextSize(16);
+        tell.setChecked(TrainerLog.on(this));
+        tell.setOnCheckedChangeListener((b, yes) -> TrainerLog.turn(this, yes));
+        LinearLayout list = card(col, "Trainer list");
+        list.addView(tell);
+        list.addView(text("After a ride, or when a trainer won't connect. No name: only the trainer's model, what it sent and your kind of phone.", 13, DIM, false));
+
         stravaCard(col, p);
 
         LinearLayout help = card(col, "If something goes wrong");
@@ -1077,6 +1105,7 @@ public final class MainActivity extends Activity {
         BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
         if (adapter == null) { toast("This phone has no Bluetooth."); return; }
         if (!adapter.isEnabled()) {
+            if (trainer && !Store.running(this)) { TrainerLog.forget(); TrainerLog.failed(this, "bluetooth-off"); }
             startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
             return;
         }
@@ -1137,10 +1166,20 @@ public final class MainActivity extends Activity {
             picked[0] = true;
             Store.prefs(this).edit().putString(key + "_addr", dev.getAddress()).putString(key + "_name", n)
                     .putInt(key + "_type", Build.VERSION.SDK_INT >= 35 ? dev.getAddressType() : -1).apply();
+            if (trainer && !run) { // still not connected after a minute: note that for the list of trainers
+                final String named = n == null ? "" : n;
+                handler.postDelayed(() -> {
+                    RideService now = RideService.instance;
+                    if (now == null || now.trainer == null || !now.trainer.address.equals(dev.getAddress()) || now.trainer.state == GattLink.READY || riding()) return;
+                    TrainerLog.connected(named, -1);
+                    TrainerLog.failed(this, "connect-failed");
+                }, 60000);
+            }
             dlg.dismiss();
         });
         dlg.setOnDismissListener(d -> {
             try { scanner.stopScan(cb); } catch (Exception ignored) { }
+            if (trainer && !run && !picked[0]) { TrainerLog.forget(); TrainerLog.failed(this, "not-picked"); }
             if (!picked[0] && !oldAddr.isEmpty()) { // cancelled: keep the device you had
                 Store.prefs(this).edit().putString(key + "_addr", oldAddr).putString(key + "_name", oldName).putInt(key + "_type", oldType).apply();
             }

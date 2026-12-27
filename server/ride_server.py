@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
-Strava uploads for laptops, when set up, are in ride_strava.py, and the leaderboard is in ride_board.py.
+Strava uploads for laptops, when set up, are in ride_strava.py, the leaderboard is in ride_board.py,
+and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
@@ -16,12 +17,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ride_board
 import ride_strava
+import ride_trainers
 
 PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 10, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
 STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
 LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")
 board = ride_board.Board.load()
+trainers = ride_trainers.Log.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
@@ -84,6 +87,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.path == ride_trainers.PATH: return self.trainer()
         m = STRAVA.fullmatch(self.path)
         if m: return self.strava(m.group(1))
         m = LAPS.fullmatch(self.path)
@@ -98,6 +102,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(400, {"error": "bad request"})
         others = swap(m.group(1), me)
         self.answer(*((503, {"error": "full"}) if others is None else (200, {"riders": others})))
+
+    def trainer(self):
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= ride_trainers.BODY: return self.answer(413, {"error": "too large"})
+            self.answer(*((200, {}) if trainers.add(self.rfile.read(n)) else (503, {"error": "full"})))
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
 
     def laps(self, code):
         """{"id","name","kit","key"} asks for the top ten; with "secs", "len", "w" and "at" it also adds a finished lap."""

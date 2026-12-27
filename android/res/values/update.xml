@@ -2,4 +2,6 @@
 <resources>
     <!-- Where the app looks for a newer version: the folder with version.json and BikeTrainer.apk -->
     <string name="update_from" translatable="false">https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/apk/</string>
+    <!-- where the app tells which trainer was ridden (TrainerLog.java) -->
+    <string name="trainer_list" translatable="false">https://homepi.tail8d2acd.ts.net:8443/trainer</string>
 </resources>

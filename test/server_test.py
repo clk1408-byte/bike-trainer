@@ -1,7 +1,7 @@
 """Checks the group ride server over real HTTP."""
-import http.client, json, os, subprocess, sys, time
+import http.client, json, os, subprocess, sys, tempfile, time
 here = os.path.dirname(os.path.abspath(__file__)); port = 18095
-p = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", str(port)], stdout=subprocess.PIPE); p.stdout.readline(); n = 0
+p = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", str(port)], stdout=subprocess.PIPE, env=dict(os.environ, STATE_DIRECTORY=tempfile.mkdtemp())); p.stdout.readline(); n = 0
 def post(path, body):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", path, body if isinstance(body, bytes) else json.dumps(body))
     r = c.getresponse(); return r.status, json.loads(r.read())
@@ -38,6 +38,17 @@ try:
     for bad in (dict(L, secs=10), dict(L, len=5), dict(L, key="../x"), dict(L, secs="fast"), dict(L, secs=2000)): check("refuses lap %r" % bad, post("/board/ABCDEFGH23", bad)[0] == 400)
     s, r = post("/board/ABCDEFGH23", dict(L, key="tremblant.2", secs=9500)); check("a new version of a course has its own board", s == 200 and [x["name"] for x in r["top"]] == ["Ann"])
     for i in range(30): check("room for many courses", post("/board/ABCDEFGH23", dict(L, key="course-%d" % i))[0] == 200)
-    import ride_board, tempfile; f = tempfile.mkdtemp() + "/board.json"; b1 = ride_board.Board(f); b1.add("AAAAAAAA", dict(A), "tremblant", 88900, 9000, 5); check("kept on disk", ride_board.Board(f).top("AAAAAAAA", "tremblant", "x")[0]["secs"] == 9000)
+    import ride_board; f = tempfile.mkdtemp() + "/board.json"; b1 = ride_board.Board(f); b1.add("AAAAAAAA", dict(A), "tremblant", 88900, 9000, 5); check("kept on disk", ride_board.Board(f).top("AAAAAAAA", "tremblant", "x")[0]["secs"] == 9000)
+    # which trainers were ridden: no group needed, nothing about who
+    T = {"result": "rode", "model": "Ann's Tacx Neo 2T 23456", "kind": "Tacx", "watts": True, "cadence": True, "speed": False, "resistance": "confirmed", "mins": 42, "drops": 1, "device": "phone", "system": "Android 15", "app": "1.206", "name": "Ann", "id": "aaaaaaaa"}
+    check("takes a trainer report", post("/trainer", T) == (200, {})); check("and a failure", post("/trainer", {"result": "no-bluetooth", "device": "laptop", "system": "Mac, Safari", "app": "web"})[0] == 200)
+    for bad in (b"{", b"[]", {"result": "other"}, {}): check("refuses report %r" % bad, post("/trainer", bad)[0] == 400)
+    check("long report", post("/trainer", dict(T, system="x" * 900))[0] == 413)
+    import ride_trainers as rt
+    l = rt.line(dict(T, model="KICKR CORE 1A2B", system="a|b\nc"), "2027-01-02"); check("one plain line", l == "2027-01-02 | rode 42 min | KICKR CORE (Tacx) | watts yes, cadence yes, speed no, resistance trainer confirmed | dropouts 1 | phone, abc | app 1.206")
+    check("no owner, no serial number", rt.model(T["model"]) == "Tacx Neo 2T" and rt.model("Wahoo KICKR SNAP 5F3A") == "Wahoo KICKR SNAP" and rt.model("Elite T300") == "Elite T300")
+    f = tempfile.mkdtemp() + "/trainers.log"; t = rt.Log(f); check("a line in the file", t.add(json.dumps(T), "2027-01-02") and "Ann" not in open(f).read() and "aaaaaaaa" not in open(f).read())
+    for i in range(rt.DAY - 1): t.add(json.dumps(T), "2027-01-02")
+    check("a day has a limit", not t.add(json.dumps(T), "2027-01-02") and t.add(json.dumps(T), "2027-01-03"))
     print("Group ride server: %d checks passed" % n)
 finally: p.kill()

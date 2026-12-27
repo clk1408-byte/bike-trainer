@@ -29,6 +29,7 @@ adb reverse tcp:8099 tcp:8099; adb uninstall $A > /dev/null; adb install apk/Bik
 for p in BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb shell pm grant $A android.permission.$p; done
 [ "$(version)" = versionName=1.1 ]; say $? "the old version is installed"
 adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
+see | grep -q "A new version is ready"; say $? "the app asks about the new version when it opens"; shot 29-update-popup; tap Later
 tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
 # a download that is not what was promised is refused
 mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
