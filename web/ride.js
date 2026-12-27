@@ -259,14 +259,17 @@ const App = (() => {
     } };
 
   // ---- Strava: the Pi holds the key and passes each ride on ----
+  const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
   const strava = { info: null, note: '', busy: false,
     async ask(o) {
-      if (!cfg.group) throw Error('Join your group first. Strava goes through the same Pi.'); if (!cfg.rider) { cfg.rider = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); }
+      const to = [PI, cfg.group && cfg.group.replace('/r/', '/strava/')].filter(Boolean); // the second is for a Pi not updated yet
+      if (!to.length) throw Error('Join your group first. Strava goes through the same Pi.'); if (!cfg.rider) { cfg.rider = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); }
       const c = new AbortController(), t = setTimeout(() => c.abort(), 90e3); let r, j;
-      try { r = await fetch(cfg.group.replace('/r/', '/strava/'), { method: 'POST', body: JSON.stringify(Object.assign({ rider: cfg.rider }, o)), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); j = await r.json(); } catch (e) { note('strava: ' + e); throw Error("Can't reach the Pi. Is it on?"); } finally { clearTimeout(t); }
-      if (!r.ok) throw Error(j.error === 'not found' ? 'The Pi needs its newer server first.' : j.error || 'The Pi answered ' + r.status); return j;
+      try { for (const u of to) { r = await fetch(u, { method: 'POST', body: JSON.stringify(Object.assign({ rider: cfg.rider }, o)), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); j = await r.json(); if (r.status !== 404 || j.error !== 'not found') break; } } catch (e) { note('strava: ' + e); throw Error("Can't reach the Pi. Is it on?"); } finally { clearTimeout(t); }
+      if (!r.ok) throw Error(j.error === 'not found' ? "Strava sign-in isn't ready yet. Try again later." : j.error || 'The Pi answered ' + r.status); return j;
     },
-    async look() { if (!cfg.group) { this.info = null; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
+    /* a laptop that never tried Strava has nothing to ask about */
+    async look() { if (!PI && !cfg.group) { this.info = null; this.note = ''; return paintStrava(); } if (!cfg.rider) { this.info = { connected: false }; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
     async connect() {
       if (S.phase !== 'idle') return; try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
         location.assign('https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: i.client, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'read,activity:write', state })); } catch (e) { this.note = e.message; paintStrava(); }
@@ -286,7 +289,7 @@ const App = (() => {
       } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
     } };
   function paintStrava() {
-    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected); $id('s-sv').textContent = !cfg.group ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !cfg.group; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
+    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
   }
 
   const before = rescue(); // the page waits for this, to open the route where a cut-short ride stopped

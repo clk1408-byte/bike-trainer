@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
-Strava uploads for laptops, when set up, are in ride_strava.py, the leaderboard is in ride_board.py,
+Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the leaderboard is in ride_board.py,
 and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
@@ -21,7 +21,7 @@ import ride_trainers
 
 PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 10, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
-STRAVA = re.compile(r"/strava/([A-Z0-9]{8,16})")
+STRAVA = re.compile(r"/strava(?:/([A-Z0-9]{8,16}))?")  # no group code needed; older apps still send one
 LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")
 board = ride_board.Board.load()
 trainers = ride_trainers.Log.load()
@@ -126,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def strava(self, code):
         if not strava: return self.answer(404, {"error": "Strava isn't set up on the Pi yet."})
-        if not strava.allowed(code): return self.answer(403, {"error": "Strava on the Pi is set up for a different group."})
+        if code and not strava.allowed(code): return self.answer(403, {"error": "Strava on the Pi is set up for a different group."})
         if not uploads.acquire(timeout=5): return self.answer(503, {"error": "The Pi is busy. Try again in a minute."})
         try:
             n = int(self.headers.get("Content-Length", ""))
