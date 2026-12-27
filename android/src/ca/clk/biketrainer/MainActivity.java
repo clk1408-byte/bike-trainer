@@ -129,6 +129,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         if (world != null && screen == Screen.WORLD) world.onResume();
         checkUnfinished();
+        TrainerLog.tidy(this);
         ensureService();
         handler.post(refresh);
         getSystemService(android.app.NotificationManager.class).cancel(UpdateReceiver.NOTE);
@@ -157,7 +158,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         if (hasPermissions()) ensureService();
-        else toast("Allow \"Nearby devices\" so the app can talk to the trainer.");
+        else { toast("Allow \"Nearby devices\" so the app can talk to the trainer."); TrainerLog.forget(); TrainerLog.failed(this, "bluetooth-off"); }
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
@@ -193,10 +194,10 @@ public final class MainActivity extends Activity {
                 .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + ", " + Ride.km(r.distM) + " km. The app stopped before you finished."
                         + (r.place == null ? "" : " Continue takes you back to the same place on the route."))
                 .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); if (r.place != null) showWorld(); else showLive(); })
-                .setNeutralButton("Save it", (d, x) -> { File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
+                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
                 .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
                         .setCancelable(false)
-                        .setPositiveButton("Delete", (d2, x2) -> j.delete())
+                        .setPositiveButton("Delete", (d2, x2) -> { j.delete(); TrainerLog.end(this); })
                         .setNegativeButton("Keep", (d2, x2) -> checkUnfinished()).show())
                 .show();
     }
@@ -220,6 +221,7 @@ public final class MainActivity extends Activity {
             }
             // Android's question about an update waits until nobody is riding or choosing a road
             if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
+            if (Updater.step == Updater.Step.READY && screen == Screen.HOME && !riding()) offerUpdate();
             if (updater != null) updater.run();
             handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
         }
@@ -249,6 +251,22 @@ public final class MainActivity extends Activity {
         Updater.question = null;
         if (q == null) Updater.step = Updater.Step.READY; // the question is gone: start over
         else startActivity(q);
+    }
+
+    private AlertDialog offer;
+
+    /** A new version and the home screen in front: ask once. "Later" is left in peace until the next day. */
+    private void offerUpdate() {
+        SharedPreferences p = Store.prefs(this);
+        String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date());
+        if (RideService.demo || (offer != null && offer.isShowing()) || !hasWindowFocus() || Store.activeJournal(this).exists() || today.equals(p.getString("update_asked", ""))) return;
+        Runnable asked = () -> p.edit().putString("update_asked", today).apply();
+        offer = new AlertDialog.Builder(this).setTitle("A new version is ready")
+                .setMessage("Version " + Updater.name + " is ready. Update the app now? Your rides and settings stay.")
+                .setPositiveButton("Update now", (d, x) -> { asked.run(); update(); })
+                .setNegativeButton("Later", (d, x) -> asked.run())
+                .setOnCancelListener(d -> asked.run())
+                .show();
     }
 
     private void update() {
@@ -766,7 +784,7 @@ public final class MainActivity extends Activity {
     private byte[] fit(Ride r) { return FitWriter.encode(r, TimeZone.getDefault().getOffset(r.startMs) / 1000); }
 
     private void upload(File f, Ride r) {
-        if (!Strava.configured(this) || !Strava.connected(this)) {
+        if (!Strava.ready(this)) {
             new AlertDialog.Builder(this).setMessage("Connect your Strava account first. The ride stays saved here, so you can upload it later from History.")
                     .setPositiveButton("Go to Settings", (d, x) -> showSettings()).setNegativeButton("Later", null).show();
             return;
@@ -778,7 +796,7 @@ public final class MainActivity extends Activity {
         new Thread(() -> {
             String result;
             try {
-                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), (r.run ? "run-" : "bike-") + r.startMs + ".fit", t -> uploadStatus = t);
+                long id = Strava.upload(getApplicationContext(), fit(r), r.title(), r.startMs, (r.run ? "run-" : "bike-") + r.startMs + ".fit", t -> uploadStatus = t);
                 JSONObject meta = Store.meta(f);
                 meta.put("strava_id", id);
                 Store.saveMeta(f, meta);
@@ -996,23 +1014,17 @@ public final class MainActivity extends Activity {
             toast("Saved");
         }), matchWrap(dp(8)));
 
-        LinearLayout strava = card(col, "Strava");
-        boolean on = Strava.connected(this);
-        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
-        strava.addView(text("Uses your own Strava API app. Create it once at strava.com/settings/api with Authorization Callback Domain "
-                + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
-        EditText id = input(p.getString("strava_client_id", ""), "Client ID", InputType.TYPE_CLASS_NUMBER);
-        EditText secret = input(p.getString("strava_client_secret", ""), "Client Secret",
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        strava.addView(id);
-        strava.addView(secret);
-        strava.addView(button(on ? "Save and reconnect Strava" : "Connect Strava", ORANGE, v -> {
-            String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
-            if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
-            p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
-            startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
-        }), matchWrap(dp(8)));
-        if (on) strava.addView(button("Disconnect Strava", GREY, v -> { Strava.disconnect(this); showSettings(); }), matchWrap(dp(8)));
+        Switch tell = new Switch(this);
+        tell.setText("Report which trainer worked");
+        tell.setTextColor(TEXT);
+        tell.setTextSize(16);
+        tell.setChecked(TrainerLog.on(this));
+        tell.setOnCheckedChangeListener((b, yes) -> TrainerLog.turn(this, yes));
+        LinearLayout list = card(col, "Trainer list");
+        list.addView(tell);
+        list.addView(text("After a ride, or when a trainer won't connect. No name: only the trainer's model, what it sent and your kind of phone.", 13, DIM, false));
+
+        stravaCard(col, p);
 
         LinearLayout help = card(col, "If something goes wrong");
         help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
@@ -1023,6 +1035,62 @@ public final class MainActivity extends Activity {
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
                 + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
                 + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    private void stravaCard(LinearLayout col, SharedPreferences p) {
+        LinearLayout strava = card(col, "Strava");
+        boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
+        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        // Your own Strava API app: only shown when you already use one, or ask for it
+        LinearLayout own = vbox();
+        if (!byServer) {
+            if (!on) {
+                strava.addView(text("Sign in with your Strava account. It goes through your group's server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
+            }
+            own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "
+                    + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
+            EditText id = input(p.getString("strava_client_id", ""), "Client ID", InputType.TYPE_CLASS_NUMBER);
+            EditText secret = input(p.getString("strava_client_secret", ""), "Client Secret",
+                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            own.addView(id);
+            own.addView(secret);
+            own.addView(button(on ? "Save and reconnect Strava" : "Connect with this key", ORANGE, v -> {
+                String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
+                if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
+                p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
+                startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
+            }), matchWrap(dp(8)));
+            if (!Strava.configured(this)) {
+                own.setVisibility(View.GONE);
+                if (!on) strava.addView(button("Use my own Strava key instead", GREY, v -> {
+                    v.setVisibility(View.GONE);
+                    own.setVisibility(View.VISIBLE);
+                }), matchWrap(dp(8)));
+            }
+            strava.addView(own);
+        }
+        if (on) strava.addView(button("Disconnect Strava", GREY, v -> new Thread(() -> {
+            String failed = "";
+            try { Strava.disconnect(getApplicationContext()); }
+            catch (Exception e) { failed = e.getMessage(); }
+            final String msg = failed;
+            runOnUiThread(() -> { if (!msg.isEmpty()) toast(msg); showSettings(); });
+        }).start()), matchWrap(dp(8)));
+    }
+
+    private void connectStrava() {
+        String group = Store.prefs(this).getString("group", "");
+        if (group.isEmpty()) { toast("Join your group first, then connect Strava in Settings."); showGroup(); return; }
+        toast("Opening Strava…");
+        new Thread(() -> {
+            try {
+                Uri page = Strava.authorizeUri(getApplicationContext(), group);
+                runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, page)));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast(e.getMessage()));
+            }
+        }).start();
     }
 
     private String version() {
@@ -1037,6 +1105,7 @@ public final class MainActivity extends Activity {
         BluetoothAdapter adapter = bm == null ? null : bm.getAdapter();
         if (adapter == null) { toast("This phone has no Bluetooth."); return; }
         if (!adapter.isEnabled()) {
+            if (trainer && !Store.running(this)) { TrainerLog.forget(); TrainerLog.failed(this, "bluetooth-off"); }
             startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
             return;
         }
@@ -1097,10 +1166,20 @@ public final class MainActivity extends Activity {
             picked[0] = true;
             Store.prefs(this).edit().putString(key + "_addr", dev.getAddress()).putString(key + "_name", n)
                     .putInt(key + "_type", Build.VERSION.SDK_INT >= 35 ? dev.getAddressType() : -1).apply();
+            if (trainer && !run) { // still not connected after a minute: note that for the list of trainers
+                final String named = n == null ? "" : n;
+                handler.postDelayed(() -> {
+                    RideService now = RideService.instance;
+                    if (now == null || now.trainer == null || !now.trainer.address.equals(dev.getAddress()) || now.trainer.state == GattLink.READY || riding()) return;
+                    TrainerLog.connected(named, -1);
+                    TrainerLog.failed(this, "connect-failed");
+                }, 60000);
+            }
             dlg.dismiss();
         });
         dlg.setOnDismissListener(d -> {
             try { scanner.stopScan(cb); } catch (Exception ignored) { }
+            if (trainer && !run && !picked[0]) { TrainerLog.forget(); TrainerLog.failed(this, "not-picked"); }
             if (!picked[0] && !oldAddr.isEmpty()) { // cancelled: keep the device you had
                 Store.prefs(this).edit().putString(key + "_addr", oldAddr).putString(key + "_name", oldName).putInt(key + "_type", oldType).apply();
             }
@@ -1122,7 +1201,7 @@ public final class MainActivity extends Activity {
         Uri data = intent == null ? null : intent.getData();
         if (data == null || !"clkbiketrainer".equals(data.getScheme())) return;
         intent.setData(null);
-        final String code = data.getQueryParameter("code");
+        final String code = data.getQueryParameter("code"), state = data.getQueryParameter("state");
         if (code == null) { toast("Strava wasn't connected (" + data.getQueryParameter("error") + ")."); return; }
         String scope = data.getQueryParameter("scope");
         if (scope != null && !scope.contains("activity:write")) {
@@ -1132,7 +1211,7 @@ public final class MainActivity extends Activity {
         toast("Connecting Strava…");
         new Thread(() -> {
             String r;
-            try { Strava.exchangeCode(getApplicationContext(), code); r = "Strava connected ✓"; }
+            try { Strava.exchangeCode(getApplicationContext(), code, state); r = "Strava connected ✓"; }
             catch (Exception e) { r = "Strava connection failed: " + e.getMessage(); }
             final String msg = r;
             runOnUiThread(() -> { toast(msg); showSettings(); });

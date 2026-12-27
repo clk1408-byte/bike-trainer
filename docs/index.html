@@ -137,7 +137,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;
+<script>window.LAPTOP=1;window.BUILD='f37927';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -498,13 +498,55 @@ if (typeof module !== 'undefined') module.exports = CORE;
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
 const App = (() => {
   const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
-  const cfg = Object.assign({ name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true }, read('settings'));
+  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true }, read('settings'));
   function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
   const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
   const laps = read('laps'); // laps: your ten best of each course
+
+  // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
+  const tlog = (() => {
+    const TO = window.__trainerLog || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac/.test(ua) && navigator.maxTouchPoints > 1, mac = !ios && /Mac/.test(ua), android = /Android/.test(ua);
+    const system = () => (ios ? 'iPhone or iPad' : mac ? 'Mac' : android ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : 'Linux') + ', ' + (/Bluefy/.test(ua) ? 'Bluefy' : /Edg/.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'another browser');
+    /* the name a trainer sends, without an owner's name or a serial number */
+    const model = n => String(n || '').replace(/\S+['’]s\b\s*/g, '').replace(/[ _#:-]+(?=[0-9A-F]*[0-9])[0-9A-F]{3,}(?![0-9A-Za-z])/gi, '').slice(0, 40);
+    const about = () => ({ device: ios || android ? 'phone' : 'laptop', system: system(), app: 'web ' + (window.BUILD || '') });
+    let now = null /* the trainer connected */, busy = false;
+    const post = async () => {
+      if (busy || !TO || !cfg.tell) return; busy = true;
+      try {
+        for (let l; (l = read('tout').list) && l.length;) {
+          const r = await fetch(TO, { method: 'POST', body: JSON.stringify(l[0]), headers: { 'Content-Type': 'text/plain' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+          if (!r.ok && r.status !== 400 && r.status !== 413) break; // the Pi is full or not ready: another time
+          write('tout', { list: (read('tout').list || []).slice(1) });
+        }
+      } catch (e) { note('trainer list: ' + e); } finally { busy = false; }
+    };
+    const queue = o => { if (!cfg.tell) return; write('tout', { list: (read('tout').list || []).concat(Object.assign(o, about())).slice(-20) }); post(); };
+    return {
+      ios, mac, android, post,
+      /* a connection that didn't work: told once a day */
+      failed(result) { const said = read('tsaid'), day = new Date().toDateString(), k = result + ' ' + (now ? now.model : ''); if (said[k] === day || !TO || !cfg.tell) return; write('tsaid', Object.assign(said, { [k]: day })); queue(Object.assign({ result }, now && { model: now.model, kind: now.kind })); },
+      connected(name, kind) { now = { model: model(name), kind: ['Tacx', 'FTMS', 'Wahoo'][kind] }; const at = Date.now(), me = now; setTimeout(() => { if (now === me && trainer.state === 'on' && !(S.dataAt > at)) this.failed('no-watts'); }, 90000); },
+      forget() { now = null; },
+      resistance(ok) { if (now && (!ok || now.resistance !== 'refused')) now.resistance = ok ? 'confirmed' : 'refused'; },
+      /* once a second while riding; written down every ten, so a ride that is cut short is told at the next opening */
+      second(watts, cadence, kmh) {
+        if (!now || !cfg.tell) return; let r = this.ride || read('tlog');
+        if (!r.result || r.model !== now.model) { if (r.result) this.end(); r = { result: 'rode', model: now.model, kind: now.kind, secs: 0, drops: 0 }; }
+        this.ride = r; r.secs++;
+        if (watts > 0) r.watts = true; if (cadence > 0) r.cadence = true; if (kmh > 0) r.speed = true; r.resistance = now.resistance || (S.sent ? 'sent' : r.resistance); if (r.secs % 10 === 1) write('tlog', r);
+      },
+      dropped() { if (this.ride) this.ride.drops++; },
+      /* the ride is over, finished or not */
+      end() { const r = this.ride || read('tlog'); this.ride = null; write('tlog', {}); if (!r.result || r.secs < 10 || !r.watts) return; const { secs, ...o } = r; queue(Object.assign(o, { mins: Math.max(1, Math.round(secs / 60)) })); }
+    };
+  })();
+  /* what to use instead, when this browser has no Bluetooth */
+  const noBt = () => tlog.ios ? 'This iPhone or iPad browser can\'t connect to a trainer. Install the free Bluefy browser from the App Store and open this same link in it. (Bluefy has not been tried with this app yet.)' : tlog.mac ? 'This browser can\'t connect to a trainer. On a Mac, open this page in Google Chrome or Microsoft Edge, not Safari or Firefox.' : tlog.android ? 'This browser can\'t connect to a trainer. Open this page in Google Chrome.' : 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer with Bluetooth.';
 
   // ---- Bluetooth ----
   const u = v => typeof v === 'number' ? BluetoothUUID.canonicalUUID(v) : v, T5 = n => '6e40fec' + n + '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -513,16 +555,17 @@ const App = (() => {
   const trainer = link('trainer'), strap = link('strap'); let kind = C.TACX, meter = C.SMART.meter(), controlled = false;
   const canBt = () => !!navigator.bluetooth;
   async function pick(l, any) {
+    if (!canBt()) { say2(noBt()); return; }
     const opt = l === trainer ? [ID.fec, ID.ftms, ID.power] : [ID.hr];
     const filters = l === trainer ? [{ services: [ID.fec] }, { services: [ID.ftms] }, { services: [ID.power] }, { namePrefix: 'Tacx' }, { namePrefix: 'KICKR' }, { namePrefix: 'Wahoo' }] : [{ services: [ID.hr] }, { namePrefix: 'HRM' }];
     let d; try { d = await navigator.bluetooth.requestDevice(any ? { acceptAllDevices: true, optionalServices: opt } : { filters, optionalServices: opt }); }
-    catch (e) { note(l.label + ' choice: ' + e); if (e.name !== 'NotFoundError') l.state = 'failed'; else if (/adapter|turned off/i.test(e.message)) l.state = 'nobt'; paint(); return; }
+    catch (e) { note(l.label + ' choice: ' + e); if (l === trainer) { tlog.forget(); tlog.failed(e.name === 'NotFoundError' && !/adapter|turned off/i.test(e.message) ? 'not-picked' : 'bluetooth-off'); } if (e.name !== 'NotFoundError') l.state = 'failed'; else if (/adapter|turned off/i.test(e.message)) l.state = 'nobt'; paint(); return; }
     use(l, d);
   }
   function use(l, d) {
     if (l.dev && l.dev !== d) { l.wanted = false; try { l.dev.gatt.disconnect(); } catch (e) { } }
-    l.dev = d; l.name = d.name || 'device'; l.wanted = true; l.tries = 0;
-    if (!d.__heard) { d.__heard = true; d.addEventListener('gattserverdisconnected', () => { if (l.dev !== d) return; note(l.label + ' disconnected'); l.out = null; lost(l); if (l.wanted) { l.state = 'retry'; setTimeout(() => connect(l), 1500); } else l.state = 'off'; paint(); }); }
+    l.dev = d; l.name = d.name || 'device'; l.wanted = true; l.tries = 0; if (l === trainer) tlog.forget();
+    if (!d.__heard) { d.__heard = true; d.addEventListener('gattserverdisconnected', () => { if (l.dev !== d) return; note(l.label + ' disconnected'); if (l === trainer && S.phase !== 'idle') tlog.dropped(); l.out = null; lost(l); if (l.wanted) { l.state = 'retry'; setTimeout(() => connect(l), 1500); } else l.state = 'off'; paint(); }); }
     connect(l);
   }
   const lost = l => { if (l === trainer) { S.watts = S.cadence = -1; S.kmh = 0; controlled = false; } else S.hr = -1; };
@@ -532,10 +575,11 @@ const App = (() => {
       const g = await Promise.race([d.gatt.connect(), new Promise((_, no) => setTimeout(() => no(Error('no answer')), 20000))]);
       if (l === trainer) await greet(l, g); else await listen(g, ID.hr, ID.hrm, b => { S.hr = C.heartRate(b); S.hrAt = Date.now(); });
       if (l.dev !== d || !d.gatt.connected) throw Error('dropped');
-      l.state = 'on'; l.tries = 0; note(l.label + ' ready: ' + l.name); if (l === trainer) { S.sent = ''; S.erg.restart(); }
+      l.state = 'on'; l.tries = 0; note(l.label + ' ready: ' + l.name); if (l === trainer) { S.sent = ''; S.erg.restart(); tlog.connected(l.name, kind); }
     } catch (e) {
       note(l.label + ': ' + e); l.out = null; try { d.gatt.disconnect(); } catch (x) { }
-      if (e.fatal) { l.state = 'unfit'; l.wanted = false; } else if (++l.tries > (S.phase === 'idle' ? 4 : 200)) { l.state = 'failed'; l.wanted = false; } else { l.state = 'retry'; setTimeout(() => connect(l), Math.min(8000, 1000 * l.tries)); }
+      const gone = why => { if (l === trainer && S.phase === 'idle') { tlog.connected(l.name, kind); tlog.failed(why); tlog.forget(); } };
+      if (e.fatal) { l.state = 'unfit'; l.wanted = false; gone('no-control'); } else if (++l.tries > (S.phase === 'idle' ? 4 : 200)) { l.state = 'failed'; l.wanted = false; gone('connect-failed'); } else { l.state = 'retry'; setTimeout(() => connect(l), Math.min(8000, 1000 * l.tries)); }
     }
     l.busy = false; paint();
   }
@@ -554,9 +598,9 @@ const App = (() => {
     }
     controlled = true; note('trainer control: ' + ['Tacx', 'standard (FTMS)', 'Wahoo'][kind]);
   }
-  const answer = b => { const p = C.SMART.problem(kind, b); if (p) note('trainer: ' + p); };
+  const answer = b => { const p = C.SMART.problem(kind, b); if (p) note('trainer: ' + p); if (b.length >= 3) tlog.resistance(!p); };
   function reading(r) { if (!r || r.watts < 0) return; S.watts = r.watts; S.cadence = r.cadence === 0 && r.watts > 20 ? -1 : r.cadence; if (r.kmh >= 0) S.kmh = r.kmh; S.dataAt = Date.now(); }
-  function onTacx(b) { const r = C.FEC.parse(b); if (!r) return; if (r.page === 0x19) { S.watts = r.watts; S.cadence = r.cadence; S.dataAt = Date.now(); } else if (r.page === 0x10 && r.kmh >= 0) S.kmh = r.kmh; else if (r.page === 0x47 && r.status > 0 && r.status < 4) note('trainer: command 0x' + r.last.toString(16) + ' not accepted, ' + r.status); }
+  function onTacx(b) { const r = C.FEC.parse(b); if (!r) return; if (r.page === 0x19) { S.watts = r.watts; S.cadence = r.cadence; S.dataAt = Date.now(); } else if (r.page === 0x10 && r.kmh >= 0) S.kmh = r.kmh; else if (r.page === 0x47 && r.status === 0) tlog.resistance(true); else if (r.page === 0x47 && r.status < 4) { tlog.resistance(false); note('trainer: command 0x' + r.last.toString(16) + ' not accepted, ' + r.status); } }
   /* one at a time: a second write while the first is under way is refused by the browser */
   function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
 
@@ -589,7 +633,7 @@ const App = (() => {
   function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
-    if (S.phase === 'idle') return; S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
+    if (S.phase === 'idle') return; tlog.end(); S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
     const p = S.plan, x = S.samples, demo = S.demo; S.message = ''; if (demo) { if (!DEMO) S.demo = false; S.watts = S.cadence = S.hr = -1; openSetup('Practice ride finished. Practice rides are not saved.'); return; }
     if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
     const ride = { start: x[0][0], name: S.world.name, plan: [p.name, p.note, p.text], ftp: cfg.ftp, samples: x, photos: S.photos }; let ok = true; try { await flush(); await rides.add(ride); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
@@ -615,7 +659,7 @@ const App = (() => {
     if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
-    S.tickAt = now;
+    S.tickAt = now; if (!S.demo) tlog.second(S.watts, S.cadence, S.kmh);
     const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), hills() || S.ask ? +w.height().toFixed(2) : null];
     S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
     S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); }
@@ -662,7 +706,7 @@ const App = (() => {
     } catch (e) { note('rescue: ' + e); }
   }
   function offerBack() { const b = S.back, e = $id('s-back'); if (!e) return; e.hidden = !b; if (!b) return; const m = C.summary(b.samples); $id('s-bt').textContent = 'Your last ride was cut short: ' + b.head.name + ', ' + (m.distM / 1000).toFixed(1) + ' km, ' + C.hms(m.movingS) + '.' + (b.place ? ' Continue takes you back to the same place.' : ''); $id('s-bc').hidden = !b.place; }
-  async function saveBack() { const b = S.back; if (!b) return; try { await rides.add(Object.assign({ start: b.samples[0][0], samples: b.samples, photos: b.photos }, b.head)); await rides.clearActive(); S.back = null; if (S.route) $id('pick').dispatchEvent(new Event('change')); offerBack(); openSetup('Ride saved on this laptop.'); } catch (e) { bad(e); say2('The ride could not be saved. ' + e.message); } }
+  async function saveBack() { const b = S.back; if (!b) return; tlog.end(); try { await rides.add(Object.assign({ start: b.samples[0][0], samples: b.samples, photos: b.photos }, b.head)); await rides.clearActive(); S.back = null; if (S.route) $id('pick').dispatchEvent(new Event('change')); offerBack(); openSetup('Ride saved on this laptop.'); } catch (e) { bad(e); say2('The ride could not be saved. ' + e.message); } }
   /* back on the road where the ride stopped; the recording goes on in the same ride */
   async function goBack() {
     const b = S.back; if (!b || S.phase !== 'idle' || b.busy) return; if (!ready()) return say2('Connect your trainer first, then press Continue.'); b.busy = true;
@@ -749,7 +793,7 @@ const App = (() => {
   panel.innerHTML = `<div class="in"><header><h2>GPX Ride World</h2><button id="s-close">Show the road</button></header><p id="s-msg" role="status" hidden></p><div id="s-new" hidden><b>A new version is ready.</b> <span>It opens in a few seconds. Rides and settings stay, and you connect the trainer again.</span><div><button id="s-nb" class="main">Update now</button></div></div><div id="s-back" hidden><b id="s-bt"></b><div><button id="s-bc" class="main">Continue ride</button><button id="s-bs">End it and save</button></div></div><button id="s-ftp" class="main" hidden></button>
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><section><h3>Connect</h3><div class="dev"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
-   <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
+   <p class="hint">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span>Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
    <section><h3>You</h3><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label>Bike weight <input id="s-bike" type="number" step="0.1"></label><label>FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit" class="main">Choose Rider</button></div></section>
    <section><h3>Ride</h3><label>Workout <select id="s-plan"></select></label><p id="s-pn" class="hint"></p><p class="hint">Choose the road and season on the road view.</p></section>
    <section><h3>Ride with friends</h3><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts, and your best laps on the leaderboard. Never your heart rate.</p></section></div>
@@ -767,14 +811,15 @@ const App = (() => {
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
+    $id('s-tell').checked = cfg.tell; $id('s-tell').onchange = e => { cfg.tell = e.target.checked; save(); if (!cfg.tell) { write('tlog', {}); write('tout', {}); } };
     $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
     $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };
     $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'gpx-ride-world-report.txt'; a.click(); };
-    if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'This browser can\'t connect to a trainer. Open this page in Google Chrome or Microsoft Edge on a computer.'; } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
-    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(offerBack); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
+    if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = noBt(); } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
@@ -2475,7 +2520,9 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   const ghost=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   function meshes(){if(kinds)return;kinds={};for(const k in KINDS)kinds[k]=[1,0,2].map(q=>{const g=KINDS[k](q===1?1:0).geo(),cap=q===1?14:q?40:80,m=new T.InstancedMesh(g,q===2?ghost:mat,cap);m.userData.cost=g.attributes.position.count/3;for(const n of['iPal','iRun']){const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;m.visible=false;m.castShadow=q===2;m.customDepthMaterial=shade;m.receiveShadow=false;group.add(m);return m})}
   /* ---- who is out today: the whole road at once, so nobody appears or vanishes in plain sight ---- */
-  const H=()=>R.fine[1][0]-R.fine[0][1],rnd=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.random()*l.length|0];
+  /* the two turning places: the one by the barrier near the start (east), and the far one. The ride starts just past the east one, so east to west runs on over the end of the lap */
+  const EW=()=>{const[a,b]=R.fine;return a[0]>b[0]?[a,b]:[b,a]},wrap=d=>((d%R.len)+R.len)%R.len;
+  const H=()=>{const[E,W]=EW();return wrap(W[0]-E[1])},rnd=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.random()*l.length|0];
   function fill(){people=[];const me=mine(),n=mode==='busy'?.65:.3,L=H(),put=(k,s,dir,o,v,x={})=>{const bike='road city kid tow'.includes(k),p={k,s:clamp(s,2,L-2),dir,o,o0:o,v,top:v,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,turn:0,k1:1,size:k==='dog'?rnd(.75,1.15):k==='kid'?rnd(.88,1.12):rnd(.94,1.05),
         pal:[pick(k==='road'||k==='run'?JERSEY:TOPS),k==='dog'?pick([30,31,20,4]):pick(k==='road'?[0,0,15,1]:LEGS),pick([16,17,18,18,19]),bike||k==='skate'?pick(HATS):pick([20,21,22,23,20,4,5])],ph:rnd(0,TAU),...x};if(p.s-me[0]<16&&p.s-me[0]>-16)p.s=clamp(p.s+36*Math.sign(p.s-me[0]||1),2,L-2);people.push(p);return p},
       each=(per,f)=>{for(let i=Math.round(per*L/1000*n);i>0;i--)f(rnd(0,L),Math.random()<.5?1:-1)};
@@ -2491,8 +2538,8 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
     each(1.6,(s,d)=>put(Math.random()<.5?'walk':'walk2',s,d,rnd(3.4,4),rnd(1.2,1.5)));each(1.1,(s,d)=>{const v=rnd(1.15,1.4);put('pram',s,d,3.2,v);if(Math.random()<.7)put('walk2',s-d*.3,d,4.05,v)});
     each(1.2,(s,d)=>{const v=rnd(1.15,1.4);put('walk',s,d,3.2,v);put('dog',s+d*.5,d,3.65,v)})}
   /* s to a spot on the road */
-  const at=(s,o)=>{const d=R.fine[0][1]+clamp(s,-6,H()+6),a=samp(R.x,d-4),b=samp(R.z,d-4),x=samp(R.x,d+4)-a,z=samp(R.z,d+4)-b,l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.y,d)+SCAN.tilt(d,o),samp(R.z,d)+x/l*o,Math.atan2(x,z),(samp(R.y,d+4)-samp(R.y,d-4))/8]};
-  const mine=()=>{const d=st.real??st.d,[E,W]=R.fine;return d<E[1]?[Math.max(0,E[0]-d),-1]:d<=W[0]?[d-E[1],1]:[H()-Math.max(0,d-W[1]),-1]};
+  const at=(s,o)=>{const d=wrap(EW()[0][1]+clamp(s,-6,H()+6)),a=samp(R.x,d-4),b=samp(R.z,d-4),x=samp(R.x,d+4)-a,z=samp(R.z,d+4)-b,l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.y,d)+SCAN.tilt(d,o),samp(R.z,d)+x/l*o,Math.atan2(x,z),(samp(R.y,d+4)-samp(R.y,d-4))/8]};
+  const mine=()=>{const d=st.real??st.d,[E,W]=EW(),h=H(),u=wrap(d-E[1]);return u<=h?[u,1]:[clamp(h-wrap(d-W[1]),0,h),-1]};
   const look0=new T.Vector3(),Q=new T.Matrix4(),q0=new T.Quaternion(),e0=new T.Euler(0,0,0,'YXZ'),v0=new T.Vector3(),s0=new T.Vector3();
   function step(dt){if(!on()){if(group)clear();return}if(!group){group=new T.Group();scene.add(group);ends()}if(mode==='off'){if(people.length){people=[];for(const k in kinds||{})for(const m of kinds[k]){m.count=0;m.visible=false}}dodge=0;gate(dt);return}
     meshes();if(made!==mode||!people.length){fill();made=mode}dt=Math.min(dt||0,.1);const[ms,md]=mine(),mv=st.v||0,L=H(),n={},close=[];let want=0;for(const k in kinds)n[k]=[0,0,0];
@@ -2542,7 +2589,7 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   /* a flat picture from the sheet, seen right from both sides */
   function pict(o,k,p,yaw,w,h,tilt=0,both=1){const[u,v,W,H]=PICT[k],U=[u/1024,(u+W)/1024],Y=[1-v/1536,1-(v+H)/1536];for(const f of both?[0,Math.PI]:[0]){const r=yaw+f,c=Math.cos(r),s=Math.sin(r),q=(a,b)=>{const l=Math.sin(tilt)*b*(f?1:-1)*-1+.012;return[p[0]+a*c+l*s,p[1]+b*Math.cos(tilt),p[2]-a*s+l*c]},A=q(-w/2,-h/2),B=q(w/2,-h/2),D=q(w/2,h/2),E=q(-w/2,h/2);o.p.push(...A,...B,...D,...A,...D,...E);o.u.push(U[0],Y[1],U[1],Y[1],U[1],Y[0],U[0],Y[1],U[1],Y[0],U[0],Y[0])}}
   const woodS=shape([[box(2.44,.2,.035,0,.98,0),0],[box(2.3,.1,.03,0,.42,.0),1],...[-1,1].flatMap(s=>[-1,1].map(t=>{const g=new T.BoxGeometry(.085,1.12,.04);g.rotateX(t*.36);g.translate(s*1.02,.5,t*.2);return[g,1]}))]),
-    drumS=shape([[cyl(.24,.29,.95,0,.5,0,14),0],...[.3,.66].map(y=>[cyl(.262,.27,.13,0,y,0,14),1]),[cyl(.36,.36,.08,0,.04,0,12),2]]),stakeS=shape([[box(.09,1.75,.045,0,.87,-.04),0],[box(.75,.07,.09,0,.05,0),0],[box(.09,.07,.8,0,.05,0),0],[box(.42,.13,.24,.2,.13,.18),1],[box(.42,.13,.24,-.2,.13,-.2),1]]),tentS=shape([[box(.62,.02,.02,0,.02,.3),0],[box(.62,.02,.02,0,.02,-.3),0]]),
+    drumS=shape([[cyl(.24,.29,.95,0,.5,0,14),0],...[.3,.66].map(y=>[cyl(.262,.27,.13,0,y,0,14),1]),[cyl(.36,.36,.08,0,.04,0,12),2]]),stakeS=shape([[box(.09,1.75,.045,0,.87,-.04),0],[box(.75,.07,.09,0,.05,0),0],[box(.09,.07,.8,0,.05,0),0],[box(.42,.13,.24,.2,.13,.18),1],[box(.42,.13,.24,-.2,.13,-.2),1]]),slowS=shape([[cyl(.033,.033,2.25,0,1.125,0,8),0],[box(.62,.86,.018,0,1.96,0),0]]),
     coneS=shape([[new T.CylinderGeometry(.03,.17,.7,10).translate(0,.37,0),0],[new T.CylinderGeometry(.075,.115,.18,10).translate(0,.42,0),1],[box(.4,.05,.4,0,.03,0),0]]),postS2=shape([[box(.14,2.6,.14,0,1.3,0),0]]),
     signalS=shape([[cyl(.09,.12,5.6,0,2.8,0,10),0],[cyl(.05,.07,3.4,0,0,0,8).rotateZ(Math.PI/2).translate(1.7,5.3,0),0],...[[3.2,5.2],[.24,3.2]].flatMap(([x,y])=>[[box(.36,1.06,.24,x,y,.05),1],...[.33,0,-.33].map((h,i)=>[new T.CylinderGeometry(.115,.115,.05,14).rotateX(Math.PI/2).translate(x,y+h,.19),i===0?2:3])]),[box(.5,.3,.5,0,.1,0),4]]),lampS2=shape([[cyl(.08,.14,10,0,5,0,8),0],[cyl(.045,.06,2.4,0,0,0,6).rotateX(Math.PI/2-.12).translate(0,9.95,1.15),0],[box(.3,.13,.72,0,10.05,2.5),1]]);
   const floor=(x,z)=>{const l=land(x,z);return l.d<SCAN.half(st.d)+3?Math.max(l.b,SCAN.height(x,z)):SCAN.paved(x,z)?SCAN.height(x,z)+.06:SCAN.height(x,z)};
@@ -2551,7 +2598,7 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
     for(const E of Wk.ends){const G=new T.Group(),g=new Geo(),o={p:[],u:[]},face=q=>Math.atan2(q[2]-q[0],q[3]-q[1]),put=(S2,q,cols,r=face(q))=>{const y=floor(q[0],q[1]);g.stamp(S2,q[0],y,q[1],1,1,r,cols);return[q[0],y,q[1]]};
       for(const q of E.horses||[]){const r=face(q),p=put(woodS,q,[C('#eeece2'),gr]);const k=(a,y)=>[p[0]+Math.sin(r)*a,p[1]+y,p[2]+Math.cos(r)*a];pict(o,'rail',k(.022,.98),r,2.44,.2,0,0);pict(o,'rail',k(-.022,.98),r+Math.PI,2.44,.2,0,0);if(q[4])pict(o,q[4],k(.05,.62),r,1.86,.545)}
       for(const q of E.closed||[]){const r=face(q),p=put(stakeS,q,[sc,C('#b9a06c')]);pict(o,'shut',[p[0],p[1]+1.42,p[2]],r,.8,.83)}
-      for(const q of E.slow||[]){const r=face(q),p=put(tentS,q,[C('#5d6266')]);for(const s of[0,Math.PI])pict(o,'slow',[p[0]+Math.sin(r+s)*.16,p[1]+.47,p[2]+Math.cos(r+s)*.16],r+s,.66,.92,.3)}
+      for(const q of E.slow||[]){const r=face(q),p=put(slowS,q,[C('#8d9296')]);for(const s of[0,Math.PI])pict(o,'slow',[p[0]+Math.sin(r+s)*.01,p[1]+1.96,p[2]+Math.cos(r+s)*.01],r+s,.58,.82,0,0)}
       for(const q of E.drums||[])put(drumS,q,[C('#e2561b'),C('#f4f2ec'),C('#17181a')],0);for(const q of E.cones||[])put(coneS,q,[C('#e8641b'),C('#f4f2ec')],0);
       for(const q of E.name||[]){const r=face(q),c=Math.cos(r),s=Math.sin(r);for(const a of[-1.15,1.15])put(postS2,[q[0]+a*c,q[1]-a*s,0,0],[C('#23383a')],r);pict(o,'name',[q[0]+s*.09,floor(q[0],q[1])+1.75,q[1]+c*.09],r,3.1,1.52)}
       for(const q of E.signals||[])put(signalS,q,[C('#8d9296'),C('#e3a21a'),C(q[4]?'#e0301e':'#3a1512'),C(q[4]?'#15251b':'#22b45a'),C('#b3b1aa')]);
@@ -3185,16 +3232,19 @@ const DUTCHLIFE=(()=>{
   function what(e,town){if(e.k===1)return['tram','#ffffff'];if(e.k===2)return['train','#ffffff'];if(e.k===3)return town&&Math.random()<.4?['tour','#e8ebe9']:['sloop',of(HULL)];const q=Math.random();if(e.v>=11&&q<.1)return['bus',of(['#5f8fc4','#d8dfe2'])];if(q<.22)return['van',of(['#f0f0ec','#f0f0ec','#8a9095','#27466e','#e2683c'])];if(e.v>12&&q<.32)return['truck',of(['#eceae4','#3f6f9f','#b5452f'])];if(!town&&e.v<17&&q<.36)return['tractor',of(['#3f7f3a','#2f5fa0','#b5342a'])];return['car'+(Math.random()*3|0),of(CARS)]}
   function add(me,x,z,k,town){const l=near.filter(e=>e.k===k);if(!l.length)return;const lo=first?22:k===2?300:160,a=clamp(me+190,0,R.len),ax=samp(R.x,a),az=samp(R.z,a);let e,dir,s,q,bd=1e9;for(let i=0;i<4;i++){const e1=of(l),d1=e1.one||Math.random()<.5?1:-1,s1=Math.random()*e1.len,q1=spot(e1,s1,lane(e1),d1),f=Math.hypot(q1[0]-x,q1[1]-z),g=Math.hypot(q1[0]-ax,q1[1]-az);if(f<lo||f>(k===2?640:360)||g>=bd)continue;bd=g;[e,dir,s,q]=[e1,d1,s1,q1]}if(!e)return;   // rather ahead, where the rider sees them
     if(go.some(c=>Math.hypot(c.x-q[0],c.z-q[1])<(c.len+14))||e.cr.some(([c])=>Math.abs(c-s)<16))return;const[type,col]=what(e,town),len=TYPE[type],c={type,col,k,e,dir,s:dir>0?s:e.len-s,nx:null,x:q[0],z:q[1],yaw:Math.atan2(q[2],q[3]),v:e.v,top:rnd(.85,1.1),y:null,len,held:0,seg:[],t:rnd(0,TAU)};c.nx=next(e,dir);
-    const n=type==='tram'?5:type==='train'?4:1,L=type==='tram'?6.15:25.2;for(let i=1;i<n;i++)c.seg.push([c.x-q[2]*L*i,c.z-q[3]*L*i,c.yaw,null]);c.L=L;go.push(c)}
+    const n=type==='tram'?5:type==='train'?4:1,L=type==='tram'?6.15:25.2;for(let i=1;i<n;i++)c.seg.push([c.x-q[2]*L*i,c.z-q[3]*L*i,c.yaw,null]);c.L=L;c.full=L*n;/* all its carriages: a tram is not clear of the path when its front is */go.push(c)}
   const height=(c,x,z)=>{if(c.k===3)return DUTCH.level(x,z);const y=DUTCH.deckAt(x,z);if(y!==null&&(c.e.br||c.was||y-SCAN.height(x,z)<2.6))return y;if(c.e.br&&c.y!==null&&DUTCH.klass(x,z)===WATER)return null;return c.k===2?Math.max(SCAN.height(x,z),SCAN.height(x,z,8),SCAN.height(x,z,16)):SCAN.height(x,z)};
   /* somebody on the path at place d within t seconds, either way? */
   const comes=(d,me,mv,t,t2)=>{const g=d-me;if(g>-9&&g<Math.max(16,mv*t))return true;for(const p of DUTCH.folk()){if(p.walk)continue;const q=(d-p.d)*p.dir;if(q>-2.5&&q<p.v*t2)return true}return false};
   function drive(c,dt,me,mv){let v=c.e.v*c.top;const water=c.k===3,look=water?9:c.len>9?8:5.5;
     if(!water){let q=c.e.cr.map(([s,d])=>[along(c,s)-c.s,d]);if(c.nx){const[g,d1]=c.nx,rest=c.e.len-c.s;q=q.concat(g.cr.map(([s,d])=>[rest+(d1>0?s:g.len-s),d]))}
-      const br=c.k===2?1.1:c.k===1?1.6:2.6;for(const[g0,d]of q){const g=g0-look-c.len*(c.seg.length?.12:.5)-SCAN.half(d)-1.2;if(g<-1.5||g>v*v/2/br+12)continue;const t=(g+c.len+8)/Math.max(c.v,3)+1.5;if(comes(d,me,mv,t,c.held>7?1.2:Math.min(t,5))){v=Math.min(v,Math.sqrt(Math.max(0,2*br*(g-.4))));if(c.v<.4)c.held+=dt}}}
+      const br=c.k===2?1.1:c.k===1?1.6:2.6;for(const[g0,d]of q){const g=g0-look-c.len*(c.seg.length?.12:.5)-SCAN.half(d)-1.2;if(g<-1.5||g>v*v/2/br+12)continue;/* a tram is long and slow to get going, and a rider who is crawling can speed up: allow for both */
+        const A=c.k===2?.6:1,t=c.seg.length?(Math.sqrt(c.v*c.v+2*A*(Math.max(0,g)+c.full+8))-c.v)/A+1.5:(g+c.len+8)/Math.max(c.v,3)+1.5;if(comes(d,me,c.seg.length?Math.max(mv,8):mv,t,c.held>7?1.2:Math.min(t,5))){v=Math.min(v,Math.sqrt(Math.max(0,2*br*(g-.4))));if(c.v<.4)c.held+=dt}}}
     if(v>2)c.held=Math.max(0,c.held-dt*.3);
     const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw);for(const o of go){if(o===c||(o.k===2)!==(c.k===2)||(o.k===3)!==water)continue;const dx=o.x-c.x,dz=o.z-c.z,a=dx*fx+dz*fz;if(a<=0||a>34)continue;const b=Math.abs(dx*fz-dz*fx),same=Math.sin(o.yaw)*fx+Math.cos(o.yaw)*fz;if(b>(same>.5?1.7:2.2)||same<-.6)continue;if(same<=.5&&o.id>c.id)continue;v=Math.min(v,Math.max(0,(a-o.len/2-c.len/2-2.5)*.7))}
     const rx=cam.position.x-c.x,rz=cam.position.z-c.z,ra=rx*fx+rz*fz;if(!water&&ra>0&&ra<c.len/2+7&&Math.abs(rx*fz-rz*fx)<2.4&&Math.abs(cam.position.y-(c.y||0))<4)v=0;
+    // and never into the rider: whoever is just in front of it, or about to be, stops it, wherever that happens
+    if(!water)for(const t of[0,.8,1.6]){const p=span(clamp(me+mv*t,0,R.len),DUTCH.ride()),px=p[0]-c.x,pz=p[1]-c.z,a=px*fx+pz*fz;if(a>c.len/2&&a<c.len/2+1.5+c.v*c.v/6+c.v*t&&Math.abs(px*fz-pz*fx)<1.9&&Math.abs(samp(R.y,me)-(c.y||0))<3)v=0}
     // steer for a point a little further along the lane
     let q,n=0;for(;;){q=spot(c.e,along(c,c.s),lane(c.e),c.dir);if(Math.hypot(q[0]-c.x,q[1]-c.z)>=look||n++>60)break;c.s+=.4;if(c.s>c.e.len){if(!c.nx){c.gone=2;break}const rest=c.s-c.e.len;c.was=c.e.br;[c.e,c.dir]=c.nx;c.s=rest;c.nx=next(c.e,c.dir)}}
     let g=Math.atan2(q[0]-c.x,q[1]-c.z)-c.yaw;g-=Math.round(g/TAU)*TAU;v=Math.min(v,Math.max(2.2,c.e.v*c.top*(1-Math.abs(g)*1.3)));if(c.nx&&c.e.len-c.s<18&&c.k<2){const a=spot(c.e,c.dir>0?c.e.len:0,0,c.dir),b=spot(c.nx[0],c.nx[1]>0?0:c.nx[0].len,0,c.nx[1]);if(a[2]*b[2]+a[3]*b[3]<.8)v=Math.min(v,5)}

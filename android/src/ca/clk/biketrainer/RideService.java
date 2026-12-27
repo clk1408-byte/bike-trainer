@@ -176,7 +176,7 @@ public final class RideService extends Service implements GattLink.Listener {
                 l.enableNotify(Ble.HR_SERVICE, Ble.HR_MEASUREMENT);
             }
         } else if (l.state == GattLink.DISCONNECTED) {
-            if (l.label.equals("trainer")) { watts = cadence = -1; kmh = 0; } else hr = -1;
+            if (l.label.equals("trainer")) { watts = cadence = -1; kmh = 0; if (!treadmill && phase != Phase.IDLE) TrainerLog.dropped(); } else hr = -1;
         }
         updateNotification();
     }
@@ -208,6 +208,13 @@ public final class RideService extends Service implements GattLink.Listener {
         }
         DiagLog.add("Trainer control: " + (controlFailed ? "none" : new String[]{"Tacx", "standard (FTMS)", "Wahoo"}[kind]));
         if (kind != Smart.TACX && !controlFailed) for (byte[] m : Smart.hello(kind)) send(m);
+        // for the list of trainers that work
+        TrainerLog.connected(Store.prefs(this).getString("trainer_name", ""), controlFailed ? -1 : kind);
+        if (controlFailed) TrainerLog.failed(this, "no-control");
+        else {
+            final long at = System.currentTimeMillis();
+            main.postDelayed(() -> { if (trainer == l && l.state == GattLink.READY && lastData < at) TrainerLog.failed(this, "no-watts"); }, 90000);
+        }
     }
 
     /** One command to the trainer, whatever kind it is. */
@@ -230,6 +237,7 @@ public final class RideService extends Service implements GattLink.Listener {
     private void onAnswer(byte[] v) {
         String p = Smart.problem(kind, v);
         if (p != null) DiagLog.add("Trainer: " + p);
+        if (v.length >= 3) TrainerLog.resistance(p == null);
     }
 
     @Override public void onValue(GattLink l, UUID ch, byte[] v) {
@@ -251,7 +259,10 @@ public final class RideService extends Service implements GattLink.Listener {
             lastData = System.currentTimeMillis();
         } else if (r.page == 0x10 && r.kmh >= 0) {
             kmh = r.kmh;
+        } else if (r.page == 0x47 && r.commandStatus == 0) {
+            TrainerLog.resistance(true);
         } else if (r.page == 0x47 && r.commandStatus >= 1 && r.commandStatus <= 3) {
+            TrainerLog.resistance(false);
             DiagLog.add("Trainer: command 0x" + Integer.toHexString(r.lastCommand) + " " + Fec.commandStatus(r.commandStatus));
         }
     }
@@ -419,6 +430,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (phase == Phase.IDLE) return;
         sent = "";
         release();
+        TrainerLog.end(this);
         closeJournal();
         phase = Phase.IDLE;
         back = null;
@@ -570,7 +582,7 @@ public final class RideService extends Service implements GattLink.Listener {
             lastStep = i;
         }
         if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
-        if (!run) control();
+        if (!run) { control(); TrainerLog.second(this, watts, cadence, kmh, !sent.isEmpty()); }
         if (world != null) {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);
