@@ -1045,7 +1045,7 @@ public final class MainActivity extends Activity {
         LinearLayout own = vbox();
         if (!byServer) {
             if (!on) {
-                strava.addView(text("Sign in with your Strava account. It goes through your group's server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
             own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "
@@ -1080,12 +1080,11 @@ public final class MainActivity extends Activity {
     }
 
     private void connectStrava() {
-        String group = Store.prefs(this).getString("group", "");
-        if (group.isEmpty()) { toast("Join your group first, then connect Strava in Settings."); showGroup(); return; }
+        String server = getString(R.string.strava_server);
         toast("Opening Strava…");
         new Thread(() -> {
             try {
-                Uri page = Strava.authorizeUri(getApplicationContext(), group);
+                Uri page = Strava.authorizeUri(getApplicationContext(), server);
                 runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, page)));
             } catch (Exception e) {
                 runOnUiThread(() -> toast(e.getMessage()));

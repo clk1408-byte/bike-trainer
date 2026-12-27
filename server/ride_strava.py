@@ -1,7 +1,9 @@
-"""Strava uploads for the laptop version: keeps the Strava app's key on this Pi, where a web page can't.
+"""Strava uploads for phones and laptops: keeps the Strava app's key on this Pi, so nobody else needs it.
 
-Set up with "sudo bash install.sh strava". Only laptops in the one group given there may use it.
-POST /strava/<group code>  {"do": "info" | "connect" | "upload" | "check" | "disconnect", "rider": <the laptop's own secret>, ...}
+Set up with "sudo bash install.sh strava". Anyone with the app may sign in; Strava itself limits how many people.
+POST /strava  {"do": "info" | "connect" | "upload" | "check" | "disconnect", "rider": <the device's own random secret>, ...}
+A device reaches only the sign-in saved under its own secret, and Strava's passes never leave the Pi.
+Older apps send /strava/<group code>, which only takes the group given at setup.
 Kept on disk: each rider's Strava permission and first name. A ride only passes through."""
 import base64
 import binascii
@@ -16,7 +18,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BODY, RIDERS = 4_000_000, 10
+BODY, RIDERS = 4_000_000, 100  # devices; Strava counts the people
+TRIES = 30  # sign-ins in 15 minutes, so nobody can use up Strava's allowance with made-up ones
 SITE = os.environ.get("STRAVA_SITE", "https://www.strava.com")  # changed only by the tests
 
 
@@ -26,6 +29,7 @@ class Problem(Exception): pass
 class Strava:
     def __init__(self, config, state):
         self.config, self.path, self.lock = config, os.path.join(state, "strava.json"), threading.RLock()
+        self.tries = []
         try:
             with open(self.path) as f: self.riders = json.load(f)
         except FileNotFoundError: self.riders = {}
@@ -82,7 +86,10 @@ class Strava:
         if do == "info": return {"client": self.config["id"], "connected": key in self.riders, "name": self.riders.get(key, {}).get("name", "")}
         if do == "connect":
             with self.lock:
-                if key not in self.riders and len(self.riders) >= RIDERS: raise Problem("Ten laptops are connected already.")
+                if key not in self.riders and len(self.riders) >= RIDERS: raise Problem("The Pi has no room for another sign-in.")
+                now = time.monotonic(); self.tries = [t for t in self.tries if now - t < 900]
+                if len(self.tries) >= TRIES: raise Problem("Too many sign-ins just now. Try again in 15 minutes.")
+                self.tries.append(now)
             g = self.grant(grant_type="authorization_code", code=str(j.get("code"))[:200])
             if not g: raise Problem("Strava didn't accept the sign-in. Try Connect again. If it keeps failing, check the Client ID and Secret on the Pi.")
             with self.lock: self.riders[key] = g; self.save()

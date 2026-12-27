@@ -21,7 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Strava, one of two ways. In a group you just sign in: the group's server (server/ride_strava.py) keeps the
+ * Strava, one of two ways. Normally you just sign in: the ride server (server/ride_strava.py) keeps the
  * Strava app's key and passes each ride on. Or, with a Strava API app of your own (Client ID + Secret typed into
  * Settings), the phone talks to Strava directly. Rides go only when you tap "Upload to Strava".
  */
@@ -34,7 +34,7 @@ final class Strava {
     static String clientId(Context c) { return Store.prefs(c).getString("strava_client_id", "").trim(); }
     static String clientSecret(Context c) { return Store.prefs(c).getString("strava_client_secret", "").trim(); }
     static boolean configured(Context c) { return !clientId(c).isEmpty() && !clientSecret(c).isEmpty(); }
-    /** The group link you connected through, or "" when you use your own key. */
+    /** The server address you connected through, or "" when you use your own key. */
     static String server(Context c) { return Store.prefs(c).getString("strava_server", ""); }
     static boolean connected(Context c) { return !server(c).isEmpty() || !Store.prefs(c).getString("strava_refresh", "").isEmpty(); }
     static boolean ready(Context c) { return !server(c).isEmpty() || configured(c) && connected(c); }
@@ -43,7 +43,7 @@ final class Strava {
     /** Strava's sign-in page, with your own key. */
     static Uri authorizeUri(Context c) { return authorize(c, "", clientId(c)); }
 
-    /** Strava's sign-in page, with the group server's key. Asks the server, so runs on a background thread. */
+    /** Strava's sign-in page, with the ride server's key. Asks the server, so runs on a background thread. */
     static Uri authorizeUri(Context c, String group) throws IOException {
         String client = ask(c, group, json("do", "info")).optString("client", "");
         if (client.isEmpty()) throw new IOException(NOT_SET_UP);
@@ -88,7 +88,7 @@ final class Strava {
         }
     }
 
-    /** Forgets Strava; a group server is told to forget you too, so runs on a background thread. */
+    /** Forgets Strava; a ride server is told to forget you too, so runs on a background thread. */
     static void disconnect(Context c) throws IOException {
         String group = server(c);
         disconnectLocal(c);
@@ -169,9 +169,9 @@ final class Strava {
         throw new IOException("Strava is still processing. Check Strava in a minute.");
     }
 
-    // ---- through the group server ----
+    // ---- through the ride server ----
 
-    private static final String NOT_SET_UP = "Strava isn't set up on your group's server yet.";
+    private static final String NOT_SET_UP = "Strava isn't set up on the ride server yet.";
 
     private static long uploadByServer(Context c, byte[] fit, String name, long start, Progress progress) throws IOException {
         String group = server(c);
@@ -197,7 +197,7 @@ final class Strava {
         return j;
     }
 
-    /** One request to the group server, which knows this phone by a random secret. */
+    /** One request to the ride server, which knows this phone by a random secret. */
     private static JSONObject ask(Context c, String group, JSONObject what) throws IOException {
         SharedPreferences p = Store.prefs(c);
         String rider = p.getString("strava_rider", "");
@@ -206,28 +206,41 @@ final class Strava {
             p.edit().putString("strava_rider", rider).apply();
         }
         try { what.put("rider", rider); } catch (Exception e) { throw new IOException(e.toString()); }
-        int code;
-        String text;
-        try {
-            HttpURLConnection h = open(group.replace("/r/", "/strava/"), "POST", null);
-            h.setInstanceFollowRedirects(false);
-            h.setRequestProperty("Content-Type", "application/json");
-            h.setDoOutput(true);
-            try (OutputStream o = h.getOutputStream()) { o.write(what.toString().getBytes(StandardCharsets.UTF_8)); }
-            code = h.getResponseCode();
-            text = body(h);
-        } catch (IOException e) {
-            throw new IOException("Can't reach your group's server. Is it on?");
-        }
-        JSONObject j;
-        try { j = new JSONObject(text); } catch (Exception e) { j = new JSONObject(); }
+        Answer a = send(group, what);
+        // A server not updated yet only knows the address with the group code
+        String mine = p.getString("group", "");
+        if (a.code == 404 && "not found".equals(a.json.optString("error")) && !mine.isEmpty()) a = send(mine, what);
+        int code = a.code;
+        JSONObject j = a.json;
         if (code != 200) {
-            String error = j.optString("error", "Your group's server answered " + code + ".");
+            String error = j.optString("error", "The ride server answered " + code + ".");
+            if (error.equals("not found")) error = "Strava sign-in isn't ready yet. Try again later.";
             // The server no longer has your permission: show the Connect button again
             if (error.equals("Connect Strava first.") || error.startsWith("Strava's permission has ended")) disconnectLocal(c);
             throw new IOException(error);
         }
         return j;
+    }
+
+    private static final class Answer { int code; JSONObject json; }
+
+    /** The address is the server's /strava one, or a group link from an older version. */
+    private static Answer send(String to, JSONObject what) throws IOException {
+        Answer a = new Answer();
+        String text;
+        try {
+            HttpURLConnection h = open(to.replace("/r/", "/strava/"), "POST", null);
+            h.setInstanceFollowRedirects(false);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setDoOutput(true);
+            try (OutputStream o = h.getOutputStream()) { o.write(what.toString().getBytes(StandardCharsets.UTF_8)); }
+            a.code = h.getResponseCode();
+            text = body(h);
+        } catch (IOException e) {
+            throw new IOException("Can't reach the ride server. Try again later.");
+        }
+        try { a.json = new JSONObject(text); } catch (Exception e) { a.json = new JSONObject(); }
+        return a;
     }
 
     private static String random() {
