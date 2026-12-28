@@ -188,7 +188,9 @@ public final class RideService extends Service implements GattLink.Listener {
         meter = new Smart.PowerMeter();
         if (treadmill) {
             if (l.has(Smart.FTMS_SERVICE, Treadmill.DATA)) l.enableNotify(Smart.FTMS_SERVICE, Treadmill.DATA);
-            else { controlFailed = true; message = "This doesn't look like a treadmill the app can read"; }
+            else if (l.has(Treadmill.POD_SERVICE, Treadmill.POD_DATA)) l.enableNotify(Treadmill.POD_SERVICE, Treadmill.POD_DATA);
+            else { controlFailed = true; message = "This doesn't look like a treadmill, foot pod or watch the app can read"; return; }
+            Store.prefs(this).edit().putBoolean("pod", !l.has(Smart.FTMS_SERVICE, Treadmill.DATA)).apply(); // remembered for the first screen
             return;
         }
         if (l.has(Ble.FEC, Ble.FEC_TO_TRAINER)) {
@@ -243,6 +245,7 @@ public final class RideService extends Service implements GattLink.Listener {
     @Override public void onValue(GattLink l, UUID ch, byte[] v) {
         if (ch.equals(Ble.FEC_FROM_TRAINER)) onTrainer(v);
         else if (ch.equals(Treadmill.DATA)) { double s = Treadmill.speed(v); if (s >= 0) { kmh = s; lastData = System.currentTimeMillis(); } }
+        else if (ch.equals(Treadmill.POD_DATA)) { double s = Treadmill.podSpeed(v, Store.podPercent(this)); if (s >= 0) { kmh = s; lastData = System.currentTimeMillis(); } }
         else if (ch.equals(Smart.BIKE_DATA)) onReading(Smart.bikeData(v));
         else if (ch.equals(Smart.POWER)) onReading(meter.read(v));
         else if (ch.equals(Smart.CONTROL) || ch.equals(Smart.WAHOO_CONTROL)) onAnswer(v);

@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
         handleStrava(i);
         // The automatic screen check presses the live buttons this way; ignored outside the simulation.
         String press = i.getStringExtra("press");
-        if ("world".equals(press) && RideService.demo) showWorld();
+        if ("world".equals(press) && RideService.demo) { showWorld(); world.chooseWorld(); }
         if ("start".equals(press) && RideService.demo) { worldPress(press); return; }
         if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
@@ -329,7 +329,19 @@ public final class MainActivity extends Activity {
             showHome();
         }), weight(dp(4)));
         devices.addView(sports);
-        devices.addView(deviceRow(run ? "Treadmill" : "Trainer", trainer, p.contains(Store.machine(this) + "_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        final boolean pod = run && Store.pod(this) && p.contains("treadmill_addr");
+        devices.addView(deviceRow(!run ? "Trainer" : pod ? "Foot pod or watch" : "Treadmill or foot pod", trainer, p.contains(Store.machine(this) + "_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        if (pod) { // a pod measures the stride, so it can read a little fast or slow
+            int percent = Store.podPercent(this);
+            devices.addView(text("Speed calibration: " + percent + " %", 16, TEXT, true), matchWrap(dp(8)));
+            LinearLayout fix = hbox();
+            for (int by : new int[]{-1, 1}) fix.addView(button(by < 0 ? "Slower" : "Faster", GREY, v -> {
+                p.edit().putInt("pod_percent", Math.max(80, Math.min(120, percent + by))).apply();
+                showHome();
+            }), weight(dp(4)));
+            devices.addView(fix);
+            devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
+        }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
 
         int ftp = Store.ftp(this);
@@ -348,7 +360,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
         virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
-        virtual.addView(button("Choose a route", GREEN, v -> showWorld()), matchWrap(dp(10)));
+        virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
@@ -364,6 +376,7 @@ public final class MainActivity extends Activity {
         updater = () -> {
             version.run();
             RideService s = RideService.instance;
+            if (run && pod != (Store.pod(this) && p.contains("treadmill_addr")) && s != null && s.ready()) { handler.post(this::showHome); return; }
             trainer.setText(s != null && RideService.demo ? "Simulated trainer"
                     : status(Store.machine(this), s == null ? null : s.trainer, s == null ? null : run ? (s.kmh > .3 ? Treadmill.pace(s.kmh) + " /km" : null) : s.watts > 0 ? s.watts + " W" : null));
             StringBuilder who = new StringBuilder();
@@ -443,7 +456,7 @@ public final class MainActivity extends Activity {
             if (!run && Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
             RideService s = RideService.instance;
             if (s == null || !s.ready()) {
-                msg.setText(run ? "Treadmill not connected yet. Wake it at the console, or tap Find on the first screen."
+                msg.setText(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or tap Change on the first screen." : "Treadmill not connected yet. Wake it at the console, or tap Find on the first screen.")
                         : Store.prefs(this).contains("trainer_addr")
                         ? "Trainer not connected yet. Pedal to wake it, and force-stop other trainer apps such as Garmin Tacx, Wahoo or Zwift."
                         : "Set up the trainer first: go back and tap Find.");
@@ -534,7 +547,7 @@ public final class MainActivity extends Activity {
             boolean run = Store.running(this);
             if (!run && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
             if (s == null || !s.ready()) {
-                toast(run ? "Treadmill not connected yet. Wake it at the console, or find it on the home screen." : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
+                toast(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or find it on the home screen." : "Treadmill not connected yet. Wake it at the console, or find it on the home screen.") : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
                 return;
             }
             RideService.nextWorld = world.route;
@@ -1123,13 +1136,13 @@ public final class MainActivity extends Activity {
         if (scanner == null) { toast("Bluetooth isn't ready. Try again."); return; }
         final List<BluetoothDevice> found = new ArrayList<>();
         final ArrayAdapter<String> names = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<String>());
-        final ParcelUuid want = new ParcelUuid(trainer ? Ble.FEC : Ble.HR_SERVICE), ftms = new ParcelUuid(Smart.FTMS_SERVICE);
+        final ParcelUuid want = new ParcelUuid(trainer ? Ble.FEC : Ble.HR_SERVICE), ftms = new ParcelUuid(Smart.FTMS_SERVICE), rsc = new ParcelUuid(Treadmill.POD_SERVICE);
         final ScanCallback cb = new ScanCallback() {
             @Override public void onScanResult(int type, ScanResult r) {
                 BluetoothDevice d = r.getDevice();
                 ScanRecord rec = r.getScanRecord();
                 String name = rec != null && rec.getDeviceName() != null ? rec.getDeviceName() : d.getName();
-                boolean match = rec != null && rec.getServiceUuids() != null && (rec.getServiceUuids().contains(want) || trainer && rec.getServiceUuids().contains(ftms));
+                boolean match = rec != null && rec.getServiceUuids() != null && (run ? rec.getServiceUuids().contains(ftms) || rec.getServiceUuids().contains(rsc) : rec.getServiceUuids().contains(want) || trainer && rec.getServiceUuids().contains(ftms));
                 if (!match && name != null) {
                     String n = name.toUpperCase(Locale.US);
                     match = run ? n.startsWith("HZ_") : trainer ? n.startsWith("TACX") || n.startsWith("KICKR") || n.startsWith("WAHOO") : (n.startsWith("HRM") || n.contains("HEART") || n.startsWith("POLAR"));
@@ -1143,7 +1156,7 @@ public final class MainActivity extends Activity {
         // A dialog can't show both a message and a list, so build the content by hand.
         LinearLayout box = vbox();
         box.setPadding(dp(20), dp(8), dp(20), 0);
-        box.addView(text(run ? "Press a button on the treadmill console to wake it, and force-stop AT Zone and the Treadmill app. Tap the treadmill when it appears." : trainer
+        box.addView(text(run ? "Press a button on the treadmill console to wake it, and force-stop AT Zone and the Treadmill app. Or use a foot pod (move your foot to wake it) or a watch that broadcasts your run. Tap it when it appears." : trainer
                 ? "Pedal lightly to wake the trainer. Force-stop other apps that use it (Garmin Tacx, Wahoo, Zwift, Rouvy). Tap the trainer when it appears."
                 : "Put the strap on (wet the contacts) so it wakes up. Keep your watch away from it. Tap it when it appears.",
                 14, DIM, false));
@@ -1154,7 +1167,7 @@ public final class MainActivity extends Activity {
         lv.setAdapter(names);
         box.addView(lv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)));
         final AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(run ? "Find the treadmill" : trainer ? "Find the trainer" : "Find the heart-rate strap")
+                .setTitle(run ? "Find treadmill, pod or watch" : trainer ? "Find the trainer" : "Find the heart-rate strap")
                 .setView(box)
                 .setNegativeButton("Cancel", null)
                 .create();

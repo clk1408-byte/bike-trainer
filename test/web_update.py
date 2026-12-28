@@ -19,6 +19,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     for case in ("untouched", "Setup, name typed", "in a ride"):
         serve(OLD, "one"); c = b.new_context(viewport={"width": 900, "height": 412}); err = []; nxt = lambda: serve(OLD if NEW == "same" else NEW, "two")
+        c.add_init_script("Object.defineProperty(navigator,'bluetooth',{value:{getAvailability:async()=>true}})")   # a browser that can reach a trainer: no pop-up over the page
         c.add_init_script("if(!localStorage['gpxride.state'])localStorage['gpxride.state']=JSON.stringify({pick:'champlain'})")
         g = c.new_page(); g.goto(U, timeout=120000); g.wait_for_function(READY, timeout=240000); g.wait_for_function("navigator.serviceWorker.controller", timeout=90000); g.wait_for_timeout(4000); g.close()
         if case == "untouched": nxt()

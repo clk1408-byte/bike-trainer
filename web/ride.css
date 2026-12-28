@@ -23,6 +23,7 @@
 #photos .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}#photos .g button{padding:0 0 8px;display:grid;gap:6px;overflow:hidden;font-weight:700;border-radius:10px}#photos .g img{width:100%;aspect-ratio:16/9;object-fit:cover}
 #s-new{background:#dfeafb;border-radius:8px;padding:14px;margin:12px 0}#s-new[hidden]{display:none}#s-new div{margin-top:10px}
 #s-back{background:#dfeafb;border-radius:8px;padding:14px;margin:12px 0;display:grid;gap:10px}#s-back[hidden]{display:none}#s-back b{font-weight:800}#s-back button{margin-right:10px}#setup #s-back button:not(.main){background:#fff}
+#nobt{border:0;border-radius:14px;padding:22px;width:min(460px,92vw);background:var(--paper);color:var(--ink);font:inherit;font-size:17px}#nobt::backdrop{background:rgba(8,26,54,.6)}#nobt h2{margin:0 0 10px;font-size:22px;font-weight:800}#nobt input{width:100%;box-sizing:border-box;margin-bottom:10px;font:inherit;min-height:44px}#nobt button{background:#dfe8f4;margin:4px 6px 0 0}#nobt button.main{background:#174a8c;color:#fff;font-weight:800}
 #opening{position:fixed;inset:0;z-index:999;background:#1a407e;pointer-events:none;transition:opacity .45s}
 #opening.off{opacity:0}
 #opening svg{position:absolute;inset:0;width:100%;height:100%}
