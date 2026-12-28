@@ -10,7 +10,7 @@ def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
 state = lambda g: json.loads(g.evaluate("App.state()")); cfg = lambda g: json.loads(g.evaluate("localStorage['biketrainer.settings']")); draw = "async()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05);if(i%6===5)await new Promise(r=>setTimeout(r))};rideWorld.render()}"   # with breathers: a page that stands still for some seconds on a slow computer hears no trainer, pauses the ride, and Silvio leaves
-def choose(g, k): g.select_option("#pick", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
+def choose(g, k): g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
 def sent(g, page): return [w for k, w in g.evaluate("__w") if w.startswith(page)]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
