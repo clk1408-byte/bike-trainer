@@ -36,7 +36,7 @@ Each is its own file in `sources/`. One that fails or is skipped is named in the
 | `canopy` | Meta and WRI | tree heights where there is no scan |
 | `buildings` | Overture Maps | buildings the map lacks |
 | `satellite` | Sentinel-2 | how green the month is (report) |
-| `population` | WorldPop | how much traffic |
+| `population` | Meta settlement layer | how much traffic |
 | `species` | iNaturalist, GBIF | animals beside the road, share of conifers |
 | `weather` | Open-Meteo | usual sky, rain, snow (report; never wind) |
 | `sun` | worked out here | height of the sun (report) |

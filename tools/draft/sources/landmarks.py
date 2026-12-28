@@ -7,6 +7,7 @@ NAME, CREDIT = "landmarks", "Landmarks: OpenStreetMap contributors; Wikidata (CC
 def fetch(ctx):
     T = cKDTree(ctx.route.C); found = {}
     def add(name, what, x, z, src, links=0):
+        if any(w in (what + " " + (name or "")).lower() for w in ("event", "grand prix", "championship", "world's fair", "exposition", "season", "edition", "company", "organization", "election", "disambiguation", "city", "town", "municipality", "neighbourhood")): return
         d, i = T.query([x, z])
         if d < 900 and name and name not in found: found[name] = {"name": name, "what": what, "m_from_road": int(d), "at_km": round(float(ctx.route.D[i]) / 1000, 1), "from": src, "known": links}
     o = ctx.data.get("osm")

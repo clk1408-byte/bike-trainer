@@ -36,7 +36,7 @@ class Web:
     def json(s, url, **k): return json.loads(s.get(url, **k))
 
 def gdal_env():
-    os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR"); os.environ.setdefault("CPL_VSIL_CURL_ALLOWED_EXTENSIONS", ".tif,.geojson"); os.environ.setdefault("VSI_CACHE", "TRUE"); os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "3"); os.environ.setdefault("GDAL_HTTP_RETRY_DELAY", "2")
+    os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR"); os.environ.setdefault("CPL_VSIL_CURL_ALLOWED_EXTENSIONS", ".tif,.geojson,.vrt"); os.environ.setdefault("VSI_CACHE", "TRUE"); os.environ.setdefault("GDAL_HTTP_MAX_RETRY", "3"); os.environ.setdefault("GDAL_HTTP_RETRY_DELAY", "2")
     if os.environ.get("SSL_CERT_FILE"): os.environ.setdefault("CURL_CA_BUNDLE", os.environ["SSL_CERT_FILE"])
 
 def open_rasters(urls):
