@@ -1,3 +1,5 @@
 build-test/
 android/build/
 __pycache__/
+drafts/
+tools/draft/.venv/

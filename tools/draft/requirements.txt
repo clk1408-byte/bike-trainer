@@ -1,0 +1,6 @@
+numpy
+scipy
+rasterio
+opencv-python-headless
+pyarrow
+playwright
