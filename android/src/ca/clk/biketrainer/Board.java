@@ -6,6 +6,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,10 +37,11 @@ final class Board {
     }
 
     /** The route was just finished. Counts only when it was ridden from the start line. */
-    static void lap(Context c, World w) {
+    static void lap(Context c, World w, Ride.Sample end) {
         running = Store.running(c);
         last = null;
         if (!w.finished() || !w.whole || w.clock < 1 || RideService.demo) return;
+        long began = w.began;
         try {
             int secs = w.lapSeconds(System.currentTimeMillis());
             JSONObject r = new JSONObject().put("name", name(c)).put("kit", Store.kit(c)).put("kmh", Math.round(w.length / secs * 360) / 100.0)
@@ -52,12 +54,17 @@ final class Board {
             l.sort((a, b) -> Double.compare(b.optDouble("kmh"), a.optDouble("kmh")));
             for (int i = 0; i < l.size() && i < 10; i++) all.put(l.get(i));
             Store.prefs(c).edit().putString(place(w), all.toString()).apply();
+            List<Ride.Sample> ridden = new ArrayList<>();
+            try { ridden.addAll(Ride.load(Store.activeJournal(c)).samples); } catch (IOException e) { DiagLog.add("Lap: " + e); }
+            ridden.add(end);
+            LapLog.add(c, place(w).substring(5), shared(w.key) && !running, running, r, Ride.lapFigures(ridden, began));
         } catch (JSONException e) { DiagLog.add("Lap: " + e); }
         look(c, w);
     }
 
     /** Fetches the list for this route. Call on the main thread; the answer appears in {@link #now}. */
     static void look(Context c, World w) {
+        LapLog.send(c);
         running = Store.running(c);
         JSONArray mine = mine(c, w);
         String link = Store.prefs(c).getString("group", ""), key = w.key;

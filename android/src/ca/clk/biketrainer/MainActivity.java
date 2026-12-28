@@ -130,6 +130,7 @@ public final class MainActivity extends Activity {
         if (world != null && screen == Screen.WORLD) world.onResume();
         checkUnfinished();
         TrainerLog.tidy(this);
+        LapLog.send(this);
         ensureService();
         handler.post(refresh);
         getSystemService(android.app.NotificationManager.class).cancel(UpdateReceiver.NOTE);

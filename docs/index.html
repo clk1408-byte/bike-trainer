@@ -148,7 +148,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='b3e922';
+<script>window.LAPTOP=1;window.BUILD='089185';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -464,6 +464,18 @@ const CORE = (() => {
     let win = 0, sum = 0, n = 0; S.forEach((s, i) => { win += Math.max(0, s[1]); if (i >= 30) win -= Math.max(0, S[i - 30][1]); if (i >= 29) { sum += (win / 30) ** 4; n++; } });
     r.normWatts = n ? Math.round((sum / n) ** .25) : r.avgWatts; return r;
   }
+  /* the most watts held for this many seconds without a pause, or -1. One sample is one second of riding */
+  function best(S, seconds) {
+    let sum = 0, most = -1;
+    for (let i = 0, from = 0; i < S.length; i++) {
+      if (i && S[i][0] - S[i - 1][0] > GAP * 1000) { from = i; sum = 0; }
+      sum += Math.max(0, S[i][1]); if (i - from >= seconds) sum -= Math.max(0, S[i - seconds][1]);
+      if (i - from >= seconds - 1) most = Math.max(most, sum);
+    }
+    return most < 0 ? -1 : Math.round(most / seconds);
+  }
+  /* what a lap that began at this moment adds up to; -1 when there is none */
+  function lapFigures(S, began) { const q = S.filter(s => s[0] > began), t = stats(q); return { w5: best(q, 300), w20: best(q, 1200), hr: t.avgHr, cad: t.avgCadence }; }
   /* average power of a completed FTP test effort, or -1 */
   function testWatts(p, S) { for (const s of p.steps) if (s.test) { const q = S.filter(x => x[7] >= s.start && x[7] < s.start + s.seconds); if (q.length >= s.seconds - 5) return stats(q).avgWatts; } return -1; }
 
@@ -503,7 +515,7 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
@@ -538,7 +550,7 @@ const App = (() => {
     };
     const queue = o => { if (!cfg.tell) return; write('tout', { list: (read('tout').list || []).concat(Object.assign(o, about())).slice(-20) }); post(); };
     return {
-      ios, mac, android, post,
+      ios, mac, android, post, trainerName: () => now ? now.model : '',
       /* a connection that didn't work: told once a day */
       failed(result) { const said = read('tsaid'), day = new Date().toDateString(), k = result + ' ' + (now ? now.model : ''); if (said[k] === day || !TO || !cfg.tell) return; write('tsaid', Object.assign(said, { [k]: day })); queue(Object.assign({ result }, now && { model: now.model, kind: now.kind })); },
       connected(name, kind) { now = { model: model(name), kind: ['Tacx', 'FTMS', 'Wahoo'][kind] }; const at = Date.now(), me = now; setTimeout(() => { if (now === me && trainer.state === 'on' && !(S.dataAt > at)) this.failed('no-watts'); }, 90000); },
@@ -671,7 +683,7 @@ const App = (() => {
     const s0 = theirs(now); if (!s0) S.ghost.unfollow(); const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
-    if (!was && w.finished()) { beep(1); board.lap(w, now); if (hills()) { S.ask = true; pause(true); } else w.again(); }
+    if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples.concat([[now, Math.max(0, S.watts), S.cadence, 0, 0, S.hr]])); if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now; if (!S.demo) tlog.second(S.watts, S.cadence, S.kmh);
     const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), hills() || S.ask ? +w.height().toFixed(2) : null];
     S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
@@ -756,9 +768,9 @@ const App = (() => {
   const board = { now: null, asked: 0,
     shared: key => key !== 'own' && !key.startsWith('pack-'), // every course that comes with the app has a group leaderboard; imported routes stay on this laptop
     key: () => S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : '',
-    lap(w, now) { const l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); this.look(w.key); },
+    lap(w, now, samples) { const began = w.began, l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); lapLog.add(k, w.key, r, C.lapFigures(samples, began)); this.look(w.key); },
     async look(key) {
-      const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !this.shared(key)) { this.now = { key, top: mine }; return; }
+      lapLog.send(); const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !this.shared(key)) { this.now = { key, top: mine }; return; }
       this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
         const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });
@@ -767,6 +779,29 @@ const App = (() => {
       } catch (e) { note('board: ' + e); r = { key, top: mine, note: /^The Pi/.test(e.message) ? e.message : "Can't reach the Pi. Your own best laps:" }; }
       if (n === this.asked) this.now = r;
     } };
+
+  // ---- a summary of every finished lap, kept here. The group's Pi gets a copy without heart rate or weights, and one it can't take yet waits ----
+  const lapLog = {
+    busy: false,
+    add(k, key, r, f) {
+      const some = (o, n) => { for (const x of n) if (f[x] >= 0) o[x] = f[x]; return o; };
+      const lap = Object.assign({ key: k }, r, { trainer: tlog.trainerName(), app: 'web ' + (window.BUILD || '') });
+      write('laplog', { list: (read('laplog').list || []).concat(some(Object.assign({ kg: cfg.kg, bike: cfg.bike }, lap), ['w5', 'w20', 'hr', 'cad'])).slice(-500) });
+      if (!cfg.group || !board.shared(key)) return;
+      write('lapout', { list: (read('lapout').list || []).filter(q => q.to === cfg.group).concat({ to: cfg.group, lap: some(Object.assign({ id: cfg.id }, lap), ['w5', 'w20', 'cad']) }).slice(-100) });
+    },
+    async send() {
+      if (this.busy) return; this.busy = true;
+      try {
+        for (let l; (l = read('lapout').list) && l.length;) {
+          const r = await fetch(l[0].to.replace('/r/', '/lap/'), { method: 'POST', body: JSON.stringify(l[0].lap), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
+          if (!r.ok && ![400, 403, 413].includes(r.status)) break; // 404: the Pi has not been updated yet
+          write('lapout', { list: (read('lapout').list || []).slice(1) });
+        }
+      } catch (e) { note('lap summary: ' + e); } finally { this.busy = false; }
+    }
+  };
+  lapLog.send();
 
   // ---- Strava: the Pi holds the key and passes each ride on ----
   const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
