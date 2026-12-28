@@ -40,8 +40,11 @@ const PICKER=(()=>{
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
-      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill and the phone app.';box.scrollTo(0,0);return}close();const s=$('pick');if(s.value!==x.k||!R){s.value=x.k;s.dispatchEvent(new Event('change'))}};
-      g.append(c)}}
+      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill and the phone app.';box.scrollTo(0,0);return}go(x.k)};
+      g.append(c)}
+    // a route you brought in yourself (a .gpx or a ride pack) has no picture or figures, only its name
+    for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}}
+  function go(k){close();const s=$('pick');if(s.value!==k||!R){s.value=k;s.dispatchEvent(new Event('change'))}}
   function open(who,running){me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
   function close(){box.hidden=true;left=false}
   q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};

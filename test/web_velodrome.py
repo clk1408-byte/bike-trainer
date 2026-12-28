@@ -11,7 +11,7 @@ def check(what, ok, more=""):
     assert ok, "%s %s" % (what, more)
 state = lambda g: json.loads(g.evaluate("App.state()"))
 draw = "async(n)=>{for(let i=0;i<n;i++){rideWorld.app.step(.05);rideWorld.place(.05);if(i%6===5)await new Promise(r=>setTimeout(r))};rideWorld.render()}"
-def choose(g, k): g.select_option("#pick", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
+def choose(g, k): g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     c = b.new_context(viewport={"width": 1280, "height": 720}, service_workers="block"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=190"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
