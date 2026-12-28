@@ -14,7 +14,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
     def end_headers(s): s.send_header("Cache-Control", "max-age=600"); super().end_headers()
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=D)); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = "http://127.0.0.1:%d/" % srv.server_port
-LOOK = "navigator.serviceWorker.getRegistration().then(r=>{r.update()})"; READY = "window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden"
+LOOK = "navigator.serviceWorker.getRegistration().then(r=>{r.update()})"; READY = "window.worlds&&document.getElementById('msg').hidden"  # no world loads until one is chosen
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     for case in ("untouched", "Setup, name typed", "in a ride"):
