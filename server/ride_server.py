@@ -24,6 +24,8 @@ PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
 STRAVA = re.compile(r"/strava(?:/([A-Z0-9]{8,16}))?")  # no group code needed; older apps still send one
 LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")
 board = ride_board.Board.load()
+summaries = ride_board.Laps.load()
+SUMMARY = re.compile(r"/lap/([A-Z0-9]{8,16})")
 trainers = ride_trainers.Log.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
@@ -92,6 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         if m: return self.strava(m.group(1))
         m = LAPS.fullmatch(self.path)
         if m: return self.laps(m.group(1))
+        m = SUMMARY.fullmatch(self.path)
+        if m: return self.summary(m.group(1))
         m = PATH.fullmatch(self.path)
         if not m: return self.answer(404, {"error": "not found"})
         try:
@@ -121,6 +125,17 @@ class Handler(BaseHTTPRequestHandler):
                 if strava and not strava.allowed(code): return self.answer(403, {"error": "This Pi keeps the leaderboard of a different group."})
                 if not board.add(code, me, me["key"], number(j.get("len"), 0, 1e6), number(j["secs"], 0, 1e6), number(j.get("at", time.time()), 0, 4e9)): return self.answer(503, {"error": "full"})
             self.answer(200, {"top": board.top(code, me["key"], me["id"])})
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
+
+    def summary(self, code):
+        """One finished lap: {"id","name","kit","key","len","secs",...}. Saved, never given out."""
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= BODY: return self.answer(413, {"error": "too large"})
+            j = json.loads(self.rfile.read(n)); me = clean(j)
+            if strava and not strava.allowed(code): return self.answer(403, {"error": "This Pi keeps the laps of a different group."})
+            self.answer(*((200, {}) if summaries.add(code, me, me["key"], j) else (503, {"error": "full"})))
         except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
         except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
 

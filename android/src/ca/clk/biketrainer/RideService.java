@@ -607,7 +607,9 @@ public final class RideService extends Service implements GattLink.Listener {
             }
             if (!done && world.finished()) {
                 beep(true);
-                Board.lap(this, world);
+                Ride.Sample end = new Ride.Sample(); // this second is not in the journal yet
+                end.t = now; end.watts = Math.max(0, watts); end.cadence = cadence; end.hr = hr;
+                Board.lap(this, world, end);
                 if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
                 else world.again(); // the workout isn't over, so keep the scenery going
             }

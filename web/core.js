@@ -313,6 +313,18 @@ const CORE = (() => {
     let win = 0, sum = 0, n = 0; S.forEach((s, i) => { win += Math.max(0, s[1]); if (i >= 30) win -= Math.max(0, S[i - 30][1]); if (i >= 29) { sum += (win / 30) ** 4; n++; } });
     r.normWatts = n ? Math.round((sum / n) ** .25) : r.avgWatts; return r;
   }
+  /* the most watts held for this many seconds without a pause, or -1. One sample is one second of riding */
+  function best(S, seconds) {
+    let sum = 0, most = -1;
+    for (let i = 0, from = 0; i < S.length; i++) {
+      if (i && S[i][0] - S[i - 1][0] > GAP * 1000) { from = i; sum = 0; }
+      sum += Math.max(0, S[i][1]); if (i - from >= seconds) sum -= Math.max(0, S[i - seconds][1]);
+      if (i - from >= seconds - 1) most = Math.max(most, sum);
+    }
+    return most < 0 ? -1 : Math.round(most / seconds);
+  }
+  /* what a lap that began at this moment adds up to; -1 when there is none */
+  function lapFigures(S, began) { const q = S.filter(s => s[0] > began), t = stats(q); return { w5: best(q, 300), w20: best(q, 1200), hr: t.avgHr, cad: t.avgCadence }; }
   /* average power of a completed FTP test effort, or -1 */
   function testWatts(p, S) { for (const s of p.steps) if (s.test) { const q = S.filter(x => x[7] >= s.start && x[7] < s.start + s.seconds); if (q.length >= s.seconds - 5) return stats(q).avgWatts; } return -1; }
 
@@ -352,6 +364,6 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
