@@ -1,0 +1,49 @@
+name: Key proof (temporary)
+# Shows that a key made by tools/make-signing-key.ps1 on Windows signs the app and that the update works with it.
+on:
+  push:
+    branches: ['claude/project-thread-6zh9ij']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./tools/make-signing-key.ps1 -TestFolder "$env:RUNNER_TEMP\k"
+      - uses: actions/upload-artifact@v4
+        with: { name: throwaway-windows-key, path: "${{ runner.temp }}/k", retention-days: 1 }
+  emulator:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix: { api: [33, 35] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: throwaway-windows-key, path: /tmp/k }
+      - name: Start an emulator
+        timeout-minutes: 10
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          T=$ANDROID_HOME/cmdline-tools/latest/bin
+          IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          (yes || true) | $T/sdkmanager --install "$IMG" emulator platform-tools > /dev/null
+          echo no | $T/avdmanager create avd -n t -k "$IMG" -d pixel_7
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emu.txt 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device
+          until [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
+      - name: Update with the Windows-made key
+        run: |
+          sed -i 's#^\. test/throwaway_key.sh$#export BIKETRAINER_KEYSTORE_B64=$(base64 -w0 /tmp/k/signing-key.p12) BIKETRAINER_KEYSTORE_PASS=$(cat /tmp/k/password.txt)#' test/update.sh
+          PATH=$PATH:$ANDROID_HOME/platform-tools bash test/update.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "proof-${{ matrix.api }}", path: shots, retention-days: 3 }

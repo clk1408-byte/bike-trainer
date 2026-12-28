@@ -3,7 +3,7 @@ name: Check screens
 on:
   workflow_dispatch:
   push:
-    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh', 'test/update.sh', 'android/build.sh', 'android/res/**', 'android/AndroidManifest.xml']
+    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh', 'test/update.sh', 'test/throwaway_key.sh', 'android/build.sh', 'android/res/**', 'android/AndroidManifest.xml']
 permissions:
   contents: write
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - run: bash android/build.sh
+      - run: . test/throwaway_key.sh && bash android/build.sh
       - name: Start an emulator
         timeout-minutes: 8
         run: |

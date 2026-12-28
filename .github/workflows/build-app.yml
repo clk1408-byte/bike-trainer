@@ -23,6 +23,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The signing key is kept in the "release" environment, which only main may use.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Test the trainer messages
@@ -31,7 +33,10 @@ jobs:
         env:
           BIKETRAINER_KEYSTORE_B64: ${{ secrets.BIKETRAINER_KEYSTORE_B64 }}
           BIKETRAINER_KEYSTORE_PASS: ${{ secrets.BIKETRAINER_KEYSTORE_PASS }}
-        run: bash android/build.sh 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
+        # Other branches get no secrets: their test app is signed with a key made for this run.
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then . test/throwaway_key.sh; fi
+          bash android/build.sh 2>&1 | tee build-log.txt; exit ${PIPESTATUS[0]}
       - name: Keep the test app with this run
         if: always() && github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4

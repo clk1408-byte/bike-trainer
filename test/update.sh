@@ -23,7 +23,13 @@ down() { for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 700 200; done
 version() { adb shell dumpsys package $A | grep -m1 -o 'versionName=[0-9.]*'; }
 cp apk/BikeTrainer.apk "$W/keep.apk"; [ -f apk/version.json ] && cp apk/version.json "$W/keep.json"
 build() { UPDATE_FROM=http://localhost:8099/ GITHUB_RUN_NUMBER=$1 bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }; }
-mkdir "$W/web"; build 2; cp apk/BikeTrainer.apk apk/version.json "$W/web/"; build 1
+# One key for every version built here, and the old app signed as the phones out there have it: with the retired key only.
+. test/throwaway_key.sh
+BT=$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)
+retired() { "$BT/apksigner" sign --ks android/bike-trainer-sideload.p12 --ks-pass pass:bike-trainer-sideload --out "$1" android/build/aligned.apk; }
+offer() { build $1; cp apk/BikeTrainer.apk apk/version.json "$W/web/"; }
+mkdir "$W/web"; build 1; retired apk/BikeTrainer.apk; cp apk/BikeTrainer.apk "$W/old.apk"
+offer 2; cp "$W/old.apk" apk/BikeTrainer.apk
 (cd "$W/web" && exec python3 -m http.server 8099 > "$W/http.txt" 2>&1) & S=$!; trap 'kill $S' EXIT
 adb reverse tcp:8099 tcp:8099; adb uninstall $A > /dev/null; adb install apk/BikeTrainer.apk; cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
 for p in BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb shell pm grant $A android.permission.$p; done
@@ -43,7 +49,22 @@ adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 
 see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
 down; tap Settings; sleep 1; down; tap 'Check for updates|Looking…'; sleep 4
 see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
+# and the version after that, again with the button: the app is now on the new key
+offer 3; tap 'Check for updates'; sleep 4; tap 'Update [(][^"]*'; sleep 4; what; tap Update; sleep 15
+[ "$(version)" = versionName=1.3 ]; say $? "the version after that installs too"
+# a fake signed with the retired key alone, the one anybody can download, is now refused
+build 4; retired "$W/fake.apk"; R=$(adb install -r "$W/fake.apk" 2>&1); echo "$R"
+echo "$R" | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE; say $? "an app signed only with the retired key is refused"
+[ "$(version)" = versionName=1.3 ]; say $? "and the good version is still there"
+adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
+adb uninstall $A > /dev/null
+# the app exactly as published today, then the same code signed the new way over it
+git show origin/main:apk/BikeTrainer.apk > "$W/published.apk" 2>/dev/null || cp "$W/keep.apk" "$W/published.apk"
+N=$(( $("$BT/aapt2" dump badging "$W/published.apk" | grep -o "versionCode='[0-9]*'" | tr -dc 0-9) + 1 ))
+GITHUB_RUN_NUMBER=$N bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }
+adb install "$W/published.apk" && adb install -r apk/BikeTrainer.apk; say $? "the published app updates to one signed with a new key"
+cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
 adb uninstall $A > /dev/null
 exit $bad
