@@ -23,10 +23,10 @@ const COMPANY=(()=>{
   function step(dt){if(!on()){if(group)clear();return}if(!group)make();dt=Math.min(dt||0,.1);const me=st.real??st.d,v0=st.v||0,first=last===null||Math.abs(me-last)>120;if(first)list=[];last=me;arrive(dt,me,v0,first);const my=APP.where().o;
     list=list.filter(p=>p.d-me<AHEAD+10&&p.d-me>-BEHIND-10&&p.d>4&&p.d<R.len-4&&(p.dir>0||!cut(p.d,p.d)));
     for(const p of list){const e=p.d-me,lim=edge(p.d);let v=p.foot?p.top:clamp(p.top*(1-slope(p.d)*p.dir*6),2.4,14),o=Math.min(p.o0,lim);if(!p.foot)v=Math.min(v,bendMax(p.d));
-      if(p.dir>0){ // whoever the rider catches keeps right; whoever catches the rider goes round on the left
-        if(p.foot||p.v<v0?e>-4&&e<10+(v0-p.v)*4:e>=0&&e<6)o=Math.min(lim,Math.max(o,my+1.15));else if(e<0&&e>-16||e>=0&&e<9&&p.o<my)o=my-1.2;
-        if(Math.abs(e)<4&&Math.abs(o-my)<.9)o=my-1.2}
       if(!p.foot)for(const r of list)if(r!==p&&r.dir===p.dir){const g=(r.d-p.d)*p.dir;if(g>0&&g<9&&Math.abs(r.o-p.o)<.75&&v>r.v){if(r.o>1.1)o=Math.min(o,r.o-1);else if(g<4)v=Math.min(v,r.v*.96)}}
+      /* whoever the rider catches keeps right, whoever catches the rider goes round on the left. Beside the rider they stay on the side they are on: speeds change with the hills, and nobody changes sides through the rider. Last, so nothing else moves them across */
+      if(p.dir>0){const side=Math.abs(e)<3.5?(p.o>=my&&lim>=my+.7?1:-1):p.foot||p.v<v0?(e>0&&e<10+(v0-p.v)*4?(lim>=my+.7?1:-1):0):e<0&&e>-16?-1:0;
+        if(side>0)o=Math.min(lim,Math.max(o,my+1.15));else if(side<0)o=Math.min(o,my-1.2)}
       p.v+=clamp(v-p.v,-2.5*dt,.9*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.8),-1.2*dt,1.2*dt);p.run+=dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:slope(p.d)*p.dir<-.03?0:p.k==='city'?6.4:8.8);p.spin+=p.v*dt/.34}
     /* the nearest first, and only as many as there is room for in the picture */
     const i0=ren.info.render;let room=338000-(i0.triangles-mine),calls=250-(i0.calls-myCalls);mine=myCalls=0;cam.getWorldDirection(fw);const n={};for(const k in bodies)n[k]=[0,0];

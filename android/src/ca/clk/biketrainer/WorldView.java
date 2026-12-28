@@ -40,6 +40,7 @@ final class WorldView extends WebView {
     private final MainActivity activity;
     World route;                          // the route shown, ready for Start
     private volatile String state = "{}";
+    private int asked;                    // how often the world picker was asked for
     private ValueCallback<Uri[]> picking;
     private boolean dead;
 
@@ -62,7 +63,7 @@ final class WorldView extends WebView {
                 if (HOST.equals(u.getHost()) && name != null) {
                     try {
                         InputStream in = activity.getAssets().open("world/" + name);
-                        String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : "application/json";
+                        String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".jpg") ? "image/jpeg" : "application/json";
                         return new WebResourceResponse(type, "utf-8", in);
                     } catch (IOException ignored) { }
                 }
@@ -117,6 +118,9 @@ final class WorldView extends WebView {
         super.destroy();
     }
 
+    /** "Choose a route": the page opens its picker of worlds. */
+    void chooseWorld() { asked++; refresh(); }
+
     /** Four times a second: the numbers the page shows. */
     void refresh() {
         RideService s = RideService.instance;
@@ -125,6 +129,7 @@ final class WorldView extends WebView {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             boolean run = riding ? s.run : Store.running(getContext());
             j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
+            j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
                     .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
             if (s != null && s.group != null) {

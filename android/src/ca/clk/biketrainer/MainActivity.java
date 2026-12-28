@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
         handleStrava(i);
         // The automatic screen check presses the live buttons this way; ignored outside the simulation.
         String press = i.getStringExtra("press");
-        if ("world".equals(press) && RideService.demo) showWorld();
+        if ("world".equals(press) && RideService.demo) { showWorld(); world.chooseWorld(); }
         if ("start".equals(press) && RideService.demo) { worldPress(press); return; }
         if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
@@ -348,7 +348,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
         virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
-        virtual.addView(button("Choose a route", GREEN, v -> showWorld()), matchWrap(dp(10)));
+        virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);

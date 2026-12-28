@@ -16,7 +16,7 @@ sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreferen
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
 RIDES = sorted(f[:-5] for f in os.listdir(R + "tools/rides") if f.endswith(".json"))
 UP = [k for k in RIDES if os.path.exists(R + W + k + "-up.json")]   # rides that can also be ridden the other way, from the same files
-files = ["three.min.js"] + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
+files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
 json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1a407e", "theme_color": "#174a8c",
