@@ -185,7 +185,7 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
     /* nothing to carry on with: no world is loaded until one is chosen (the browser tests, which hold the drawing, load at once unless they ask) */
     if(!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
-    else try{await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
+    else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
   return{self:()=>{self();me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};

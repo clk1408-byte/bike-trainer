@@ -33,6 +33,7 @@ button:hover,select:hover{background:#fff}
 #prof input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 #prof input:focus-visible+i{outline:3px solid var(--hot)}#prof i{position:absolute;inset:0;pointer-events:none;border-radius:4px}
 #msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:16px 22px;font-size:18px;text-align:center;max-width:min(420px,88vw)}
+#msg:empty{left:0;top:0;right:0;bottom:0;transform:none;max-width:none;border-radius:0;padding:0;background:#0f1720;z-index:4} /* the page is still opening: plain dark, then the picker or the home page. Words only when a world is being built */
 body.drag::after{content:"Drop your .gpx to ride it";position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,70,140,.85);color:#fff;font-size:34px;font-weight:800}
 @media(max-width:760px){#top{left:10px;right:10px;top:10px}#dash{left:0;right:0;bottom:0;border-radius:12px 12px 0 0;padding:10px 12px}#map{width:104px;height:104px}#sign h1{font-size:18px}#sign p{font-size:14px}#sign{max-width:calc(100vw - 136px);padding:9px 12px 8px}#sign #sub{display:none}#pick{font-size:16px}#sign #where{margin-bottom:6px}#btns{gap:5px}#btns button{padding:2px 8px;font-size:14px}#osm{margin-top:5px;font-size:13px}#nums{gap:6px 16px}#nums b{font-size:23px}#ctl{margin-left:0;gap:6px}#ctl button,#ctl select{padding:4px 10px}#prof{height:52px}#pw input{width:96px}}
 /* ---- inside the app ---- */
@@ -147,7 +148,7 @@ body.app{-webkit-user-select:none;user-select:none}
  <div id="sign"><select id="pick" hidden><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant 70.3</option><option value="parkway">Cartier Parkway, Ottawa</option><option value="moraine">Moraine Lake, Banff</option><option value="amsterdam">Amsterdam, Edam, Purmerend</option><option value="pollenca">Port de Pollença, Mallorca</option><option value="rushmore">Mount Rushmore loop</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option><option value="velodrome">Velodrome race</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div></div>
  <div id="corner"><canvas id="map" aria-label="Route map, north up"></canvas></div>
 </div>
-<div id="msg" role="status">Building the road…</div>
+<div id="msg" role="status"></div>
 <div id="dash">
  <div id="nums">
   <div id="stepline" hidden></div>
@@ -170,7 +171,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='210b37';
+<script>window.LAPTOP=1;window.BUILD='d2a40b';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -4975,7 +4976,7 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
     /* nothing to carry on with: no world is loaded until one is chosen (the browser tests, which hold the drawing, load at once unless they ask) */
     if(!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
-    else try{await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
+    else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
   return{self:()=>{self();me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
