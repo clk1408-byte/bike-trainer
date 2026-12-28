@@ -45,6 +45,9 @@ with sync_playwright() as p:
         c = b.new_context(viewport={"width": w, "height": h}); c.add_init_script(init); g = c.new_page(); g.bad = []; g.got = []; g.on("pageerror", lambda e: g.bad.append(str(e))); g.on("request", lambda r: g.got.append(r.url.split("/")[-1])); g.goto(url); g.wait_for_function("window.worlds&&document.getElementById('msg').hidden", timeout=60000); g.wait_for_timeout(1500); return g
     rides = lambda g: sorted({u for u in g.got if u.endswith((".json", ".bin")) and u != "manifest.json"})
     none = lambda g: not rides(g) and g.evaluate("!rideWorld.R")
+    # while the page is still opening it says nothing about building a road: a plain dark screen, then the picker
+    c = b.new_context(viewport={"width": 390, "height": 844}); c.add_init_script(PHONE + ";window.__defer=1"); g = c.new_page(); g.route("**/three.min.js", lambda r: None); g.goto(APP, wait_until="commit"); g.wait_for_selector("#msg", state="attached"); g.wait_for_timeout(500)
+    check("phone: nothing about a road while opening", g.inner_text("body").find("Building") < 0 and g.evaluate("(m=>!m.hidden&&!m.textContent&&m.offsetHeight>=800&&document.elementFromPoint(195,780)===m)(document.getElementById('msg'))")); c.close()
     loaded = lambda g, k: g.wait_for_function("k=>rideWorld.R&&rideWorld.app.key().startsWith(k)&&document.getElementById('msg').hidden", arg=k, timeout=180000)
     only = lambda g, k: all(u.startswith(k) for u in rides(g))
     g = fresh(APP, PHONE + ";window.__defer=1", 390, 844); check("phone: picker with no world behind it", g.is_visible("#worlds") and none(g), rides(g))
@@ -54,7 +57,7 @@ with sync_playwright() as p:
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("laptop: opens with no world", g.is_visible("#setup") and none(g), rides(g))
     g.click("#s-worlds"); g.wait_for_timeout(1000); check("laptop: none while choosing", none(g), rides(g)); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); check("laptop: only the chosen world loads", only(g, "parkway"), rides(g))
     check("laptop: no page errors", not g.bad, g.bad); g.context.close()
-    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-close"); loaded(g, "champlain"); check("Show the road without choosing opens the last world", only(g, "champlain"), rides(g)); g.context.close()
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("no way to an empty road", not g.is_visible("#s-close")); g.keyboard.press("Escape"); g.wait_for_timeout(1000); check("and Escape loads nothing", g.is_visible("#setup") and none(g), rides(g)); g.context.close()
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-demo"); loaded(g, "champlain"); g.wait_for_function("JSON.parse(App.state()).riding", timeout=60000); check("a ride started without choosing still starts", True); check("no page errors after it", not g.bad, g.bad); g.context.close()
     g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth

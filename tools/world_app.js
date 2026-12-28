@@ -2,9 +2,9 @@
 const APP=(()=>{
   let A={},at=0,shown='',rode=false,asked=0,wait=false; // wait: no world yet, none has been chosen
   const keys=document.createElement('div');keys.id='keys';
-  keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Setup':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
+  keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Home':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
-    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Setup':'Numbers')+'</button><button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
+    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Home':'Numbers')+'</button><button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
   $('dash').append(keys);
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
@@ -53,7 +53,7 @@ const APP=(()=>{
   function showBoard(){if(lb.hidden)return;const b=A.board&&A.board.key===rkey()?A.board:{top:[],note:'Loading…'},s=JSON.stringify(b)+R.name;if(s===lbs)return;lbs=s;
     lb.innerHTML='<div class="mh"><b>'+esc(R.name)+'</b><button>Close</button></div><p>'+esc(b.note||(b.shared?'Top ten in your group, by average speed':'Your ten best laps on this '+(window.LAPTOP?'laptop':'phone')))+'</p>'
       +(b.top.length?'<table><thead><tr><th></th><th>Rider</th><th>km/h</th><th>Time</th><th>Watts</th><th>Date</th></tr></thead><tbody>'+b.top.map((r,i)=>'<tr'+(r.me&&b.shared?' class="me"':'')+'><td>'+(r.place||i+1)+'</td><td>'+esc(r.name)+'</td><td><b>'+(+r.kmh).toFixed(1)+'</b></td><td>'+time(r.secs|0)+'</td><td>'+(r.w|0)+'</td><td>'+day(r.at)+'</td></tr>').join('')+'</tbody></table>':b.note?'':'<p>Nobody has finished this route yet. The first place is free.</p>')
-      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Setup':'Ride with friends')+' to compete with friends.')+'</p>'}
+      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+(b.shared||b.note?'':' Join a group in '+(window.LAPTOP?'Ride with friends on the home page':'Ride with friends')+' to compete with friends.')+'</p>'}
   const openBoard=on=>{lb.hidden=!on;if(on){lbs='';if(App.board)App.board(rkey());showBoard();setTimeout(()=>{poll();const b=lb.querySelector('button');if(b)b.focus()},150)}else $('lb').focus({preventScroll:true})};
   $('lb').onclick=()=>openBoard(true);lb.onclick=e=>{if(e.target.tagName==='BUTTON')openBoard(false)};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden){openBoard(false);e.stopImmediatePropagation()}},true);
@@ -185,7 +185,7 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
     /* nothing to carry on with: no world is loaded until one is chosen (the browser tests, which hold the drawing, load at once unless they ask) */
     if(!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
-    else try{await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
+    else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
   return{self:()=>{self();me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,turning,step,loaded,importPack,begin,on:()=>!!A.riding};

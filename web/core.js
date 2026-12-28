@@ -119,6 +119,12 @@ const CORE = (() => {
     ['FTP test 20 min', 'On fresh legs. ERG is off for the two hard efforts, so use your gears. FTP = 95% of your 20-minute average.', '15:00@50-65 3x(1:00@88 1:00@48) 5:00@48 5:00@free 10:00@48 20:00@test 10:00@50']
   ];
 
+  /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
+  const FREE_RUN = ['Free run', 'The app records your run. Set speed and incline on the treadmill itself.', '180:00@free'];
+  // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
+  const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : (b[2] | b[3] << 8) / 100, podSpeed = (b, percent) => b.length < 4 ? -1 : (b[1] | b[2] << 8) / 256 * 3.6 * percent / 100;
+  const pace = kmh => { if (!(kmh >= 1)) return '–'; const s = Math.round(3600 / kmh); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
   // ---- ERG: eases the load in, and backs off when cadence collapses ----
   function erg() {
     let waiting, share, pedalled, slow, fine; const e = { backedOff: false };
@@ -173,6 +179,8 @@ const CORE = (() => {
         }
         if (w.finished()) w.v = 0;
       },
+      /* on a treadmill: the belt's speed moves you, whatever the hill */
+      run(sec, kmh) { w.v = clamp(kmh / 3.6, 0, 25); const t = w.finished() ? 0 : w.v > 0 ? Math.min(sec, (w.length - w.d) / w.v) : sec; w.d = Math.min(w.length, w.d + w.v * t); w.clock += t; if (w.finished()) w.v = 0; },
       roll(dt, watts, kg) {
         if (track) { lapRoll(w, dt, watts, kg, w.wind()); w.d = Math.min(w.length, w.d); return; }
         const power = Math.max(0, watts) * .975, drag = kg * G * (CRR + Math.sin(Math.atan(w.slope() / 100))) + .5 * w.wind() * w.v * w.v * (1 - w.shelter); let to = w.v + (power / Math.max(w.v, WALK) - drag) / kg * dt;
@@ -336,22 +344,22 @@ const CORE = (() => {
     const put = (v, n) => { v = Math.round(v); if (v < 0) v += 2 ** (8 * n); for (let i = 0; i < n; i++) { out.push(v % 256); v = Math.floor(v / 256); } };
     const def = (l, g, f) => { defs[l] = f; out.push(0x40 | l, 0, 0); put(g, 2); out.push(f.length); for (const x of f) out.push(...x); };
     const rec = (l, ...v) => { if (v.length !== defs[l].length) throw Error('field count'); out.push(l); v.forEach((x, i) => put(x, defs[l][i][1])); };
-    const ts = ms => Math.floor(ms / 1000) - 631065600, u8 = v => v > 0 && v < 255 ? v : 255, sp = k => clamp(Math.round(k / 3.6 * 1000), 0, 0xFFFE), sub = r.hills ? 58 : 6, start = ts(S[0][0]), end = ts(S[S.length - 1][0]);
+    const ts = ms => Math.floor(ms / 1000) - 631065600, u8 = v => v > 0 && v < 255 ? v : 255, sp = k => clamp(Math.round(k / 3.6 * 1000), 0, 0xFFFE), run = !!ride.run, sport = run ? 1 : 2, sub = r.hills ? 58 : run ? 1 : 6, no = x => run ? 0xFFFF : x /* a run has no power */, start = ts(S[0][0]), end = ts(S[S.length - 1][0]);
     def(0, 0, [[0, 1, E], [1, 2, U2], [2, 2, U2], [3, 4, 0x8C], [4, 4, U4]]); rec(0, 4, 255, 1, Math.max(1, Math.floor(S[0][0] / 1000) % 2 ** 32), start);
     def(1, 21, [[253, 4, U4], [0, 1, E], [1, 1, E]]);
     def(2, 20, [[253, 4, U4], [5, 4, U4], [6, 2, U2], [3, 1, U1], [4, 1, U1], [7, 2, U2], ...(r.hills ? [[2, 2, U2]] : [])]);
     def(3, 19, [[254, 2, U2], [253, 4, U4], [2, 4, U4], [7, 4, U4], [8, 4, U4], [9, 4, U4], [0, 1, E], [1, 1, E], [25, 1, E], [39, 1, E], [15, 1, U1], [16, 1, U1], [17, 1, U1], [18, 1, U1], [19, 2, U2], [20, 2, U2], [13, 2, U2], [14, 2, U2]]);
     rec(1, start, 0, 0);
     let laps = 0, from = 0, step = p.indexAt(S[0][7]);
-    const lap = to => { const q = S.slice(from, to + 1), t = stats(q), a = S[from], b = S[to], m = b[4] - (from ? S[from - 1][4] : 0), tm = t.count * 1000; rec(3, laps++, ts(b[0]), ts(a[0]), Math.max(tm, b[0] - a[0] + 1000), tm, Math.max(0, Math.round(m * 100)), 9, 1, 2, sub, u8(t.avgHr), u8(t.maxHr), u8(t.avgCadence), u8(t.maxCadence), t.avgWatts, t.maxWatts, sp(m / t.count * 3.6), sp(t.maxKmh)); };
+    const lap = to => { const q = S.slice(from, to + 1), t = stats(q), a = S[from], b = S[to], m = b[4] - (from ? S[from - 1][4] : 0), tm = t.count * 1000; rec(3, laps++, ts(b[0]), ts(a[0]), Math.max(tm, b[0] - a[0] + 1000), tm, Math.max(0, Math.round(m * 100)), 9, 1, sport, sub, u8(t.avgHr), u8(t.maxHr), u8(t.avgCadence), u8(t.maxCadence), no(t.avgWatts), no(t.maxWatts), sp(m / t.count * 3.6), sp(t.maxKmh)); };
     S.forEach((s, i) => {
       const k = p.indexAt(s[7]); if (k !== step) { lap(i - 1); from = i; step = k; }
       if (i && Math.floor((s[0] - S[i - 1][0]) / 1000) > GAP) { rec(1, ts(S[i - 1][0]), 0, 4); rec(1, ts(s[0]), 0, 0); }
-      const v = [ts(s[0]), Math.round(s[4] * 100), sp(s[3]), u8(s[5]), u8(s[2]), clamp(s[1], 0, 0xFFFE)]; if (r.hills) v.push(s[8] == null ? 65535 : clamp(Math.round((s[8] + 500) * 5), 0, 0xFFFE)); rec(2, ...v);
+      const v = [ts(s[0]), Math.round(s[4] * 100), sp(s[3]), u8(s[5]), u8(s[2]), no(clamp(s[1], 0, 0xFFFE))]; if (r.hills) v.push(s[8] == null ? 65535 : clamp(Math.round((s[8] + 500) * 5), 0, 0xFFFE)); rec(2, ...v);
     });
     lap(S.length - 1); rec(1, end, 0, 4);
     def(4, 18, [[253, 4, U4], [2, 4, U4], [7, 4, U4], [8, 4, U4], [9, 4, U4], [0, 1, E], [1, 1, E], [5, 1, E], [6, 1, E], [16, 1, U1], [17, 1, U1], [18, 1, U1], [19, 1, U1], [20, 2, U2], [21, 2, U2], [14, 2, U2], [15, 2, U2], [34, 2, U2], [45, 2, U2], [48, 4, U4], [22, 2, U2], [25, 2, U2], [26, 2, U2]]);
-    rec(4, end, start, r.elapsedS * 1000, r.movingS * 1000, Math.round(r.distM * 100), 8, 1, 2, sub, u8(r.avgHr), u8(r.maxHr), u8(r.avgCadence), u8(r.maxCadence), r.avgWatts, r.maxWatts, sp(r.distM / r.movingS * 3.6), sp(r.maxKmh), r.normWatts, ride.ftp > 0 ? ride.ftp : 65535, r.kj * 1000, r.hills ? Math.round(r.ascentM) : 65535, 0, laps);
+    rec(4, end, start, r.elapsedS * 1000, r.movingS * 1000, Math.round(r.distM * 100), 8, 1, sport, sub, u8(r.avgHr), u8(r.maxHr), u8(r.avgCadence), u8(r.maxCadence), no(r.avgWatts), no(r.maxWatts), sp(r.distM / r.movingS * 3.6), sp(r.maxKmh), no(r.normWatts), ride.ftp > 0 ? ride.ftp : 65535, run ? 0xFFFFFFFF : r.kj * 1000, r.hills ? Math.round(r.ascentM) : 65535, 0, laps);
     def(5, 34, [[253, 4, U4], [0, 4, U4], [1, 2, U2], [2, 1, E], [3, 1, E], [4, 1, E], [5, 4, U4]]); rec(5, end, r.movingS * 1000, 1, 0, 26, 1, end + tz);
     const n = out.length, f = new Uint8Array(n + 16); f.set([14, 0x20, 2132 & 255, 2132 >> 8, n & 255, n >> 8 & 255, n >> 16 & 255, n >>> 24, 46, 70, 73, 84]);
     let c = 0; for (let i = 0; i < 12; i++) c = crc(c, f[i]); f[12] = c & 255; f[13] = c >> 8; f.set(out, 14); c = 0; for (let i = 0; i < n + 14; i++) c = crc(c, f[i]); f[n + 14] = c & 255; f[n + 15] = c >> 8; return f;
@@ -364,6 +372,6 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
