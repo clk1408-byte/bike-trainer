@@ -54,7 +54,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - Your own routes (.gpx, or a private .json ride pack with its map) are imported on the phone and stay there.
 - `test/screens.sh` rides a simulated trainer in an emulator; pictures go to the `screens` branch.
 - GitHub Actions tests and builds the app without Gradle and commits it to `apk/`.
-- The signing key in `android/` is a public throwaway key for personal installs. Keep it, or updates won't install over the app.
+- The app is signed with a private key kept in the GitHub secrets of the `release` environment (main only). Without it `android/build.sh` stops. Losing it ends updates, so the owner keeps a backup (`tools/make-signing-key.ps1` made both). `android/bike-trainer-sideload.p12` is the retired public key: keep it, phones with an older app need it to move to the new one.
 
 ## Group rides
 Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it. Up to 10 riders in a group, you included: as many as the Strava app may have.

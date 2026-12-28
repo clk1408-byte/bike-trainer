@@ -34,12 +34,29 @@ cp build/base.apk build/unaligned.apk
 (cd build/dex && zip -q ../unaligned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unaligned.apk build/aligned.apk
 
-# Personal sideloading key. Keeping the same key lets new versions install over old ones
-# (keeping your rides and settings). Set a BIKETRAINER_KEYSTORE_B64 secret to use a private key instead.
-KS=bike-trainer-sideload.p12; PASS=bike-trainer-sideload
-if [ -n "${BIKETRAINER_KEYSTORE_B64:-}" ]; then echo "$BIKETRAINER_KEYSTORE_B64" | base64 -d > build/private.p12; KS=build/private.p12; PASS="${BIKETRAINER_KEYSTORE_PASS}"; fi
-"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out ../apk/BikeTrainer.apk build/aligned.apk
+# Signing. The private key exists only as two GitHub secrets (and in the owner's backup), never in this repository;
+# without it the build stops. bike-trainer-sideload.p12 is the retired key: it is public, and it is used only to say
+# "the app signed by me is now signed by the new key" (Android key rotation), so that phones with an older app
+# update without reinstalling. After that update a phone refuses anything signed with the retired key alone.
+OLD=(--ks bike-trainer-sideload.p12 --ks-pass pass:bike-trainer-sideload)
+if [ -z "${BIKETRAINER_KEYSTORE_B64:-}" ] || [ -z "${BIKETRAINER_KEYSTORE_PASS:-}" ]; then
+  echo "No signing key: set BIKETRAINER_KEYSTORE_B64 and BIKETRAINER_KEYSTORE_PASS (tests: test/throwaway_key.sh)" >&2; exit 1
+fi
+export BIKETRAINER_KEYSTORE_PASS="${BIKETRAINER_KEYSTORE_PASS%$'\r'}"
+trap 'rm -f "$PWD/build/private.p12"' EXIT
+(umask 077; printf '%s' "$BIKETRAINER_KEYSTORE_B64" | base64 -d -i > build/private.p12)
+NEW=(--ks build/private.p12 --ks-pass env:BIKETRAINER_KEYSTORE_PASS)
+"$BT/apksigner" rotate --out build/lineage --old-signer "${OLD[@]}" \
+  --set-shared-uid false --set-permission false --set-auth false --set-rollback false --new-signer "${NEW[@]}"
+"$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage build/lineage \
+  --out ../apk/BikeTrainer.apk build/aligned.apk
 "$BT/apksigner" verify ../apk/BikeTrainer.apk
+# Phones from Android 13 on (all this app supports) must see the new key as the signer, not the retired one.
+signer() { "$BT/apksigner" verify --print-certs --min-sdk-version 33 ../apk/BikeTrainer.apk | grep -m1 'certificate SHA-256' | awk '{print $NF}'; }
+RETIRED=$(keytool -list -v -keystore bike-trainer-sideload.p12 -storepass bike-trainer-sideload | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+NOW=$(signer)
+[ -n "$NOW" ] && [ -n "$RETIRED" ] && [ "$NOW" != "$RETIRED" ] || { echo "the app is not signed with a new key" >&2; rm ../apk/BikeTrainer.apk; exit 1; }
+echo "signer: $NOW"
 # What the Update button in the app reads
 printf '{"code": %s, "name": "1.%s", "size": %s, "sha256": "%s"}\n' "$VERSION_CODE" "$VERSION_CODE" \
   "$(stat -c %s ../apk/BikeTrainer.apk)" "$(sha256sum ../apk/BikeTrainer.apk | cut -d' ' -f1)" > ../apk/version.json
