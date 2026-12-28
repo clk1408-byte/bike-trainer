@@ -24,9 +24,9 @@ with sync_playwright() as p:
     g = open_(WEB, "window.__hold=1")
     check("no pop-up in the tests' browser", g.locator("#nobt").count() == 0); check("not open by itself", not g.is_visible("#worlds"))
     g.click("#s-worlds"); check("opens from the setup page", g.is_visible("#worlds") and not g.is_visible("#setup")); k = cards(g); check("every world", len(k) == 12 and k[0] == "parkway" and k[-1] == "athens", k)
-    check("every picture", g.evaluate(pictures)); check("own power first", "Yours, 140 W" in g.inner_text("#w-power"), g.inner_text("#w-power")); t = card(g, "moraine"); check("figures", "90.9 km" in t and "1203 m" in t and " h " in t, t)
+    check("every picture", g.evaluate(pictures)); check("no power buttons", g.locator("#w-power").count() == 0); check("times from FTP, and says how to fit them", "FTP of 200 W" in g.inner_text("#w-note") and "Set your own" in g.inner_text("#w-note"), g.inner_text("#w-note")); t = card(g, "moraine"); check("figures", "90.9 km" in t and "1203 m" in t and " h " in t, t)
     if out: g.screenshot(path=out + "/picker-laptop.png")
-    g.click('#w-power [data-v="100"]'); slow = card(g, "moraine"); g.click('#w-power [data-v="250"]'); check("more power, less time", slow != card(g, "moraine"), slow)
+    g.click("#w-back"); slow = t; g.fill("#s-w", "320"); g.locator("#s-w").blur(); g.click("#s-worlds"); check("more FTP, less time", slow != card(g, "moraine") and "FTP of 320 W" in g.inner_text("#w-note") and "Set your own" not in g.inner_text("#w-note"), slow)
     g.click('#w-sort [data-v="time"]'); check("shortest first", cards(g)[0] == "velodrome", cards(g)); g.click('#w-sort [data-v="climb"]'); check("flattest first", cards(g)[0] == "velodrome" and cards(g)[-2] == "bolivia-up", cards(g))
     g.click('#worlds .card[data-k="athens"]'); check("the stadium says it is for running", g.is_visible("#worlds") and "running" in g.inner_text("#w-note"))
     g.keyboard.press("Escape"); check("Escape closes it", not g.is_visible("#worlds")); g.evaluate("document.querySelector('#keys [data-p=numbers]').click()"); g.click("#s-worlds")
@@ -36,8 +36,25 @@ with sync_playwright() as p:
     g = open_(APP, PHONE, 390, 844); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("phone: opens from Choose a route", len(cards(g)) == 12); check("phone: pictures", g.evaluate(pictures)); check("phone: fits", g.evaluate("document.getElementById('worlds').scrollWidth") <= 390)
     if out: g.screenshot(path=out + "/picker-phone.png")
     g.click("#w-back"); check("phone: Back goes home", g.evaluate("__pressed") == ["numbers"]); g.wait_for_timeout(700); check("phone: stays closed", not g.is_visible("#worlds"))
-    g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" in card(g, "parkway") and not g.is_visible("#w-power"), cards(g))
+    g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" in card(g, "parkway"), cards(g))
     g.evaluate("__a.riding=true"); g.wait_for_selector("#worlds", state="hidden", timeout=30000); check("closes when a ride starts", True); check("no page errors on the phone", not g.bad, g.bad); g.context.close()
+    # no world is loaded, drawn or heard until one is chosen (__defer: as outside the tests)
+    def fresh(url, init, w, h):
+        c = b.new_context(viewport={"width": w, "height": h}); c.add_init_script(init); g = c.new_page(); g.bad = []; g.got = []; g.on("pageerror", lambda e: g.bad.append(str(e))); g.on("request", lambda r: g.got.append(r.url.split("/")[-1])); g.goto(url); g.wait_for_function("window.worlds&&document.getElementById('msg').hidden", timeout=60000); g.wait_for_timeout(1500); return g
+    rides = lambda g: sorted({u for u in g.got if u.endswith((".json", ".bin")) and u != "manifest.json"})
+    none = lambda g: not rides(g) and g.evaluate("!rideWorld.R")
+    loaded = lambda g, k: g.wait_for_function("k=>rideWorld.R&&rideWorld.app.key().startsWith(k)&&document.getElementById('msg').hidden", arg=k, timeout=180000)
+    only = lambda g, k: all(u.startswith(k) for u in rides(g))
+    g = fresh(APP, PHONE + ";window.__defer=1", 390, 844); check("phone: picker with no world behind it", g.is_visible("#worlds") and none(g), rides(g))
+    g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); check("phone: only the chosen world loads", only(g, "parkway"), rides(g))
+    g.mouse.click(5, 5); g.evaluate("rideWorld.render()"); g.evaluate("()=>{__a.choose=2}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); g.wait_for_timeout(600); check("phone: the picker stops the world's sound", g.evaluate("worlds.sounds.every(a=>a.state!=='running')"))
+    check("phone: no page errors", not g.bad, g.bad); g.context.close()
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("laptop: opens with no world", g.is_visible("#setup") and none(g), rides(g))
+    g.click("#s-worlds"); g.wait_for_timeout(1000); check("laptop: none while choosing", none(g), rides(g)); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); check("laptop: only the chosen world loads", only(g, "parkway"), rides(g))
+    check("laptop: no page errors", not g.bad, g.bad); g.context.close()
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-close"); loaded(g, "champlain"); check("Show the road without choosing opens the last world", only(g, "champlain"), rides(g)); g.context.close()
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-demo"); loaded(g, "champlain"); g.wait_for_function("JSON.parse(App.state()).riding", timeout=60000); check("a ride started without choosing still starts", True); check("no page errors after it", not g.bad, g.bad); g.context.close()
+    g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth
     NO = "window.__hold=1;window.__popup=1;Object.defineProperty(navigator,'bluetooth',{value:undefined});Object.defineProperty(navigator,'userAgent',{get:()=>'%s'})"
     for ua, want, not_ in (("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", "Opera", "Bluefy"),

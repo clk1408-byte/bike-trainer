@@ -1,16 +1,17 @@
 Trainer messages: 19 checks passed
 Other trainers: 31 checks passed
-App core: 91 checks passed
+App core: 94 checks passed
 Strava file: all checks passed
 Virtual ride file: all checks passed
 Ride versions: amsterdam 1, bolivia 1, champlain 2, frank-kenny 1, moraine 1, parkway 2, pollenca 1, rushmore 1, tremblant 3
-Group ride server: 86 checks passed
+Group ride server: 96 checks passed
 Strava on the Pi: 33 checks passed
 Laptop core: 62741 checks passed, same as the Android app
+Lap summaries: checked
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 213
+version: 222
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -23,5 +24,5 @@ WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLi
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
-{"code": 213, "name": "1.213", "size": 51421871, "sha256": "57ff85fa2bb2f61f8a600eeec8fa85b070898d5182d47efb267ea8a8bf5fb839"}
--rw-r--r-- 1 runner runner 51421871 Dec 28 06:14 ../apk/BikeTrainer.apk
+{"code": 222, "name": "1.222", "size": 51425967, "sha256": "0128894b293b917d0890fe649cbbe8aa55c0a7e208637f654c9a132f76957ee9"}
+-rw-r--r-- 1 runner runner 51425967 Dec 28 09:40 ../apk/BikeTrainer.apk

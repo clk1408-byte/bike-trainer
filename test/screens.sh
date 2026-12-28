@@ -37,7 +37,8 @@ tap Back; tap Join; shot 18-group
 # Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
 press world; for i in 1 2 3; do shot 11-world-first-$i; done   # right after "Choose a route": the route list, never a second title
-sleep 85; shot 11-world
+sleep 30; shot 11-world
+adb shell input tap 540 1440; sleep 85; shot 11-world-chosen   # the first world in the list: nothing loads before this
 press start; sleep 45; shot 12-world-ride
 press end; sleep 25; shot 16-ask-again; press again; sleep 12; shot 17-again
 press numbers; sleep 3; shot 13-world-numbers
@@ -47,7 +48,7 @@ tap Done; tap "Tempo 4 x 8 min"; tap Start; sleep 5
 press world; sleep 50; shot 15-world-erg
 press finish; sleep 4; tap Done
 # The app is killed in the middle of a virtual ride, and goes on at the same place
-press world; sleep 60; press start; sleep 40; shot 19-before-crash
+press world; sleep 30; adb shell input tap 540 1440; sleep 85; press start; sleep 40; shot 19-before-crash
 adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity --ez demo true; sleep 5; shot 20-after-crash
 tap Continue; sleep 75; shot 21-continued
 press finish; sleep 4; tap Done; tap Settings
