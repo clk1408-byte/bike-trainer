@@ -171,6 +171,12 @@ public final class CoreTest {
         check("samples", r.samples.size() == p.total && r.movingS == p.total);
         check("pause", r.elapsedS == p.total + 60);
         check("unfinished", !r.finished);
+        // lap summaries: the best unbroken stretch, and nothing from before the lap
+        check("best minute", Ride.best(r.samples, 60) >= 240 && Ride.best(r.samples, 1200) >= 0 && Ride.best(r.samples.subList(0, 100), 101) == -1);
+        List<Ride.Sample> two = new ArrayList<>();
+        for (int i = 0; i < 400; i++) { Ride.Sample s = new Ride.Sample(); s.t = 1000 * (i + (i >= 250 ? 30 : 0)); s.watts = 200; s.cadence = 90; s.hr = -1; two.add(s); }
+        check("a pause breaks a best effort", Ride.best(two, 300) == -1 && Ride.best(two, 250) == 200);
+        check("only the lap counts", java.util.Arrays.equals(Ride.lapFigures(two, 279000), new int[]{-1, -1, -1, 90}) && Ride.lapFigures(two, -1)[0] == -1);
         check("test result", r.testWatts() == 240 && Ride.ftpFrom(240) == 228);
         check("power", r.maxWatts == 240 && r.avgWatts > 220 && r.normWatts >= r.avgWatts - 1);
         check("hr", r.avgHr == 130);

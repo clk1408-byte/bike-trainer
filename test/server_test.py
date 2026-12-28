@@ -1,7 +1,7 @@
 """Checks the group ride server over real HTTP."""
 import http.client, json, os, subprocess, sys, tempfile, time
 here = os.path.dirname(os.path.abspath(__file__)); port = 18095
-p = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", str(port)], stdout=subprocess.PIPE, env=dict(os.environ, STATE_DIRECTORY=tempfile.mkdtemp())); p.stdout.readline(); n = 0
+p = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", str(port)], stdout=subprocess.PIPE, env=dict(os.environ, STATE_DIRECTORY=(state := tempfile.mkdtemp()))); p.stdout.readline(); n = 0
 def post(path, body):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("POST", path, body if isinstance(body, bytes) else json.dumps(body))
     r = c.getresponse(); return r.status, json.loads(r.read())
@@ -39,6 +39,14 @@ try:
     s, r = post("/board/ABCDEFGH23", dict(L, key="tremblant.2", secs=9500)); check("a new version of a course has its own board", s == 200 and [x["name"] for x in r["top"]] == ["Ann"])
     for i in range(30): check("room for many courses", post("/board/ABCDEFGH23", dict(L, key="course-%d" % i))[0] == 200)
     import ride_board; f = tempfile.mkdtemp() + "/board.json"; b1 = ride_board.Board(f); b1.add("AAAAAAAA", dict(A), "tremblant", 88900, 9000, 5); check("kept on disk", ride_board.Board(f).top("AAAAAAAA", "tremblant", "x")[0]["secs"] == 9000)
+    # a summary of every lap: saved, never given out, and nothing private kept
+    S = dict(L, w5=210, w20=190, cad=88, moving=8900, trainer="Tacx Neo 2T", app="1.214", hr=150, kg=80, bike=8.2)
+    check("saves a lap summary", post("/lap/ABCDEFGH23", S) == (200, {})); check("and a slower one", post("/lap/ABCDEFGH23", dict(S, secs=9900)) == (200, {}))
+    kept = [json.loads(x) for x in open(state + "/laps.log")]; check("both on disk", [(x["secs"], x["w"], x["w5"], x["w20"], x["cad"], x["trainer"]) for x in kept] == [(9000, 180, 210, 190, 88, "Tacx Neo 2T"), (9900, 180, 210, 190, 88, "Tacx Neo 2T")])
+    check("no heart rate, no weights", not any(k in x for x in kept for k in ("hr", "kg", "bike")))
+    for bad in (b"{", dict(S, len=5), dict(S, secs="fast"), dict(S, key="../x")): check("refuses summary %r" % bad, post("/lap/ABCDEFGH23", bad)[0] == 400)
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5); c.request("GET", "/lap/ABCDEFGH23"); q = c.getresponse(); q.read(); check("can't be read", q.status == 404)
+    check("the leaderboard gives nothing more", set(post("/board/ABCDEFGH23", dict(A, key="tremblant"))[1]["top"][0]) == {"name", "kit", "kmh", "secs", "w", "at", "place", "me"})
     # which trainers were ridden: no group needed, nothing about who
     T = {"result": "rode", "model": "Ann's Tacx Neo 2T 23456", "kind": "Tacx", "watts": True, "cadence": True, "speed": False, "resistance": "confirmed", "mins": 42, "drops": 1, "device": "phone", "system": "Android 15", "app": "1.206", "name": "Ann", "id": "aaaaaaaa"}
     check("takes a trainer report", post("/trainer", T) == (200, {})); check("and a failure", post("/trainer", {"result": "no-bluetooth", "device": "laptop", "system": "Mac, Safari", "app": "web"})[0] == 200)

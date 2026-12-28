@@ -144,6 +144,26 @@ public final class Ride {
         normWatts = n == 0 ? avgWatts : (int) Math.round(Math.pow(sum / n, 0.25));
     }
 
+    /** The most watts held for this many seconds without a pause, or -1. One sample is one second of riding. */
+    public static int best(List<Sample> l, int seconds) {
+        long sum = 0, most = -1;
+        for (int i = 0, from = 0; i < l.size(); i++) {
+            if (i > 0 && l.get(i).t - l.get(i - 1).t > GAP_S * 1000) { from = i; sum = 0; }
+            sum += Math.max(0, l.get(i).watts);
+            if (i - from >= seconds) sum -= Math.max(0, l.get(i - seconds).watts);
+            if (i - from >= seconds - 1) most = Math.max(most, sum);
+        }
+        return most < 0 ? -1 : (int) Math.round((double) most / seconds);
+    }
+
+    /** What a lap that began at this moment adds up to: best 5 and 20 minute watts, heart rate and cadence; -1 when there is none. */
+    public static int[] lapFigures(List<Sample> all, long began) {
+        List<Sample> l = new ArrayList<>();
+        Stats st = new Stats();
+        for (Sample s : all) if (s.t > began) { l.add(s); st.add(s); }
+        return new int[]{best(l, 300), best(l, 1200), st.avgHr(), st.avgCadence()};
+    }
+
     /** Running totals for a ride or one step of it. */
     static final class Stats {
         int count, maxWatts, maxCadence = -1, maxHr = -1;

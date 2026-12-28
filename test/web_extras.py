@@ -1,12 +1,12 @@
 """The title, ride photos and the leaderboard on the laptop page, with a real group server. Needs playwright."""
-import functools, http.server, json, os, re, subprocess, sys, threading, urllib.request
+import functools, http.server, json, os, re, subprocess, sys, tempfile, threading, urllib.request
 from playwright.sync_api import sync_playwright
 here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1] if len(sys.argv) > 1 else "/tmp"
 BLE = re.search(r'BLE = """(.*?)"""', open(here + "/web_page.py").read(), re.S).group(1).replace("\\n", "\n").replace("%%", "%")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
-gs = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18094"], stdout=subprocess.PIPE); gs.stdout.readline(); n = 0
+state_dir = tempfile.mkdtemp(); gs = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18094"], stdout=subprocess.PIPE, env=dict(os.environ, STATE_DIRECTORY=state_dir)); gs.stdout.readline(); n = 0
 def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
@@ -34,6 +34,8 @@ try:
         post("/board/TESTGROUP2", {"id": "a0000000", "name": "Old lap", "key": "champlain", "secs": 60, "len": 1200, "w": 200, "at": 1.79e9})
         g.click("#shot"); g.evaluate("rideWorld.app.photo('front','Half way',true)"); g.evaluate("rideWorld.app.photo('road','Highest point: 342 m',true)"); check("told", "Photo taken" in g.inner_text("#tell"))
         g.wait_for_function("JSON.parse(App.state()).ask", timeout=150000); g.wait_for_function("document.getElementById('ask').innerText.includes('with your pauses')&&document.getElementById('ask').innerText.includes('You are 1st on the leaderboard')", timeout=15000); g.screenshot(path=out + "/x-ask.png"); s = state(g); check("lap", s["board"]["top"][0]["name"] == "Ann" and s["board"]["top"][0]["w"] > 600 and s["last"]["secs"] - s["last"]["moving"] >= 11 and s["board"]["top"][0]["secs"] == s["last"]["secs"] and not g.is_visible("#lb"), (s["last"], s["board"]))
+        g.wait_for_function("JSON.parse(localStorage.getItem('biketrainer.lapout')).list.length===0", timeout=15000); mine = g.evaluate("JSON.parse(localStorage.getItem('biketrainer.laplog')).list"); kept = [json.loads(x) for x in open(state_dir + "/laps.log")]
+        check("lap summary", len(mine) == 1 and len(kept) == 1 and mine[0]["w"] == kept[0]["w"] == s["last"]["w"] and kept[0]["secs"] == s["last"]["secs"] and mine[0]["kg"] == 75 and mine[0]["app"].startswith("web ") and not {"hr", "kg", "bike"} & set(kept[0]), (mine, kept))
         g.click("[data-p=done]"); g.wait_for_selector("text=Photos (3)"); g.click("text=Photos (3)"); g.wait_for_function("[...document.querySelectorAll('#photos img')].length===3&&[...document.querySelectorAll('#photos img')].every(i=>i.naturalWidth>600)"); g.screenshot(path=out + "/x-photos.png")
         for i in range(3):
             with g.expect_download() as d: g.click("#photos .g button >> nth=%d" % i)
