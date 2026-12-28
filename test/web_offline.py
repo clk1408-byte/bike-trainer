@@ -18,7 +18,7 @@ def change(f):
     """a new version on the server in which one file differs"""
     p = D + "/" + f; b = open(p, "rb").read(); old = hashlib.sha256(b).hexdigest()[:12]; b = b.replace(b'"name":"', b'"name":"New ', 1) if f.endswith(".json") else b + b"\n<!-- new -->"; open(p, "wb").write(b)
     s = open(D + "/sw.js").read(); assert s.count(old) == 1, f; open(D + "/sw.js", "w").write(s.replace(old, hashlib.sha256(b).hexdigest()[:12]))
-rides = lambda: sorted(f for f, k in got.items() if k and re.search(r"champlain|frank|tremblant", f))
+rides = lambda: sorted(f for f, k in got.items() if k and re.search(r"champlain|frank|tremblant", f) and not f.startswith("pic-"))   # the picker's pictures belong to the app, not to a ride
 sets = lambda k: [k + e for e in ("-map.json", "-scan.bin", ".json")]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])

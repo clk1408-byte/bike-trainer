@@ -96,6 +96,12 @@ final class Store {
     /** Running on a treadmill instead of riding a bike trainer. */
     static boolean running(Context c) { return "run".equals(prefs(c).getString("sport", "ride")); }
 
+    /** The runner's machine turned out to be a foot pod or watch, not a treadmill. */
+    static boolean pod(Context c) { return prefs(c).getBoolean("pod", false); }
+
+    /** The runner's correction of the pod's speed, in percent. */
+    static int podPercent(Context c) { return prefs(c).getInt("pod_percent", 100); }
+
     /** Where the chosen machine's address is kept. */
     static String machine(Context c) { return running(c) ? "treadmill" : "trainer"; }
 

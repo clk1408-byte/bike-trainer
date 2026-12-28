@@ -155,6 +155,8 @@ public final class CoreTest {
         lines.add("S,17672256"); // cut off by a crash
         Ride r = Ride.parse(lines);
         check("belt speed", Treadmill.speed(new byte[]{0, 0, (byte) 0xE8, 3}) == 10 && Treadmill.speed(new byte[]{1, 0, 0, 0}) == -1);
+        check("pod speed", Math.abs(Treadmill.podSpeed(new byte[]{0, 0, 3, 80}, 100) - 10.8) < 1e-9 && Treadmill.podSpeed(new byte[]{0, 0}, 100) == -1);
+        check("pod calibration", Math.abs(Treadmill.podSpeed(new byte[]{0, 0, 3, 80}, 105) - 11.34) < 1e-9);
         check("pace", Treadmill.pace(10).equals("6:00") && Treadmill.pace(0).equals("\u2013"));
         World tw = new World("t", "T", new float[]{0, 0, 0}, new float[]{9, 9, 9}, 0);
         tw.run(2, 10.8); check("runner moves at belt speed", Math.abs(tw.d - 6) < 1e-6 && tw.clock == 2 && tw.work == 0);
