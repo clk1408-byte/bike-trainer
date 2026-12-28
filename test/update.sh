@@ -57,7 +57,7 @@ build 4; retired "$W/fake.apk"; R=$(adb install -r "$W/fake.apk" 2>&1); echo "$R
 echo "$R" | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE; say $? "an app signed only with the retired key is refused"
 [ "$(version)" = versionName=1.3 ]; say $? "and the good version is still there"
 adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
-kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
+down; tap Settings; sleep 1; down; kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
 adb uninstall $A > /dev/null
 # the app exactly as published, while that is still signed with the retired key: the new way installs over it
