@@ -11,7 +11,7 @@ Lap summaries: checked
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 222
+version: 224
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -24,5 +24,16 @@ WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLi
 WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
-{"code": 222, "name": "1.222", "size": 51425967, "sha256": "0128894b293b917d0890fe649cbbe8aa55c0a7e208637f654c9a132f76957ee9"}
--rw-r--r-- 1 runner runner 51425967 Dec 28 09:40 ../apk/BikeTrainer.apk
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
+{"code": 224, "name": "1.224", "size": 51430063, "sha256": "88e9cbffa1f739d7fe550031a69ff24fa8c6f2502fb4d4d7f5911d130d4d09bd"}
+-rw-r--r-- 1 runner runner 51430063 Dec 28 15:04 ../apk/BikeTrainer.apk
