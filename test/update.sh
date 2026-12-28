@@ -60,11 +60,14 @@ adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }
 adb uninstall $A > /dev/null
-# the app exactly as published today, then the same code signed the new way over it
-git show origin/main:apk/BikeTrainer.apk > "$W/published.apk" 2>/dev/null || cp "$W/keep.apk" "$W/published.apk"
-N=$(( $("$BT/aapt2" dump badging "$W/published.apk" | grep -o "versionCode='[0-9]*'" | tr -dc 0-9) + 1 ))
-GITHUB_RUN_NUMBER=$N bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }
-adb install "$W/published.apk" && adb install -r apk/BikeTrainer.apk; say $? "the published app updates to one signed with a new key"
-cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
+# the app exactly as published, while that is still signed with the retired key: the new way installs over it
+git show HEAD:apk/BikeTrainer.apk > "$W/published.apk"
+cert() { "$BT/apksigner" verify --print-certs --min-sdk-version 33 "$1" | grep -m1 'certificate SHA-256' | awk '{print $NF}'; }
+if [ "$(cert "$W/published.apk")" = "$(cert "$W/old.apk")" ]; then
+  N=$(( $("$BT/aapt2" dump badging "$W/published.apk" | grep -o "versionCode='[0-9]*'" | tr -dc 0-9) + 1 ))
+  GITHUB_RUN_NUMBER=$N bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }
+  adb install "$W/published.apk" && adb install -r apk/BikeTrainer.apk; say $? "the published app updates to one signed with a new key"
+  cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
+fi
 adb uninstall $A > /dev/null
 exit $bad
