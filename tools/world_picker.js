@@ -10,22 +10,26 @@ const PICKER=(()=>{
     ['tremblant','Mont-Tremblant 70.3','Quebec, Canada',4,'The full triathlon bike course.'],['moraine','Moraine Lake','Banff, Canada',5,'Mountain road past Lake Louise to Moraine Lake.'],
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only, on the phone.']];
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
-  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><button id="w-back">Back</button></header><p id="w-note"></p><div class="chips" id="w-power"><span>Power</span></div><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
+  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><button id="w-back">Back</button></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
   document.body.append(box);
-  const q=s=>box.querySelector(s);let power=0,sort='level',me={},run=false;
-  const own=()=>me.ftp>0?Math.round(me.ftp*.14)*5:150; // steady riding: 70% of FTP
+  const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false; // left: the phone went back from the picker to its home screen
+  /* every sound the page makes, so the picker can stop them all. Each part wakes its own again with the next picture */
+  const sounds=[],Sound=window.AudioContext||window.webkitAudioContext;if(Sound)window.AudioContext=class extends Sound{constructor(...a){super(...a);sounds.push(this)}};
+  /* a steady share of FTP that can be held for as long as the ride lasts: [minutes, share] */
+  const SHARE=[[20,.9],[60,.85],[120,.75],[180,.7],[300,.65]],ftp=()=>me.ftp>0?me.ftp:200; // 200 W: the app's own starting value
+  const share=m=>{const[i,f]=between(SHARE.map(s=>s[0]),m);return SHARE[i][1]+(SHARE[i+1][1]-SHARE[i][1])*f};
   const between=(a,x)=>{let i=1;while(i<a.length-1&&x>a[i])i++;return[i-1,Math.max(0,Math.min(1,(x-a[i-1])/(a[i]-a[i-1])))]};
   const minutes=(r,w)=>{const D=PICKER_DATA,[i,f]=between(D.kg,(me.kg||75)+(me.bike||8.165)),[j,h]=between(D.w,w),m=r.min,at=k=>m[k][j]+(m[k][j+1]-m[k][j])*h;return Math.round(at(i)+(at(i+1)-at(i))*f)};
+  const time=r=>{let t=minutes(r,ftp()*.8);for(let i=0;i<6;i++)t=(t+minutes(r,ftp()*share(t)))/2;return Math.round(t)}; // the share depends on the time and the time on the share
   const clock=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
   const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const chips=(at,list,now,pick)=>{const p=q(at);for(const b of[...p.querySelectorAll('button')])b.remove();for(const[v,label]of list){const b=el('button','',label);b.dataset.v=v;b.setAttribute('aria-pressed',v===now);b.onclick=()=>{pick(v);draw();q(at+' [data-v="'+v+'"]').focus({preventScroll:true})};p.append(b)}};
   function draw(){
-    const w=power||own();
-    q('#w-note').textContent=run?'':'Times are for your weight and bike at a steady '+w+' W.';q('#w-power').hidden=run;
-    chips('#w-power',[[0,'Yours, '+own()+' W'],...[100,150,200,250].map(p=>[p,p+' W'])],power,v=>power=v);
+    const unset=!(me.ftp>0)||window.LAPTOP&&me.ftp===200;
+    q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
-    const rows=LIST.filter(l=>!(run&&l[0]==='velodrome')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?minutes(r,w):1e6}});
+    const rows=LIST.filter(l=>!(run&&l[0]==='velodrome')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
     for(const x of rows.sort((a,b)=>key[sort](a)-key[sort](b))){
       const c=el('button','card');c.dataset.k=x.k;c.setAttribute('aria-current',x.k===$('pick').value);
@@ -36,12 +40,12 @@ const PICKER=(()=>{
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
-      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill and the phone app.';box.scrollTo(0,0);return}close();const s=$('pick');if(s.value!==x.k){s.value=x.k;s.dispatchEvent(new Event('change'))}};
+      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill and the phone app.';box.scrollTo(0,0);return}close();const s=$('pick');if(s.value!==x.k||!R){s.value=x.k;s.dispatchEvent(new Event('change'))}};
       g.append(c)}}
-  function open(who,running){me=who||{};run=!!running;draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
-  function close(){box.hidden=true}
-  q('#w-back').onclick=()=>{close();App.press('numbers')};
+  function open(who,running){me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
+  function close(){box.hidden=true;left=false}
+  q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden){close();e.stopImmediatePropagation()}},true);
-  window.worlds={open,close};
-  return{open,close,shown:()=>!box.hidden};
+  window.worlds={open,close,sounds};
+  return{open,close,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
 })();
