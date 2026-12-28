@@ -54,7 +54,7 @@ with sync_playwright() as p:
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("laptop: opens with no world", g.is_visible("#setup") and none(g), rides(g))
     g.click("#s-worlds"); g.wait_for_timeout(1000); check("laptop: none while choosing", none(g), rides(g)); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); check("laptop: only the chosen world loads", only(g, "parkway"), rides(g))
     check("laptop: no page errors", not g.bad, g.bad); g.context.close()
-    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-close"); loaded(g, "champlain"); check("Show the road without choosing opens the last world", only(g, "champlain"), rides(g)); g.context.close()
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("no way to an empty road", not g.is_visible("#s-close")); g.keyboard.press("Escape"); g.wait_for_timeout(1000); check("and Escape loads nothing", g.is_visible("#setup") and none(g), rides(g)); g.context.close()
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-demo"); loaded(g, "champlain"); g.wait_for_function("JSON.parse(App.state()).riding", timeout=60000); check("a ride started without choosing still starts", True); check("no page errors after it", not g.bad, g.bad); g.context.close()
     g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth

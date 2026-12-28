@@ -49,5 +49,5 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))r
 function size(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(LOOK.ratio());ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?74:60;const dh=$('dash').offsetHeight;cam.setViewOffset(w,h,0,Math.min(dh*.32,h*.12),w,h);cam.updateProjectionMatrix();drawStatic()}
 new ResizeObserver(size).observe($('dash'));addEventListener('resize',size);
 let last=0,tick=0;
-function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R||loadingRide||PICKER.up())return;LOOK.pace(dt,now);
+function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R||loadingRide||PICKER.up()||window.LAPTOP&&App.covered&&App.covered())return;LOOK.pace(dt,now);
   if(st.on)for(let k=0;k<st.fast;k++)if(st.on)physics(dt);place(dt);if(queue.length)popChunk();if(queue.length&&dt<.03)popChunk();ren.render(scene,cam);if(!(tick++%6))hud();if(!(tick%300))save()}
