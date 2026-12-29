@@ -1877,9 +1877,9 @@ const COMPANY=(()=>{
       p.v+=clamp(v-p.v,-2.5*dt,.9*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.8),-1.2*dt,1.2*dt);p.run+=dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:slope(p.d)*p.dir<-.03?0:p.k==='city'?6.4:8.8);p.spin+=p.v*dt/.34}
     /* the nearest first, and only as many as there is room for in the picture */
     const i0=ren.info.render;let room=338000-(i0.triangles-mine),calls=250-(i0.calls-myCalls);mine=myCalls=0;cam.getWorldDirection(fw);const n={};for(const k in bodies)n[k]=[0,0];
-    for(const p of[...list].sort((a,b)=>Math.abs(a.d-me)-Math.abs(b.d-me))){const h=hdg(p.d),q=p.dir<0&&race()?over(p.d):[0,0,0],w=[samp(R.x,p.d)+q[0]-Math.cos(h)*p.o*p.dir,samp(R.z,p.d)+q[1]+Math.sin(h)*p.o*p.dir];if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-4)continue;const B=bodies[p.k];let l=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z)<26&&n[p.k][0]<4&&room>B[0].userData.cost+4000?0:1;const m=B[l],i=n[p.k][l],c=l?1:2;if(i>=m.instanceMatrix.count||room<m.userData.cost||!i&&calls<c)continue;n[p.k][l]++;if(!i){calls-=c;myCalls+=c}room-=m.userData.cost;mine+=m.userData.cost;
+    for(const p of[...list].sort((a,b)=>Math.abs(a.d-me)-Math.abs(b.d-me))){const h=way(p.d),at=soft(p.d),q=p.dir<0&&race()?over(p.d):[0,0,0],w=[at[0]+q[0]-Math.cos(h)*p.o*p.dir,at[1]+q[1]+Math.sin(h)*p.o*p.dir];if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-4)continue;const B=bodies[p.k];let l=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z)<26&&n[p.k][0]<4&&room>B[0].userData.cost+4000?0:1;const m=B[l],i=n[p.k][l],c=l?1:2;if(i>=m.instanceMatrix.count||room<m.userData.cost||!i&&calls<c)continue;n[p.k][l]++;if(!i){calls-=c;myCalls+=c}room-=m.userData.cost;mine+=m.userData.cost;
       const yaw=h+(p.dir>0?0:Math.PI);if(p.yaw===null)p.yaw=yaw;let g=yaw-p.yaw;g-=Math.round(g/TAU)*TAU;p.yaw+=g*Math.min(1,dt*6);const bob=p.k==='run'?.05*Math.abs(Math.sin(p.run)):0;
-      eu.set(p.foot?0:-Math.atan(slope(p.d))*p.dir,p.yaw,0);m.setMatrixAt(i,mx.compose(ps.set(w[0],samp(R.y,p.d)+q[2]+SCAN.tilt(p.d,p.o*p.dir)+.015+bob,w[1]),qt.setFromEuler(eu),sc.set(p.size,p.size,p.size)));m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.run%TAU,p.spin%TAU,0,0],i*4)}
+      eu.set(p.foot?0:-Math.atan(slope(p.d))*p.dir,p.yaw,p.foot||p.k==='run'?0:bank(p.d,p.v)*p.dir);m.setMatrixAt(i,mx.compose(ps.set(w[0],samp(R.y,p.d)+q[2]+SCAN.tilt(p.d,p.o*p.dir)+.015+bob,w[1]),qt.setFromEuler(eu),sc.set(p.size,p.size,p.size)));m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.run%TAU,p.spin%TAU,0,0],i*4)}
     for(const k in bodies)bodies[k].forEach((m,l)=>{m.count=n[k][l];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.iPal.needsUpdate=m.geometry.attributes.iRun.needsUpdate=true}})}
   const sel=document.createElement('select');sel.id='company';sel.setAttribute('aria-label','Other people on the road');sel.innerHTML='<option value="on">Others on the road: on</option><option value="off">Others on the road: off</option>';sel.value=mode;sel.onchange=()=>{mode=sel.value;store.set('company',mode)};
   const show=()=>{clear();sel.hidden=!spec()};
@@ -2219,7 +2219,7 @@ diffuseColor.rgb=mix(deep,sk,min(f,.80))+vec3(1.,.9,.7)*pow(max(dot(r,normalize(
   const KIN={city:q=>W().cyclist(q,1,0,5,0,0),lady:q=>W().cyclist(q,.96,0,1,0,0),kid:q=>W().cyclist(q,.72,0,9,0,0),race:q=>W().cyclist(q,1,1,5),walk:q=>W().walker(q,{long:1}),walk2:q=>W().walker(q,{long:1,hat:1}),bak:q=>cargo(W().cyclist(q,.96,0,1,0,0),q),angler:q=>W().sitter(q).rod([.14,.66,.3],[.5,2.1,3.6],.016,.006,38,{},3),dog:q=>W().dog(q)};
   /* a cargo bicycle: a wooden box in front with a child in it */
   const cargo=(B,q)=>{B.slab(.6,.34,.86,[0,.5,.98],40);B.slab(.52,.03,.78,[0,.68,.98],10).rod([0,.4,.4],[0,.3,1.6],.03,.03,34,{},4).wheel(.26,1.62,.26,0,.022,34);B.rod([0,.6,.95],[0,.95,.93],.13,.1,18,{},q?8:5).ball([0,1.07,.93],.1,2).ball([0,1.11,.91],.108,19,[1,.9,1],{},1);return B};
-  const span=(d,o)=>{const a=samp(R.x,d-4),b=samp(R.z,d-4),x=samp(R.x,d+4)-a,z=samp(R.z,d+4)-b,l=Math.hypot(x,z)||1;return[samp(R.x,d)-z/l*o,samp(R.z,d)+x/l*o,Math.atan2(x,z)]};
+  const span=(d,o)=>{const[x,z]=soft(d),h=way(d);return[x-Math.cos(h)*o,z+Math.sin(h)*o,h]};
   const rnd=(a,b)=>a+Math.random()*(b-a),of=l=>l[Math.random()*l.length|0];
   function person(k,d,dir,o,v,walk){return{k,d,dir,o,o0:o,v,top:v,walk,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,size:k==='dog'?rnd(.75,1.1):rnd(.94,1.06),pal:[of([4,5,6,7,8,0,1,2,12,15,3,9]),k==='dog'?of([30,31,20,4]):of([0,1,15,1,30]),of([16,18,18,17,19]),of([20,21,22,23,20,21]) ]}}
   /* in the city there are many, on the dikes a few */
@@ -2240,7 +2240,7 @@ diffuseColor.rgb=mix(deep,sk,min(f,.80))+vec3(1.,.9,.7)*pow(max(dot(r,normalize(
         p.v+=clamp(v-p.v,-3*dt,1.2*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.6),-.9*dt,.9*dt);w=span(p.d,p.o*p.dir)}
       else{p.d+=p.dir*p.v*dt;if(p.d<p.walk[0]||p.d>p.walk[1]){p.dir=p.d<p.walk[0]?1:-1;p.d=clamp(p.d,...p.walk)}w=span(p.d,p.o)}
       p.run+=(p.walk?p.k==='dog'?p.v*6:p.v*4.5:p.k==='race'?8.8:5.6)*dt;p.spin+=p.v*dt/.34;const yaw=p.face??w[2]+(p.dir>0?0:Math.PI);if(p.yaw===null)p.yaw=yaw;let g=yaw-p.yaw;g-=Math.round(g/TAU)*TAU;p.yaw+=g*Math.min(1,dt*5);
-      if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-7)continue;const dc=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z),B=bodies[p.k],l=dc<(lean?9:30)&&n[p.k][0]<(lean?1:8)?0:1;if(n[p.k][l]>=B[l].instanceMatrix.count)continue;const i=n[p.k][l]++,m=B[l],y=p.walk?deckY(w[0],w[1])+.03:samp(R.y,p.d)+.015;eu.set(p.walk?0:-Math.atan(slope(p.d))*p.dir,p.yaw,0);m.setMatrixAt(i,mx.compose(ps.set(w[0],y,w[1]),qt.setFromEuler(eu),sc.set(p.size,p.size,p.size)));m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.run%TAU,p.spin%TAU,0,0],i*4)}
+      if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-7)continue;const dc=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z),B=bodies[p.k],l=dc<(lean?9:30)&&n[p.k][0]<(lean?1:8)?0:1;if(n[p.k][l]>=B[l].instanceMatrix.count)continue;const i=n[p.k][l]++,m=B[l],y=p.walk?deckY(w[0],w[1])+.03:samp(R.y,p.d)+.015;eu.set(p.walk?0:-Math.atan(slope(p.d))*p.dir,p.yaw,p.walk?0:bank(p.d,p.v)*p.dir);m.setMatrixAt(i,mx.compose(ps.set(w[0],y,w[1]),qt.setFromEuler(eu),sc.set(p.size,p.size,p.size)));m.geometry.attributes.iPal.array.set(p.pal,i*4);m.geometry.attributes.iRun.array.set([p.run%TAU,p.spin%TAU,0,0],i*4)}
     for(const k in bodies)bodies[k].forEach((m,l)=>{m.count=n[k][l];m.visible=m.count>0;if(m.count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.iPal.needsUpdate=m.geometry.attributes.iRun.needsUpdate=true}});if(med()&&MED.tight(me))want2=0;dodge+=(want2*Math.min(1,SCAN.half(me)*.75)-dodge)*Math.min(1,dt*2)}
   let dodge=0,lean=false,group9=0;const lane=(d,h)=>med()?h>3.6?h-.85:h*.55:Math.min(1.75,h<1.05?h*.35:h*.55);
 
@@ -3326,6 +3326,12 @@ const st={d:0,v:0,w:180,t:0,on:true,view:0,fast:1,crank:0,wheel:0,yaw:null,lean:
 const samp=(A,d)=>{const f=clamp(d/STEP,0,R.n-1.001),i=f|0;return mix(A[i],A[i+1],f-i)};
 const slope=d=>{const a=Math.max(0,d-12),b=Math.min(R.len,d+12);return(samp(R.y,b)-samp(R.y,a))/(b-a)};
 const hdg=d=>Math.atan2(samp(R.x,clamp(d+6,0,R.len))-samp(R.x,clamp(d-6,0,R.len)),samp(R.z,clamp(d+6,0,R.len))-samp(R.z,clamp(d-6,0,R.len)));
+/* Corners. The line is straight pieces of 5 m, so a rider held to it turned on the spot at a sharp corner. Riders are drawn on a rounded line instead:
+   soft(d) is the average of the line a few metres either side of d, way(d) its heading, bank(d,v) how far a bicycle at v m/s leans into it.
+   Only the drawing: the line, its length and every distance stay as they are. */
+const soft=d=>{const w=Math.max(0,Math.min(4,d,R.len-d));let x=0,z=0,s=0;for(let k=-4;k<=4;k++){const q=5-Math.abs(k),e=d+k*w/4;x+=samp(R.x,e)*q;z+=samp(R.z,e)*q;s+=q}return[x/s,z/s]};
+const way=d=>{const e=clamp(d,1,R.len-1),a=soft(e-1),b=soft(e+1);return Math.atan2(b[0]-a[0],b[1]-a[1])};
+const bank=(d,v)=>{let q=way(d+2.5)-way(d-1.5);q-=Math.round(q/6.28319)*6.28319;return Math.abs(q)>2?0:clamp(-Math.atan(v*v*q/4/9.81),-.5,.5)};
 const bendMax=d=>{if(R.velo)return 25;for(const f of R.fine||[])if((f[2]==='u'||f[2]==='w')&&d>f[0]-20&&d<f[1]+20)return 7;let q=hdg(d+10)-hdg(d-10);q-=Math.round(q/6.28319)*6.28319;return Math.max(3.5,Math.sqrt(4.2*20/Math.max(Math.abs(q),.02)))}; // a comfortable cornering speed
 /* which way the road goes at the first real bend (10 degrees or more) ahead of a sign: 1 right, -1 left, 0 straight on. dir -1: for riders coming the other way */
 const bendAhead=(d,dir=1)=>{const h=hdg(d);for(let a=10;a<=400;a+=10){const e=d+dir*a;if(e<0||e>R.len)break;let q=hdg(e)-h;q-=Math.round(q/6.28319)*6.28319;if(Math.abs(q)>.1745)return q<0?1:-1}return 0};
@@ -3336,13 +3342,15 @@ function place(dt){
   if(R.velo){VELO.place(dt);return}
   st.real=st.d;st.d=FARM.warp(st.d);
   let x=samp(R.x,st.d),y=samp(R.y,st.d),z=samp(R.z,st.d);const i=Math.round(st.d/STEP),U=APP.turning(dt);
-  const a=clamp(st.d-3,0,R.len),b=clamp(st.d+9,0,R.len),yaw=U?U[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(U){x=U[0];y=U[1];z=U[2]}
-  if(st.yaw===null)st.yaw=yaw;let q=yaw-st.yaw;q-=Math.round(q/6.28319)*6.28319;const ds=q*Math.min(1,dt*(U&&U[4]?11:4)*Math.max(1,st.fast*.7));st.yaw+=ds;
-  st.lean+=((clamp(-q*.55,-.32,.32))-st.lean)*Math.min(1,dt*4);
+  const a=clamp(st.d-3,0,R.len),b=clamp(st.d+9,0,R.len),yaw=U?U[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(U){x=U[0];y=U[1];z=U[2]}else[x,z]=soft(st.d);
+  const fresh=st.yaw===null;if(fresh)st.yaw=yaw;let q=yaw-st.yaw;q-=Math.round(q/6.28319)*6.28319;const ds=q*Math.min(1,dt*(U&&U[4]?11:4)*Math.max(1,st.fast*.7));st.yaw+=ds;
+  let turn=(U?st.yaw:way(st.d))-(st.head??0);turn-=Math.round(turn/6.28319)*6.28319; // the bicycle points where it is going; the camera (st.yaw) comes round after it
+  const head=st.head=U?st.yaw:fresh?way(st.d):st.head+clamp(turn*Math.min(1,dt*10),-4*dt,4*dt);
+  st.lean+=((U?clamp(-q*.55,-.32,.32):bank(st.d,st.v))-st.lean)*Math.min(1,dt*5);
   // near the lookout the camera swings toward the valley
   let pan=0;for(const l of R.looks)if(st.view<2){const w=(1-sm(l[5]?25:10,l[5]?120:75,Math.abs(st.d-l[0]+12)))*(l[5]?1:l[6]?.75:.25);if(w>0){let t=Math.atan2(l[1],l[2])-st.yaw;t-=Math.round(t/6.28319)*6.28319;pan=clamp(t,-1.35,1.35)*w}}pan=pan||CARVE.pan();
-  const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),off=U&&U[4]?0:APP.offset(dt,U),ox=x-c*off,oz=z+s*off; // ride on the right-hand side, on the shoulder where there is one
-  bike.position.set(ox,y+SCAN.tilt(st.d,off),oz);bike.rotation.set(-Math.atan(g),st.yaw,st.lean,'YXZ');wheels.forEach(w=>w.rotation.z=-st.wheel);pose(st.crank);
+  const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),off=U&&U[4]?0:APP.offset(dt,U),ox=x-Math.cos(head)*off,oz=z+Math.sin(head)*off; // ride on the right-hand side, on the shoulder where there is one
+  bike.position.set(ox,y+SCAN.tilt(st.d,off),oz);bike.rotation.set(-Math.atan(g),head,st.lean,'YXZ');wheels.forEach(w=>w.rotation.z=-st.wheel);pose(st.crank);
   APP.riders(dt,ox,y,oz);
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
@@ -3954,8 +3962,8 @@ const APP=(()=>{
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
       const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if((A.pals||[]).length>1&&Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
-      const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),a=clamp(vd-3,0,R.len),b=clamp(vd+9,0,R.len),w=F?F[3]:Math.atan2(samp(R.x,b)-samp(R.x,a),samp(R.z,b)-samp(R.z,a));if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
-      if(F)p.r.g.position.set(F[0],F[1],F[2]);else p.r.g.position.set(samp(R.x,vd)-Math.cos(p.yaw)*p.o,samp(R.y,vd),samp(R.z,vd)+Math.sin(p.yaw)*p.o);p.r.g.rotation.set(-Math.atan(slope(p.d)),p.yaw,0,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}if(full)p.r.pose(p.cr,p.roll);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
+      const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),w=F?F[3]:way(vd);if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
+      const head=p.yaw;if(F)p.r.g.position.set(F[0],F[1],F[2]);else{const[x,z]=soft(vd);p.r.g.position.set(x-Math.cos(head)*p.o,samp(R.y,vd),z+Math.sin(head)*p.o)}p.lean=(p.lean||0)+((F?0:bank(vd,f.v))-(p.lean||0))*Math.min(1,dt*5);p.r.g.rotation.set(-Math.atan(slope(p.d)),head,p.lean,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}if(full)p.r.pose(p.cr,p.roll);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
       const z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5&&(near+tags++<7||cd>120);p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);if(p.l)p.r.g.remove(p.l);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
