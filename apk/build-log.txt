@@ -11,7 +11,7 @@ Lap summaries: checked
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 237
+version: 239
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -35,5 +35,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 237, "name": "1.237", "size": 51434159, "sha256": "a1cff2227fe54548ca6028194d86de94e7955c621a0ac5c8a2d245483ddd5cee"}
--rw-r--r-- 1 runner runner 51434159 Dec 29 13:28 ../apk/BikeTrainer.apk
+{"code": 239, "name": "1.239", "size": 51434159, "sha256": "7bf45de228f4b86f672e07a2cb1601ea893a2e5f0b134de328c39615d1aaa17a"}
+-rw-r--r-- 1 runner runner 51434159 Dec 29 14:50 ../apk/BikeTrainer.apk
