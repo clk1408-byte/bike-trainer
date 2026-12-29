@@ -32,3 +32,4 @@ jobs:
           until [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
       - name: Try it
         run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/_try_tmp.sh
+# temporary run
