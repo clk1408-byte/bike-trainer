@@ -6,12 +6,12 @@ Virtual ride file: all checks passed
 Ride versions: amsterdam 1, bolivia 1, champlain 2, frank-kenny 1, moraine 1, parkway 2, pollenca 1, rushmore 1, tremblant 3
 Group ride server: 131 checks passed
 Strava on the Pi: 33 checks passed
-Laptop core: 62741 checks passed, same as the Android app
+Laptop core: 62745 checks passed, same as the Android app
 Lap summaries: checked
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 242
+version: 269
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -35,5 +35,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 242, "name": "1.242", "size": 51434159, "sha256": "70e3b0505c20edfa251cfda586def712e773f89c6a7424ee78da54a526180b9f"}
--rw-r--r-- 1 runner runner 51434159 Dec 29 18:20 ../apk/BikeTrainer.apk
+{"code": 269, "name": "1.269", "size": 52884143, "sha256": "9e9fb7568f9dac63303426f130ed92070d847e313de4215db2e29b55ff778758"}
+-rw-r--r-- 1 runner runner 52884143 Dec 29 22:58 ../apk/BikeTrainer.apk
