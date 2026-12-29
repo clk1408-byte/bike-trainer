@@ -211,7 +211,7 @@ const CORE = (() => {
       /* once a second, after the ride itself; tells what begins: 'coming', 'race', 'won', 'lost' or ''. others: metres and watts of your friends on this road */
       step(w, sec, power, kg, allowed, others = []) {
         clock += sec; work += others.reduce((a, o) => a + o[1], Math.max(0, power)) / (others.length + 1) * sec; wait -= sec;
-        if (!allowed || w.finished() || g.state !== REST && Math.abs(w.d - r.d) > 400) { g.cancel(); return ''; }
+        if (!allowed || w.finished() || g.state !== REST && Math.abs(w.d - r.d) > 400 && !(g.state >= RACE && w.d > r.d)) { g.cancel(); return ''; } // out of reach behind you in a race is not gone: you are beating him
         if (g.state === REST) {
           const average = work / clock; // not near the start or finish, not down a hill, and not while you are taking it easy
           if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return '';

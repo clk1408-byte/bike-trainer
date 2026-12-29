@@ -85,7 +85,8 @@ final class Ghost {
         for (double[] o : others) all += o[1];
         work += all / (others.length + 1) * seconds; // the average of the group
         wait -= seconds;
-        if (!allowed || w.finished() || state != REST && Math.abs(w.d - rider.d) > 400) { cancel(); return ""; }
+        // out of reach behind you in a race is not gone: you are beating him
+        if (!allowed || w.finished() || state != REST && Math.abs(w.d - rider.d) > 400 && !(state >= RACE && w.d > rider.d)) { cancel(); return ""; }
         if (state == REST) {
             double average = work / clock;
             // Not near the start or finish (on Tremblant the crowds there leave no room to draw one more rider), not down a hill, and not while you are taking it easy
