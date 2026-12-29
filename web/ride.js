@@ -263,20 +263,46 @@ const App = (() => {
       finally { this.busy = false; showGroup(); }
     } };
 
-  // ---- the leaderboard: your best laps are kept here, and the group's on the Pi. Sending the best one again does no harm, so nothing is lost while the Pi is off ----
-  const board = { now: null, asked: 0,
-    shared: key => !running() && key !== 'own' && !key.startsWith('pack-'), // every course that comes with the app has a group leaderboard; imported routes stay on this laptop
+  // ---- the leaderboard: your best laps are kept here. Everybody's is on the Pi (server/ride_world.py): a rider who says yes has the best lap of every course sent there, the ones ridden before too ----
+  const WORLD = window.__world || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
+  const worldPost = b => fetch(WORLD, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
+  const secret = () => { if (!cfg.worldId) { cfg.worldId = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); } return cfg.worldId; }; // only this laptop and the Pi see it, so nobody else can change your row
+  const lapFor = (key, l) => Object.assign({ key, id: secret(), name: cfg.name }, l && { secs: l.secs, len: l.len, w: l.w, at: l.at });
+  const world = {
+    busy: false,
+    best: () => Object.keys(laps).filter(k => board.has(k) && laps[k].length).map(k => [k, laps[k][0]]),
+    share(yes) { cfg.world = yes ? 'yes' : 'no'; cfg.worldSent = {}; cfg.worldLeave = !yes && !!cfg.worldId; save(); if ($id('s-world')) $id('s-world').checked = yes; this.send(); },
+    async send() { // what the Pi hasn't had: a best lap or a new name, or that you want to come off
+      if (this.busy || !WORLD) return; this.busy = true;
+      try {
+        if (cfg.worldLeave) { if (!(await worldPost({ id: secret(), remove: true })).ok) return; cfg.worldLeave = false; save(); }
+        for (const [k, l] of this.best()) {
+          const mark = l.secs + ' ' + cfg.name; if (cfg.world !== 'yes') return; if ((cfg.worldSent || {})[k] === mark) continue;
+          const r = await worldPost(lapFor(k, l)); if (r.status === 409) continue; /* an older course, or one the Pi hasn't heard of yet */ if (!r.ok && r.status !== 400) return;
+          cfg.worldSent = Object.assign({}, cfg.worldSent, { [k]: mark }); save();
+        }
+      } catch (e) { note('world board: ' + e); } finally { this.busy = false; }
+    },
+    ask(after) {
+      if ($id('join')) return; const d = document.createElement('div'); d.id = 'join'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'joint');
+      d.innerHTML = '<form><h2 id="joint">Join the leaderboard?</h2><p>Everybody using the app sees it: your name, speed, time, watts and date. Never your heart rate or weight. Laps you have already ridden on this laptop go on it too.</p><label>Your name on the leaderboard <input maxlength="20" autocomplete="off" required></label><div><button type="button">Not now</button><button class="main">Join</button></div></form>';
+      document.body.append(d); const n = d.querySelector('input'), done = yes => { d.remove(); this.share(yes); if (after) after(); };
+      n.value = cfg.name; n.focus(); d.querySelector('[type=button]').onclick = () => done(false);
+      d.querySelector('form').onsubmit = e => { e.preventDefault(); const v = n.value.trim(); if (!v) return; cfg.name = v; save(); if ($id('s-name')) $id('s-name').value = v; done(true); };
+      d.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') d.remove(); };
+    } };
+  const board = { now: null, asked: 0, has: key => key !== 'own' && !key.startsWith('pack-') && !key.startsWith('own-') && !key.startsWith('run-'),
+    shared: key => !running() && board.has(key), // every course that comes with the app has a shared leaderboard; imported routes stay on this laptop
     key: () => (running() ? 'run-' : '') /* runs have their own lists, never the group's */ + (S.route && S.route.key === 'own' ? 'own-' + Math.round(S.route.length) : S.route ? S.route.key : ''),
     lap(w, now, samples) { const began = w.began, l = w.lap(now); S.last = null; if (!l || S.demo) return; const r = { name: cfg.name || 'Rider', kit: cfg.kit, kmh: Math.round(l.len / l.secs * 360) / 100, secs: l.secs, moving: l.moving, len: l.len, w: l.w, at: Math.round(Date.now() / 1000) }, k = this.key(); S.last = r; laps[k] = (laps[k] || []).concat(r).sort((a, b) => b.kmh - a.kmh).slice(0, 10); write('laps', laps); note('lap ' + k + ' ' + r.secs + ' s'); lapLog.add(k, w.key, r, C.lapFigures(samples, began)); this.look(w.key); },
     async look(key) {
-      lapLog.send(); const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!cfg.group || !this.shared(key)) { this.now = { key, top: mine }; return; }
-      this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
+      lapLog.send(); world.send(); const k = this.key(), mine = laps[k] || [], n = ++this.asked; if (!WORLD || !this.shared(key)) { this.now = { key, top: mine }; return; }
+      const yes = cfg.world === 'yes'; this.now = { key, shared: true, top: [], note: 'Loading…' }; let r;
       try {
-        const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), b = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key }; if (mine[0]) Object.assign(b, { secs: mine[0].secs, len: mine[0].len, w: mine[0].w, at: mine[0].at });
-        const q = await fetch(cfg.group.replace('/r/', '/board/'), { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t);
-        if (q.status === 404) throw Error('The Pi needs its newer server for the group leaderboard. Your own best laps:'); if (!q.ok) throw Error('The Pi could not show the leaderboard. Your own best laps:'); r = { key, shared: true, top: (await q.json()).top };
-      } catch (e) { note('board: ' + e); r = { key, top: mine, note: /^The Pi/.test(e.message) ? e.message : "Can't reach the Pi. Your own best laps:" }; }
-      if (n === this.asked) this.now = r;
+        let q = await worldPost(yes ? lapFor(key, mine[0]) : { key }); if (q.status === 400 && yes) q = await worldPost({ key }); /* a lap it won't take: still show the list */
+        if (q.status === 404) throw Error('The Pi needs its newer server for the shared leaderboard. Your own best laps:'); if (q.status === 409) throw Error('The Pi doesn\'t know this course yet. Your own best laps:'); if (!q.ok) throw Error('The Pi could not show the leaderboard. Your own best laps:'); r = { key, shared: true, top: (await q.json()).top };
+      } catch (e) { note('board: ' + e); r = { key, top: mine, note: /^The Pi/.test(e.message) ? e.message : "Can't reach the shared leaderboard. Your own best laps:" }; }
+      r.join = !yes; if (n === this.asked) this.now = r;
     } };
 
   // ---- a summary of every finished lap, kept here. The group's Pi gets a copy without heart rate or weights, and one it can't take yet waits ----
@@ -348,8 +374,8 @@ const App = (() => {
    <div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div></div></div>
    <div class="side"><section><h2>Connect</h2><div class="seg" role="group" aria-label="Sport"><button type="button" id="s-ride">Cycling</button><button type="button" id="s-run">Running</button></div><div class="dev run"><b id="s-mn">Treadmill or foot pod</b><span id="s-m"></span><button id="s-mb" class="main">Connect</button></div><div class="run" id="s-pod"><p id="s-cal"></p><button id="s-slower">Slower</button> <button id="s-faster">Faster</button><p class="hint">If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only.</p></div><div class="dev ride"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint run">Press a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.</p><p class="hint ride">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint ride"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span id="s-look">Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
-   <section><h2>You</h2><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label class="ride">Bike weight <input id="s-bike" type="number" step="0.1"></label><label class="ride">FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit">Choose Rider</button></div><label class="tick"><input type="checkbox" id="s-beeps"> Beep before each step change</label></section>
-   <section class="ride"><h2>Ride with friends</h2><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts, and your best laps on the leaderboard. Never your heart rate.</p></section>
+   <section><h2>You</h2><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label class="ride">Bike weight <input id="s-bike" type="number" step="0.1"></label><label class="ride">FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit">Choose Rider</button></div><label class="tick"><input type="checkbox" id="s-beeps"> Beep before each step change</label><label class="tick ride"><input type="checkbox" id="s-world"> Show my best laps to everybody on the leaderboard</label></section>
+   <section class="ride"><h2>Ride with friends</h2><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts. Never your heart rate.</p></section>
    <section><h2>Strava</h2><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section></div></div>
    <section><h2>History</h2><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
    <p class="hint"><button class="txt" id="s-up">Check for updates</button> <span id="s-upt" role="status"></span></p><p class="hint"><button class="txt" id="s-log">Save a problem report</button></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors’ photos, CC BY-SA 4.0. Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0.</p></div>`;
@@ -440,6 +466,7 @@ const App = (() => {
     $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
     $id('s-tell').checked = cfg.tell; $id('s-tell').onchange = e => { cfg.tell = e.target.checked; save(); if (!cfg.tell) { write('tlog', {}); write('tout', {}); } };
+    $id('s-world').checked = cfg.world === 'yes'; $id('s-world').onchange = e => { if (e.target.checked && !cfg.name.trim()) { e.target.checked = false; world.ask(); } else world.share(e.target.checked); };
     $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
     $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
@@ -447,7 +474,7 @@ const App = (() => {
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };
     $id('s-log').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = 'gpx-ride-world-report.txt'; a.click(); };
     if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = noBt(); } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
-    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); if (!canBt() && !DEMO && (!window.__hold || window.__popup)) warnBrowser(link); /* __hold: the browser tests, which have no Bluetooth */ document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; if (!join && !cfg.world && WORLD && world.best().length) world.ask(); else world.send(); before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); if (!canBt() && !DEMO && (!window.__hold || window.__popup)) warnBrowser(link); /* __hold: the browser tests, which have no Bluetooth */ document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
@@ -496,7 +523,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if ($id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('riders') || $id('photos') || $id('nobt') || $id('join') || $id('workout') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
@@ -527,6 +554,7 @@ const App = (() => {
     route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },
     option(k, on) { if (['draft', 'photos', 'race', 'ghost'].includes(k)) { cfg[k] = !!on; save(); } },
     board(key) { board.look(key); },
+    join() { world.ask(() => { if (S.route) board.look(S.route.key); }); },
     photo(url, text, self) { fetch(url).then(r => r.blob()).then(blob => { if (S.demo || S.phase === 'idle') { if (!self) saveJpg(blob, 'GPX Ride World ' + text); } else if (S.photos.length < 30) { S.photos.push({ blob, text }); rides.more({ photo: { blob, text } }).catch(e => note('photo: ' + e)); } }); },
     log: () => log
   };

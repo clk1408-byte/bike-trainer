@@ -58,5 +58,34 @@ try:
     f = tempfile.mkdtemp() + "/trainers.log"; t = rt.Log(f); check("a line in the file", t.add(json.dumps(T), "2027-01-02") and "Ann" not in open(f).read() and "aaaaaaaa" not in open(f).read())
     for i in range(rt.DAY - 1): t.add(json.dumps(T), "2027-01-02")
     check("a day has a limit", not t.add(json.dumps(T), "2027-01-02") and t.add(json.dumps(T), "2027-01-03"))
+    # everybody's leaderboard: no group, only known courses, only times a person could ride
+    who = lambda n: "%032x" % n
+    W = {"id": who(1), "name": "Ann", "key": "champlain.2", "len": 20245, "secs": 2400, "w": 230, "at": 1.79e9}
+    s, r = post("/world", W); check("on everybody's board", s == 200 and [(x["name"], x["place"], x["me"], x["kmh"]) for x in r["top"]] == [("Ann", 1, True, 30.37)])
+    check("anybody can look", post("/world", {"key": "champlain.2"}) == (200, {"top": [dict(r["top"][0], me=False)]}))
+    check("never gives out who", set(r["top"][0]) == {"name", "kmh", "secs", "w", "at", "place", "me"})
+    s, r = post("/world", dict(W, id=who(2), secs=2200)); check("two Anns stay two riders", [(x["place"], x["me"]) for x in r["top"]] == [(1, True), (2, False)])
+    s, r = post("/world", dict(W, secs=3000, name="Annie")); check("a slower lap only renames", [(x["name"], x["secs"]) for x in r["top"]] == [("Ann", 2200), ("Annie", 2400)])
+    s, r = post("/world", {"id": who(1), "key": "champlain.2", "name": "An"}); check("new name without a lap", r["top"][1]["name"] == "An")
+    for bad in (dict(W, secs=1200), dict(W, len=30000), dict(W, secs="2400"), dict(W, w=900), dict(W, w=520), dict(W, at=4e9), dict(W, name=" \n "), dict(W, id="aaaaaaaa"), {"remove": True}, b"[]"): check("refuses %r" % bad, post("/world", bad)[0] == 400)
+    check("unknown course", post("/world", dict(W, key="champlain"))[0] == 409)
+    check("take me off", post("/world", {"id": who(1), "remove": True}) == (200, {}) and [x["name"] for x in post("/world", {"key": "champlain.2"})[1]["top"]] == ["Ann"])
+    check("saved on disk, ids hashed", who(2) not in open(state + "/world.json").read())
+    check("the group's board is untouched", post("/board/ABCDEFGH23", dict(A, key="tremblant"))[1]["top"][0]["name"] == "Bob")
+    import ride_world as rw
+    import glob
+    known = json.load(open(here + "/../server/courses.json"))
+    for f in glob.glob(here + "/../tools/rides/*.json"):
+        ride = os.path.basename(f)[:-5]; v = json.load(open(f, encoding="utf-8"))["version"]; k = ride + (".%d" % v if v > 1 else "")
+        check("tools/board_courses.py was run for " + k, k in known)
+    f = tempfile.mkdtemp() + "/world.json"; asked = []
+    w = rw.World(f, {}, lambda: asked.append(1) or '{"new-road": [20245, 1000]}'); check("learns a new course", w.handle({"key": "new-road"}) == {"top": []} and asked == [1])
+    T0 = 1.8e9; N = dict(W, key="new-road")
+    for i in range(rw.NEW_A_DAY): assert w.handle(dict(N, id=who(100 + i), name="R%d" % i, secs=3000 + i), T0)
+    check("a day has a limit for new riders", w.handle(dict(N, id=who(999)), T0) is None and w.handle(dict(N, id=who(999)), T0 + 86400))
+    t = w.handle({"key": "new-road", "id": who(100 + rw.NEW_A_DAY - 1)}, T0)["top"]; check("full: the slowest made room", len(t) == 10 and len(w.data["courses"]["new-road"]) == rw.RIDERS)
+    other = rw.World(f); check("the owner removes by name", other.remove("ann") == 1)
+    time.sleep(.05); check("and the server sees it", "Ann" not in [x["name"] for x in w.handle({"key": "new-road"}, T0)["top"]])
+    w.handle(dict(N, id=who(999)), T0 + 86400); check("for good", "Ann" not in [x["name"] for x in w.handle({"key": "new-road"}, T0)["top"]])
     print("Group ride server: %d checks passed" % n)
 finally: p.kill()
