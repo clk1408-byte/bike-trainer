@@ -33,3 +33,4 @@ jobs:
       - name: Try it
         run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/_try_tmp.sh
 # temporary run
+# again

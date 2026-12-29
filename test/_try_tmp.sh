@@ -5,7 +5,6 @@ A=ca.clk.biketrainer
 eval "$(sed -n '/^shot()/,/^press()/p' test/screens.sh)"
 adb install -r -g apk/BikeTrainer.apk; adb logcat -c
 adb shell am start -n $A/.MainActivity; sleep 8
-tap Later
 shot a-home
 dump() { timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; echo "TEXTS $1: $(adb shell cat /sdcard/u.xml | grep -oE 'text="[^"]+"' | cut -c6- | tr '\n' ' ')"; }
 dump home
