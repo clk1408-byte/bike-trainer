@@ -51,4 +51,3 @@
 #opening svg{position:absolute;inset:0;width:100%;height:100%}
 #opening img{position:absolute;left:50%;top:9%;width:min(46vw,72vh);transform:translateX(-50%)}
 @media (max-aspect-ratio:4/5){#opening{background:#1a407e url(splash.webp) center/cover}#opening svg,#opening img{display:none}}
-#join{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(8,26,54,.6);padding:12px}#join form{background:var(--paper);color:var(--ink);border-radius:14px;padding:22px;width:min(440px,100%);box-sizing:border-box;max-height:100%;overflow:auto;font-size:17px}#join h2{margin:0 0 8px;font-size:23px;font-weight:800}#join p{margin:0 0 12px}#join input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;min-height:44px}#join div{display:flex;gap:10px;margin-top:14px}#join button{flex:1;min-height:52px;background:#dfe8f4;font-weight:800}#join .main{background:#174a8c;color:#fff}
