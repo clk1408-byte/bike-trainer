@@ -374,6 +374,7 @@ public final class RideService extends Service implements GattLink.Listener {
                 && (ghost.state == Ghost.REST || ghost.guest || p.id.compareTo(GroupRide.ghostId(GroupRide.id(this))) < 0))
             return ghost.follow(world, dt, watts, p.state, p.left, soon(p, now), p.v, p.watts, hills());
         ghost.unfollow();
+        ghost.ftp = Store.ftp(this);
         return ghost.step(world, dt, watts, Store.totalKg(this), ghostMay(), onRoad(now));
     }
 

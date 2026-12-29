@@ -197,7 +197,7 @@ const CORE = (() => {
   function ghost(dice, warmUp) {
     let clock = 0, work = 0, wait = warmUp, r = null, met = false, away = false, said = 0;
     const last = (w, others) => others.reduce((d, o) => Math.abs(o[0] - w.d) < 100 ? Math.min(d, o[0]) : d, w.d); // the last rider of the bunch around you
-    const g = { state: REST, watts: 0, left: 0, won: false, guest: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
+    const g = { state: REST, watts: 0, ftp: 0 /* of the rider whose app moves it; 0: not known */, left: 0, won: false, guest: false, d: () => r ? r.d : 0, v: () => r ? r.v : 0,
       cancel() { if (g.state === REST) return; if (g.state === RACE) wait = 3600; if (g.state === COMING) wait = 600; g.state = REST; r = null; g.guest = false; },
       /* a friend's app has brought it: state, seconds left, metres, m/s and watts as sent. racing: false to only see it ride past */
       follow(w, sec, power, state, left, d, v, watts, racing) {
@@ -215,7 +215,7 @@ const CORE = (() => {
         if (g.state === REST) {
           const average = work / clock; // not near the start or finish, not down a hill, and not while you are taking it easy
           if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return '';
-          g.state = COMING; g.watts = Math.round(average + 20 + 10 * dice()); g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = last(w, others) - 30; met = true; return 'coming';
+          g.state = COMING; const push = average + 45 + 10 * dice(); g.watts = Math.round(g.ftp > 0 ? Math.min(push, Math.max(average + 20, g.ftp * 1.15)) : push); /* about 50 W harder, never much over your FTP */ g.left = Math.round(60 + 60 * dice()); r = w.twin(); r.d = last(w, others) - 30; met = true; return 'coming';
         }
         if (g.state === COMING) { const to = last(w, others); r.v = w.v + clamp((to - r.d) * .25, 1, 3); r.d += r.v * sec; if (r.d < to - 1) return ''; if (r.d < to + 5) r.d = to; r.v = w.v; g.state = RACE; return 'race'; }
         g.left -= sec;

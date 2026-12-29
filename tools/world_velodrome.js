@@ -76,12 +76,14 @@ const VELO=(()=>{
       set(p.g,p.d,p.u,f.v);const cd=cam.position.distanceTo(p.g.position);p.l.turn(p.cr);p.l.castShadow=cd<9;p.t.visible=cd>5&&cd<70;const z=clamp(cd/12,.6,3);p.t.scale.set(1.4*z,.35*z,1);p.t.write(f.name)}}
 
   /* cheering comes and goes with the race: the gun, a surge, the bell, the finish. Quiet the rest of the time */
-  let ac=null,out=null,noise=null,level=0,hold=0;
-  function wake(){if(ac||!(R&&R.velo))return;try{ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.5;out.connect(ac.destination);const n=ac.sampleRate*6;noise=ac.createBuffer(1,n,ac.sampleRate);const x=noise.getChannelData(0);for(let v=0;v<30;v++){const f=300+Math.random()*700,ph=Math.random()*6,r=.5+Math.random()*1.5;for(let i=0;i<n;i++){const s=i/ac.sampleRate,e=Math.max(0,Math.sin(6.2832*r*s+ph));x[i]+=e*e*Math.sin(6.2832*f*s+3*Math.sin(31*s+ph))*.035}}for(let i=0;i<n;i++)x[i]+=(Math.random()*2-1)*.09}catch(e){ac=null}}
+  let ac=null,out=null,level=0,hold=0,turn=0;
+  function wake(){if(ac||!(R&&R.velo))return;try{ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.5;out.connect(ac.destination)}catch(e){ac=null}}
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   const quiet=()=>{const m=store.get('crowd');return m==='quiet'||m==='off'};
-  function roar(secs,vol){hold=Math.max(hold,secs);level=Math.max(level,vol);if(!ac||quiet())return;if(ac.state==='suspended')ac.resume().catch(()=>{});const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;s.buffer=noise;f.type='bandpass';f.frequency.value=900;f.Q.value=.5;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*.7,t+1.2);g.gain.setValueAtTime(vol*.7,t+Math.max(1.3,secs-2));g.gain.linearRampToValueAtTime(0,t+Math.min(secs,6));s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+Math.min(secs,6)+.1)}
-  function bell(){if(!ac||quiet())return;for(let k=0;k<6;k++)for(const[f,a]of[[1180,.09],[2710,.05],[3900,.025]]){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*.32;o.frequency.value=f;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g);g.connect(out);o.start(t);o.stop(t+.65)}}
+  const rec=(k,level,t)=>{const b=SAMPLES.buf[k];if(!b)return null;const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=level/SAMPLES.rms[k];s.buffer=b;s.connect(g);s.start(t);return{s,g}};
+  function roar(secs,vol){hold=Math.max(hold,secs);level=Math.max(level,vol);if(!ac||quiet())return;if(ac.state==='suspended')ac.resume().catch(()=>{});const t=ac.currentTime,len=Math.min(secs,6),c=rec('roar'+(1+turn++%2),.06,t);if(!c)return;const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*.7,t+1.2);g.gain.setValueAtTime(vol*.7,t+Math.max(1.3,len-2));g.gain.linearRampToValueAtTime(0,t+len);c.g.connect(g);g.connect(out);c.s.stop(t+len+.1)}
+  /* the last-lap bell, over the crowd */
+  function bell(){if(!ac||quiet())return;const c=rec('lastlap',.12,ac.currentTime);if(c)c.g.connect(out)}
 
   const box=document.createElement('div');box.id='velo';box.hidden=true;box.setAttribute('role','status');box.innerHTML='<b></b><span></span>';document.body.append(box);
   function update(a,t){A=a;when=t;if(!R||!R.velo){box.hidden=true;return}const k=a.track;
