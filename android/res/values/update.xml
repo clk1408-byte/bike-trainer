@@ -6,4 +6,6 @@
     <string name="trainer_list" translatable="false">https://homepi.tail8d2acd.ts.net:8443/trainer</string>
     <!-- Strava sign-in goes through here (server/ride_strava.py) -->
     <string name="strava_server" translatable="false">https://homepi.tail8d2acd.ts.net:8443/strava</string>
+    <!-- everybody's leaderboard (server/ride_world.py) -->
+    <string name="world_board" translatable="false">https://homepi.tail8d2acd.ts.net:8443/world</string>
 </resources>
