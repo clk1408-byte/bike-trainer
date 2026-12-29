@@ -67,7 +67,7 @@ with sync_playwright() as p:
     # a problem report: the file is saved and an email opens, with the address nowhere in the page's source
     g = page("tacx"); g.evaluate("HTMLAnchorElement.prototype.real=HTMLAnchorElement.prototype.click;window.__links=[];HTMLAnchorElement.prototype.click=function(){__links.push(this.href);if(!this.href.startsWith('mailto:'))this.real()}")
     with g.expect_download() as d: g.click("#s-log")
-    check("report saved", d.value.suggested_filename == "gpx-ride-world-report.txt"); mail = g.evaluate("__links").pop(); check("email to us", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "attach" in mail, mail)
+    check("report saved", d.value.suggested_filename == "gpx-ride-world-report.txt"); mail = g.evaluate("__links").pop(); check("email to us", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "Report%20" in mail and "Mozilla" in mail and len(mail) <= 1900, mail)
     check("says where to send it", "hello@gpxrideworld.com" in g.inner_text("#s-logt")); check("address not in the page", "hello@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
     # running: a treadmill, and a foot pod. The app only listens, never writes
     for kind in ("mill", "pod"):

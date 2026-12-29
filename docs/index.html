@@ -171,7 +171,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='25dca9';
+<script>window.LAPTOP=1;window.BUILD='179522';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -1019,12 +1019,19 @@ const App = (() => {
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };
-    // Saves the report and opens an email to us. A web page can't attach a file to an email, so the rider does that.
-    // The address is put together only here, so programs that collect addresses don't find it in the page.
+    // Opens an email to us with the report in it. Windows cuts email links off at about 2,000 characters, so only what fits
+    // goes in (errors and lost connections first, then the latest lines). The whole report is also saved, for a long one or
+    // for a rider whose email didn't open. The address is put together only here, so programs that collect addresses don't find it.
+    function reportLink(to) { const link = body => 'mailto:' + to + '?subject=' + encodeURIComponent('GPX Ride World problem report') + '&body=' + encodeURIComponent(body), take = new Set();
+      const short = t => Array.from(t).slice(0, 160).join(''), lines = log.map(short), bad = /error|disconnect|refused|fail|trainer:|send:|storage|rescue/i;
+      const body = cut => ['What went wrong?', '', '', '', '--- Report (please leave this in) ---', short(navigator.userAgent), ...lines.filter((l, i) => take.has(i)), ...(cut ? ['(Only part of the report fits here. The whole one is gpx-ride-world-report.txt in your Downloads folder, if you want to attach it.)'] : [])].join('\r\n');
+      const newest = lines.map((l, i) => i).reverse();
+      for (const i of [...newest.filter(i => bad.test(lines[i])), ...newest.filter(i => !bad.test(lines[i]))]) { take.add(i); if (link(body(true)).length > 1900) { take.delete(i); break; } }
+      return link(body(take.size < lines.length)); }
     $id('s-log').onclick = () => { const file = 'gpx-ride-world-report.txt', to = ['hello', 'gpxrideworld.com'].join('@'), a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([navigator.userAgent + '\n' + log.join('\n')], { type: 'text/plain' })); a.download = file; a.click();
-      const m = document.createElement('a'); m.href = 'mailto:' + to + '?subject=' + encodeURIComponent('GPX Ride World problem report') + '&body=' + encodeURIComponent('What went wrong?\r\n\r\n\r\n\r\nBefore you send this, please attach the file ' + file + ' from your Downloads folder.\r\n'); m.click();
-      $id('s-logt').textContent = 'The report is in your Downloads folder. Attach it to the email. If no email opened, send it to ' + to + '.'; };
+      const m = document.createElement('a'); m.href = reportLink(to); m.click();
+      $id('s-logt').textContent = 'An email with the report in it should open: say what went wrong and press Send. If none opened, attach ' + file + ' from your Downloads folder to an email to ' + to + '.'; };
     if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = noBt(); } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
     openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; world.send(); before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); if (!canBt() && !DEMO && (!window.__hold || window.__popup)) warnBrowser(link); /* __hold: the browser tests, which have no Bluetooth */ document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
