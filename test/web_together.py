@@ -12,7 +12,9 @@ def check(what, ok, more=""):
     assert ok, "%s %s" % (what, more)
 state = lambda g: json.loads(g.evaluate("App.state()")); ghost = lambda g: state(g).get("ghost") or {}
 draw = "async()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05);if(i%6===5)await new Promise(r=>setTimeout(r))};rideWorld.render()}"   # with breathers, as in web_rival.py: the trainer has to be heard
-def until(g, js, t=150000): g.wait_for_function("(a=>{const G=a.ghost||{};return %s})(JSON.parse(App.state()))" % js, timeout=t)
+def until(g, js, t=150000):
+    try: g.wait_for_function("(a=>{const G=a.ghost||{};return %s})(JSON.parse(App.state()))" % js, timeout=t)
+    except Exception: raise AssertionError("never %s: %s" % (js, {k: v for k, v in state(g).items() if k in ("phase", "time", "d", "v", "watts", "ghost", "message", "pals")})) from None
 def seen():
     """What the server passes on, to somebody who only looks."""
     return json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18094/r/TOGETHER22", json.dumps({"id": "0000000000", "name": "Eye", "kit": "grey", "key": "", "d": 0, "v": 0, "riding": False}).encode())))["riders"]
@@ -32,11 +34,18 @@ try:
         until(ann, "G.state===1"); until(bob, "G.state===1", 15000); a, c = ghost(ann), ghost(bob); check("the same one, from behind", a["w"] == c["w"] and abs(a["d"] - c["d"]) < 25 and c["d"] < state(bob)["d"], (a, c)); bob.wait_for_timeout(400); check("both are told", "Silvio is behind you" in ann.inner_text("#rival") and "Silvio is behind you" in bob.inner_text("#rival"))
         until(ann, "G.state===2"); until(bob, "G.state===2", 15000); ann.wait_for_timeout(4000); a, c = ghost(ann), ghost(bob); check("side by side on both screens", abs(a["d"] - c["d"]) < 15 and abs(a["left"] - c["left"]) < 5, (a, c))
         check("one rider extra, in nobody's list", [x["name"] for x in state(bob)["pals"]] == ["Ann"] and [x["name"] for x in state(ann)["pals"]] == ["Bob"], state(bob)["pals"]); check("only one on the server", sorted(x["name"] for x in seen() if x["riding"]) == ["Ann", "Bob", "Silvio"], seen())
-        for g, f in ((ann, "ann"), (bob, "bob")): g.evaluate(draw); check("on the road", g.evaluate("!!rideWorld.app.where('ghost')")); g.screenshot(path=out + "/t-%s.png" % f)
-        # Ann beats him and Bob doesn't
+        # Ann beats him and Bob doesn't. Set that going before the pictures, and have each page note what it sees: on a slow computer the drawing can outlast the race and the ride away
+        note = """()=>{const rival=()=>{const e=document.getElementById('rival');return e.getClientRects().length?e.innerText:''};
+          setInterval(()=>{const a=JSON.parse(App.state()),G=a.ghost;if(!G||G.state!==3)return;if(!window.__end)setTimeout(()=>window.__end={ghost:G,rival:rival()},600);if(!window.__on&&G.left<20)window.__on={ghost:G,v:a.v,d:a.d,rival:rival()}},200)}"""
+        for g in (ann, bob): g.evaluate(note)
         ann.evaluate("window.__watts=450"); bob.evaluate("window.__watts=120")
-        until(ann, "G.state===3"); until(bob, "G.state===3", 15000); bob.wait_for_timeout(500); check("Ann won", ghost(ann)["won"] and "You beat Silvio" in ann.inner_text("#rival"), ghost(ann)); check("not a word for Bob", not ghost(bob)["won"] and not bob.is_visible("#rival"), ghost(bob))
-        until(ann, "G.left<20", 60000); check("he rides on, for Bob", ghost(bob)["v"] > state(bob)["v"] + 3 and ghost(bob)["d"] > state(bob)["d"] + 60, (ghost(bob), state(bob)["d"])); check("the message has gone", not ann.is_visible("#rival"))
+        for g, f in ((ann, "ann"), (bob, "bob")): g.evaluate(draw); check("on the road", g.evaluate("!!rideWorld.app.where('ghost')")); g.screenshot(path=out + "/t-%s.png" % f)
+        def noted(g, k):
+            try: g.wait_for_function("window." + k, timeout=150000)
+            except Exception: raise AssertionError("never saw %s: %s" % (k, {n: v for n, v in state(g).items() if n in ("phase", "time", "d", "v", "watts", "ghost", "message", "pals")})) from None
+            return g.evaluate("window." + k)
+        a, c = noted(ann, "__end"), noted(bob, "__end"); check("Ann won", a["ghost"]["won"] and "You beat Silvio" in a["rival"], a); check("not a word for Bob", not c["ghost"]["won"] and not c["rival"], c)
+        a, c = noted(ann, "__on"), noted(bob, "__on"); check("he rides on, for Bob", c["ghost"]["v"] > c["v"] + 3 and c["ghost"]["d"] > c["d"] + 60, c); check("the message has gone", not a["rival"], a)
         until(ann, "!G.state", 60000); until(bob, "!G.state", 30000); check("gone for both", not ann.is_visible("#rival") and not bob.is_visible("#rival"))
         check("no page errors", not bad, bad[:3]); b.close()
 finally: gs.kill()
