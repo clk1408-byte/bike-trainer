@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable updater;
-    private File summaryFile;
+    private File summaryFile, uploadFile; // uploadFile: the ride uploadStatus is about
     private boolean summaryFresh, uploading;
     private volatile String uploadStatus = "";
     private WorldView world;
@@ -196,7 +196,7 @@ public final class MainActivity extends Activity {
                 .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + ", " + Ride.km(r.distM) + " km. The app stopped before you finished."
                         + (r.place == null ? "" : " Continue takes you back to the same place on the route."))
                 .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); if (r.place != null) showWorld(); else showLive(); })
-                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
+                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) { showSummary(f, true); sendByItself(f); } })
                 .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
                         .setCancelable(false)
                         .setPositiveButton("Delete", (d2, x2) -> { j.delete(); TrainerLog.end(this); })
@@ -214,6 +214,7 @@ public final class MainActivity extends Activity {
                     if (world != null) { world.destroy(); world = null; } // starts fresh next time
                     uploadStatus = "";
                     showSummary(f, true);
+                    sendByItself(f);
                 } else if (riding() && screen == Screen.HOME) {
                     if (s.back != null) showWorld(); else showLive();
                 } else if (!riding() && screen == Screen.LIVE && s.plan != null && RideService.nextPlan == null) {
@@ -771,7 +772,7 @@ public final class MainActivity extends Activity {
             strava.addView(button("Open on Strava", ORANGE, v -> startActivity(new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://www.strava.com/activities/" + id)))), matchWrap(dp(8)));
         } else {
-            st.setText(uploadStatus.isEmpty() ? "Not uploaded" : uploadStatus);
+            st.setText(f.equals(uploadFile) && !uploadStatus.isEmpty() ? uploadStatus : "Not uploaded");
             Button up = button("Upload to Strava", ORANGE, v -> upload(f, r));
             up.setEnabled(!uploading);
             strava.addView(up, matchWrap(dp(8)));
@@ -783,7 +784,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Delete", (d, x) -> { Store.delete(f); showHistory(); })
                 .setNegativeButton("Cancel", null).show()), matchWrap(dp(8)));
         col.addView(button("Done", GREEN, v -> { uploadStatus = ""; showHome(); }), matchWrap(dp(16)));
-        updater = () -> { if (uploading) st.setText(uploadStatus); };
+        updater = () -> { if (uploading && f.equals(uploadFile)) st.setText(uploadStatus); };
     }
 
     private void tiles(LinearLayout col, String a, String av, String b, String bv) {
@@ -803,6 +804,17 @@ public final class MainActivity extends Activity {
 
     private byte[] fit(Ride r) { return FitWriter.encode(r, TimeZone.getDefault().getOffset(r.startMs) / 1000); }
 
+    /** Once Strava is connected, a finished ride or run of 2 minutes or longer goes there without a tap, as on the laptop. */
+    private void sendByItself(File f) {
+        if (RideService.demo || !Strava.ready(this) || !Store.prefs(this).getBoolean("strava_auto", true)) return;
+        try {
+            Ride r = Ride.load(f);
+            if (r.samples.size() >= 120 && Store.meta(f).optLong("strava_id", 0) == 0) upload(f, r);
+        } catch (IOException e) {
+            DiagLog.add("Strava: " + e);
+        }
+    }
+
     private void upload(File f, Ride r) {
         if (!Strava.ready(this)) {
             new AlertDialog.Builder(this).setMessage("Connect your Strava account first. The ride stays saved here, so you can upload it later from History.")
@@ -811,6 +823,7 @@ public final class MainActivity extends Activity {
         }
         if (uploading) return;
         uploading = true;
+        uploadFile = f;
         uploadStatus = "Preparing…";
         showSummary(f, summaryFresh);
         new Thread(() -> {
@@ -1079,6 +1092,14 @@ public final class MainActivity extends Activity {
         LinearLayout strava = card(col, "Strava");
         boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
         strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        // Above the Connect button, so it is seen before connecting
+        Switch auto = new Switch(this);
+        auto.setText("Send each ride and run to Strava when I finish (2 minutes or longer)");
+        auto.setTextColor(TEXT);
+        auto.setTextSize(16);
+        auto.setChecked(p.getBoolean("strava_auto", true));
+        auto.setOnCheckedChangeListener((b, yes) -> p.edit().putBoolean("strava_auto", yes).apply());
+        strava.addView(auto, matchWrap(dp(8)));
         // Your own Strava API app: only shown when you already use one, or ask for it
         LinearLayout own = vbox();
         if (!byServer) {
