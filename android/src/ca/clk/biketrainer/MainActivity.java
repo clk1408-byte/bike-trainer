@@ -497,17 +497,10 @@ public final class MainActivity extends Activity {
             boolean run = Store.running(this);
             if (!run && Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
             RideService s = RideService.instance;
-            if (s == null || !s.ready()) {
-                msg.setText(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or tap Change on the first screen." : "Treadmill not connected yet. Wake it at the console, or tap Find on the first screen.")
-                        : Store.prefs(this).contains("trainer_addr")
-                        ? "Trainer not connected yet. Pedal to wake it, and force-stop other trainer apps such as Garmin Tacx, Wahoo or Zwift."
-                        : "Set up the trainer first: go back and tap Find.");
-                return;
-            }
+            Runnable ride = () -> { RideService.nextPlan = w; RideService.send(this, RideService.START); showLive(); };
+            if (s == null || !s.ready()) { connectBox(run, () -> { RideService now = RideService.instance; if (now != null && now.ready()) ride.run(); }, ride); return; }
             if (s.controlFailed) { msg.setText(s.message); return; }
-            RideService.nextPlan = w;
-            RideService.send(this, RideService.START);
-            showLive();
+            ride.run();
         });
         go.setTextSize(20);
         go.setMinHeight(dp(60));
@@ -591,14 +584,9 @@ public final class MainActivity extends Activity {
             if (riding()) return;
             if (world.route == null) { toast("The route is still loading."); return; }
             boolean run = Store.running(this);
+            if (s == null || !s.ready()) { connectBox(run, () -> worldPress("start"), this::startWorld); return; }
             if (!run && !RideService.practice && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
-            if (s == null || !s.ready()) {
-                toast(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or find it on the home screen." : "Treadmill not connected yet. Wake it at the console, or find it on the home screen.") : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
-                return;
-            }
-            RideService.nextWorld = world.route;
-            RideService.nextPlan = new Plan(world.route.name, run ? "Virtual run" : "Virtual ride", "480:00@free");
-            RideService.send(this, RideService.START);
+            startWorld();
             return;
         }
         if (s == null || !riding()) return;
@@ -612,6 +600,60 @@ public final class MainActivity extends Activity {
             case "finish": confirmFinish(); break;
             default: break;
         }
+    }
+
+    private void startWorld() {
+        if (world == null || world.route == null) return;
+        RideService.nextWorld = world.route;
+        RideService.nextPlan = new Plan(world.route.name, Store.running(this) ? "Virtual run" : "Virtual ride", "480:00@free");
+        RideService.send(this, RideService.START);
+    }
+
+    private AlertDialog connecting; // the box that offers to connect, while it is open
+
+    /** Start was pressed with nothing connected: connect right here, without leaving the world or the workout chosen. */
+    private void connectBox(boolean run, Runnable start, Runnable practice) {
+        if (connecting != null && connecting.isShowing()) return;
+        final SharedPreferences p = Store.prefs(this);
+        final String key = Store.machine(this);
+        LinearLayout box = vbox();
+        box.setPadding(dp(22), dp(8), dp(22), dp(4));
+        final TextView machine = text("", 15, DIM, false), strap = text("", 15, DIM, false), problem = text("", 15, ORANGE, false);
+        box.addView(deviceRow(run ? "Treadmill or foot pod" : "Trainer", machine, p.contains(key + "_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        box.addView(deviceRow("Heart-rate strap (optional)", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+        box.addView(text(run ? "Press a button on the treadmill console to wake it." : "Pedal a few turns to wake the trainer, and wear the strap.", 14, DIM, false));
+        box.addView(problem);
+        final Button go = button(run ? "Start run" : "Start ride", GREEN, v -> { connecting.dismiss(); start.run(); });
+        box.addView(go, matchWrap(dp(10)));
+        box.addView(text("Just looking? Nothing is saved.", 14, DIM, false), matchWrap(dp(14)));
+        box.addView(button(run ? "Try it without a treadmill" : "Try it without a trainer", GREY, v -> {
+            if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+            if (Store.activeJournal(this).exists()) { toast("Finish your own ride first."); return; }
+            connecting.dismiss();
+            RideService.practice = RideService.demo = true;
+            RideService.send(this, RideService.CONNECT);
+            practice.run();
+        }), matchWrap(dp(6)));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle(run ? "Connect your treadmill to start" : "Connect your trainer to start")
+                .setView(scroll).setNegativeButton("Close", null).create();
+        connecting = d;
+        final Runnable look = new Runnable() {
+            @Override public void run() {
+                if (connecting != d || !d.isShowing()) return;
+                RideService s = RideService.instance;
+                machine.setText(status(Store.machine(MainActivity.this), s == null ? null : s.trainer, null));
+                strap.setText(status("strap", s == null ? null : s.strap, null));
+                problem.setText(s != null && s.controlFailed ? s.message : "");
+                boolean ready = s != null && s.ready() && !s.controlFailed;
+                go.setEnabled(ready);
+                go.setAlpha(ready ? 1 : .45f);
+                handler.postDelayed(this, 500);
+            }
+        };
+        d.show();
+        look.run();
     }
 
     private void confirmFinish() {
@@ -1292,7 +1334,7 @@ public final class MainActivity extends Activity {
                 Store.prefs(this).edit().putString(key + "_addr", oldAddr).putString(key + "_name", oldName).putInt(key + "_type", oldType).apply();
             }
             RideService.send(this, RideService.CONNECT);
-            showHome();
+            if (connecting == null || !connecting.isShowing()) showHome(); // from the connect box: stay where you are
         });
         dlg.show();
         try {

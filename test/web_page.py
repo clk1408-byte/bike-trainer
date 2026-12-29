@@ -73,6 +73,9 @@ with sync_playwright() as p:
     g.click("#report [data-app]"); mail = g.evaluate("__links").pop(); check("email app", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "Mozilla" in mail and len(mail) <= 1900, mail)
     g.click("#report [data-copy]"); until(g, "window.__copied&&window.__copied.includes('Mozilla')", "copied"); g.click("#report [data-x]"); g.wait_for_selector("#report", state="detached")
     check("address not in the page", "hello@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
+    g = page("tacx"); g.click("#s-close"); g.click("[data-p=start]"); g.wait_for_selector("#join"); check("nothing connected: a box, not the home page", not g.is_visible("#setup") and g.is_disabled("#jn-go"))
+    g.click("#join [data-k=t] button"); g.wait_for_function("!document.getElementById('jn-go').disabled", timeout=60000); g.click("#jn-go"); until(g, "JSON.parse(App.state()).d>5", "starts from the box"); check("a real ride", not state(g)["demo"]); g.context.close()
+    g = page("tacx"); g.click("#s-close"); g.click("[data-p=start]"); g.click("#jn-try"); until(g, "JSON.parse(App.state()).d>5", "try it from the box"); check("a practice ride", state(g)["demo"]); g.context.close()
     # running: a treadmill, and a foot pod. The app only listens, never writes
     for kind in ("mill", "pod"):
         print(kind, n, flush=True)

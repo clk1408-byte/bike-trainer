@@ -139,7 +139,7 @@ const App = (() => {
   function start(bare) {
     if (S.phase !== 'idle') return;
     if (S.back) { S.demo = DEMO; openSetup('First continue your unfinished ride, or save it.'); return; }
-    if (!ready()) { openSetup(running() ? 'Connect your treadmill first, or try a run without one.' : 'Connect your trainer first, or try a ride without one.'); return; }
+    if (!ready()) { connectBox(bare); return; }
     if (!bare && !S.route) { closeSetup(); queued = true; return; } // no world chosen yet: the page loads the last one, then the ride starts
     S.run = cfg.sport === 'run'; S.plan = planOf(cfg.plan); S.world = bare ? null : S.route; if (S.world) { S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d); }
     Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup(); if (bare) showLive();
@@ -402,13 +402,13 @@ const App = (() => {
   const target1 = s => s.test ? 'all out' : !s.erg ? 'ERG off' : (Math.round(cfg.ftp * s.from / 100) === Math.round(cfg.ftp * s.to / 100) ? Math.round(cfg.ftp * s.from / 100) : Math.round(cfg.ftp * s.from / 100) + '–' + Math.round(cfg.ftp * s.to / 100)) + ' W';
   function showWorkout(i) {
     const p = planOf(i), d = document.createElement('dialog'); d.id = 'workout'; d.setAttribute('aria-labelledby', 'wk-h');
-    d.innerHTML = '<header><h2 id="wk-h"></h2><button id="wk-x">Close</button></header><p class="t"></p><p class="note"></p>' + (p.steps.length > 1 ? chart(p, -1) : '') + '<p id="wk-msg" class="warn" role="status" hidden></p><div class="acts"><button id="wk-go" class="main">Start</button><button id="wk-world" class="main"></button></div><ul></ul>';
+    d.innerHTML = '<header><h2 id="wk-h"></h2><button id="wk-x">Close</button></header><p class="t"></p><p class="note"></p>' + (p.steps.length > 1 ? chart(p, -1) : '') + '<div class="acts"><button id="wk-go" class="main">Start</button><button id="wk-world" class="main"></button></div><ul></ul>';
     d.querySelector('#wk-world').textContent = cfg.sport === 'run' ? 'Run in a world' : 'Ride it in a world'; d.querySelector('h2').textContent = p.name; d.querySelector('.t').textContent = p.steps.length > 1 ? mins(p.total) : ''; d.querySelector('.note').textContent = p.note;
     const u = d.querySelector('ul'), row = (s, cls) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'); li.className = cls || ''; a.textContent = C.hms(s.seconds) + '  ' + s.label; b.textContent = target1(s); li.append(a, b); u.append(li); }, same = (a, b) => a.seconds === b.seconds && a.erg === b.erg && a.from === b.from && a.to === b.to;
     if (p.steps.length > 1) for (let k = 0; k < p.steps.length;) { const s = p.steps[k]; let n = 1; while (k + 2 * n + 1 < p.steps.length && same(s, p.steps[k + 2 * n]) && same(p.steps[k + 1], p.steps[k + 2 * n + 1])) n++; if (n > 1) { const li = document.createElement('li'); li.className = 'x'; li.textContent = n + ' x'; u.append(li); row(s, 'in'); row(p.steps[k + 1], 'in'); k += 2 * n; } else { row(s); k++; } }
     const pick1 = () => { cfg.plan = i; save(); nameStart(); };
     d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; d.querySelector('#wk-x').onclick = () => d.close();
-    d.querySelector('#wk-go').onclick = () => { pick1(); if (!ready() && !S.back) { const m = d.querySelector('#wk-msg'); m.textContent = 'Connect your ' + (running() ? 'treadmill' : 'trainer') + ' first. It is under Connect on the home page.'; m.hidden = false; return; } d.close(); S.demo = DEMO; start(true); };
+    d.querySelector('#wk-go').onclick = () => { pick1(); if (!ready() && !S.back) { d.close(); S.demo = DEMO; connectBox(true); return; } d.close(); S.demo = DEMO; start(true); };
     d.querySelector('#wk-world').onclick = () => { if (!window.worlds) return; pick1(); d.close(); openWorlds(); };
     document.body.append(d); d.showModal(); d.querySelector('#wk-go').focus({ preventScroll: true });
   }
@@ -417,6 +417,24 @@ const App = (() => {
   function tryIt() {
     if (S.phase !== 'idle') return; if (S.back) return openSetup('First continue your unfinished ride, or save it.');
     if (!window.worlds) return say2('The 3D world is still loading.'); cfg.plan = 0; save(); nameStart(); openWorlds(); S.demo = trying = true;
+  }
+  /* Start was pressed with nothing connected: connect right here, without leaving the world or the workout chosen */
+  function connectBox(bare) {
+    if ($id('join')) return; const run = running(), d = document.createElement('dialog'); d.id = 'join'; d.setAttribute('aria-labelledby', 'jn-h');
+    const row = (k, name) => '<div class="dev" data-k="' + k + '"><b>' + name + '</b><span></span><button class="main"></button></div>';
+    d.innerHTML = '<header><h2 id="jn-h"></h2><button id="jn-x">Close</button></header>' + row(run ? 'm' : 't', run ? 'Treadmill or foot pod' : 'Trainer') + row('h', 'Chest strap (optional)') + '<p class="t"></p><p id="jn-msg" class="warn" role="status" hidden></p><div class="acts"><button id="jn-go" class="main"></button></div>' + (run ? '' : '<p><button class="txt" id="jn-any">My trainer isn\'t in the list</button></p>') + '<p class="t"></p><div class="acts"><button id="jn-try"></button></div>';
+    const [how, look_] = d.querySelectorAll('.t'); d.querySelector('h2').textContent = 'Connect your ' + (run ? 'treadmill' : 'trainer') + ' to start'; how.textContent = run ? 'Press a button on the treadmill console to wake it.' : 'Pedal a few turns to wake the trainer, and wear the strap.'; look_.textContent = 'Just looking? Nothing is saved.';
+    d.querySelector('#jn-go').textContent = run ? 'Start run' : 'Start ride'; d.querySelector('#jn-try').textContent = 'Try it without a ' + (run ? 'treadmill' : 'trainer');
+    const paintBox = () => {
+      for (const e of d.querySelectorAll('.dev')) { const k = e.dataset.k, from = $id('s-' + k + 'b'); e.querySelector('span').textContent = $id('s-' + k).textContent; e.querySelector('span').className = $id('s-' + k).className; e.querySelector('button').textContent = from.textContent; }
+      d.querySelector('#jn-go').disabled = !ready(); const m = d.querySelector('#jn-msg'), t = !canBt() ? noBt() : $id('s-msg').hidden ? '' : $id('s-msg').textContent; m.textContent = t; m.hidden = !t;
+    };
+    for (const e of d.querySelectorAll('.dev')) e.querySelector('button').onclick = () => { $id('s-' + e.dataset.k + 'b').onclick(); paintBox(); };
+    if (!run) d.querySelector('#jn-any').onclick = () => { pick(trainer, true); paintBox(); };
+    d.querySelector('#jn-go').onclick = () => { if (!ready()) return; d.close(); start(bare); };
+    d.querySelector('#jn-try').onclick = () => { d.close(); S.demo = true; start(bare); };
+    const timer = setInterval(paintBox, 400); d.onclose = () => { clearInterval(timer); d.remove(); };
+    d.querySelector('#jn-x').onclick = () => d.close(); say2(''); paintBox(); document.body.append(d); d.showModal(); d.querySelector('.dev button').focus({ preventScroll: true });
   }
   /* out of a practice ride from the road: Home ends it, Back ends it and offers the worlds again */
   function leavePractice(again) { finish(); if (again) tryIt(); else openSetup(''); }
@@ -553,7 +571,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if ($id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('join') || $id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {

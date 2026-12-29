@@ -66,7 +66,7 @@ with sync_playwright() as p:
     g.click("#kw", force=True); g.wait_for_selector("#worlds", state="visible"); check("try it: Back offers the worlds again", not state(g)["riding"])
     g.click('#worlds [aria-current="true"]'); g.wait_for_function(riding, timeout=60000); check("try it: the same world again", True)
     g.wait_for_selector("#keys button.go[data-p=numbers]", state="visible"); g.click("#keys button.go[data-p=numbers]", force=True); g.wait_for_selector("#setup", state="visible"); check("try it: Home ends it, on the full home page", g.is_visible("#s-worlds") and g.is_visible("#s-work") and not g.is_visible("#s-now") and not state(g)["demo"])
-    g.click("#s-close"); g.click("#keys button.pre[data-p=worlds]", force=True); check("before a ride: Back offers the worlds", g.is_visible("#worlds"))
+    g.click("#s-close"); g.wait_for_selector("#keys button.pre[data-p=worlds]", state="visible"); g.click("#keys button.pre[data-p=worlds]", force=True); check("before a ride: Back offers the worlds", g.is_visible("#worlds"))
     check("no page errors after it", not g.bad, g.bad); g.context.close()
     g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth
