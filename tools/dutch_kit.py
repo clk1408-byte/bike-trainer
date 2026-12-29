@@ -1,6 +1,6 @@
 """Builds a ride in the Netherlands from the package that tools/netherlands makes: ground and trees from the laser scan, and one block per square
 with the streets, water, houses, bridges and boats, which tools/world_dutch.js unpacks as the rider comes near. Called by build_ride.py."""
-import gzip, json, math, os, pickle, struct
+import gzip, json, math, os, pickle, struct, sys
 import numpy as np
 import pyproj
 from scipy.spatial import cKDTree
@@ -42,4 +42,6 @@ def build(ride, s, D, out):
     sea = {"sea": X["sea"] | {"n": add(open(D + "add/sea.bin", "rb").read())}} if X else {}
     head = gz(json.dumps({"tiles": LL, "far": far, "water": [], "build": []} | sea, separators=(",", ":")).encode()); open(out + ride + "-scan.bin", "wb").write(b"SCN1" + struct.pack("<I", len(head)) + head + b"".join(blobs))
     for g, v in ((".json", R), ("-map.json", M)): json.dump(v, open(out + ride + g, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    if not X:   # how far the streets beside the path are held level with it (Mallorca has none)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/netherlands"); import bed; bed.write(out, ride)
     print("trees %d, squares %d, with a town block %d" % (nt, len(LL), len(town)))
