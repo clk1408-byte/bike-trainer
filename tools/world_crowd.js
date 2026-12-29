@@ -41,12 +41,10 @@ const CROWD=(()=>{
       if(e<200)for(const q of G.userData.hold){const a=time.value*4+q.userData.ph;q.position.y=q.userData.y+.05*Math.abs(Math.sin(a));q.rotation.z=.07*Math.sin(a*.7);q.rotation.y=q.userData.r+.1*Math.sin(a*.45)}}
     sound(A_moving()?loud:0)}
   const A_moving=()=>st.v>.5;
-  /* a murmur that swells into cheering, with cowbells */
-  let ac=null,gain,out,next=0;function wake(){if(ac||mode!=='on')return;try{ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.55;out.connect(ac.destination);gain=ac.createGain();gain.gain.value=0;gain.connect(out);
-      const n=ac.sampleRate*4,b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);for(let v=0;v<26;v++){const f=280+Math.random()*620,p=Math.random()*6,r=.6+Math.random()*1.3;for(let i=0;i<n;i++){const t=i/ac.sampleRate,e=Math.max(0,Math.sin(Math.PI*2*(Math.round(r*4)/4)*t+p));x[i]+=e*e*(Math.sin(Math.PI*2*Math.round(f*4)/4*t+3*Math.sin(Math.PI*2*5*t+p))+.5*Math.sin(Math.PI*4*Math.round(f*4)/4*t))*.03}}for(let i=0;i<n;i++)x[i]+=(Math.random()*2-1)*.05;
-      const s=ac.createBufferSource(),q=ac.createBiquadFilter();s.buffer=b;s.loop=true;q.type='bandpass';q.frequency.value=950;q.Q.value=.45;s.connect(q);q.connect(gain);s.start()}catch(e){ac=null}}
-  function bell(v){const t=ac.currentTime,g=ac.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+.28);g.connect(out);const k=1+Math.random()*.12;for(const f of[560,845]){const o=ac.createOscillator();o.type='square';o.frequency.value=f*k;o.connect(g);o.start(t);o.stop(t+.3)}}
-  function sound(l){if(!ac)return;if(ac.state==='suspended')ac.resume().catch(()=>{});l=mode==='on'?clamp(l,0,1):0;const t=ac.currentTime;gain.gain.setTargetAtTime(.75*l*l,t,.25);if(l>.12&&t>next){next=t+.14+Math.random()*(Math.random()<.25?1.2:.22);bell(.05*l*l)}}
+  /* spectators: recordings one after another while you are near, and one lone voice the first time only */
+  let ac=null,gain,out,free=0,last='',once=true;function wake(){if(ac||mode!=='on')return;try{ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.55;out.connect(ac.destination);gain=ac.createGain();gain.gain.value=0;gain.connect(out)}catch(e){ac=null}}
+  function cheer(t){let k=once?'cheerOnce':'';once=false;if(!k){const l=['cheer1','cheer2','cheer3','cheer4'].filter(x=>x!==last);k=l[Math.random()*l.length|0]}const b=SAMPLES.buf[k];if(!b)return;last=k;const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=.05/SAMPLES.rms[k];s.buffer=b;s.connect(g);g.connect(gain);s.start(t);free=t+b.duration-.4}
+  function sound(l){if(!ac)return;if(ac.state==='suspended')ac.resume().catch(()=>{});l=mode==='on'?clamp(l,0,1):0;const t=ac.currentTime;gain.gain.setTargetAtTime(.75*l*l,t,.25);if(l>.12&&t>=free)cheer(t)}
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   const sel=document.createElement('select');sel.id='crowd';sel.setAttribute('aria-label','Spectators');sel.innerHTML='<option value="on">Spectators: on</option><option value="quiet">Spectators: no sound</option><option value="off">Spectators: off</option>';sel.value=mode;sel.onchange=()=>{mode=sel.value;store.set('crowd',mode);if(mode==='on')wake();step(0,names)};
   const show=()=>{clear();sel.hidden=!(FARM.on()&&MAP.scene.crowd)};
