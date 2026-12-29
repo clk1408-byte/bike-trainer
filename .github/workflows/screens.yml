@@ -30,5 +30,21 @@ jobs:
           sleep 15; tail -20 shots/emu.txt; $ANDROID_HOME/emulator/emulator -list-avds
           $ANDROID_HOME/platform-tools/adb wait-for-device
           until [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 3; done
-      - name: Connect box
-        run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/_try_tmp.sh
+      - name: Update the app with its own button
+        run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/update.sh
+      - name: Ride with the simulated trainer
+        if: ${{ !cancelled() }}
+        run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/screens.sh
+      - name: Keep the pictures with this run
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots
+          retention-days: 30
+      - name: Save pictures
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p shots && cd shots && git init -q -b screens && git add -A
+          git -c user.name=bike-trainer-bot -c user.email=bike-trainer-bot@users.noreply.github.com commit -qm "Screens for ${{ github.sha }}" --allow-empty
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} screens
