@@ -131,6 +131,7 @@ public final class MainActivity extends Activity {
         checkUnfinished();
         TrainerLog.tidy(this);
         LapLog.send(this);
+        Board.send(this);
         ensureService();
         handler.post(refresh);
         getSystemService(android.app.NotificationManager.class).cancel(UpdateReceiver.NOTE);
@@ -223,6 +224,11 @@ public final class MainActivity extends Activity {
             // Android's question about an update waits until nobody is riding or choosing a road
             if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
             if (Updater.step == Updater.Step.READY && screen == Screen.HOME && !riding()) offerUpdate();
+            // once: riders with laps from before the shared leaderboard are asked whether they want them on it
+            if (!askedBoard && screen == Screen.HOME && !riding() && Updater.question == null && Updater.step != Updater.Step.READY && Board.toAsk(MainActivity.this)) {
+                askedBoard = true;
+                Board.ask(MainActivity.this, () -> { });
+            }
             if (updater != null) updater.run();
             handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
         }
@@ -255,6 +261,7 @@ public final class MainActivity extends Activity {
     }
 
     private AlertDialog offer;
+    private boolean askedBoard;
 
     /** A new version and the home screen in front: ask once. "Later" is left in peace until the next day. */
     private void offerUpdate() {
@@ -1037,6 +1044,20 @@ public final class MainActivity extends Activity {
         LinearLayout list = card(col, "Trainer list");
         list.addView(tell);
         list.addView(text("After a ride, or when a trainer won't connect. No name: only the trainer's model, what it sent and your kind of phone.", 13, DIM, false));
+
+        Switch world = new Switch(this);
+        world.setText("Show my laps to everybody");
+        world.setTextColor(TEXT);
+        world.setTextSize(16);
+        world.setChecked(Board.answer(this).equals("yes"));
+        world.setOnCheckedChangeListener((b, yes) -> {
+            if (yes == Board.answer(this).equals("yes")) return;
+            if (yes && p.getString("rider_name", "").trim().isEmpty()) Board.ask(this, () -> world.setChecked(Board.answer(this).equals("yes")));
+            else Board.share(this, yes);
+        });
+        LinearLayout board = card(col, "Leaderboard");
+        board.addView(world);
+        board.addView(text("Your best lap of each course, with your name, time, watts and date. Never your heart rate or weight. Turning it off takes you off.", 13, DIM, false));
 
         stravaCard(col, p);
 

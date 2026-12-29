@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
-Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the leaderboard is in ride_board.py,
+Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the group leaderboard is in ride_board.py, the one everybody shares in ride_world.py (no group code),
 and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ride_board
 import ride_strava
 import ride_trainers
+import ride_world
 
 PORT, KEEP, RIDERS, GROUPS, BODY = 8097, 15, 10, 20, 1000
 PATH = re.compile(r"/r/([A-Z0-9]{8,16})")
@@ -27,6 +28,7 @@ board = ride_board.Board.load()
 summaries = ride_board.Laps.load()
 SUMMARY = re.compile(r"/lap/([A-Z0-9]{8,16})")
 trainers = ride_trainers.Log.load()
+world = ride_world.World.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
@@ -90,6 +92,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == ride_trainers.PATH: return self.trainer()
+        if self.path == ride_world.PATH: return self.everybody()
         m = STRAVA.fullmatch(self.path)
         if m: return self.strava(m.group(1))
         m = LAPS.fullmatch(self.path)
@@ -112,6 +115,16 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", ""))
             if not 0 < n <= ride_trainers.BODY: return self.answer(413, {"error": "too large"})
             self.answer(*((200, {}) if trainers.add(self.rfile.read(n)) else (503, {"error": "full"})))
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
+
+    def everybody(self):
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= ride_world.BODY: return self.answer(413, {"error": "too large"})
+            r = world.handle(json.loads(self.rfile.read(n)))
+            self.answer(*((503, {"error": "full"}) if r is None else (200, r)))
+        except ride_world.Unknown: self.answer(409, {"error": "unknown course"})
         except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
         except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
 

@@ -69,7 +69,13 @@ The last command prints the public address (`https://….ts.net:8443`). In the a
 
 ### Leaderboard
 
-`server/ride_board.py` keeps each rider's best whole lap of each built-in route, per group, in one small file on the Pi (name, outfit, speed, time, average watts, date). The apps show the top ten, and your own place when you are further down. A lap counts when the route was ridden from start to finish without skipping. The apps also save a summary of every such lap (average, best 5 and 20 minute watts, cadence, trainer model, app version, and on your own device heart rate and weights). The Pi gets a copy without heart rate or weights, in a file that nothing can read over the internet: `sudo cat /var/lib/private/ride-server/laps.log`. The clock runs from the start line, pauses included. Without a group, or when the Pi is off, the app shows your own ten best laps. Speeds come from each app's own watts, weight and drafting, so it is a friendly contest and not a judged one.
+`server/ride_world.py` keeps one top ten per built-in course for everybody using the app, on phone and laptop, with no group needed. The app asks each rider once whether their laps go on it and under which name; Settings (phone) or You (laptop) turns it off again, which takes them off. Laps ridden before that are sent too: the best of each course saved on the device. It shows name, speed, time, average watts and date, never heart rate or weight. The Pi takes only courses listed in `server/courses.json` (made by `tools/board_courses.py`; a Pi fetches the newer list from here by itself), only times a person could ride, at most 200 riders a course and 200 new rows a day. Speeds come from each app's own watts, weight and drafting, and anybody can write to the Pi, so it is a friendly contest and not a judged one. To take somebody off for good:
+```
+sudo python3 /opt/ride-server/ride_world.py list
+sudo python3 /opt/ride-server/ride_world.py remove "their name"
+```
+
+A lap counts when the route was ridden from start to finish without skipping. The clock runs from the start line, pauses included. When the Pi is off, the app shows your own ten best laps. The apps also save a summary of every such lap (average, best 5 and 20 minute watts, cadence, trainer model, app version, and on your own device heart rate and weights). Riders in a group send the Pi a copy without heart rate or weights, in a file that nothing can read over the internet: `sudo cat /var/lib/private/ride-server/laps.log`.
 
 An older Pi needs the newer server: run the first two commands above again. Strava settings are kept.
 
