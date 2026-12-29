@@ -221,7 +221,7 @@ final class WorldView extends WebView {
 
         @JavascriptInterface public void board(String key) { ui(() -> { if (route != null && route.key.equals(key)) Board.look(getContext(), route); }); }
 
-        @JavascriptInterface public void join() { ui(() -> Board.ask(activity, () -> { if (route != null) Board.look(activity, route); })); }
+        @JavascriptInterface public void join() { ui(() -> { Board.share(activity, true); if (route != null) Board.look(activity, route); }); }
 
         /** A picture of the ride goes to the phone's gallery, where Strava's own app can add it to the activity. */
         @JavascriptInterface public void photo(String url, String text, boolean self) {
