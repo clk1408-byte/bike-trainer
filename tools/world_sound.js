@@ -54,12 +54,12 @@ const PLACE=(()=>{
   /* where there are many bikes most of them pedal, without a sound, and one in three coasts */
   const coasts=x=>{if(R.rocky||R.andes||x.rel===undefined)return true;if(!roll.has(x.a))roll.set(x.a,rnd()<.33);return roll.get(x.a)};
   /* a vehicle that is coming by is its recording, started so that the loudest moment falls as it passes. One that keeps level with you, or stands, keeps the made engine. Two recordings at a time at most */
-  const near=new WeakMap(),held=new WeakMap(),pick=new WeakMap();let busy=[],boat=0;
+  const near=new WeakMap(),held=new WeakMap(),pick=new WeakMap();let busy=[];
   const freewheel=b=>{if(!b)return 0;if(b.v<7.5)return 2;if(!pick.has(b.a))pick.set(b.a,rnd()<.5?0:1);return pick.get(b.a)};
   function coming(l,w,t){busy=busy.filter(e=>e>t&&e<t+9);for(const x of l){if(!x.car)continue;const was=near.get(x.a);near.set(x.a,x.e);let h=held.get(x.a);if(h&&h.until){if(t<h.until)continue;held.delete(x.a)}if(was===undefined)continue;
       const r=(x.e-was)/w;if(!(r*x.e<0&&Math.abs(r)>=2&&Math.abs(r)<=70&&Math.abs(x.o)<=20)){held.delete(x.a);continue}
-      const name=x.k==='truck'?(x.v>=13?'truck':'truckSlow'):x.k==='boat'?'boat'+(1+boat%2):x.k,lead=SAMPLES.peak[name]||3.5,s=-x.e/r;
-      if(s>lead){held.set(x.a,{until:0});continue}if(busy.length>1){held.delete(x.a);continue}if(x.k==='boat')boat++;held.set(x.a,{until:t+9});busy.push(t+lead+2);N.pass(name,t+.02,clamp(1.2-Math.abs(x.o)/25,.4,1),clamp(x.o/6,-.7,.7),lead-s)}}
+      const name=x.k==='truck'?(x.v>=13?'truck':'truckSlow'):x.k==='boat'?(x.v>=4?'boat1':'boat2'):x.k,lead=SAMPLES.peak[name]||3.5,s=-x.e/r;
+      if(s>lead){held.set(x.a,{until:0});continue}if(busy.length>1){held.delete(x.a);continue}held.set(x.a,{until:t+9});busy.push(t+lead+2);N.pass(name,t+.02,clamp(1.2-Math.abs(x.o)/25,.4,1),clamp(x.o/6,-.7,.7),lead-s)}}
   function pass(l){const by=q=>l.filter(q).sort((x,y)=>Math.abs(x.e)-Math.abs(y.e))[0],side=x=>clamp(x.o/(3+Math.abs(x.e)*.35),-.7,.7);let c=null,f=0;for(const x of l)if(x.car&&!held.has(x.a)){const near=Math.max(0,1-Math.hypot(x.e,x.o)/(x.r||90))**2.6*(x.big?.3:.17)*(x.soft||1)*(x.v<.5?.35:1);if(near>f){f=near;c=x}}
     const b=by(x=>x.bike&&!x.a.off&&Math.abs(x.o)<9&&coasts(x)),h=b?Math.max(0,1-Math.abs(b.e)/(R.rocky||R.andes?16:9))*(b.rel===undefined?1:clamp((b.rel-.6)/1.5,0,1)):0,u=by(x=>x.k==='run'&&Math.abs(x.o)<9),g=u?Math.max(0,1-Math.hypot(u.e,u.o)/14):0,t=by(x=>x.k==='train'),w=t?Math.max(0,1-Math.hypot(t.e,t.o)/(t.freight?420:220)):0;
     return{engine:f,turn:c?(c.turn||(c.big?.85:1.75))+.03*clamp(c.v,0,18):1,ep:c?side(c):0,free:b&&b.v>1?h*h*.035:0,which:freewheel(b),fast:b?b.v<7.5?clamp(b.v/5.5,.8,1.15):clamp(b.v/9,.9,1.2):1,fp:b?side(b):0,run:g*g*.05,rp:u?side(u):0,train:w*w*.11*(t?clamp(t.v/8,0,1):0),tp:t?side(t):0}}
