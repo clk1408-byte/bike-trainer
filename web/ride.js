@@ -8,6 +8,8 @@ const App = (() => {
   if (!cfg.id) { cfg.id = Array.from(rnd(8), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   const log = [], note = t => { log.push(new Date().toTimeString().slice(0, 8) + ' ' + t); if (log.length > 400) log.shift(); };
   const laps = read('laps'); // laps: your ten best of each course
+  // the Parkway was changed once and only its start moved: laps saved on the first course count on the second
+  for (const k of ['parkway', 'run-parkway']) if (laps[k]) { laps[k + '.2'] = (laps[k + '.2'] || []).concat(laps[k]).sort((a, b) => b.kmh - a.kmh).slice(0, 10); delete laps[k]; write('laps', laps); }
 
   // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
   const tlog = (() => {
@@ -60,6 +62,8 @@ const App = (() => {
   const canBt = () => !!navigator.bluetooth;
   async function pick(l, any) {
     if (!canBt()) { say2(noBt()); return; }
+    if (updating) { say2(WAIT + ' Press Connect again in a moment.'); return; }
+    if (fresh && S.phase === 'idle' && [trainer, strap, mill].every(x => x.state === 'off')) { say2('Opening the newest version. Press Connect again after.'); location.reload(); return; }
     const opt = l === trainer ? [ID.fec, ID.ftms, ID.power] : l === mill ? [ID.ftms, ID.rsc] : [ID.hr];
     const filters = l === trainer ? [{ services: [ID.fec] }, { services: [ID.ftms] }, { services: [ID.power] }, { namePrefix: 'Tacx' }, { namePrefix: 'KICKR' }, { namePrefix: 'Wahoo' }] : l === mill ? [{ services: [ID.ftms] }, { services: [ID.rsc] }, { namePrefix: 'HZ_' }] : [{ services: [ID.hr] }, { namePrefix: 'HRM' }];
     let d; try { d = await navigator.bluetooth.requestDevice(any ? { acceptAllDevices: true, optionalServices: opt } : { filters, optionalServices: opt }); }
@@ -171,7 +175,7 @@ const App = (() => {
     }
     if (!w) { control(); S.dist += Math.max(0, S.kmh) / 3.6 * dt; S.tickAt = now; record(now, Math.max(0, S.kmh), null); return; }
     w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
-    const s0 = theirs(now); if (!s0) S.ghost.unfollow(); const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
+    const s0 = theirs(now); if (!s0) S.ghost.unfollow(); S.ghost.ftp = cfg.ftp; const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
     if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples.concat([[now, Math.max(0, S.watts), S.cadence, 0, 0, S.hr]])); if (hills()) { S.ask = true; pause(true); } else w.again(); }
@@ -189,6 +193,9 @@ const App = (() => {
   document.addEventListener('visibilitychange', () => { if (S.phase !== 'idle') awake(true); });
   /* a new version has arrived while this page was opening: open that one, once, unless somebody is already using the page. Never during a ride */
   let touched = false; for (const e of ['pointerdown', 'keydown', 'input']) addEventListener(e, () => touched = true, true); const hadHelper = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+  /* at opening, while the newest version is looked for and fetched (10 s at most), nothing can be connected, so nobody rides a day-old page. Without internet it opens at once */
+  let updating = hadHelper && navigator.onLine && !window.__stay; const WAIT = 'Getting the newest version…';
+  const settle = () => { if (!updating) return; updating = false; const m = $id('s-msg'); if (m && m.textContent.startsWith(WAIT)) say2(''); };
   function renew() {
     if (!hadHelper || touched || document.hidden || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || mill.state !== 'off' || document.querySelector('dialog[open]')) return;
     try { if (Date.now() - (+sessionStorage.getItem('renewed') || 0) < 6e5) return; sessionStorage.setItem('renewed', Date.now()); } catch (e) { return; }
@@ -206,7 +213,7 @@ const App = (() => {
     b.disabled = false;
   }
   /* listening from the start: on a slow computer the new version can be there before register() below has answered */
-  let first = !hadHelper; const arrived = () => { showNew(); renew(); }; // the very first helper brings nothing new
+  let first = !hadHelper; const arrived = () => { showNew(); renew(); settle(); /* a page in use stays: pressing Connect opens the new one */ }; // the very first helper brings nothing new
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) { first = false; return; } fresh = true; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(arrived, 0)); else arrived(); });
   addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
 
@@ -489,11 +496,12 @@ const App = (() => {
         catch (x) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([all], { type: 'text/plain' })); a.download = 'gpx-ride-world-report.txt'; a.click(); said.textContent = 'This browser would not copy it. It is saved in your Downloads folder instead: attach it to your email.'; } };
       e.querySelector('[data-x]').onclick = () => e.close(); e.addEventListener('close', () => e.remove()); document.body.append(e); e.showModal(); };
     if (cfg.group) group.status = 'Connecting…'; showGroup(); if (!canBt()) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = noBt(); } else if (navigator.bluetooth.getAvailability) navigator.bluetooth.getAvailability().then(ok => { if (!ok) { $id('s-nobt').hidden = false; $id('s-nobt').textContent = 'Bluetooth is off on this computer, or it has none. Turn it on, or plug in a small USB Bluetooth adapter.'; } });
-    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; world.send(); before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); if (!canBt() && !DEMO && (!window.__hold || window.__popup)) warnBrowser(link); /* __hold: the browser tests, which have no Bluetooth */ document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
+    openSetup(join ? cfg.badlink ? 'That invite link is damaged. Ask for a new one.' : 'You joined the group. Type your name, then connect your trainer.' : ''); delete cfg.badlink; if (updating) { if ($id('s-msg').hidden) say2(WAIT); setTimeout(settle, 10000); } world.send(); before.then(() => { offerBack(); if (!S.back && S.phase === 'idle') tlog.end(); tlog.post(); }); if (!canBt()) tlog.failed('no-bluetooth'); if (!canBt() && !DEMO && (!window.__hold || window.__popup)) warnBrowser(link); /* __hold: the browser tests, which have no Bluetooth */ document.addEventListener('visibilitychange', () => { if (!document.hidden) tlog.post(); }); $id('s-bc').onclick = goBack; $id('s-bs').onclick = saveBack; paint();
     const q2 = new URLSearchParams(location.search); if (q2.has('state')) { history.replaceState(null, '', location.pathname); strava.back(q2).then(() => strava.look()); } else strava.look();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => note('offline copy: ' + e)).then(reg => {
       helper = reg;
+      if (!reg) settle(); else reg.update().then(() => { const w = reg.installing || reg.waiting; if (w) w.addEventListener('statechange', () => { if (w.state === 'redundant') settle(); }); else if (!fresh) settle(); }).catch(settle);
       const ask = () => { if (reg && !document.hidden && S.phase === 'idle') reg.update().catch(() => 0); }; ask(); document.addEventListener('visibilitychange', ask); // the browser itself asks for a new version only now and then
       const w = navigator.serviceWorker, keep = () => w.controller && w.controller.postMessage({ keep: $id('pick').value }), m = $id('msg'); w.addEventListener('controllerchange', keep); // the very first visit loads its ride before this helper is awake: it keeps that one too
       w.addEventListener('message', e => { if (e.data.mb && window.rideProgress) window.rideProgress(); if (e.data.mb && !m.hidden && $id('pick').value === e.data.ride) m.textContent = 'Downloading the ride… ' + e.data.mb.toFixed(1) + ' MB'; });
