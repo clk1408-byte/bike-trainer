@@ -77,6 +77,25 @@ final class Board {
         return n.isEmpty() ? "Rider " + (Integer.parseInt(secret(c).substring(0, 6), 16) % 900 + 100) : n;
     }
 
+    /** The Parkway was changed once and only its start moved: laps saved on the first course count on the second. */
+    private static synchronized void carryOver(Context c) {
+        SharedPreferences p = Store.prefs(c);
+        for (String k : new String[]{"laps_parkway", "laps_run-parkway"}) {
+            if (!p.contains(k)) continue;
+            try {
+                List<JSONObject> l = new ArrayList<>();
+                for (String from : new String[]{k, k + ".2"}) {
+                    JSONArray a = new JSONArray(p.getString(from, "[]"));
+                    for (int i = 0; i < a.length(); i++) l.add(a.getJSONObject(i));
+                }
+                l.sort((a, b) -> Double.compare(b.optDouble("kmh"), a.optDouble("kmh")));
+                JSONArray all = new JSONArray();
+                for (int i = 0; i < l.size() && i < 10; i++) all.put(l.get(i));
+                p.edit().putString(k + ".2", all.toString()).remove(k).apply();
+            } catch (JSONException e) { DiagLog.add("Board: " + e); }
+        }
+    }
+
     /** The best lap of every course ridden on this phone that has a shared board. */
     private static Map<String, JSONObject> best(Context c) {
         Map<String, JSONObject> l = new HashMap<>();
@@ -123,6 +142,7 @@ final class Board {
     /** Sends what the Pi hasn't had: a best lap or a new name, or that the rider wants to come off. */
     static void send(Context any) {
         final Context c = any.getApplicationContext();
+        carryOver(c);
         synchronized (Board.class) {
             if (sharing) return;
             sharing = true;

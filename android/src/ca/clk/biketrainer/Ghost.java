@@ -3,8 +3,8 @@ package ca.clk.biketrainer;
 import java.util.function.DoubleSupplier;
 
 /**
- * The ghost rider: now and then it comes up from behind and rides a little harder than your average so far,
- * for a minute or two. Plain Java, one step a second. It gives no shelter from the wind.
+ * The ghost rider: now and then it comes up from behind and rides harder than your average so far,
+ * about 50 W, for a minute or two, but never much over your FTP. Plain Java, one step a second. It gives no shelter from the wind.
  * In a group the app of one rider moves it ({@link #step}) and the others follow what that app sends ({@link #follow}), so everybody sees the same one.
  */
 final class Ghost {
@@ -15,6 +15,7 @@ final class Ghost {
     private double clock, work, wait;            // seconds and joules of the whole ride; seconds until the next one
     private World rider;
     int state, watts;                            // watts: what the ghost pushes
+    int ftp;                                     // of the rider whose app moves it; 0: not known
     double left;                                 // seconds left of this part
     boolean won;                                 // you were ahead at the end
     boolean guest;                               // a friend's app moves it
@@ -90,7 +91,9 @@ final class Ghost {
             // Not near the start or finish (on Tremblant the crowds there leave no room to draw one more rider), not down a hill, and not while you are taking it easy
             if (wait > 0 || w.d < 1500 || w.length - w.d < 3500 || w.height(w.d + 1000) < w.height() - 10 || w.v < 2 || average < 50 || power < average * .6) return "";
             state = COMING;
-            watts = (int) Math.round(average + 20 + 10 * dice.getAsDouble());
+            double push = average + 45 + 10 * dice.getAsDouble();
+            if (ftp > 0) push = Math.min(push, Math.max(average + 20, ftp * 1.15));
+            watts = (int) Math.round(push);
             left = Math.round(60 + 60 * dice.getAsDouble());
             rider = w.twin();
             rider.d = last(w, others) - 30;
