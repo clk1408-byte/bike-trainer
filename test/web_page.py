@@ -64,11 +64,14 @@ with sync_playwright() as p:
               , [g.inner_text("#l-%s" % i) for i in ("step", "w", "dist", "time")])
         g.keyboard.press("Space"); g.wait_for_function("document.getElementById('l-state').textContent==='PAUSED'"); g.keyboard.press("Space"); g.click("#live [data-p=finish]"); g.click("#live [data-p=finish]"); g.wait_for_selector("#s-sum", state="visible"); check("summary", "Tempo 3 x 10 min" in g.inner_text("#s-sum") and "180" in g.inner_text("#s-sum"), g.inner_text("#s-sum"))
         g.context.close()
-    # a problem report: the file is saved and an email opens, with the address nowhere in the page's source
-    g = page("tacx"); g.evaluate("HTMLAnchorElement.prototype.real=HTMLAnchorElement.prototype.click;window.__links=[];HTMLAnchorElement.prototype.click=function(){__links.push(this.href);if(!this.href.startsWith('mailto:'))this.real()}")
-    with g.expect_download() as d: g.click("#s-log")
-    check("report saved", d.value.suggested_filename == "gpx-ride-world-report.txt"); mail = g.evaluate("__links").pop(); check("email to us", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "Report%20" in mail and "Mozilla" in mail and len(mail) <= 1900, mail)
-    check("says where to send it", "hello@gpxrideworld.com" in g.inner_text("#s-logt")); check("address not in the page", "hello@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
+    # a problem report: a choice of where to write from, the report in the message, the address nowhere in the page's source
+    g = page("tacx"); g.evaluate("window.__open=[];window.open=u=>{__open.push(u)};window.__links=[];HTMLAnchorElement.prototype.click=function(){__links.push(this.href)};Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__copied=t}}})")
+    g.click("#s-log"); check("says where to write", "hello@gpxrideworld.com" in g.inner_text("#report"))
+    for kind, start in (("gmail", "https://mail.google.com/mail/?view=cm"), ("outlook", "https://outlook.live.com/mail/0/deeplink/compose?"), ("yahoo", "https://compose.mail.yahoo.com/?")):
+        g.click("#report [data-web=%s]" % kind); u = g.evaluate("__open").pop(); check(kind, u.startswith(start) and "hello%40gpxrideworld.com" in u and "Mozilla" in u, u)
+    g.click("#report [data-app]"); mail = g.evaluate("__links").pop(); check("email app", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "Mozilla" in mail and len(mail) <= 1900, mail)
+    g.click("#report [data-copy]"); until(g, "window.__copied&&window.__copied.includes('Mozilla')", "copied"); g.click("#report [data-x]"); g.wait_for_selector("#report", state="detached")
+    check("address not in the page", "hello@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
     # running: a treadmill, and a foot pod. The app only listens, never writes
     for kind in ("mill", "pod"):
         print(kind, n, flush=True)
