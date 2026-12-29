@@ -38,6 +38,8 @@ public final class RideService extends Service implements GattLink.Listener {
     static RideService instance;
     /** Simulated trainer for checking the screens without a bike. */
     static boolean demo;
+    static boolean practice;          // "Try it": the simulated trainer for a look round, and nothing is kept
+    boolean practiceOver;            // a practice ride has just finished
     /** Set by the screen just before START. */
     static Plan nextPlan;
     static World nextWorld;
@@ -150,7 +152,14 @@ public final class RideService extends Service implements GattLink.Listener {
             if (group != null) group.close();
             group = null;
         } else group = GroupRide.of(this, group);
-        if (demo) return;
+        if (demo) {
+            if (trainer != null) { trainer.close(); trainer = null; }
+            if (strap != null) { strap.close(); strap = null; }
+            if (practice && group != null) { group.close(); group = null; } // friends don't see a made-up rider
+            main.removeCallbacks(simulator);
+            main.post(simulator);
+            return;
+        }
         trainer = link(trainer, Store.machine(this), "trainer");
         strap = link(strap, "strap", "strap");
     }
@@ -295,7 +304,7 @@ public final class RideService extends Service implements GattLink.Listener {
         nextWorld = null;
         run = Store.running(this);
         if (!ready()) { message = run ? "The treadmill isn't connected yet" : "The trainer isn't connected yet"; return; }
-        ftp = run ? 0 : Store.ftp(this);
+        ftp = run ? 0 : practice && Store.ftp(this) == 0 ? 200 : Store.ftp(this);
         back = null;
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
@@ -346,7 +355,7 @@ public final class RideService extends Service implements GattLink.Listener {
     Ghost ghost = new Ghost(Math::random, Ghost.first());
     Track track;                             // the race on the velodrome, or null on a road
 
-    private void newTrack() { track = !run && world != null && Track.here(world.key) ? new Track(Store.ftp(this), Math::random) : null; }
+    private void newTrack() { track = !run && world != null && Track.here(world.key) ? new Track(ftp, Math::random) : null; }
 
     int finishAt = -1;                       // race mode: predicted time for the whole course in seconds, or -1
 
@@ -441,11 +450,27 @@ public final class RideService extends Service implements GattLink.Listener {
         askAgain = false;
         manualPause = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        justFinished = Store.finishJournal(this);
-        message = justFinished == null ? "Nothing was recorded" : "";
+        justFinished = practice ? null : Store.finishJournal(this);
+        message = practice ? "Practice ride finished. Practice rides are not saved." : justFinished == null ? "Nothing was recorded" : "";
         DiagLog.add("Finish");
+        if (practice) { practiceOver = true; endPractice(); }
         updateNotification();
     }
+
+    /** Leaves "Try it": ends the practice ride, and goes back to the real trainer and strap. */
+    void endPractice() {
+        if (!practice) return;
+        if (phase != Phase.IDLE) { finish(); return; }
+        practice = demo = false;
+        main.removeCallbacks(simulator);
+        watts = cadence = hr = -1;
+        kmh = 0;
+        lastData = lastHr = 0;
+        sent = "";
+        connectLinks();
+    }
+
+    @Override public void onTaskRemoved(Intent root) { endPractice(); }
 
     /** Picks up a ride left behind when the app or phone stopped. */
     private void recover() {
@@ -519,7 +544,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
         if (phase == Phase.ARMED && pedalling) {
             try {
-                journal = new FileOutputStream(Store.activeJournal(this), false);
+                if (!practice) journal = new FileOutputStream(Store.activeJournal(this), false);
                 write(Ride.header(now, ftp, plan));
                 if (run) write(Ride.RUN);
                 if (world != null) write(Ride.routeLine(world.name));
@@ -586,7 +611,7 @@ public final class RideService extends Service implements GattLink.Listener {
             lastStep = i;
         }
         if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
-        if (!run) { control(); TrainerLog.second(this, watts, cadence, kmh, !sent.isEmpty()); }
+        if (!run) { control(); if (!practice) TrainerLog.second(this, watts, cadence, kmh, !sent.isEmpty()); }
         if (world != null) {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);

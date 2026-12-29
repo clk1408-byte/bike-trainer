@@ -52,6 +52,12 @@ press world; sleep 30; adb shell input tap 540 1440; sleep 85; press start; slee
 adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity --ez demo true; sleep 5; shot 20-after-crash
 tap Continue; sleep 75; shot 21-continued
 press finish; sleep 4; tap Done; tap Settings
+# "Try it", with the app opened normally: a world to choose, a practice ride on it, and nothing saved
+adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity; sleep 6
+tap "Try it"; sleep 30; shot 22-try-choose
+adb shell input tap 540 1440; sleep 100; shot 23-try-riding
+press numbers; sleep 3; shot 24-try-numbers
+press finish; sleep 6; shot 25-try-finished
 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt

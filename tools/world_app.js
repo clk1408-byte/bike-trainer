@@ -2,7 +2,7 @@
 const APP=(()=>{
   let A={},at=0,shown='',rode=false,asked=0,wait=false; // wait: no world yet, none has been chosen
   const keys=document.createElement('div');keys.id='keys';
-  keys.innerHTML='<button data-p="numbers" class="pre">'+(window.LAPTOP?'Home':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
+  keys.innerHTML=(window.LAPTOP?'<button data-p="worlds" class="pre">Back</button>':'')+'<button data-p="worlds" class="go" id="kw" hidden>Back</button><button data-p="numbers" class="pre">'+(window.LAPTOP?'Home':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
     +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Home':'Numbers')+'</button><button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
   $('dash').append(keys);
@@ -139,7 +139,7 @@ const APP=(()=>{
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
     if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
-    if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
+    $('kw').hidden=!A.demo;if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';
       if(A.run){const s=st.v>.3?Math.round(1000/st.v):0;$('aw').textContent=s?(s/60|0)+':'+String(s%60).padStart(2,'0'):'–';$('at').textContent='pace'}
       $('nw').querySelector('small').textContent=A.run?'/km':'W';$('ac').parentNode.hidden=!!A.run;for(const e of keys.querySelectorAll('[data-p=easier],[data-p=harder],#level'))e.hidden=!!A.run;

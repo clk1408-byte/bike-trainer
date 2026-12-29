@@ -362,7 +362,7 @@ const App = (() => {
     if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
   }
 
-  let queued = false; // Start was pressed before any world was loaded
+  let queued = false, trying = false; // Start was pressed before any world was loaded; "Try it" is waiting for a world to be chosen
   const before = rescue(); // the page waits for this, to open the route where a cut-short ride stopped
 
   // ---- setup screen ----
@@ -371,7 +371,7 @@ const App = (() => {
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><div class="main-col">
    <button id="s-worlds"><span class="pics" aria-hidden="true"><img src="pic-moraine.jpg" alt=""><img src="pic-tremblant.jpg" alt=""><img src="pic-pollenca.jpg" alt=""><img src="pic-amsterdam-home.jpg" alt=""></span><span class="txt2"><b id="s-h1"></b><span id="s-h2"></span></span><span class="go2">Choose a world &rarr;</span></button>
-   <div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div></div></div>
+   <section id="s-now"><h2>Your ride is still going</h2><p class="hint">The worlds and workouts are back when you finish.</p><div><button id="s-go" class="main">Back to your ride</button> <button id="s-end">Finish and save</button></div></section><div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div></div></div>
    <div class="side"><section><h2>Connect</h2><div class="seg" role="group" aria-label="Sport"><button type="button" id="s-ride">Cycling</button><button type="button" id="s-run">Running</button></div><div class="dev run"><b id="s-mn">Treadmill or foot pod</b><span id="s-m"></span><button id="s-mb" class="main">Connect</button></div><div class="run" id="s-pod"><p id="s-cal"></p><button id="s-slower">Slower</button> <button id="s-faster">Faster</button><p class="hint">If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only.</p></div><div class="dev ride"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint run">Press a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.</p><p class="hint ride">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint ride"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span id="s-look">Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
    <section><h2>You</h2><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label class="ride">Bike weight <input id="s-bike" type="number" step="0.1"></label><label class="ride">FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit">Choose Rider</button></div><label class="tick"><input type="checkbox" id="s-beeps"> Beep before each step change</label><label class="tick ride"><input type="checkbox" id="s-world"> Show my best laps to everybody on the leaderboard</label><p class="hint ride" id="s-as"></p></section>
@@ -413,6 +413,13 @@ const App = (() => {
     document.body.append(d); d.showModal(); d.querySelector('#wk-go').focus({ preventScroll: true });
   }
   function openWorlds() { if (!window.worlds) return say2('The 3D world is still loading.'); closeSetup(); if (S.phase === 'idle') window.worlds.open({ kg: cfg.kg, bike: cfg.bike, ftp: cfg.ftp }, running()); }
+  /* Try it: a practice ride with a made-up trainer, in a world you choose first */
+  function tryIt() {
+    if (S.phase !== 'idle') return; if (S.back) return openSetup('First continue your unfinished ride, or save it.');
+    if (!window.worlds) return say2('The 3D world is still loading.'); cfg.plan = 0; save(); nameStart(); openWorlds(); S.demo = trying = true;
+  }
+  /* out of a practice ride from the road: Home ends it, Back ends it and offers the worlds again */
+  function leavePractice(again) { finish(); if (again) tryIt(); else openSetup(''); }
   /* the Start button on the road says which workout it starts */
   const nameStart = () => { const b = document.querySelector('#keys [data-p=start]'); if (b) b.textContent = cfg.sport === 'run' ? 'Start run' : cfg.plan ? 'Start ' + C.LIBRARY[cfg.plan][0] : 'Start ride'; };
   /* cycling or running: two different machines, and the page shows what belongs to the one chosen */
@@ -465,7 +472,7 @@ const App = (() => {
     $id('s-kit').onclick = chooseRider;
     $id('s-worlds').onclick = () => { if (S.phase === 'idle') { cfg.plan = 0; save(); nameStart(); } openWorlds(); }; /* from the picture: a free ride, as on the phone */
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); tapMill = tap(mill); $id('s-any').onclick = () => pick(trainer, true);
-    $id('s-demo').onclick = () => { if (S.phase === 'idle') { S.demo = true; start(); } };
+    $id('s-demo').onclick = tryIt; $id('s-go').onclick = closeSetup; $id('s-end').onclick = finish;
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
     $id('s-tell').checked = cfg.tell; $id('s-tell').onchange = e => { cfg.tell = e.target.checked; save(); if (!cfg.tell) { write('tlog', {}); write('tout', {}); } };
     const shownAs = () => { $id('s-as').textContent = onBoard() ? 'Everybody sees them as ' + publicName() + ', with time, watts and date. Never your heart rate or weight.' : 'Your laps are only on this laptop.'; };
@@ -525,7 +532,7 @@ const App = (() => {
     document.body.append(d); d.showModal(); (d.querySelector('[aria-pressed=true]') || d.querySelector('.g button')).focus();
   }
   const say2 = t => { $id('s-msg').textContent = t; $id('s-msg').hidden = !t; };
-  function openSetup(t, ftp) { queued = false; if (window.worlds) window.worlds.close(); say2(t || ''); const b = $id('s-ftp'); b.hidden = !ftp; if (ftp) { b.textContent = 'Use ' + ftp + ' W as your new FTP'; b.onclick = () => { cfg.ftp = C.clamp(ftp, 60, 500); $id('s-w').value = cfg.ftp; save(); b.hidden = true; }; } panel.hidden = false; live.hidden = true; const on = S.phase !== 'idle', c = $id('s-close'); c.hidden = !on && !S.route; c.textContent = on ? 'Back to your ride' : 'Back to the road'; panel.classList.toggle('busy', on); if (window.worlds) for (const a of window.worlds.sounds) a.suspend().catch(() => { }); showNew(); showRides(); panel.scrollTo(0, 0); }
+  function openSetup(t, ftp) { queued = false; if (S.phase === 'idle') { trying = false; S.demo = DEMO; } if (window.worlds) window.worlds.close(); say2(t || ''); const b = $id('s-ftp'); b.hidden = !ftp; if (ftp) { b.textContent = 'Use ' + ftp + ' W as your new FTP'; b.onclick = () => { cfg.ftp = C.clamp(ftp, 60, 500); $id('s-w').value = cfg.ftp; save(); b.hidden = true; }; } panel.hidden = false; live.hidden = true; const on = S.phase !== 'idle', c = $id('s-close'); c.hidden = !on && !S.route; c.textContent = on ? 'Back to your ride' : 'Back to the road'; panel.classList.toggle('busy', on); if (window.worlds) for (const a of window.worlds.sounds) a.suspend().catch(() => { }); showNew(); showRides(); panel.scrollTo(0, 0); }
   function closeSetup() { panel.hidden = true; live.hidden = true; }
   const WORD = { off: 'Not connected', connecting: 'Connecting…', retry: 'Trying again…', on: 'Connected', failed: 'No connection. Is it awake, and free from other apps?', unfit: "This one can't be used here", nobt: 'Turn on Bluetooth first' };
   function paint() { if (!$id('s-t')) return; for (const [l, t, b] of [[trainer, 's-t', 's-tb'], [strap, 's-h', 's-hb'], [mill, 's-m', 's-mb']]) { $id(t).textContent = (l.state === 'on' ? l.name + ': connected' : (l.name && l.wanted ? l.name + ': ' : '') + WORD[l.state]); $id(t).className = l.state === 'on' ? 'ok' : ''; $id(b).textContent = l.state === 'on' ? 'Disconnect' : l.wanted ? 'Stop' : 'Connect'; } $id('s-pod').hidden = !(cfg.pod && mill.state === 'on'); }
@@ -550,7 +557,7 @@ const App = (() => {
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
-    if (p === 'start') start(); else if (p === 'finish' || p === 'done') finish(); else if (p === 'numbers') openSetup(''); else if (p === 'easier' || p === 'harder') { if (S.phase !== 'idle') change(p === 'harder' ? 1 : -1); }
+    if (p === 'start') start(); else if (p === 'finish' || p === 'done') finish(); else if (p === 'numbers') { if (S.demo && S.world && S.phase !== 'idle') leavePractice(false); else openSetup(''); } else if (p === 'worlds') { if (S.phase === 'idle') openWorlds(); else if (S.demo) leavePractice(true); } else if (p === 'easier' || p === 'harder') { if (S.phase !== 'idle') change(p === 'harder' ? 1 : -1); }
     else if (p === 'pause') { if (S.ask) return; if (S.manual) S.manual = false; else if (S.phase === 'riding' || S.phase === 'paused') pause(true); }
     else if (p === 'skip') { const s = step(); if (s && S.phase !== 'idle' && S.plan.steps.length > 1) S.pos = s.start + s.seconds; }
     else if (p === 'again') { if (S.ask) { S.ask = false; S.world.again(); S.tickAt = Date.now(); S.manual = false; } }
@@ -573,6 +580,8 @@ const App = (() => {
       }
       return JSON.stringify(j);
     },
+    /* a world was picked; "same" when it is the one already on the screen */
+    chosen(same) { if (!trying) return; trying = false; if (same && S.route) start(); else { S.route = null; queued = true; } },
     press, covered: () => !panel.hidden || !live.hidden /* the home page or the numbers: nothing to draw behind them */, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, before, saved: k => S.back && S.back.place && S.back.place[6] === k ? S.back.place[0] : 0, // otherwise at the start line
     route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },
     option(k, on) { if (['draft', 'photos', 'race', 'ghost'].includes(k)) { cfg[k] = !!on; save(); } },

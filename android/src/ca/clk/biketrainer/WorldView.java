@@ -118,8 +118,15 @@ final class WorldView extends WebView {
         super.destroy();
     }
 
+    private boolean trying, tryNext; // "Try it": waiting for a world to be picked, and then for its road
+
     /** "Choose a route": the page opens its picker of worlds. */
     void chooseWorld() { asked++; refresh(); }
+
+    /** "Try it": the same picker, and the ride starts on the world picked. */
+    void tryOut() { trying = true; tryNext = false; chooseWorld(); }
+
+    void forgetTry() { trying = tryNext = false; }
 
     /** Four times a second: the numbers the page shows. */
     void refresh() {
@@ -190,6 +197,13 @@ final class WorldView extends WebView {
 
         @JavascriptInterface public void press(String what) { ui(() -> activity.worldPress(what)); }
 
+        /** A world was picked; "same" when it is the one already on the screen. */
+        @JavascriptInterface public void chosen(boolean same) { ui(() -> {
+            if (!trying) return;
+            trying = false;
+            if (same && route != null) activity.startPractice(); else { route = null; tryNext = true; }
+        }); }
+
         @JavascriptInterface public void seek(double d) { ui(() -> {
             RideService s = RideService.instance;
             if (route != null && (s == null || s.phase == RideService.Phase.IDLE)) route.seek(d);
@@ -213,6 +227,7 @@ final class WorldView extends WebView {
                 RideService s = RideService.instance;
                 // Opened during a ride that has no route yet: start moving through this one.
                 if (s != null) s.enter(w);
+                if (tryNext) { tryNext = false; activity.startPractice(); }
             });
         }
 

@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         setContentView(root);
-        RideService.demo = getIntent().getBooleanExtra("demo", false);
+        if (!RideService.practice) RideService.demo = getIntent().getBooleanExtra("demo", false);
         handleStrava(getIntent());
         if (!hasPermissions()) requestPermissions(NEEDED, 1);
         showHome();
@@ -212,7 +212,12 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             RideService s = RideService.instance;
             if (s != null) {
-                if (s.justFinished != null) {
+                if (s.practiceOver) {
+                    s.practiceOver = false;
+                    toast(s.message);
+                    if (world != null) { world.destroy(); world = null; }
+                    showHome();
+                } else if (s.justFinished != null) {
                     File f = s.justFinished;
                     s.justFinished = null;
                     if (world != null) { world.destroy(); world = null; } // starts fresh next time
@@ -322,7 +327,32 @@ public final class MainActivity extends Activity {
 
     // ---- HOME ----
 
+    /** "Try it": a practice ride with a simulated trainer, in a world chosen first. Nothing is saved. */
+    private void tryIt() {
+        if (riding() || Store.activeJournal(this).exists()) { toast("Finish your own ride first."); return; }
+        if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+        RideService.practice = RideService.demo = true;
+        RideService.send(this, RideService.CONNECT);
+        showWorld();
+        world.tryOut();
+    }
+
+    /** The world for "Try it" is on the screen: ride it. */
+    void startPractice() {
+        RideService s = RideService.instance;
+        if (RideService.practice && screen == Screen.WORLD && !riding() && s != null && world != null && world.route != null) worldPress("start");
+    }
+
+    private void endPractice() {
+        if (!RideService.practice) return;
+        if (world != null) world.forgetTry();
+        RideService s = RideService.instance;
+        if (s != null) { s.endPractice(); s.practiceOver = false; }
+        RideService.practice = RideService.demo = false;
+    }
+
     private void showHome() {
+        endPractice();
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
@@ -354,6 +384,7 @@ public final class MainActivity extends Activity {
             devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
         }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+        devices.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         int ftp = Store.ftp(this);
         LinearLayout test = card(col, "FTP");
@@ -552,11 +583,15 @@ public final class MainActivity extends Activity {
     void worldPress(String what) {
         RideService s = RideService.instance;
         if (what.equals("numbers")) { if (riding()) showLive(); else showHome(); return; }
+        if (what.equals("worlds")) { // the practice ride's "Back": end it, and offer the worlds again
+            if (RideService.practice) { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); }
+            return;
+        }
         if (what.equals("start")) {
             if (riding()) return;
             if (world.route == null) { toast("The route is still loading."); return; }
             boolean run = Store.running(this);
-            if (!run && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
+            if (!run && !RideService.practice && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
             if (s == null || !s.ready()) {
                 toast(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or find it on the home screen." : "Treadmill not connected yet. Wake it at the console, or find it on the home screen.") : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
                 return;
@@ -580,7 +615,7 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmFinish() {
-        new AlertDialog.Builder(this).setMessage("Finish and save this ride?")
+        new AlertDialog.Builder(this).setMessage(RideService.practice ? "End the practice ride? Nothing is saved." : "Finish and save this ride?")
                 .setPositiveButton("Finish", (d, x) -> RideService.send(this, RideService.FINISH))
                 .setNegativeButton("Keep riding", null).show();
     }
