@@ -44,7 +44,7 @@ const PICKER=(()=>{
       g.append(c)}
     // a route you brought in yourself (a .gpx or a ride pack) has no picture or figures, only its name
     for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}}
-  function go(k){close();const s=$('pick');if(s.value!==k||!R){s.value=k;s.dispatchEvent(new Event('change'))}}
+  function go(k){close();const s=$('pick'),same=s.value===k&&!!R;if(App.chosen)App.chosen(same);if(!same){s.value=k;s.dispatchEvent(new Event('change'))}}
   function open(who,running){me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
   function close(){box.hidden=true;left=false}
   q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};

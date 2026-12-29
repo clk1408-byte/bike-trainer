@@ -43,6 +43,7 @@ with sync_playwright() as p:
     # no world is loaded, drawn or heard until one is chosen (__defer: as outside the tests)
     def fresh(url, init, w, h):
         c = b.new_context(viewport={"width": w, "height": h}); c.add_init_script(init); g = c.new_page(); g.bad = []; g.got = []; g.on("pageerror", lambda e: g.bad.append(str(e))); g.on("request", lambda r: g.got.append(r.url.split("/")[-1])); g.goto(url); g.wait_for_function("window.worlds&&document.getElementById('msg').hidden", timeout=60000); g.wait_for_timeout(1500); return g
+    state = lambda g: __import__("json").loads(g.evaluate("App.state()"))
     rides = lambda g: sorted({u for u in g.got if u.endswith((".json", ".bin")) and u != "manifest.json"})
     none = lambda g: not rides(g) and g.evaluate("!rideWorld.R")
     # while the page is still opening it says nothing about building a road: a plain dark screen, then the picker
@@ -58,7 +59,15 @@ with sync_playwright() as p:
     g.click("#s-worlds"); g.wait_for_timeout(1000); check("laptop: none while choosing", none(g), rides(g)); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); check("laptop: only the chosen world loads", only(g, "parkway"), rides(g))
     check("laptop: no page errors", not g.bad, g.bad); g.context.close()
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("no way to an empty road", not g.is_visible("#s-close")); g.keyboard.press("Escape"); g.wait_for_timeout(1000); check("and Escape loads nothing", g.is_visible("#setup") and none(g), rides(g)); g.context.close()
-    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); g.click("#s-demo"); loaded(g, "champlain"); g.wait_for_function("JSON.parse(App.state()).riding", timeout=60000); check("a ride started without choosing still starts", True); check("no page errors after it", not g.bad, g.bad); g.context.close()
+    # Try it: a world to choose first, then a practice ride on it; Back and Home lead to the current pages
+    g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); riding = "JSON.parse(App.state()).riding"
+    g.click("#s-demo"); g.wait_for_selector("#worlds", state="visible"); check("try it: asks which world", none(g), rides(g)); g.click("#w-back"); check("try it: Back from the picker is the home page", g.is_visible("#s-worlds") and not state(g)["demo"])
+    g.click("#s-demo"); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); g.wait_for_function(riding, timeout=90000); check("try it: rides the chosen world", only(g, "parkway") and state(g)["demo"], rides(g))
+    g.click("#kw", force=True); g.wait_for_selector("#worlds", state="visible"); check("try it: Back offers the worlds again", not state(g)["riding"])
+    g.click('#worlds [aria-current="true"]'); g.wait_for_function(riding, timeout=60000); check("try it: the same world again", True)
+    g.wait_for_selector("#keys button.go[data-p=numbers]", state="visible"); g.click("#keys button.go[data-p=numbers]", force=True); g.wait_for_selector("#setup", state="visible"); check("try it: Home ends it, on the full home page", g.is_visible("#s-worlds") and g.is_visible("#s-work") and not g.is_visible("#s-now") and not state(g)["demo"])
+    g.click("#s-close"); g.click("#keys button.pre[data-p=worlds]", force=True); check("before a ride: Back offers the worlds", g.is_visible("#worlds"))
+    check("no page errors after it", not g.bad, g.bad); g.context.close()
     g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth
     NO = "window.__hold=1;window.__popup=1;Object.defineProperty(navigator,'bluetooth',{value:undefined});Object.defineProperty(navigator,'userAgent',{get:()=>'%s'})"

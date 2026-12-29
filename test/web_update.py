@@ -36,7 +36,7 @@ with sync_playwright() as p:
         else:
             g.wait_for_function(READY, timeout=120000)
             if "name" in case: g.fill("#s-name", "Ann Test")
-            else: g.evaluate("document.querySelector('#s-demo').click()"); g.wait_for_function("JSON.parse(App.state()).moving", timeout=30000)
+            else: g.evaluate("document.querySelector('#s-demo').click();document.querySelector('#worlds [aria-current=true]').click()"); g.wait_for_function("JSON.parse(App.state()).moving", timeout=30000)
             if "name" in case: g.click("#s-up"); g.wait_for_function("document.getElementById('s-upt').textContent.includes('newest')", timeout=30000); say(not g.is_visible("#s-new"), case + ": nothing newer, and Check for updates says so")
             nxt(); d0 = g.evaluate("JSON.parse(App.state()).d"); g.evaluate(LOOK); g.wait_for_timeout(20000)
         g.wait_for_function(READY, timeout=120000); g.wait_for_timeout(2000); v = g.evaluate("window.VER"); more = "(opened %d times, version %s)" % (opened[0], v)
