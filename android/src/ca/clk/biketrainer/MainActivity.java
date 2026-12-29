@@ -224,10 +224,10 @@ public final class MainActivity extends Activity {
             // Android's question about an update waits until nobody is riding or choosing a road
             if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
             if (Updater.step == Updater.Step.READY && screen == Screen.HOME && !riding()) offerUpdate();
-            // once: riders with laps from before the shared leaderboard are asked whether they want them on it
-            if (!askedBoard && screen == Screen.HOME && !riding() && Updater.question == null && Updater.step != Updater.Step.READY && Board.toAsk(MainActivity.this)) {
-                askedBoard = true;
-                Board.ask(MainActivity.this, () -> { });
+            // once: a word that laps are public, and where to change that
+            if (screen == Screen.HOME && !riding() && Board.on(MainActivity.this) && !Store.prefs(MainActivity.this).getBoolean("world_told", false)) {
+                Store.prefs(MainActivity.this).edit().putBoolean("world_told", true).apply();
+                toast("Your laps show on the shared leaderboard. Change it in Settings.");
             }
             if (updater != null) updater.run();
             handler.postDelayed(this, screen == Screen.WORLD ? 250 : 500);
@@ -261,7 +261,6 @@ public final class MainActivity extends Activity {
     }
 
     private AlertDialog offer;
-    private boolean askedBoard;
 
     /** A new version and the home screen in front: ask once. "Later" is left in peace until the next day. */
     private void offerUpdate() {
@@ -1049,15 +1048,19 @@ public final class MainActivity extends Activity {
         world.setText("Show my laps to everybody");
         world.setTextColor(TEXT);
         world.setTextSize(16);
-        world.setChecked(Board.answer(this).equals("yes"));
-        world.setOnCheckedChangeListener((b, yes) -> {
-            if (yes == Board.answer(this).equals("yes")) return;
-            if (yes && p.getString("rider_name", "").trim().isEmpty()) Board.ask(this, () -> world.setChecked(Board.answer(this).equals("yes")));
-            else Board.share(this, yes);
-        });
+        world.setChecked(Board.on(this));
+        world.setOnCheckedChangeListener((b, yes) -> Board.share(this, yes));
         LinearLayout board = card(col, "Leaderboard");
         board.addView(world);
-        board.addView(text("Your best lap of each course, with your name, time, watts and date. Never your heart rate or weight. Turning it off takes you off.", 13, DIM, false));
+        EditText shown = input(p.getString("rider_name", ""), Board.publicName(this), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        board.addView(field("Your name on it", shown));
+        board.addView(button("Save name", GREY, v -> {
+            String n = shown.getText().toString().trim();
+            p.edit().putString("rider_name", n.length() > 20 ? n.substring(0, 20) : n).apply();
+            Board.send(this);
+            toast("Saved");
+        }), matchWrap(dp(8)));
+        board.addView(text("Everybody using the app sees your best lap of each course, with your name, time, watts and date. Never your heart rate or weight. Turning it off takes you off.", 13, DIM, false));
 
         stravaCard(col, p);
 
