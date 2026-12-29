@@ -92,7 +92,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #setup header{display:flex;justify-content:space-between;align-items:center;gap:12px}#setup h1{margin:0;font-size:30px;font-weight:800}#setup h2{margin:0 0 8px;font-size:19px;font-weight:800}
 #setup .cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start;margin-top:14px}
 #setup section,#s-work{background:#18222f;border-radius:14px;padding:16px 18px;margin:0 0 14px}
-#setup button,#live button,#workout button{background:#2b394b;color:#fff;font-weight:600}#setup button.main,#live button.main,#workout button.main{background:#2f7de1;font-weight:800}#setup button.txt{min-height:0;background:none;padding:0 2px;text-decoration:underline;color:#8dbdf5}
+#setup button,#live button,#workout button,#ride button{background:#2b394b;color:#fff;font-weight:600}#setup button.main,#live button.main,#workout button.main{background:#2f7de1;font-weight:800}#setup button.txt{min-height:0;background:none;padding:0 2px;text-decoration:underline;color:#8dbdf5}
 #setup button[hidden],#live button[hidden]{display:none}
 #setup .run,#setup.running .ride{display:none}#setup.running .run{display:block}#setup.running .dev.run{display:grid}#setup.running .run[hidden]{display:none}#setup .dev.run{display:none}#setup.running .dev.run{display:grid}#setup .side .seg{margin-bottom:6px}#setup .side .seg button{flex:1;min-height:44px}#live [hidden]{display:none!important}
 /* the way into the worlds: the whole picture card is one button */
@@ -107,12 +107,12 @@ body.app{-webkit-user-select:none;user-select:none}
 #setup label{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin:7px 0}#setup input,#setup select{font:inherit;color:inherit;min-width:0;min-height:44px;border:1px solid #4a5a70;border-radius:8px;padding:4px 10px;background:#0d1420;width:100%}
 #setup .hint{font-size:15px;margin:6px 0;color:#9aa3ab}#setup a{color:#8dbdf5}#s-msg{background:#1d3557;border-radius:8px;padding:12px 14px;font-weight:800}.warn{background:#5a2e1d;color:#fff;border-radius:8px;padding:12px 14px;font-weight:800}
 #s-out button,#s-inn button{margin:4px 8px 4px 0}#s-rides{list-style:none;margin:0;padding:0}#s-rides li{display:flex;gap:8px;align-items:center;padding:6px 0;flex-wrap:wrap}#setup .tick{display:flex;grid-template-columns:none;gap:10px;font-size:16px}#setup .tick input{width:22px;min-height:22px;flex:none}#s-rides a{font-weight:800}#s-rides [hidden],#setup .dev [hidden]{display:none}#s-rides span{flex:1 1 300px}
-#s-sum[hidden]{display:none}#s-sum header p{margin:0}#s-sum .chart{height:90px;margin:10px 0}
+#s-sum[hidden]{display:none}#s-sum header p,#ride header p{margin:0}#s-sum .chart,#ride .chart{height:90px;margin:10px 0}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.tiles span{display:grid;justify-items:center;text-align:center;background:#223044;border-radius:10px;padding:10px 6px}.tiles small{color:#9aa3ab;font-size:14px}.tiles b{font-size:26px;font-weight:800}
 @media(max-width:900px){#setup .cols{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:1fr 1fr}#s-worlds .txt2{padding-right:18px}#s-worlds .go2{position:static;display:block;margin:0 18px 16px;text-align:center}#setup .in{padding:14px 12px}}
 /* one workout, and the numbers while riding one without a world */
-#workout{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padding:20px 22px;width:min(620px,94vw);max-width:none;max-height:94vh;overflow:auto;background:#18222f;color:#f2f4f5;font:inherit;font-size:17px}#workout::backdrop{background:rgba(3,8,16,.7)}
-#workout header{display:flex;justify-content:space-between;align-items:center;gap:12px}#workout h2{margin:0;font-size:25px;font-weight:800}#workout p{margin:6px 0}#workout .t{color:#9aa3ab;margin:0}#workout .chart{height:90px;margin:12px 0}#workout .acts{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}#workout .acts button{flex:1;min-height:52px;font-size:19px}
+#workout,#ride{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padding:20px 22px;width:min(620px,94vw);max-width:none;max-height:94vh;overflow:auto;background:#18222f;color:#f2f4f5;font:inherit;font-size:17px}#workout::backdrop,#ride::backdrop{background:rgba(3,8,16,.7)}
+#workout header,#ride header{display:flex;justify-content:space-between;align-items:center;gap:12px}#workout h2,#ride h2{margin:0;font-size:25px;font-weight:800}#workout p{margin:6px 0}#workout .t{color:#9aa3ab;margin:0}#workout .chart{height:90px;margin:12px 0}#workout .acts{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}#workout .acts button{flex:1;min-height:52px;font-size:19px}
 #workout ul{list-style:none;margin:0;padding:0}#workout li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;white-space:pre}#workout li.in{padding-left:18px}#workout li.x{color:#9aa3ab;font-weight:800}
 #live .in{max-width:900px;min-height:100%;box-sizing:border-box;margin:auto;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;text-align:center}
 #l-state{margin:0;color:#ff9c5a;font-weight:800}#l-state.on{color:#8dbdf5}#l-step{margin:2px 0;font-size:28px;font-weight:800}#live .big{display:grid;grid-template-columns:1fr 1fr}#live .big span{display:grid}#live .big b{font-size:clamp(56px,13vh,120px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}#live small{color:#9aa3ab;font-size:15px}
@@ -141,7 +141,7 @@ body.app{-webkit-user-select:none;user-select:none}
 @media (max-aspect-ratio:4/5){#opening{background:#1a407e url(splash.webp) center/cover}#opening svg,#opening img{display:none}}
 </style></head><body class="app">
 <div id="opening" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><path fill="#1a407e" d="M0 0h1600v900H0z"/><path fill="#24497f" d="M0 330 170 262 905 545 1600 368V900H0z"/><path fill="#183562" d="M0 672 800 505 1600 655V900H0z"/><path fill="#10213c" d="M0 742 775 716 1600 742V900H0z"/><path fill="#e1e8f1" d="M776 716h54C780 721 757 727 757 734c0 10 110 16 230 32 150 20 280 68 340 134H180c170-40 420-58 610-68 90-5 134-14 134-27 0-28-282-34-282-66 0-12 60-19 134-23z"/></svg><img src="splash-name.webp" alt=""></div>
-<script>(()=>{const s=document.getElementById("opening"),t=Date.now();if(/[?&](state|code)=/.test(location.search)){s.remove();return}const q=setInterval(()=>{const ready=window.rideWorld&&rideWorld.R||Date.now()-t>20000;if(ready&&Date.now()-t>1500){clearInterval(q);s.classList.add('off');setTimeout(()=>s.remove(),500)}},80)})()</script>
+<script>(()=>{const s=document.getElementById("opening"),t=Date.now();if(/[?&](state|code)=/.test(location.search)){s.remove();return}const q=setInterval(()=>{const ready=window.rideWorld&&document.getElementById('msg').hidden||Date.now()-t>20000;if(ready&&Date.now()-t>1500){clearInterval(q);s.classList.add('off');setTimeout(()=>s.remove(),500)}},80)})()</script>
 
 <canvas id="view" style="visibility:hidden" aria-label="3D view of the ride"></canvas>
 <div id="top">
@@ -171,7 +171,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='015e95';
+<script>window.LAPTOP=1;window.BUILD='156c2e';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -971,12 +971,14 @@ const App = (() => {
   }
 
   // ---- the summary of a ride, as on the phone ----
-  function summary(r) {
-    const e = $id('s-sum'), m = C.summary(r.samples), p = C.plan(...r.plan), hr = m.avgHr > 0 ? m.avgHr + ' (max ' + m.maxHr + ')' : '–';
+  // after a ride it heads the home page; from History it opens in a window over it, so the page stays where it was
+  function summary(r, pop) {
+    const e = pop ? document.createElement('dialog') : $id('s-sum'), m = C.summary(r.samples), p = C.plan(...r.plan), hr = m.avgHr > 0 ? m.avgHr + ' (max ' + m.maxHr + ')' : '–';
     e.innerHTML = '<header><div><h2></h2><p class="hint"></p></div><button>Close</button></header>' + (p.steps.length > 1 ? chart(p, -1, r.samples.reduce((t, s) => { if (s[7] >= 0 && s[7] < p.total) t[s[7]] = s[1]; return t; }, Array(p.total).fill(0)), r.ftp) : '') + '<div class="tiles"></div>';
-    e.querySelector('h2').textContent = r.name; e.querySelector('.hint').textContent = when(r.start) + (r.plan[0] !== r.name ? ' · ' + r.plan[0] : ''); e.querySelector('button').onclick = () => e.hidden = true;
+    e.querySelector('h2').textContent = r.name; e.querySelector('.hint').textContent = when(r.start) + (r.plan[0] !== r.name ? ' · ' + r.plan[0] : ''); e.querySelector('button').onclick = () => pop ? e.close() : e.hidden = true;
     for (const [n, v] of r.run ? [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average pace (/km)', C.pace(m.distM / m.movingS * 3.6)], ['Heart rate', hr]] : [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average power (W)', m.avgWatts], ['Normalized (W)', m.normWatts], ['Max power (W)', m.maxWatts], ['Work (kJ)', m.kj], ['Cadence (rpm)', m.avgCadence > 0 ? m.avgCadence : '–'], ['Heart rate', hr]]) { const s = document.createElement('span'), b = document.createElement('b'), l = document.createElement('small'); b.textContent = v; l.textContent = n; s.append(b, l); e.querySelector('.tiles').append(s); }
-    e.hidden = false;
+    if (!pop) { e.hidden = false; return; }
+    e.id = 'ride'; e.setAttribute('aria-label', r.name); e.addEventListener('close', () => e.remove()); document.body.append(e); e.showModal();
   }
 
   // ---- riding without a world: the numbers, as on the phone ----
@@ -1054,7 +1056,7 @@ const App = (() => {
   function showGroup() { if (!$id('s-gs')) return; $id('s-out').hidden = !!cfg.group; $id('s-inn').hidden = !cfg.group; $id('s-gs').textContent = !cfg.group ? 'Not in a group.' : group.pals.length ? 'Here now: ' + group.pals.map(p => p.name).join(', ') : group.status; }
   async function showRides() {
     const u = $id('s-rides'); let l = []; try { l = await rides.all(); } catch (e) { note('rides: ' + e); } u.textContent = ''; if (!l.length) { u.innerHTML = '<li>No rides yet.</li>'; return; }
-    for (const r of l.reverse().slice(0, 60)) { const ph = document.createElement('button'); ph.hidden = !(r.photos && r.photos.length); if (!ph.hidden) { ph.textContent = 'Photos (' + r.photos.length + ')'; ph.onclick = () => showPhotos(r); } const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + (r.run ? C.pace(m.distM / m.movingS * 3.6) + ' /km' : m.avgWatts + ' W'); b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; const dt = document.createElement('button'); dt.textContent = 'Details'; dt.onclick = () => { summary(r); $id('s-sum').scrollIntoView({ block: 'nearest' }); }; x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; const m2 = document.createElement(r.strava ? 'a' : 'button'); if (r.strava) { m2.textContent = 'On Strava'; m2.href = 'https://www.strava.com/activities/' + r.strava; m2.target = '_blank'; m2.rel = 'noopener'; } else { m2.textContent = 'Send to Strava'; m2.hidden = !(strava.info && strava.info.connected); m2.onclick = () => strava.send(r, t => { say2(t); $id('s-msg').scrollIntoView({ block: 'nearest' }); }); }
+    for (const r of l.reverse().slice(0, 60)) { const ph = document.createElement('button'); ph.hidden = !(r.photos && r.photos.length); if (!ph.hidden) { ph.textContent = 'Photos (' + r.photos.length + ')'; ph.onclick = () => showPhotos(r); } const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + (r.run ? C.pace(m.distM / m.movingS * 3.6) + ' /km' : m.avgWatts + ' W'); b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; const dt = document.createElement('button'); dt.textContent = 'Details'; dt.onclick = () => summary(r, true); x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; const m2 = document.createElement(r.strava ? 'a' : 'button'); if (r.strava) { m2.textContent = 'On Strava'; m2.href = 'https://www.strava.com/activities/' + r.strava; m2.target = '_blank'; m2.rel = 'noopener'; } else { m2.textContent = 'Send to Strava'; m2.hidden = !(strava.info && strava.info.connected); m2.onclick = () => strava.send(r, t => { say2(t); $id('s-msg').scrollIntoView({ block: 'nearest' }); }); }
       li.append(t, b, dt, ph, m2, x); u.append(li); }
   }
 
@@ -1068,7 +1070,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if ($id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
