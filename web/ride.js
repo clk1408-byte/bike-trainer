@@ -197,7 +197,7 @@ const App = (() => {
   let updating = hadHelper && navigator.onLine && !window.__stay; const WAIT = 'Getting the newest version…';
   const settle = () => { if (!updating) return; updating = false; const m = $id('s-msg'); if (m && m.textContent.startsWith(WAIT)) say2(''); };
   function renew() {
-    if (!hadHelper || touched && !updating || document.hidden || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || mill.state !== 'off' || document.querySelector('dialog[open]')) return;
+    if (!hadHelper || touched || document.hidden || window.__stay || S.phase !== 'idle' || trainer.state !== 'off' || strap.state !== 'off' || mill.state !== 'off' || document.querySelector('dialog[open]')) return;
     try { if (Date.now() - (+sessionStorage.getItem('renewed') || 0) < 6e5) return; sessionStorage.setItem('renewed', Date.now()); } catch (e) { return; }
     location.reload();
   }
@@ -213,7 +213,7 @@ const App = (() => {
     b.disabled = false;
   }
   /* listening from the start: on a slow computer the new version can be there before register() below has answered */
-  let first = !hadHelper; const arrived = () => { showNew(); renew(); }; // the very first helper brings nothing new
+  let first = !hadHelper; const arrived = () => { showNew(); renew(); settle(); /* a page in use stays: pressing Connect opens the new one */ }; // the very first helper brings nothing new
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) { first = false; return; } fresh = true; if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => setTimeout(arrived, 0)); else arrived(); });
   addEventListener('beforeunload', e => { if (S.phase !== 'idle' && !S.demo) { flush(); e.preventDefault(); } });
 
