@@ -58,6 +58,8 @@ tap "Try it"; sleep 30; shot 22-try-choose
 adb shell input tap 540 1440; sleep 100; shot 23-try-riding
 press numbers; sleep 3; shot 24-try-numbers
 press finish; sleep 6; shot 25-try-finished
+# Start with no trainer: the connect box opens where you are, and offers Try it
+tap "Free ride"; tap Start; sleep 3; shot 26-connect-box; tap Close
 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt
