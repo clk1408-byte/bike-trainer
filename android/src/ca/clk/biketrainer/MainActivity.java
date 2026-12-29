@@ -12,6 +12,8 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -31,6 +33,7 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -54,6 +57,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -1065,14 +1069,46 @@ public final class MainActivity extends Activity {
         stravaCard(col, p);
 
         LinearLayout help = card(col, "If something goes wrong");
-        help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, DiagLog.text()), "Share log"))));
+        help.addView(button("Send a problem report", GREY, v -> sendReport()));
+        help.addView(text("Saves the report to your Downloads folder and opens an email with it attached. Nothing is sent until you press Send.", 13, DIM, false));
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
                 + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
                 + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    /** The log as a file in Downloads, attached to an email to us. */
+    private void sendReport() {
+        String report = "GPX Ride World " + version() + ", Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n" + DiagLog.text();
+        // Put together only here, so programs that collect addresses don't find it.
+        String to = TextUtils.join("@", new String[]{"hello", "gpxrideworld.com"});
+        Uri file = null;
+        try {
+            ContentValues c = new ContentValues();
+            c.put(MediaStore.Downloads.DISPLAY_NAME, "gpx-ride-world-report.txt");
+            c.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            file = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c);
+            try (OutputStream out = getContentResolver().openOutputStream(file)) { out.write(report.getBytes(StandardCharsets.UTF_8)); }
+        } catch (Exception e) {
+            DiagLog.add("Report: " + e);
+            file = null;
+        }
+        Intent mail = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_EMAIL, new String[]{to}).putExtra(Intent.EXTRA_SUBJECT, "GPX Ride World problem report");
+        if (file != null) {
+            mail.putExtra(Intent.EXTRA_STREAM, file).putExtra(Intent.EXTRA_TEXT, "What went wrong?\n\n");
+            mail.setClipData(ClipData.newRawUri("report", file));
+            mail.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else mail.putExtra(Intent.EXTRA_TEXT, "What went wrong?\n\n\n\n" + report); // no file: the report goes in the email itself
+        mail.setSelector(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))); // email apps only
+        try {
+            startActivity(mail);
+        } catch (ActivityNotFoundException e) {
+            mail.setSelector(null);
+            startActivity(Intent.createChooser(mail, "Send to " + to));
+        }
     }
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
