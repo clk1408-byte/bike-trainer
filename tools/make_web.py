@@ -19,6 +19,7 @@ UP = [k for k in RIDES if os.path.exists(R + W + k + "-up.json")]   # rides that
 files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
+shutil.copyfile(R + "android/assets/about.html", OUT + "about.html"); files.append("about.html")
 json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1a407e", "theme_color": "#174a8c",
            "icons": [{"src": "ride-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png"} for n in (192, 512)] + [{"src": "ride-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, open(OUT + "manifest.json", "w"), indent=1)
 art = sorted(os.listdir(R + "web/art"))   # icons and opening picture, from tools/make_art.py

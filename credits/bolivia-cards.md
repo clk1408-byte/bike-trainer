@@ -2,7 +2,7 @@
 
 | Card | Fact | Source |
 |---|---|---|
-| La Cumbre | 4,640 m | height of the course (FABDEM); travel pages say 4,650 to 4,700 m |
+| La Cumbre | 4,640 m | height of the course; travel pages say 4,650 to 4,700 m |
 | | air about 40% thinner | daytrip.com, La Cumbre; agrees with the standard atmosphere |
 | | alcohol for Pachamama | several riders' reports, e.g. manvsglobe.com, theoccasionaltraveller.com |
 | The old road | 1930s, much by Paraguayan prisoners, less than 3 m wide in places | Wikipedia, Yungas Road |

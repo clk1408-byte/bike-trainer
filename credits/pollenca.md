@@ -13,5 +13,5 @@ The line of the road, the shore, the beaches, outlines of 4,666 houses, streets,
 - Heights come from a 30 m grid with woods and houses taken off. Between the points they are smoothed, so short dips and bumps are missing and a steep bit can be a few percent off.
 - Heights of most houses, and what they look like. No front is a copy of the real one.
 - Single pines inside a wood, garden and dry stone walls, lampposts where the map has none, boats, parked cars and sunshades.
-- Everybody and everything that moves, the goats and sheep, and all delivery trucks. The trucks are a theme of this ride and have nothing to do with the company whose name they carry: it did not make, pay for or approve any of this. The lettering is one setting, `LIVERY` in `tools/world_mallorca.js`.
+- Everybody and everything that moves, the goats and sheep, and all delivery trucks. The trucks are a theme of this ride. They carry no name or logo.
 - No photos were used.

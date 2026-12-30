@@ -71,6 +71,12 @@ try:
     check("unknown course", post("/world", dict(W, key="champlain"))[0] == 409)
     check("take me off", post("/world", {"id": who(1), "remove": True}) == (200, {}) and [x["name"] for x in post("/world", {"key": "champlain.2"})[1]["top"]] == ["Ann"])
     check("saved on disk, ids hashed", who(2) not in open(state + "/world.json").read())
+    sam = dict(A, id="abcdef01", name="Sam", key="tremblant", len=90000, secs=9000, w=200, at=1.8e9)
+    post("/lap/ABCDEFGH23", sam); post("/lap/ABCDEFGH23", dict(sam, id="abcdef02", name="Kim")); post("/board/ABCDEFGH23", sam)
+    check("delete my data", post("/forget", {"id": "abcdef01", "world": who(2)}) == (200, {}))
+    check("lap summaries gone, others kept", '"abcdef01"' not in open(state + "/laps.log").read() and '"abcdef02"' in open(state + "/laps.log").read())
+    check("off the group's board and everybody's", "Sam" not in [x["name"] for x in post("/board/ABCDEFGH23", {"id": "abcdef02", "name": "Kim", "key": "tremblant"})[1]["top"]] and post("/world", {"key": "champlain.2"})[1]["top"] == [])
+    check("delete refuses junk", post("/forget", b"[]")[0] == 400)
     check("the group's board is untouched", post("/board/ABCDEFGH23", dict(A, key="tremblant"))[1]["top"][0]["name"] == "Bob")
     import ride_world as rw
     import glob

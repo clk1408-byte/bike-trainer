@@ -29,6 +29,7 @@ try:
     p.kill(); p.wait(); p = start(**S); check("remembers after a restart", post({"do": "info", "rider": A})[1]["connected"])
     c = http.client.HTTPConnection("127.0.0.1", P, timeout=5); c.putrequest("POST", "/strava/GOODGROUP2"); c.putheader("Content-Length", "9000000"); c.endheaders(); check("too large", c.getresponse().status == 413)
     j = json.load(open(f)); k = list(j)[0]; j[k]["expires"] = 0; j[k]["refresh"] = "old"; p.kill(); p.wait(); json.dump(j, open(f, "w")); p = start(**S); s, r = post({"do": "check", "rider": A, "upload": "5"}); check("permission ended", s == 502 and "again" in r["error"] and not post({"do": "info", "rider": A})[1]["connected"], r)
+    post({"do": "connect", "rider": A, "code": "good"}); check("delete my data ends it at Strava", post({"do": "forget", "rider": A}) == (200, {"connected": False}) and json.load(open(f)) == {})
     post({"do": "connect", "rider": A, "code": "good"}); check("disconnects", post({"do": "disconnect", "rider": A}) == (200, {"connected": False}) and json.load(open(f)) == {})
     for _ in range(31): s, j = post({"do": "connect", "rider": B, "code": "bad"}, None)
     check("too many sign-ins", "Too many" in j["error"], j)

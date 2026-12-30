@@ -11,8 +11,10 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The leaderboard. Your ten best laps of each route are kept on the phone. Everybody's is on the Pi (server/ride_world.py):
@@ -137,6 +139,31 @@ final class Board {
         else if (Store.prefs(c).contains("world_id")) e.putBoolean("world_leave", true);
         e.apply();
         send(c);
+    }
+
+    /**
+     * "Delete my data": the Pi forgets this phone, on the leaderboard, in the lap summaries and at Strava. The leaderboard
+     * goes off first, so nothing is sent again meanwhile. Runs on a background thread.
+     */
+    static void forget(Context c) throws Exception {
+        SharedPreferences p = Store.prefs(c);
+        String was = p.getString("world", "");
+        p.edit().putString("world", "no").remove("lapout").apply();
+        try {
+            JSONObject b = new JSONObject().put("id", GroupRide.id(c));
+            if (p.contains("world_id")) b.put("world", secret(c));
+            if (!p.getString("strava_rider", "").isEmpty()) b.put("rider", p.getString("strava_rider", ""));
+            Set<String> to = new LinkedHashSet<>();
+            to.add(c.getString(R.string.world_board).replaceAll("/world$", "/forget"));
+            String group = p.getString("group", "");
+            if (!group.isEmpty()) to.add(group.replaceAll("/r/.*$", "/forget"));
+            for (String u : to) GroupRide.post(u, b.toString());
+            Strava.forget(c);
+        } catch (Exception e) {
+            p.edit().putString("world", was).apply();
+            throw e;
+        }
+        p.edit().remove("world_leave").remove("world_sent").remove("strava_rider").apply();
     }
 
     /** Sends what the Pi hasn't had: a best lap or a new name, or that the rider wants to come off. */
