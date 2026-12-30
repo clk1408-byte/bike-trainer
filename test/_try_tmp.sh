@@ -8,21 +8,18 @@ texts() { timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; 
 s() { sleep ${2:-1}; shot $1; texts $1; }
 home() { adb shell am force-stop $A; adb shell am start -n $A/.MainActivity >/dev/null; sleep 6; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -q 'text="Later"' && tap Later; }
 adb install -r -g apk/BikeTrainer.apk; adb logcat -c
-home; s 01-home
-tap Set; s 02-ftp; tap Cancel
-tap Find; s 03-find; tap Cancel; sleep 1; s 04-after-find
-home; tap "Tempo 4 x 8 min"; s 05-workout; tap Back; s 06-back
-home; tap Join; s 07-group; back; home
-tap History; s 08-history; tap Back
-home; tap Settings; s 09-settings; tap "Choose Rider"; s 10-rider; back
-tap "Send a problem report"; s 11-report 3; back; back
-home; tap Settings; tap "Connect Strava"; s 12-strava 6; back; back
-home; tap Running; s 13-running
-tap "Choose a route"; s 14-run-picker 30
-adb shell input tap 540 1440; s 15-run-world 90
-tap Options; s 16-options; tap Close; tap Leaderboard; s 17-board 5; tap Close
-tap "Start run"; s 18-run-box 3; tap Close; tap Back; s 19-back-from-world 3
-home; tap Cycling; tap "Choose a route"; sleep 30; tap Back; s 20-picker-back 3
+home; tap Settings; tap "Use my own Strava key instead"; s 01-own-key
+tap "Send a problem report"; s 02-report 5; back; back; s 03-after-report 3
+home; tap Set; adb shell input text 250; tap Save
+tap "Choose a route"; s 04-picker 60; tap Back; s 05-picker-back 4
+tap "Choose a route"; sleep 60; adb shell input tap 540 1440; s 06-world 90
+tap Leaderboard; sleep 4; tap Close; s 07-board-closed 4
+tap "Start ride"; s 08-box 4; tap Close
+home; tap Running; tap "Choose a route"; sleep 60; adb shell input tap 540 1440; s 09-run-world 90
+tap "Start run"; s 10-run-box 4; tap "Try it without a treadmill"; s 11-run-try 30
+press finish; sleep 8; s 12-run-finished
+tap "Free run"; tap Start; tap "Try it without a treadmill"; s 13-run-live 10; press finish; sleep 6
+home; tap Cycling; tap "Free ride"; tap Start; tap "Try it without a trainer"; s 14-free-live 10
 echo "crashes: $(adb logcat -d -b crash | grep -c $A)" >> shots/result.txt
 cat shots/result.txt
 python3 -m pip install -q pillow >/dev/null 2>&1

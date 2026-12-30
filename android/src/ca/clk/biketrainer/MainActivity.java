@@ -760,8 +760,9 @@ public final class MainActivity extends Activity {
             step.setText(now == null ? "Complete" : s.hills() ? s.world.name : now.label);
             power.setText(s.watts < 0 ? "–" : String.valueOf(s.watts));
             powerSub.setText(s.hills() ? "watts · hill " + String.format(Locale.CANADA, "%.1f", s.world.slope()) + " %" : now != null && !now.erg() ? "watts · ERG off" : "target " + s.target() + " W");
-            left.setText(s.hills() ? Ride.km(s.world.length - s.world.d) : now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
-            leftSub.setText(s.hills() ? "km to go" : "left in step");
+            boolean open = s.plan.steps.size() == 1; // a free ride: the time you have ridden, as on the laptop (three hours "left" did not fit)
+            left.setText(s.hills() ? Ride.km(s.world.length - s.world.d) : open ? Ride.hms(s.movingS) : now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
+            leftSub.setText(s.hills() ? "km to go" : open ? "ride time" : "left in step");
             int i = s.plan.indexAt(s.pos);
             Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
             next.setText(after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + targetText(after, s.ftp));
