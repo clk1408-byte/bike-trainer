@@ -64,7 +64,7 @@ with sync_playwright() as p:
             ready(); g.wait_for_timeout(5000); check("a page that nobody uses opens the new version by itself, once", opened[0] == 2, opened)
         elif how == "touched": g.evaluate("dispatchEvent(new Event('pointerdown'))"); g.wait_for_timeout(12000); check("somebody who is using the page is not interrupted", opened[0] == 1, opened)
         else:
-            if "riding" in how: g.evaluate("document.getElementById('s-demo').click()"); g.wait_for_timeout(3000)
+            if "riding" in how: g.evaluate("document.querySelector('#s-demo').click();document.querySelector('#worlds [aria-current=true]').click()"); g.wait_for_timeout(3000)
             index(lambda s: keepit + "<!-- v2 -->"); g.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration(),w=navigator.serviceWorker.controller,t=Date.now();await r.update();while(navigator.serviceWorker.controller===w&&Date.now()-t<30000)await new Promise(f=>setTimeout(f,200))}"""); g.wait_for_timeout(4000)
             check("%s: the page stays when a new version comes" % how, opened[0] == 0 and not g.evaluate(v2) and g.evaluate("navigator.serviceWorker.controller.state") == "activated", opened)
         c.close(); index(lambda s: keepit)

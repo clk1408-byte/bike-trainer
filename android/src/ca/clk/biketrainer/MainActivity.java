@@ -12,6 +12,8 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -31,6 +33,7 @@ import android.os.Looper;
 import android.os.ParcelUuid;
 import android.provider.MediaStore;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -54,6 +57,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -90,7 +94,7 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         setContentView(root);
-        RideService.demo = getIntent().getBooleanExtra("demo", false);
+        if (!RideService.practice) RideService.demo = getIntent().getBooleanExtra("demo", false);
         handleStrava(getIntent());
         if (!hasPermissions()) requestPermissions(NEEDED, 1);
         showHome();
@@ -208,7 +212,12 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             RideService s = RideService.instance;
             if (s != null) {
-                if (s.justFinished != null) {
+                if (s.practiceOver) {
+                    s.practiceOver = false;
+                    toast(s.message);
+                    if (world != null) { world.destroy(); world = null; }
+                    showHome();
+                } else if (s.justFinished != null) {
                     File f = s.justFinished;
                     s.justFinished = null;
                     if (world != null) { world.destroy(); world = null; } // starts fresh next time
@@ -318,7 +327,32 @@ public final class MainActivity extends Activity {
 
     // ---- HOME ----
 
+    /** "Try it": a practice ride with a simulated trainer, in a world chosen first. Nothing is saved. */
+    private void tryIt() {
+        if (riding() || Store.activeJournal(this).exists()) { toast("Finish your own ride first."); return; }
+        if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+        RideService.practice = RideService.demo = true;
+        RideService.send(this, RideService.CONNECT);
+        showWorld();
+        world.tryOut();
+    }
+
+    /** The world for "Try it" is on the screen: ride it. */
+    void startPractice() {
+        RideService s = RideService.instance;
+        if (RideService.practice && screen == Screen.WORLD && !riding() && s != null && world != null && world.route != null) worldPress("start");
+    }
+
+    private void endPractice() {
+        if (!RideService.practice) return;
+        if (world != null) world.forgetTry();
+        RideService s = RideService.instance;
+        if (s != null) { s.endPractice(); s.practiceOver = false; }
+        RideService.practice = RideService.demo = false;
+    }
+
     private void showHome() {
+        endPractice();
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
@@ -350,6 +384,7 @@ public final class MainActivity extends Activity {
             devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
         }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+        devices.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         int ftp = Store.ftp(this);
         LinearLayout test = card(col, "FTP");
@@ -462,17 +497,10 @@ public final class MainActivity extends Activity {
             boolean run = Store.running(this);
             if (!run && Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
             RideService s = RideService.instance;
-            if (s == null || !s.ready()) {
-                msg.setText(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or tap Change on the first screen." : "Treadmill not connected yet. Wake it at the console, or tap Find on the first screen.")
-                        : Store.prefs(this).contains("trainer_addr")
-                        ? "Trainer not connected yet. Pedal to wake it, and force-stop other trainer apps such as Garmin Tacx, Wahoo or Zwift."
-                        : "Set up the trainer first: go back and tap Find.");
-                return;
-            }
+            Runnable ride = () -> { RideService.nextPlan = w; RideService.send(this, RideService.START); showLive(); };
+            if (s == null || !s.ready()) { connectBox(run, () -> { RideService now = RideService.instance; if (now != null && now.ready()) ride.run(); }, ride); return; }
             if (s.controlFailed) { msg.setText(s.message); return; }
-            RideService.nextPlan = w;
-            RideService.send(this, RideService.START);
-            showLive();
+            ride.run();
         });
         go.setTextSize(20);
         go.setMinHeight(dp(60));
@@ -548,18 +576,17 @@ public final class MainActivity extends Activity {
     void worldPress(String what) {
         RideService s = RideService.instance;
         if (what.equals("numbers")) { if (riding()) showLive(); else showHome(); return; }
+        if (what.equals("worlds")) { // the practice ride's "Back": end it, and offer the worlds again
+            if (RideService.practice) { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); }
+            return;
+        }
         if (what.equals("start")) {
             if (riding()) return;
             if (world.route == null) { toast("The route is still loading."); return; }
             boolean run = Store.running(this);
-            if (!run && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
-            if (s == null || !s.ready()) {
-                toast(run ? (Store.pod(this) ? "Foot pod or watch not connected yet. Wake it, or find it on the home screen." : "Treadmill not connected yet. Wake it at the console, or find it on the home screen.") : Store.prefs(this).contains("trainer_addr") ? "Trainer not connected yet. Pedal to wake it." : "Set up the trainer first, on the home screen.");
-                return;
-            }
-            RideService.nextWorld = world.route;
-            RideService.nextPlan = new Plan(world.route.name, run ? "Virtual run" : "Virtual ride", "480:00@free");
-            RideService.send(this, RideService.START);
+            if (s == null || !s.ready()) { connectBox(run, () -> worldPress("start"), this::startWorld); return; }
+            if (!run && !RideService.practice && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
+            startWorld();
             return;
         }
         if (s == null || !riding()) return;
@@ -575,8 +602,62 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void startWorld() {
+        if (world == null || world.route == null) return;
+        RideService.nextWorld = world.route;
+        RideService.nextPlan = new Plan(world.route.name, Store.running(this) ? "Virtual run" : "Virtual ride", "480:00@free");
+        RideService.send(this, RideService.START);
+    }
+
+    private AlertDialog connecting; // the box that offers to connect, while it is open
+
+    /** Start was pressed with nothing connected: connect right here, without leaving the world or the workout chosen. */
+    private void connectBox(boolean run, Runnable start, Runnable practice) {
+        if (connecting != null && connecting.isShowing()) return;
+        final SharedPreferences p = Store.prefs(this);
+        final String key = Store.machine(this);
+        LinearLayout box = vbox();
+        box.setPadding(dp(22), dp(8), dp(22), dp(4));
+        final TextView machine = text("", 15, DIM, false), strap = text("", 15, DIM, false), problem = text("", 15, ORANGE, false);
+        box.addView(deviceRow(run ? "Treadmill or foot pod" : "Trainer", machine, p.contains(key + "_addr") ? "Change" : "Find", v -> pickDevice(true)));
+        box.addView(deviceRow("Heart-rate strap (optional)", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+        box.addView(text(run ? "Press a button on the treadmill console to wake it." : "Pedal a few turns to wake the trainer, and wear the strap.", 14, DIM, false));
+        box.addView(problem);
+        final Button go = button(run ? "Start run" : "Start ride", GREEN, v -> { connecting.dismiss(); start.run(); });
+        box.addView(go, matchWrap(dp(10)));
+        box.addView(text("Just looking? Nothing is saved.", 14, DIM, false), matchWrap(dp(14)));
+        box.addView(button(run ? "Try it without a treadmill" : "Try it without a trainer", GREY, v -> {
+            if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+            if (Store.activeJournal(this).exists()) { toast("Finish your own ride first."); return; }
+            connecting.dismiss();
+            RideService.practice = RideService.demo = true;
+            RideService.send(this, RideService.CONNECT);
+            practice.run();
+        }), matchWrap(dp(6)));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle(run ? "Connect your treadmill to start" : "Connect your trainer to start")
+                .setView(scroll).setNegativeButton("Close", null).create();
+        connecting = d;
+        final Runnable look = new Runnable() {
+            @Override public void run() {
+                if (connecting != d || !d.isShowing()) return;
+                RideService s = RideService.instance;
+                machine.setText(status(Store.machine(MainActivity.this), s == null ? null : s.trainer, null));
+                strap.setText(status("strap", s == null ? null : s.strap, null));
+                problem.setText(s != null && s.controlFailed ? s.message : "");
+                boolean ready = s != null && s.ready() && !s.controlFailed;
+                go.setEnabled(ready);
+                go.setAlpha(ready ? 1 : .45f);
+                handler.postDelayed(this, 500);
+            }
+        };
+        d.show();
+        look.run();
+    }
+
     private void confirmFinish() {
-        new AlertDialog.Builder(this).setMessage("Finish and save this ride?")
+        new AlertDialog.Builder(this).setMessage(RideService.practice ? "End the practice ride? Nothing is saved." : "Finish and save this ride?")
                 .setPositiveButton("Finish", (d, x) -> RideService.send(this, RideService.FINISH))
                 .setNegativeButton("Keep riding", null).show();
     }
@@ -1065,14 +1146,46 @@ public final class MainActivity extends Activity {
         stravaCard(col, p);
 
         LinearLayout help = card(col, "If something goes wrong");
-        help.addView(button("Share log", GREY, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, DiagLog.text()), "Share log"))));
+        help.addView(button("Send a problem report", GREY, v -> sendReport()));
+        help.addView(text("Saves the report to your Downloads folder and opens an email with it attached. Nothing is sent until you press Send.", 13, DIM, false));
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
         col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
                 + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
                 + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    /** The log as a file in Downloads, attached to an email to us. */
+    private void sendReport() {
+        String report = "GPX Ride World " + version() + ", Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n" + DiagLog.text();
+        // Put together only here, so programs that collect addresses don't find it.
+        String to = TextUtils.join("@", new String[]{"hello", "gpxrideworld.com"});
+        Uri file = null;
+        try {
+            ContentValues c = new ContentValues();
+            c.put(MediaStore.Downloads.DISPLAY_NAME, "gpx-ride-world-report.txt");
+            c.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            file = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c);
+            try (OutputStream out = getContentResolver().openOutputStream(file)) { out.write(report.getBytes(StandardCharsets.UTF_8)); }
+        } catch (Exception e) {
+            DiagLog.add("Report: " + e);
+            file = null;
+        }
+        Intent mail = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_EMAIL, new String[]{to}).putExtra(Intent.EXTRA_SUBJECT, "GPX Ride World problem report");
+        if (file != null) {
+            mail.putExtra(Intent.EXTRA_STREAM, file).putExtra(Intent.EXTRA_TEXT, "What went wrong?\n\n");
+            mail.setClipData(ClipData.newRawUri("report", file));
+            mail.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } else mail.putExtra(Intent.EXTRA_TEXT, "What went wrong?\n\n\n\n" + report); // no file: the report goes in the email itself
+        mail.setSelector(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))); // email apps only
+        try {
+            startActivity(mail);
+        } catch (ActivityNotFoundException e) {
+            mail.setSelector(null);
+            startActivity(Intent.createChooser(mail, "Send to " + to));
+        }
     }
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
@@ -1221,7 +1334,7 @@ public final class MainActivity extends Activity {
                 Store.prefs(this).edit().putString(key + "_addr", oldAddr).putString(key + "_name", oldName).putInt(key + "_type", oldType).apply();
             }
             RideService.send(this, RideService.CONNECT);
-            showHome();
+            if (connecting == null || !connecting.isShowing()) showHome(); // from the connect box: stay where you are
         });
         dlg.show();
         try {

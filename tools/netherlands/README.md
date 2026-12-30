@@ -10,6 +10,6 @@ Folders come from the environment: `NL_RAW` (downloads), `NL_DATA` (satellite pi
 | `course.py` | The middle of the path, its width, surface and height, and where the rider keeps |
 | `lanes.py` | The streets, rails and canals beside the path that cars, trams, trains and boats follow |
 
-Then `tools/build_ride.py <ride> <folder>` and `tools/build.sh`.
+Then `tools/build_ride.py <ride> <folder>` and `tools/build.sh`. The build ends with `bed.py`, which notes how far the streets beside the path lie level with it (`dutch.bed` in the ride file); it can be run again on its own.
 
 What `NL_RAW` holds: `line.pkl` (the course, a point every 5 m in EPSG:25831, and the OpenStreetMap way of each point), `osm.pkl`, `ahn/` (AHN ground and surface at 0.5, 4 and 20 m), `bgt_<kind>.pkl` (BGT shapes that are valid today: leave out what has an `eindRegistratie`, or old and new shapes lie on top of each other), `pand.parquet` and `lod13.parquet` (3DBAG). It is about 700 MB and not in the repository.
