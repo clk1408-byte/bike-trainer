@@ -13,7 +13,7 @@ state = lambda g: json.loads(g.evaluate("App.state()")); cfg = lambda g: json.lo
 def choose(g, k): g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
 def far(g):   # if he is never seen far ahead, say what the ride was doing
     try: g.wait_for_function("window.__far&&__far.ghost.d-__far.d>150&&__far.ghost.v>__far.v+5", timeout=90000)
-    except Exception: raise AssertionError("never saw Silvio far ahead: %s" % {k: v for k, v in state(g).items() if k in ("phase", "time", "d", "v", "watts", "ghost", "message")} + " farthest: %s" % g.evaluate("window.__far&&{d:__far.d,v:__far.v,ghost:__far.ghost}")) from None
+    except Exception: raise AssertionError("never saw Silvio far ahead: %s" % {k: v for k, v in state(g).items() if k in ("phase", "time", "d", "v", "watts", "ghost", "message")} + " farthest: %s" % g.evaluate("window.__far&&{d:__far.d,v:__far.v,ghost:__far.ghost}") + " log: %s" % g.evaluate("App.log().slice(-12)")) from None
 def sent(g, page): return [w for k, w in g.evaluate("__w") if w.startswith(page)]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
@@ -43,8 +43,8 @@ with sync_playwright() as p:
     # and when you don't beat him: no message, he rides out of sight
     g.close(); g = page(); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close"); choose(g, "parkway"); g.evaluate("rideWorld.seek(3000)"); g.click("[data-p=start]"); g.wait_for_function("(JSON.parse(App.state()).ghost||{}).state===2", timeout=120000); g.evaluate("setInterval(()=>{const a=JSON.parse(App.state()),f=window.__far;if(a.ghost&&a.ghost.state===3&&(!f||a.ghost.d-a.d>f.ghost.d-f.d))window.__far=a},200)")   # the farthest he got, noted by the page from before he leaves: a slow computer can't miss it
     g.evaluate("window.__watts=60"); g.wait_for_function("(JSON.parse(App.state()).ghost||{}).state===3", timeout=150000); g.wait_for_timeout(600); s = state(g)
-    check("not a word when you lose", not s["ghost"]["won"] and not s["ghost"]["title"] and not g.is_visible("#rival"), s["ghost"]); g.evaluate(draw); check("still on the road", g.evaluate("!!rideWorld.app.where('ghost')"))
-    # no pictures until he has got away: on a slow computer they stop the page long enough to call him off
+    check("not a word when you lose", not s["ghost"]["won"] and not s["ghost"]["title"] and not g.is_visible("#rival"), s["ghost"]); g.evaluate("()=>{rideWorld.app.step(.05);rideWorld.place(.05)}"); check("still on the road", g.evaluate("!!rideWorld.app.where('ghost')"))
+    # nothing is drawn until he has got away: on a slow computer that stops the page long enough to call him off
     far(g); s = g.evaluate("window.__far"); check("far away", s["ghost"]["d"] - s["d"] > 150 and s["ghost"]["v"] > s["v"] + 5, s); check("silent to the end", not g.is_visible("#rival")); g.evaluate("rideWorld.setView(0)"); g.evaluate(draw); g.screenshot(path=out + "/v-far.png"); g.wait_for_function("!JSON.parse(App.state()).ghost", timeout=30000); check("and gone", not g.is_visible("#rival"))
     r.bring_to_front(); r.wait_for_function("JSON.parse(App.state()).finish>0", timeout=240000); r.wait_for_timeout(400); s = state(r)
     check("still climbing", s["v"] > .5 and s["d"] > 72350, s); check("a finish time", re.fullmatch(r"[\d:]+\d\d", r.inner_text("#fin b")), r.inner_text("#fin")); check("no ghost here", "ghost" not in s); r.evaluate(draw); r.screenshot(path=out + "/v-race.png")
