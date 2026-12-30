@@ -15,10 +15,11 @@ with sync_playwright() as p:
     g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'amsterdam'});localStorage['gpxride.state']=JSON.stringify({pick:'amsterdam'})")
     g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&rideWorld.R.dutch", timeout=170000); g.evaluate("document.querySelector('#s-close')?.click()")
     r = json.loads(g.evaluate("JSON.stringify({name:rideWorld.R.name,len:rideWorld.R.len,up:rideWorld.R.up,lo:rideWorld.R.lo,hi:rideWorld.R.hi})")); check("the ride", r["name"] == "Amsterdam, Edam, Purmerend" and abs(r["len"] - 40565) < 60 and r["up"] < 160 and r["lo"] > -4 and r["hi"] < 14, r)
-    LOOK = """d=>{const W=rideWorld;W.seek(d);for(let i=0;i<20;i++)W.place(.05);W.scan.flush();W.render();const R=W.R,s=W.dutch.stat(),o=W.app.where().o,h=W.scan.half(d);return{...s,off:o,half:h,on:W.dutch.klass(...['x','z'].map(k=>R[k][Math.round(d/5)]))}}"""
+    # the rider swings left of the middle to pass a slower cyclist, so where they keep is read once they have stopped and are back in their place
+    LOOK = """d=>{const W=rideWorld;W.seek(d);for(let i=0;i<20;i++)W.place(.05);const passing=W.app.where().o;W.st.v=0;for(let i=0;i<60;i++)W.place(.05);W.scan.flush();W.render();const R=W.R,s=W.dutch.stat(),o=W.app.where().o,h=W.scan.half(d);return{...s,off:o,passing,half:h,on:W.dutch.klass(...['x','z'].map(k=>R[k][Math.round(d/5)]))}}"""
     held = []
     for km, what in ((.1, "the canals"), (6.6, "over the IJ"), (12, "the meadows"), (19.72, "Monnickendam"), (23, "the dike"), (27.2, "Volendam"), (31.6, "Edam"), (40.3, "Purmerend")):
-        q = g.evaluate(LOOK, km * 1000); held.append(q["held"]); check(what + ": there", q["held"] > 8 and q["parts"] > 15 and q["wait"] == 0, q); check(what + ": on the path, to the right", 0 <= q["off"] < q["half"], q); check(what + ": people", q["folk"] >= 3, q)
+        q = g.evaluate(LOOK, km * 1000); held.append(q["held"]); check(what + ": there", q["held"] > 8 and q["parts"] > 15 and q["wait"] == 0, q); check(what + ": on the path, to the right", 0 <= q["off"] < q["half"], q); check(what + ": on the path while passing", abs(q["passing"]) < q["half"], q); check(what + ": people", q["folk"] >= 3, q)
     check("squares behind are let go", max(held) < 75, held)
     q = g.evaluate("""()=>{const W=rideWorld;W.seek(300);let far=0;for(let i=0;i<900;i++){W.st.d+=.4;W.st.v=8;W.place(.05);const f=W.dutch.folk().filter(p=>!p.walk);for(const p of f)far=Math.max(far,Math.abs(p.o)-W.scan.half(p.d))}return[W.st.d,far]}"""); check("cyclists stay on the path", q[1] < .35, q)
     # cars, trams, trains, boats and animals: they are there, they give way to the rider, and no car drives in a canal
