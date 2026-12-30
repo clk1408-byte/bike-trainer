@@ -7,6 +7,9 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
 gs = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18094"], stdout=subprocess.PIPE); gs.stdout.readline()
+# The ride's one-second clock runs in a worker. When drawing freezes the page for some seconds, the worker's ticks queue up and all run before the
+# made-up trainer is heard again: the app takes it for silent, pauses, and calls Silvio off. With the page's own timer (the app's fallback) they don't pile up.
+PAGE_CLOCK = "window.Worker=function(){throw Error('the page keeps the time')}"
 def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
@@ -25,7 +28,7 @@ try:
             try: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18094")))
             except Exception: r.abort()
         def rider(name, first):
-            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.route("https://ride.example.ts.net/**", pi)
+            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.add_init_script(PAGE_CLOCK); c.route("https://ride.example.ts.net/**", pi)
             g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/%s" % (srv.server_port, "?ghost" if first else "")); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
             g.fill("#s-name", name); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/TOGETHER22"); g.click("#s-join"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
             g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", "parkway"); g.wait_for_function("document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('parkway')", timeout=180000); g.wait_for_timeout(500); g.evaluate("rideWorld.seek(3000)"); return g
