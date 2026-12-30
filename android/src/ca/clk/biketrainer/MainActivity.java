@@ -540,7 +540,7 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private static String targetText(Plan.Step s, int ftp) {
+    static String targetText(Plan.Step s, int ftp) {
         if (s.kind == Plan.TEST) return "all out";
         if (s.kind == Plan.FREE) return "ERG off";
         long a = Math.round(ftp > 0 ? s.from * ftp / 100 : s.from), b = Math.round(ftp > 0 ? s.to * ftp / 100 : s.to);

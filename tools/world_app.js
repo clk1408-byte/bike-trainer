@@ -4,8 +4,18 @@ const APP=(()=>{
   const keys=document.createElement('div');keys.id='keys';
   keys.innerHTML=(window.LAPTOP?'<button data-p="worlds" class="pre">Back</button>':'')+'<button data-p="worlds" class="go" id="kw" hidden>Back</button><button data-p="numbers" class="pre">'+(window.LAPTOP?'Home':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
-    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button><button data-p="numbers" class="go">'+(window.LAPTOP?'Home':'Numbers')+'</button><button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
+    +'<button data-p="pause" class="go" id="kp">Pause</button><button data-p="skip" class="go" id="ks">Skip step</button>'+(window.LAPTOP?'<button data-p="numbers" class="go">Home</button>':'')+'<button id="shot" class="go">Photo</button><button id="opt" aria-expanded="false" aria-controls="menu">Options</button><button data-p="finish" class="go stop">Finish</button>'+(window.LAPTOP?'<button data-p="full">Full screen</button>':'');
   $('dash').append(keys);
+  /* a workout: its step and what comes next in words, and the whole of it as a small chart where the hill profile was */
+  const wk=document.createElement('div');wk.id='wk';wk.hidden=true;wk.setAttribute('role','img');wk.setAttribute('aria-label','The workout, and where you are in it');$('prof').append(wk);let plan='';
+  const zoneInk=p=>p<56?'#6b7785':p<76?'#3b82f6':p<88?'#2bb673':p<106?'#e0a81e':p<121?'#f07a2b':'#e5484d';
+  function workout(on){
+    const c=on&&A.chart;wk.hidden=!c;document.body.classList.toggle('workout',!!c);if(!c){plan='';return}
+    const total=c.reduce((t,s)=>t+s[0],0),k=JSON.stringify(c),X=t=>+(1000*t/total).toFixed(1);
+    if(k!==plan){plan=k;const top=Math.max(120,...c.map(s=>Math.max(s[1],s[2])*1.05)),Y=v=>+(100-100*v/top).toFixed(1);let t=0;
+      wk.innerHTML='<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+c.map(([secs,from,to,erg])=>{const a=X(t),b=X(t+=secs)-2;return'<path d="M'+a+' 100V'+Y(erg?from:100)+'L'+b+' '+Y(erg?to:100)+'V100Z" fill="'+(erg?zoneInk(Math.max(from,to)):'#8b5cf6')+'"/>'}).join('')+'<rect class="done" x="0" y="0" height="100"/><rect class="at" y="0" width="4" height="100"/></svg>'}
+    const x=X(Math.min(A.pos,total));wk.querySelector('.done').setAttribute('width',x);wk.querySelector('.at').setAttribute('x',Math.min(996,Math.max(0,x-2)));
+  }
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,PLACE.credit,speedB)}
@@ -144,11 +154,12 @@ const APP=(()=>{
       if(A.run){const s=st.v>.3?Math.round(1000/st.v):0;$('aw').textContent=s?(s/60|0)+':'+String(s%60).padStart(2,'0'):'–';$('at').textContent='pace'}
       $('nw').querySelector('small').textContent=A.run?'/km':'W';$('ac').parentNode.hidden=!!A.run;for(const e of keys.querySelectorAll('[data-p=easier],[data-p=harder],#level'))e.hidden=!!A.run;
 $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
-      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;$('stepline').textContent=A.step+(A.left?', '+A.left+' left':'')}
+      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;const now=A.step+(A.left?', '+A.left+' left':''),then=A.next||'',l=$('stepline');if(l.dataset.t!==now+then){l.dataset.t=now+then;l.textContent=now;if(then){const n=document.createElement('span');n.textContent=then;l.append(n)}}}
     else $('stepline').hidden=true;
+    workout(on);
     if(A.photos!==undefined&&A.photos!==auto){auto=!!A.photos;paintAuto()}if(A.draft!==undefined)draft=!!A.draft;paintDraft();showZone();
     showPals();del.hidden=on||!pick.startsWith('pack-');
-    const k=[on,!!A.step,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
+    const k=[on,!!A.step,!!A.next,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
   }
   /* between updates, roll on at the last known speed and close any gap gently */
   function step(dt){
