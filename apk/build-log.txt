@@ -7,11 +7,12 @@ Ride versions: amsterdam 1, bolivia 1, champlain 2, frank-kenny 1, moraine 1, pa
 Group ride server: 131 checks passed
 Strava on the Pi: 33 checks passed
 Laptop core: 62745 checks passed, same as the Android app
+Ghost left far behind in a group: still beaten
 Lap summaries: checked
 Laps: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 269
+version: 273
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -35,5 +36,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 269, "name": "1.269", "size": 52884143, "sha256": "9e9fb7568f9dac63303426f130ed92070d847e313de4215db2e29b55ff778758"}
--rw-r--r-- 1 runner runner 52884143 Dec 29 22:58 ../apk/BikeTrainer.apk
+{"code": 273, "name": "1.273", "size": 52953856, "sha256": "f7de8470f5996917f513acc09890a62d6a007fd5ec1e72ca5a0ffb1aa3dfc31d"}
+-rw-r--r-- 1 runner runner 52953856 Dec 30 01:26 ../apk/BikeTrainer.apk
