@@ -11,7 +11,7 @@ def sub(a, b):
 sub("<title>GPX Ride World</title>", '<title>GPX Ride World</title><link rel="manifest" href="manifest.json"><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="32x32" href="tab-32.png"><link rel="icon" type="image/png" sizes="96x96" href="tab-96.png"><link rel="icon" type="image/png" sizes="192x192" href="ride-192.png"><link rel="apple-touch-icon" href="ride-touch-180.png"><meta name="theme-color" content="#174a8c"><meta name="referrer" content="no-referrer">')
 sub("</style>", rd("web/ride.css") + "</style>")
 sub('</style></head><body class="app">', '</style></head><body class="app">\n' + rd("web/opening.html"))
-sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUILD='%s';\n" % hashlib.sha256((h + rd("web/core.js") + rd("web/ride.js")).encode()).hexdigest()[:6] + rd("web/core.js") + rd("web/ride.js") + '</script>\n<script src="three.min.js"></script>')
+sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUILD='%s';\n" % hashlib.sha256((h + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js")).encode()).hexdigest()[:6] + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js") + '</script>\n<script src="three.min.js"></script>')
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
 RIDES = sorted(f[:-5] for f in os.listdir(R + "tools/rides") if f.endswith(".json"))
@@ -32,5 +32,10 @@ def offline(out):
     app = {f: mark(f) for f in files if not any(f in v for v in rides.values())}; t = rd("web/sw.js"); a = "const APP = {}, RIDES = {},"; assert t.count(a) == 1
     open(out + "sw.js", "w", encoding="utf-8").write(t.replace(a, "const APP = %s, RIDES = %s," % (json.dumps(app), json.dumps(rides)))); return hashlib.sha256(json.dumps([app, rides]).encode()).hexdigest()[:12]
 v = offline(OUT)
+# the move to gpxrideworld.com, which Cloudflare serves from this folder: the page that receives a rider's things, and the sign
+# that the new address is live, which the old one is allowed to read
+shutil.copyfile(R + "web/move.html", OUT + "move.html")
+open(OUT + "moved.json", "w").write('{"app":"gpx-ride-world"}\n')
+open(OUT + "_headers", "w").write("/moved.json\n  Access-Control-Allow-Origin: https://clk1408-byte.github.io\n  Cache-Control: no-store\n")
 open(OUT + ".nojekyll", "w").close()
 print("docs: %d KB, version %s" % (sum(os.path.getsize(OUT + f) for f in files) // 1024, v))

@@ -11,9 +11,11 @@ const App = (() => {
   // the Parkway was changed once and only its start moved: laps saved on the first course count on the second
   for (const k of ['parkway', 'run-parkway']) if (laps[k]) { laps[k + '.2'] = (laps[k + '.2'] || []).concat(laps[k]).sort((a, b) => b.kmh - a.kmh).slice(0, 10); delete laps[k]; write('laps', laps); }
 
+  const HOME = () => ['clk1408-byte.github.io', 'gpxrideworld.com'].includes(location.hostname); // the real page, not a test or a copy
+
   // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
   const tlog = (() => {
-    const TO = window.__trainerLog || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
+    const TO = window.__trainerLog || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac/.test(ua) && navigator.maxTouchPoints > 1, mac = !ios && /Mac/.test(ua), android = /Android/.test(ua);
     const system = () => (ios ? 'iPhone or iPad' : mac ? 'Mac' : android ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : 'Linux') + ', ' + (/Bluefy/.test(ua) ? 'Bluefy' : /Edg/.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'another browser');
     /* the name a trainer sends, without an owner's name or a serial number */
@@ -271,7 +273,7 @@ const App = (() => {
     } };
 
   // ---- the leaderboard: your best laps are kept here. Everybody's is on the Pi (server/ride_world.py): every rider's best lap of every course goes there, the ones ridden before too, until they turn it off ----
-  const WORLD = window.__world || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
+  const WORLD = window.__world || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
   const worldPost = b => fetch(WORLD, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
   const secret = () => { if (!cfg.worldId) { cfg.worldId = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); } return cfg.worldId; }; // only this laptop and the Pi see it, so nobody else can change your row
   const onBoard = () => cfg.world !== 'no', publicName = () => cfg.name.trim() || 'Rider ' + (parseInt(secret().slice(0, 6), 16) % 900 + 100); // your own name, or a made-up one
@@ -329,7 +331,7 @@ const App = (() => {
   lapLog.send();
 
   // ---- Strava: the Pi holds the key and passes each ride on ----
-  const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
+  const PI = window.__strava || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
   const strava = { info: null, note: '', busy: false,
     async ask(o) {
       const to = [PI, cfg.group && cfg.group.replace('/r/', '/strava/')].filter(Boolean); // the second is for a Pi not updated yet
@@ -341,7 +343,7 @@ const App = (() => {
     /* a laptop that never tried Strava has nothing to ask about */
     async look() { if (!PI && !cfg.group) { this.info = null; this.note = ''; return paintStrava(); } if (!cfg.rider) { this.info = { connected: false }; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
     async connect() {
-      if (S.phase !== 'idle') return; try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
+      if (S.phase !== 'idle') return; if (window.movedTo) { this.note = 'Strava sign-in is now at ' + window.movedTo + '. Move there first (top of this page), then connect.'; return paintStrava(); } try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
         location.assign('https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: i.client, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'read,activity:write', state })); } catch (e) { this.note = e.message; paintStrava(); }
     },
     /* back from Strava's page: the address holds a one-time code */
