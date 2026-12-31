@@ -103,6 +103,12 @@ public final class WebCross {
             Files.write(d.resolve("cross" + k + ".csv"), j, StandardCharsets.UTF_8);
             Files.write(d.resolve("cross" + k + ".fit"), FitWriter.encode(Ride.parse(j), -18000));
         }
+        for (int i = 0; i < 60; i++) { // a friend's wheel: rolled on to the same moment as your own place, in and out of the slipstream
+            World f = new World("k", "n", new float[50], new float[50], 0);
+            f.d = 100; f.v = i % 7 * 1.5; f.shelter = i % 2 * .2;
+            double d = 90 + i * 37 % 230 / 10.0, v = i % 11, age = i % 9 * .5 - .5, mine = i % 5 * .9;
+            o.add("wheel " + f.v + " " + f.shelter + " " + d + " " + v + " " + age + " " + mine + " " + f.wheel(d, v, age, mine));
+        }
         Files.write(Paths.get(a[0], "cross.txt"), o, StandardCharsets.UTF_8);
     }
 }

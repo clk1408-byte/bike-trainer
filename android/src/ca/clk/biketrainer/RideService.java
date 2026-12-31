@@ -582,8 +582,8 @@ public final class RideService extends Service implements GattLink.Listener {
         if (group == null || world == null) return best;
         for (GroupRide.Pal p : group.pals) {
             if (!p.riding || p.v < 2 || !p.key.equals(world.key)) continue;
-            double gap = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0) - world.d;
-            if (gap > .5 && gap < 60 && (best == 0 || gap < best)) best = gap;
+            double gap = world.wheel(p.d, p.v, (now - p.at) / 1000.0, (now - tickAt) / 1000.0);
+            if (gap > 0 && (best == 0 || gap < best)) best = gap;
         }
         return best;
     }
@@ -593,6 +593,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (group == null) return;
         World w = phase == Phase.IDLE ? preview : world;
         try {
+            group.mineAt = tickAt;
             group.mine = new JSONObject().put("id", GroupRide.id(this)).put("name", Store.prefs(this).getString("rider_name", "Rider"))
                     .put("kit", Store.kit(this)).put("key", w == null ? "" : w.key).put("d", w == null ? 0 : Math.round(w.d * 10) / 10.0)
                     .put("v", phase == Phase.RIDING && w != null ? Math.round(w.v * 100) / 100.0 : 0).put("lap", w == null ? 0 : w.laps)

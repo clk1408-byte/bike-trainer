@@ -169,7 +169,7 @@ const App = (() => {
     paintLive(); group.tell();
   }
   /* metres to the nearest moving rider ahead on this road, 0 when there is none */
-  function ahead(now) { const w = S.world; let best = S.track ? S.track.ahead(w) : 0; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000) - w.d; if (g > .5 && g < 60 && (!best || g < best)) best = g; } return best; }
+  function ahead(now) { const w = S.world; let best = S.track ? S.track.ahead(w) : 0; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = w.wheel(p.d, p.v, (now - p.at) / 1000, (now - S.tickAt) / 1000); if (g && (!best || g < best)) best = g; } return best; }
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     if (S.run) { // the belt moves you. A runner is on a moving belt: at the finish just go on
@@ -258,14 +258,16 @@ const App = (() => {
   }
 
   // ---- riding with friends: once a second your place goes to the small server, and the others' come back ----
-  const group = { status: '', pals: [], ghost: null, busy: false, fails: 0, next: 0,
+  const group = { status: '', pals: [], ghost: null, busy: false, fails: 0, next: 0, trip: 0,
     async tell() {
       const link = cfg.group, now = Date.now(); if (!link || running() /* no group while running */ || this.busy || now < this.next) return; this.busy = true; const w = S.phase === 'idle' ? S.route : S.world, on = S.phase === 'riding';
-      const me = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key: w ? w.key : '', d: w ? Math.round(w.d * 10) / 10 : 0, v: on && w ? Math.round(w.v * 100) / 100 : 0, lap: w ? w.laps : 0, w: on ? Math.max(0, S.watts) : 0, riding: on };
+      const lead = on && w ? Math.max(0, Math.min(1.5, (now - S.tickAt + Math.min(1000, this.trip) / 2) / 1000)) : 0; // your place as it will be when it reaches the server
+      const me = { id: cfg.id, name: cfg.name || 'Rider', kit: cfg.kit, key: w ? w.key : '', d: w ? Math.round((w.d + w.v * lead) * 10) / 10 : 0, v: on && w ? Math.round(w.v * 100) / 100 : 0, lap: w ? w.laps : 0, w: on ? Math.max(0, S.watts) : 0, riding: on };
       try {
-        const send = async me => { const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t); return r; }, r = await send(me);
+        const send = async me => { const c = new AbortController(), t = setTimeout(() => c.abort(), 4500), r = await fetch(link, { method: 'POST', body: JSON.stringify(me), headers: { 'Content-Type': 'text/plain' }, signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); clearTimeout(t); return r; }, sent = Date.now(), r = await send(me);
         if (r.status === 503) throw Error('full'); if (!r.ok) throw Error('answer ' + r.status); const j = await r.json(); if (cfg.group !== link) return;
-        const all = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: Date.now() - (p.age || 0) * 1000 }));
+        this.trip = Date.now() - sent; const then = sent + this.trip / 2; // when the server worked out the ages: about half way through
+        const all = j.riders.slice(0, 9).filter(p => Number.isFinite(p.d) && Number.isFinite(p.v)).map(p => ({ id: String(p.id), name: String(p.name || 'Rider'), kit: p.kit, key: p.key, d: p.d, v: p.v, lap: p.lap | 0, w: p.w | 0, riding: !!p.riding, at: then - (p.age || 0) * 1000 }));
         /* the ghost travels as one more rider, with its state and seconds left in the outfit: ghost.2.85 */
         this.ghost = null; this.pals = all.filter(p => { const m = /^ghost\.([123])\.(\d+)$/.exec(p.kit); if (m && p.id !== ghostId() && p.riding && (!this.ghost || p.id < this.ghost.id)) this.ghost = Object.assign(p, { state: +m[1], left: +m[2] }); return !m; }); this.fails = 0; this.status = this.pals.length ? 'Connected' : 'Connected. Nobody else is here yet.';
         const g = S.ghost; if (S.phase === 'riding' && g && g.state && !g.guest && this.pals.some(p => p.riding && p.key === S.world.key)) await send({ id: ghostId(), name: 'Silvio', kit: 'ghost.' + g.state + '.' + Math.max(0, Math.ceil(g.left)), key: S.world.key, d: Math.round((g.d() + g.v() * Math.min(3, (Date.now() - S.tickAt) / 1000)) * 10) / 10, v: Math.round(g.v() * 100) / 100, lap: S.world.laps, w: g.watts, riding: true });
