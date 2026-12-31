@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #   'loop', from second (None: the loudest part), seconds          goes round and round
 #   'shot', from second (None: the loudest part), seconds          once
 #   'pass', seconds                                                something going by, its loudest moment kept and noted
+#   'by', from second, seconds, fade in, fade out                  the same, from a stretch picked by ear
 #   'calls', low Hz, high Hz, longest call, how many               single calls cut out, what is behind them taken off
 #   'clicks', low Hz, high Hz                                      a stork's bill: each click kept and nothing between
 S = {
@@ -68,6 +69,20 @@ S = {
  'roar1': (829453, '829/829453_3625328', 'itmightgetloud', 'CC0', 'Velodrome crowd', 'shot', None, 6.0),
  'roar2': (130568, '130/130568_2024417', 'benfree', 'CC0', 'Velodrome crowd', 'shot', None, 6.0),
  'lastlap': (503134, '503/503134_8472935', 'se2001', 'CC0', 'Last-lap bell', 'shot', None, 3.0),
+ 'mtlRobin': (554596, '554/554596_11335579', 'freesound.org user 11335579', 'CC0', 'American robin', 'calls', 1800, 8000, 2.2, 3),
+ 'mtlBlackbird': (616947, '616/616947_97550', 'freesound.org user 97550', 'CC0', 'Red-winged blackbird', 'calls', 1800, 8000, 1.6, 1),
+ 'mtlSparrow': (574403, '574/574403_97550', 'freesound.org user 97550', 'CC0', 'Song sparrow', 'calls', 2000, 9000, 3.0, 2),
+ 'mtlGoldfinch': (616983, '616/616983_97550', 'freesound.org user 97550', 'CC0', 'American goldfinch', 'shot', None, 3.5),
+ 'mtlCardinal': (467956, '467/467956_9786444', 'freesound.org user 9786444', 'CC0', 'Cardinal', 'calls', 1500, 7500, 1.6, 3),
+ 'mtlCrows': (673545, '673/673545_11532701', 'freesound.org user 11532701', 'CC0', 'Crows', 'shot', 2.0, 3.5),
+ 'mtlCicada': (616601, '616/616601_97550', 'freesound.org user 97550', 'CC0', 'Cicada', 'pass', 10.0),
+ 'mtlBells': (802078, '802/802078_14408616', 'freesound.org user 14408616', 'CC0', 'Church bells, far off', 'pass', 8.0),
+ 'mtlShip': (636075, '636/636075_3320549', 'freesound.org user 3320549', 'CC0', 'Ship horn', 'shot', 0, 6.0),
+ 'mtlCoaster': (535910, '535/535910_2061858', 'freesound.org user 2061858', 'CC0', 'Roller coaster, far off', 'pass', 8.0),
+ 'mtlOars': (438846, '438/438846_2524442', 'freesound.org user 2524442', 'CC0', 'Oars', 'shot', 8.0, 5.0),
+ 'mtlWater': (318064, '318/318064_4457609', 'freesound.org user 4457609', 'CC0', 'Water on the bank', 'shot', None, 4.5),
+ 'f1By': (150337, '150/150337_2214631', 'Ears68', 'CC0', 'Racing car going by', 'by', 77.6, 8.4, .8, 2.0),
+ 'f1Brake': (44289, '44/44289_201367', 'rfhache', 'CC BY 4.0', 'Racing car braking', 'by', 1.0, 6.0, 1.2, 2.0),
 }
 
 
@@ -168,6 +183,10 @@ for name, (n, path, who, lic, what, how, *p) in S.items():
         i = max(0, min(top - int(sec * R / 2), len(x) - int(sec * R)))
         y = fade(x[i:i + int(sec * R)].copy(), 1.2, 1.5)
         peak = (top - i) / R
+    elif how == 'by':
+        a, sec, fi, fo = p
+        y = fade(load(f)[int(a * R):int((a + sec) * R)].copy(), fi, fo)
+        peak = int(np.convolve(y[::320] ** 2, np.ones(50), 'same').argmax()) * 320 / R   # the loudest half second
     elif how == 'calls':
         lo, hi, longest, many = p
         gap = np.zeros(R // 2)

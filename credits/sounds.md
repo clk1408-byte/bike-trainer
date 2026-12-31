@@ -58,5 +58,19 @@ From freesound.org, picked by ear; cut short, made mono, some cleaned of backgro
 | Velodrome crowd | [829453](https://freesound.org/s/829453/) | itmightgetloud | CC0 |
 | Velodrome crowd | [130568](https://freesound.org/s/130568/) | benfree | CC0 |
 | Last-lap bell | [503134](https://freesound.org/s/503134/) | se2001 | CC0 |
+| American robin | [554596](https://freesound.org/s/554596/) | freesound.org user 11335579 | CC0 |
+| Red-winged blackbird | [616947](https://freesound.org/s/616947/) | freesound.org user 97550 | CC0 |
+| Song sparrow | [574403](https://freesound.org/s/574403/) | freesound.org user 97550 | CC0 |
+| American goldfinch | [616983](https://freesound.org/s/616983/) | freesound.org user 97550 | CC0 |
+| Cardinal | [467956](https://freesound.org/s/467956/) | freesound.org user 9786444 | CC0 |
+| Crows | [673545](https://freesound.org/s/673545/) | freesound.org user 11532701 | CC0 |
+| Cicada | [616601](https://freesound.org/s/616601/) | freesound.org user 97550 | CC0 |
+| Church bells, far off | [802078](https://freesound.org/s/802078/) | freesound.org user 14408616 | CC0 |
+| Ship horn | [636075](https://freesound.org/s/636075/) | freesound.org user 3320549 | CC0 |
+| Roller coaster, far off | [535910](https://freesound.org/s/535910/) | freesound.org user 2061858 | CC0 |
+| Oars | [438846](https://freesound.org/s/438846/) | freesound.org user 2524442 | CC0 |
+| Water on the bank | [318064](https://freesound.org/s/318064/) | freesound.org user 4457609 | CC0 |
+| Racing car going by | [150337](https://freesound.org/s/150337/) | Ears68 | CC0 |
+| Racing car braking | [44289](https://freesound.org/s/44289/) | rfhache | CC BY 4.0 |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ . Do not add NonCommercial recordings.
