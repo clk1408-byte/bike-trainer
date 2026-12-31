@@ -41,6 +41,7 @@ const PLACE=(()=>{
       bell(t,v,p){play('bell',t,v*.362,p)},clang(t,v,p){play('tram',t,v*.245,p)},whistle(t,v,p){play('freight',t,v,p)},
       honk(t,v){play('horn',t,v*.77,0)},drop(t){play('drip',t,.007,rnd()*1.6-.8,live)},
       sing(t,where){play(any(BIRDS[where]||BIRDS.andes),t,.012,rnd()*1.6-.8,live)},
+      far(t,name,v){play(name,t,v,rnd()*1.6-.8,live)},
       /* someone goes over the edge: a yell from close by that drops, dulls and dies away, and the far wall gives a little of it back */
       yell(t,pan=0,k=1){const L=3.6,p=Pan(),l=F('lowpass',5200),g=G(0),e=ctx.createDelay(1),w=G(.22),o=ctx.createOscillator(),vib=ctx.createOscillator(),va=G(13);if(p.pan)p.pan.value=clamp(pan,-.7,.7);o.type='sawtooth';for(const[a,f]of[[0,330],[.16,560],[.7,610],[1.5,520],[L,250]])a?o.frequency.exponentialRampToValueAtTime(f*k,t+a):o.frequency.setValueAtTime(f*k,t);vib.frequency.value=6.3;chain(vib,va,o.frequency);
         g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.setValueAtTime(.2,t+.55);g.gain.exponentialRampToValueAtTime(.0005,t+L);l.frequency.setValueAtTime(5200,t+.5);l.frequency.exponentialRampToValueAtTime(450,t+L);
@@ -49,6 +50,13 @@ const PLACE=(()=>{
   /* what can be heard at a place: y height, d metres of this ride, v speed in m/s. The water only from close by */
   function mixAt(y,d,v=0){if(!R.andes)return{tyre:0,water:0,birds:P===S.winter?0:R.forest?1:.7,drips:0,old:false};let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0;for(const f of R.andes.falls||[])w=Math.max(w,Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(Math.abs(d-f.d_m)/22)**4));
     return{tyre:s==='gravel'&&v>.5?.042*Math.sqrt(clamp(v/9,.15,1.4)):0,water:w<.02?0:.016*w,birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
+  /* Montreal's island on a summer day: many different things, one at a time and far apart, so none of them comes to be expected.
+     [recording, how loud, how often against the others, is it a bird, where it can be heard (x, z of the ride)] */
+  const CITY=x=>x<450,MTL=[['mtlRobin',.012,.6,1],['mtlBlackbird',.011,.6,1],['mtlSparrow',.011,.6,1],['mtlGoldfinch',.01,.5,1],['mtlCardinal',.01,.5,1],
+    ['mtlCrows',.009,.8],['mtlCicada',.007,1],['gull1',.01,.6],['gull2',.008,.5],['goose1',.01,.4],['duck2',.008,.5],['dog',.007,.4],['mtlWater',.007,.8],
+    ['mtlBells',.009,.8,0,CITY],['mtlShip',.008,.7,0,CITY],['mtlCoaster',.009,1.6,0,(x,z)=>Math.hypot(x+425,z+1810)<1500],['mtlOars',.008,1.4,0,(x,z)=>x>200&&z<200]];
+  let heard=[];
+  function island(x,z){const l=MTL.filter(e=>(!e[4]||e[4](x,z))&&!heard.includes(e[0]));let n=rnd()*l.reduce((s,e)=>s+e[2],0),e=l[0];for(const q of l){e=q;if((n-=q[2])<0)break}heard.push(e[0]);if(heard.length>7)heard.shift();return e}
   const land1=()=>R.andes?'andes':!R.dutch?'north':R.dutch.med?'med':'dutch';
   /* those who pass: the loudest engine, the nearest bike within 16 m, 9 where there are many (one that keeps beside you does not tick on and on), a runner and a train */
   /* where there are many bikes most of them pedal, without a sound, and one in three coasts */
@@ -78,12 +86,12 @@ const PLACE=(()=>{
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),d,v),still=v<.5;S(N.out.gain,(still?.45:.8)*(SURPRISE.busy()?.3:1),.6);S(N.water.gain,m.water,.6);S(N.tyre.gain,m.tyre,.35);N.surface(!!(R.andes&&m.old),t);
     {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);N.wheel(q.which,q.fast,t);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
-    if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
+    if(R.circuit){if((bird-=w)<0){bird=22+rnd()*30;const i=clamp(d/STEP|0,0,R.n-1),e=island(R.x[i],R.z[i]);N.far(t+.05,e[0],e[1])}}else if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   const credit=document.createElement('p');credit.id='soundcredit';credit.style.cssText='font-size:12px;opacity:.75;margin:0';credit.textContent='Recorded sounds from freesound.org, trimmed: adda_records, alukahn, Benboncan, dobroide, eliasheuninck, Guillermo_de_La_Matera, JustinAmolsch, klankbeeld, savvah, Soundholder, tim.kahn, uair01, WeenyBeany, xtrgamr, YleArkisto (CC BY) and others';
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   /* for the whistle and the bell that other parts play: the sound switch silences them too */
   /* for a sound that another part times itself, as the steam train does */
   const play=(name,level,pan)=>{wake();if(show&&ac&&ac.state==='running')N.play(name,ac.currentTime+.05,level,pan)};
-  return{ac:()=>{wake();return show?ac:null},step,but,play,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  return{ac:()=>{wake();return show?ac:null},step,but,play,island,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
