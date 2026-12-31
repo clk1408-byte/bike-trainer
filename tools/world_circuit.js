@@ -195,10 +195,24 @@ const CIRCUIT=(()=>{
       box(g,o[0],base,o[2],18,26,18,.6,'#8d9499')}
     // the casino: white and gold floors, stacked and turned
     {for(let i=0;i<6;i++){const w=62-i*7;box(g,300,base+i*5,-131,w,3.6,w*.72,.5+i*.12,'#e9e6de');box(g,300,base+i*5+3.6,-131,w-3,1.4,w*.72-3,.5+i*.12,'#c9a24a')}for(let i=0;i<14;i++){const a=i/14*TAU;rod(g,[300+Math.cos(a)*36,base,-131+Math.sin(a)*27],[300+Math.cos(a)*20,base+36,-131+Math.sin(a)*15],.6,'#f2f0ea',4)}}
-    // downtown, across the river to the west; the mountain behind it, with its cross
-    for(let i=0;i<70;i++){const x=-2700-h2(i,3)*900,z=-250+h2(i,7)*1500,h=45+h2(i,11)**2*165,w=28+h2(i,13)*26;box(g,x,base,z,w,h,w*(.6+h2(i,17)*.6),h2(i,19),['#8fa3b5','#a9b4bd','#76899c','#b7b2a8','#6f7f8d'][i%5])}
-    {const cx=-4500,cz=80,n=28,R0=1100,hill=(k,f)=>{const a=k/n*TAU,r=R0*f*(1+.12*Math.sin(a*3));return[cx+Math.cos(a)*r*.75,base+215*(1-f*f),cz+Math.sin(a)*r]};for(let k=0;k<n;k++)for(const[f0,f1]of[[0,.35],[.35,.7],[.7,1]])quad(g,hill(k,f0),hill(k,f1),hill(k+1,f1),hill(k+1,f0),'#4a6e45',.9+.15*h2(k,f1*9|0));
-      box(g,cx,base+212,cz,6,42,6,0,'#eef1f3');box(g,cx,base+238,cz,6,6,24,0,'#eef1f3')}
+    // downtown across the river, from the open map (tools/city_skyline.py): the towers as they stand, and low blocks wherever that shore is built up.
+    // Seen only from the east, so only the faces that look this way are drawn
+    {const city=R.circuit.city,C_=['#8fa9bd','#5f7589','#a3b8c4','#46586a','#c9c2b4','#a58f7c','#b9bcbd'],roofs=['#b3a99c','#9b8b7e','#c4bfb6','#8e9297','#a4988a'];
+      /* that shore rises from the water: everything stands on its ground, or it would be buried to the roof */
+      const gy=(x,z)=>Math.max(base,SCAN.height(x,z)||base),wall=(a,b,y,h,col,k)=>quad(g,[a[0],y-8,a[1]],[b[0],y-8,b[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]],col,k);
+      for(const[x,z,h,w,c]of city.blocks){const y=gy(x,z);wall([x+w/2,z+w/2],[x+w/2,z-w/2],y,h,roofs[c],1.05);wall([x-w/2,z+w/2],[x+w/2,z+w/2],y,h,roofs[c],.8);quad(g,[x-w/2,y+h,z+w/2],[x+w/2,y+h,z+w/2],[x+w/2,y+h,z-w/2],[x-w/2,y+h,z-w/2],roofs[c],.95)}
+      for(const[h,c,roof,...q]of city.towers){const n=q.length/2,at_=k=>[q[(k%n)*2],q[(k%n)*2+1]];let cx=0,cz=0,r=1e9;for(let k=0;k<n;k++){cx+=q[k*2]/n;cz+=q[k*2+1]/n}const y0=gy(cx,cz);
+        for(let k=0;k<n;k++){const a=at_(k),b=at_(k+1),nx=(b[1]-a[1]),nz=-(b[0]-a[0]),l=Math.hypot(nx,nz)||1,ex=(a[0]+b[0])/2-cx,ez=(a[1]+b[1])/2-cz,o=Math.sign(nx*ex+nz*ez)||1,fx=o*nx/l;r=Math.min(r,Math.hypot(ex,ez));if(fx>-.35){wall(a,b,y0,h,C_[c],.78+.3*Math.max(0,fx));for(let y=h*.3;y<h-8;y+=h*.3)quad(g,[a[0]+1*fx,y0+y,a[1]+1*o*nz/l],[b[0]+1*fx,y0+y,b[1]+1*o*nz/l],[b[0]+1*fx,y0+y+2.5,b[1]+1*o*nz/l],[a[0]+1*fx,y0+y+2.5,a[1]+1*o*nz/l],'#3d4a56',1)}}
+        if(roof===1)for(let k=0;k<n;k++){const a=at_(k),b=at_(k+1);quad(g,[a[0],y0+h,a[1]],[b[0],y0+h,b[1]],[cx,y0+h+34,cz],[cx,y0+h+34,cz],'#6f9d8c',.9+.15*(k%2))}
+        if(roof===2)rod(g,[cx,y0+h,cz],[cx,y0+h+36,cz],1.6,'#d8dde1',4)}}
+    // Habitat 67 on the near quay: concrete homes stacked in three hills, set back and forth
+    for(let i=0;i<26;i++){const t=i/25,x=-1100-t*170+0,z=470+t*260,tall=2+Math.round(3*Math.abs(Math.sin(t*Math.PI*3))),y=Math.max(base,SCAN.height(x,z)||base);for(let k=0;k<tall;k++)box(g,x+(h2(i,k)-.5)*14-k*2.5,y+k*5.4,z+(h2(i,k+9)-.5)*6,13,5,9.5,-.45+(h2(i,k+3)>.6?1.57:0),k%2?'#c3b8a6':'#b3a795')}
+    // the old port: the white clock tower, and the long grey grain silos
+    box(g,-1220,0,-720,11,base+38,11,0,'#e8e4da');box(g,-1220,base+38,-720,7,9,7,0,'#cfc9bc');ball(g,[-1220,base+50,-720],[4,5,4],'#8d9499',6,4);
+    for(let i=0;i<10;i++)rod(g,[-1670-i*4,0,700+i*17],[-1670-i*4,base+40,700+i*17],9,i%2?'#a9a59c':'#9c988f',7);box(g,-1688,base+40,776,16,7,176,-.23,'#8b877f');
+    // the mountain behind it all: long and low, higher at its south end, with the cross on the near shoulder
+    {const cx=-4750,cz=100,n=36,hill=(k,f)=>{const a=k/n*TAU,w=1+.1*Math.sin(a*3+1),sn=Math.sin(a);return[cx+Math.cos(a)*800*f*w,base+(225-30*f*Math.max(0,-sn)+12*f*Math.max(0,sn))*(1-f*f),cz+sn*1350*f*w]};for(let k=0;k<n;k++)for(const[f0,f1]of[[0,.35],[.35,.65],[.65,.85],[.85,1]])quad(g,hill(k,f0),hill(k,f1),hill(k+1,f1),hill(k+1,f0),h2(k,f1*9|0)>.5?'#46683f':'#537a48',.85+.2*h2(k+7,f1*9|0));
+      box(g,-4520,base+195,-420,5,40,5,0,'#f4f6f8');box(g,-4520,base+220,-420,5,5,22,0,'#f4f6f8')}
     // the big wheel of the amusement park, and the Jacques Cartier bridge
     {const o=[-425,base+27,-1810],r=24;for(let i=0;i<24;i++){const a=i/24*TAU,b=(i+1)/24*TAU,p=q=>[o[0]+Math.cos(q)*r,o[1]+Math.sin(q)*r,o[2]];rod(g,p(a),p(b),.6,'#e9ecee',3);if(i%2===0){rod(g,o,p(a),.3,'#c9ced2',3);ball(g,p(a),[1.8,1.8,1.8],['#c8262c','#1f5fa0','#e7b93c'][i/2%3],6,4)}}for(const s of[-1,1])rod(g,[o[0]+s*12,base,o[2]],o,.9,'#aeb4ba',4)}
     {const A=[-1480,-1530],B=[-75,-2030],n=24,P=(f,y)=>[mix(A[0],B[0],f),base+y,mix(A[1],B[1],f)],top=f=>30+10+34*Math.max(0,1-Math.abs(f-.3)*5)+34*Math.max(0,1-Math.abs(f-.62)*5);
@@ -208,10 +222,10 @@ const CIRCUIT=(()=>{
   /* ---- groundhogs on the grass inside the walls, and geese ---- */
   function hog(){const g=new Geo(),f='#8a6238',d='#4a3320';ball(g,[0,.19,0],[.17,.19,.27],f);ball(g,[0,.36,.2],[.11,.11,.12],f);ball(g,[0,.33,.3],[.06,.05,.05],'#b08a5c');for(const s of[-1,1]){ball(g,[s*.08,.45,.18],[.03,.035,.02],d,6,3);ball(g,[s*.05,.39,.3],[.016,.016,.016],'#141414',6,3);box(g,s*.1,0,.14,.07,.1,.13,0,d);box(g,s*.11,0,-.14,.08,.08,.14,0,d)}ball(g,[0,.14,-.3],[.05,.05,.14],d,6,4);return solid(g,true)}
   function goose(){const g=new Geo(),b='#7b6248',k='#17181a';ball(g,[0,.4,0],[.17,.17,.32],b);ball(g,[0,.36,-.28],[.11,.09,.14],'#e8e4da');rod(g,[0,.45,.22],[0,.78,.36],.05,k,6);ball(g,[0,.82,.38],[.07,.065,.09],k);ball(g,[0,.81,.34],[.075,.05,.03],'#f4f2ec',6,3);box(g,0,.77,.49,.05,.04,.1,0,k);for(const s of[-1,1])rod(g,[s*.07,.27,0],[s*.07,0,.02],.018,k,4);return solid(g,true)}
-  function animals(){const add=(make,d,o,cross)=>{const m=make();group.add(m);life.push({m,d,o,o0:o,cross,go:0,t:rr(0,6)})};
+  function animals(){const add=(make,d,o,cross)=>{const m=make();group.add(m);life.push({m,d,o,o0:o,cross,go:0,t:rr(0,6),hog:make===hog,off:make===hog&&Math.random()<.65})};
     for(const d of[330,640,1180,1900,2440,3050,3620,4050]){const s=Math.random()<.5?1:-1;if(inSpan(d,PITS))continue;add(hog,d+rr(-40,40),s*rr(6.9,7.8));if(Math.random()<.4)add(hog,d+rr(6,14),s*rr(6.9,7.8))}
     add(hog,rr(1300,2900),-7.4,true);for(const d of[1520,3380]){const s=turnAt(d)>0?1:-1;for(let i=0;i<5;i++)add(goose,d+i*rr(1.1,1.8),s*(7.2+rr(-.4,.6)))}}
-  function beasts(dt,me){const lap=wrap(me);for(const q of life){let e=q.d-lap;e-=Math.round(e/LAP())*LAP();q.m.visible=e>-60&&e<320;if(!q.m.visible){if(e<-60){q.go=0;q.o=q.o0}continue}q.t+=dt;
+  function beasts(dt,me){const lap=wrap(me);for(const q of life){let e=q.d-lap;e-=Math.round(e/LAP())*LAP();/* a groundhog is out some laps and not others, never the same ones */ if(q.hog&&e<-60&&q.go!==-1){q.off=Math.random()<.65;q.go=-1;q.o=q.o0}q.m.visible=!q.off&&e>-60&&e<320;if(!q.m.visible){if(e<-60&&!q.hog){q.go=0;q.o=q.o0}continue}if(q.go===-1&&e>0)q.go=0;q.t+=dt;
       if(q.cross){if(!q.go&&!car&&e<38&&e>15&&st.v>1)q.go=1;if(q.go){const to=-q.o0;q.o+=Math.sign(to-q.o)*Math.min(Math.abs(to-q.o),(e<7?7:4.6)*dt)}}
       const run=q.cross&&q.go&&Math.abs(q.o+q.o0)>.1,p=at(wrap(q.d),q.o),h=head(q.d);q.m.position.set(p[0],p[1]+(run?.08*Math.abs(Math.sin(q.t*14)):0),p[2]);
       q.m.rotation.y=run?h+(q.o0<0?-1:1)*TAU/4:h+(q.o>0?1:-1)*TAU/4+.5*Math.sin(q.t*.4+q.d);q.m.rotation.x=!run&&Math.sin(q.t*.7+q.d)>.7?-.5:0}}
