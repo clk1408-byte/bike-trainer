@@ -187,9 +187,18 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass  # group codes are secrets, so requests aren't logged
 
 
+def check_strava():
+    """Every few hours, for whoever hasn't been checked for a week."""
+    while True:
+        try: strava.sweep()
+        except Exception as e: print("Strava check failed:", type(e).__name__, flush=True)
+        time.sleep(6 * 3600)
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
     s = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     s.daemon_threads = True
+    if strava: threading.Thread(target=check_strava, daemon=True).start()
     print("Ride server on port %d" % port, flush=True)
     s.serve_forever()

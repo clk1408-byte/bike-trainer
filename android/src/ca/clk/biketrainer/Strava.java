@@ -39,7 +39,6 @@ final class Strava {
     static String server(Context c) { return Store.prefs(c).getString("strava_server", ""); }
     static boolean connected(Context c) { return !server(c).isEmpty() || !Store.prefs(c).getString("strava_refresh", "").isEmpty(); }
     static boolean ready(Context c) { return !server(c).isEmpty() || configured(c) && connected(c); }
-    static String athlete(Context c) { return Store.prefs(c).getString("strava_athlete", ""); }
 
     /** Strava's sign-in page, with your own key. */
     static Uri authorizeUri(Context c) { return authorize(c, "", clientId(c)); }
@@ -72,9 +71,9 @@ final class Strava {
         if (want.isEmpty() || !want.equals(state)) throw new IOException("That sign-in is out of date. Tap Connect Strava again.");
         p.edit().remove("strava_state").remove("strava_pending").apply();
         if (!group.isEmpty()) {
-            String name = ask(c, group, json("do", "connect", "code", code)).optString("name", "");
+            ask(c, group, json("do", "connect", "code", code));
             disconnectLocal(c);
-            p.edit().putString("strava_server", group).putString("strava_athlete", name).apply();
+            p.edit().putString("strava_server", group).apply();
             return;
         }
         JSONObject j = post("https://www.strava.com/oauth/token",
@@ -82,11 +81,6 @@ final class Strava {
                         + "&code=" + enc(code) + "&grant_type=authorization_code");
         disconnectLocal(c);
         saveTokens(c, j);
-        JSONObject athlete = j.optJSONObject("athlete");
-        if (athlete != null) {
-            String name = (athlete.optString("firstname", "") + " " + athlete.optString("lastname", "")).trim();
-            Store.prefs(c).edit().putString("strava_athlete", name).apply();
-        }
     }
 
     /** Forgets Strava; a ride server is told to forget you too, so runs on a background thread. */

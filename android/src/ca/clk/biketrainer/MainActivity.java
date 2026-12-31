@@ -1243,8 +1243,9 @@ public final class MainActivity extends Activity {
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
         LinearLayout strava = card(col, "Strava");
+        p.edit().remove("strava_athlete").apply(); // older versions kept the name; Strava allows seven days
         boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
-        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        strava.addView(text(on ? "Connected" : "Not connected", 16, on ? GREEN : DIM, true));
         // Above the Connect button, so it is seen before connecting
         Switch auto = new Switch(this);
         auto.setText("Send each ride and run to Strava when I finish (2 minutes or longer)");
@@ -1258,6 +1259,8 @@ public final class MainActivity extends Activity {
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
             own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "

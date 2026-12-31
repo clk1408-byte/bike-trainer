@@ -4,7 +4,8 @@ Set up with "sudo bash install.sh strava". Anyone with the app may sign in; Stra
 POST /strava  {"do": "info" | "connect" | "upload" | "check" | "disconnect", "rider": <the device's own random secret>, ...}
 A device reaches only the sign-in saved under its own secret, and Strava's passes never leave the Pi.
 Older apps send /strava/<group code>, which only takes the group given at setup.
-Kept on disk: each rider's Strava permission and first name. A ride only passes through."""
+Kept on disk: each rider's Strava permission, nothing else about them. A ride only passes through.
+Once a week each permission is tried, and one the rider has taken away inside Strava is deleted (sweep)."""
 import base64
 import binascii
 import hashlib
@@ -19,6 +20,7 @@ import urllib.parse
 import urllib.request
 
 BODY, RIDERS = 4_000_000, 100  # devices; Strava counts the people
+WEEK = 7 * 86400
 TRIES = 30  # sign-ins in 15 minutes, so nobody can use up Strava's allowance with made-up ones
 SITE = os.environ.get("STRAVA_SITE", "https://www.strava.com")  # changed only by the tests
 
@@ -33,6 +35,8 @@ class Strava:
         try:
             with open(self.path) as f: self.riders = json.load(f)
         except FileNotFoundError: self.riders = {}
+        named = [r for r in self.riders.values() if r.pop("name", None) is not None]  # kept by older versions
+        if named: self.save()
 
     @staticmethod
     def load():
@@ -61,12 +65,16 @@ class Strava:
             return e.code, j if isinstance(j, dict) else {}
         except (OSError, ValueError): raise Problem("The Pi can't reach Strava right now.")
 
-    def grant(self, **more):
+    def grant(self, who=None, **more):
         s, j = self.call("/api/v3/oauth/token", urllib.parse.urlencode({"client_id": self.config["id"], "client_secret": self.config["secret"], **more}).encode())
         if s == 429: raise Problem("Strava is busy. Try again in 15 minutes.")
         if s >= 500: raise Problem("Strava isn't answering properly. Try again later.")
+        # a wrong Client ID or Secret refuses everybody: that must never look like riders taking their permission away
+        if any(isinstance(e, dict) and e.get("resource") == "Application" for e in j.get("errors") or []): raise Problem("Strava didn't accept the app's key. Check the Client ID and Secret on the Pi.")
+        if s not in (200, 400, 401): raise Problem("Strava isn't answering properly. Try again later.")
         if s != 200 or not j.get("access_token") or not j.get("refresh_token"): return None
-        return {"access": str(j["access_token"]), "refresh": str(j["refresh_token"]), "expires": int(j.get("expires_at", 0)), "name": str((j.get("athlete") or {}).get("firstname", ""))[:40]}
+        if who is not None: who["name"] = str((j.get("athlete") or {}).get("firstname", ""))[:40]
+        return {"access": str(j["access_token"]), "refresh": str(j["refresh_token"]), "expires": int(j.get("expires_at", 0)), "checked": int(time.time())}
 
     def token(self, key):
         with self.lock:
@@ -77,23 +85,38 @@ class Strava:
                 if not g:
                     del self.riders[key]; self.save()
                     raise Problem("Strava's permission has ended. Connect Strava again.")
-                g["name"] = r["name"]; self.riders[key] = r = g; self.save()
+                self.riders[key] = r = g; self.save()
             return {"Authorization": "Bearer " + r["access"]}
+
+    def sweep(self, now=None):
+        """Strava wants a rider who removed the app there deleted within 30 days: renewing the pass shows who did."""
+        now = time.time() if now is None else now
+        for key in list(self.riders):
+            with self.lock:
+                r = self.riders.get(key)
+                if not r or r.get("checked", 0) > now - WEEK: continue
+                try: g = self.grant(grant_type="refresh_token", refresh_token=r["refresh"])
+                except Problem as e:
+                    print("Strava check put off:", e, flush=True); return
+                if g: self.riders[key] = dict(g, checked=int(now))
+                else: del self.riders[key]
+                self.save()
 
     def handle(self, j):
         if not isinstance(j, dict) or not re.fullmatch(r"[0-9a-f]{32}", str(j.get("rider"))): raise ValueError("rider")
         key, do = hashlib.sha256(j["rider"].encode()).hexdigest(), j.get("do")
-        if do == "info": return {"client": self.config["id"], "connected": key in self.riders, "name": self.riders.get(key, {}).get("name", "")}
+        if do == "info": return {"client": self.config["id"], "connected": key in self.riders, "name": ""}
         if do == "connect":
             with self.lock:
                 if key not in self.riders and len(self.riders) >= RIDERS: raise Problem("The Pi has no room for another sign-in.")
                 now = time.monotonic(); self.tries = [t for t in self.tries if now - t < 900]
                 if len(self.tries) >= TRIES: raise Problem("Too many sign-ins just now. Try again in 15 minutes.")
                 self.tries.append(now)
-            g = self.grant(grant_type="authorization_code", code=str(j.get("code"))[:200])
+            who = {}
+            g = self.grant(who, grant_type="authorization_code", code=str(j.get("code"))[:200])
             if not g: raise Problem("Strava didn't accept the sign-in. Try Connect again. If it keeps failing, check the Client ID and Secret on the Pi.")
             with self.lock: self.riders[key] = g; self.save()
-            return {"connected": True, "name": g["name"]}
+            return {"connected": True, "name": who.get("name", "")}  # the device may show it; the Pi doesn't keep it
         if do == "forget":  # "Delete my data": Strava is told to end the permission too, not only forgotten here
             with self.lock:
                 if key in self.riders:
