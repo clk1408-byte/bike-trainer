@@ -1298,7 +1298,7 @@ public final class MainActivity extends Activity {
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
-                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }

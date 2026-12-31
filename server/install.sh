@@ -46,5 +46,13 @@ systemctl restart ride-server
 sleep 3
 curl -fsS http://127.0.0.1:8097/ 2>/dev/null | grep -q '"ride server"' || { echo "The ride server didn't start. What it said:"; journalctl -u ride-server -n 15 --no-pager; exit 1; }
 echo "Installed, and running on port 8097."
+# Strava's notice when a rider removes the app there: registered here, with nothing to type
+if [ -f /etc/ride-server/strava.json ]; then
+  HOST=$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)
+  if [ -z "$HOST" ]; then echo "STRAVA NOTICES NOT SET UP: Tailscale didn't give this Pi's name. Run the install again once Tailscale is on."
+  elif ! python3 /opt/ride-server/ride_strava.py register /etc/ride-server/strava.json "https://$HOST:8443/strava-hook"; then
+    echo "STRAVA NOTICES NOT SET UP. Check that laptops can reach the Pi (the funnel line below), then run the install again."
+  fi
+fi
 echo "To let laptops reach it: sudo tailscale funnel --bg --https=8443 8097"
 [ ! -f /etc/ride-server/strava.json ] || echo "Strava uploads are set up. On each laptop: Setup, Strava, Connect."

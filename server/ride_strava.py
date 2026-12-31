@@ -4,12 +4,15 @@ Set up with "sudo bash install.sh strava". Anyone with the app may sign in; Stra
 POST /strava  {"do": "info" | "connect" | "upload" | "check" | "disconnect" | "history" | "history_off", "rider": <the device's own random secret>, ...}
 A device reaches only the sign-in saved under its own secret, and Strava's passes never leave the Pi.
 Older apps send /strava/<group code>, which only takes the group given at setup.
-Kept on disk: each rider's Strava permission. A ride sent to Strava only passes through.
-For a rider who says yes, also their Strava ID and a short record of their rides (ride_history.py), deleted on "history_off",
-on "Delete my data", and when the app is removed in Strava. Disconnecting keeps the record for next time: the sign-in is
-then marked "off", which no upload or record request can use. It stays so the weekly check still notices if the app is
-removed in Strava (Strava's API policy 7.4 then wants the rider's data gone), and so "Delete my data" still works.
-Once a week each permission is tried, and one the rider has taken away inside Strava is deleted (sweep)."""
+Kept on disk: each rider's Strava permission and Strava ID number. A ride sent to Strava only passes through.
+For a rider who says yes, also a short record of their rides (ride_history.py), deleted on "history_off", on "Delete my data",
+and when Strava lets us know the app was removed there. Disconnecting keeps the record for next time: the sign-in is then
+marked "off", which no upload or record request can use. It stays so "Delete my data" still works.
+
+Strava lets us know in two ways, and the Pi doesn't ask it otherwise:
+- its notice (a webhook) to /strava-hook, registered by install.sh: python3 ride_strava.py register https://<this Pi>:8443/strava-hook
+  The notice isn't signed, so one renewal of the rider's pass confirms it before anything is deleted (confirm);
+- a refusal of the rider's pass during normal use, such as an upload."""
 import base64
 import binascii
 import hashlib
@@ -17,6 +20,7 @@ import hmac
 import json
 import os
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -26,7 +30,7 @@ import urllib.request
 import ride_history
 
 BODY, RIDERS = 4_000_000, 100  # devices; Strava counts the people
-WEEK = 7 * 86400
+AGAIN = 600  # seconds between tries to confirm a notice about one rider, so made-up notices cost Strava little
 TRIES = 30  # sign-ins in 15 minutes, so nobody can use up Strava's allowance with made-up ones
 SITE = os.environ.get("STRAVA_SITE", "https://www.strava.com")  # changed only by the tests
 
@@ -37,7 +41,11 @@ class Problem(Exception): pass
 class Strava:
     def __init__(self, config, state):
         self.config, self.path, self.lock = config, os.path.join(state, "strava.json"), threading.RLock()
-        self.tries = []
+        self.tries, self.wake, self.asked = [], threading.Event(), {}
+        self.waiting = os.path.join(state, "notices.json")  # notices not yet settled, so a restart loses none
+        try:
+            with open(self.waiting) as f: self.notices = set(json.load(f))
+        except (OSError, ValueError, TypeError): self.notices = set()
         self.history = ride_history.History(state)
         try:
             with open(self.path) as f: self.riders = json.load(f)
@@ -89,8 +97,10 @@ class Strava:
             if not r: raise Problem("Connect Strava first.")
             if r["expires"] < time.time() + 300:
                 g = self.grant(grant_type="refresh_token", refresh_token=r["refresh"])
-                if not g:
+                if not g:  # Strava letting us know
+                    a = r.get("athlete")
                     self.drop(key)
+                    if a: self.confirm(a)  # the rider's other devices too
                     raise Problem("Strava's permission has ended. Connect Strava again.")
                 self.renew(key, g)
                 r = self.riders[key]
@@ -132,18 +142,50 @@ class Strava:
                 self.riders[key]["athlete"] = str(a["id"]); self.save()
             return self.riders[key]["athlete"]
 
-    def sweep(self, now=None):
-        """Strava wants a rider who removed the app there deleted within 30 days: renewing the pass shows who did."""
-        now = time.time() if now is None else now
-        for key in list(self.riders):
-            with self.lock:
-                r = self.riders.get(key)
-                if not r or r.get("checked", 0) > now - WEEK: continue
-                try: g = self.grant(grant_type="refresh_token", refresh_token=r["refresh"])
+    def confirm(self, a):
+        """Strava said, or showed, that rider a ended the permission: renewing a pass tells. If none of their passes renews,
+        their sign-ins and ride record are deleted. False when Strava can't say just now."""
+        with self.lock:
+            mine = sorted((k for k, r in self.riders.items() if r.get("athlete") == a), key=lambda k: -self.riders[k].get("checked", 0))
+            for k in mine:
+                try: g = self.grant(grant_type="refresh_token", refresh_token=self.riders[k]["refresh"])
                 except Problem as e:
-                    print("Strava check put off:", e, flush=True); return
-                if g: self.renew(key, dict(g, checked=int(now)))
-                else: self.drop(key)
+                    print("Strava notice put off:", e, flush=True); return False
+                if g:  # still allowed: a made-up or outdated notice
+                    self.renew(k, g); return True
+            if mine:
+                self.history.remove(a)
+                for k in mine: del self.riders[k]
+                self.save()
+            return True
+
+    def notice(self, event):
+        """Strava's webhook. Only "this rider removed the app" matters; news of activities is ignored and not kept."""
+        if not isinstance(event, dict) or event.get("object_type") != "athlete": return
+        if not isinstance(event.get("updates"), dict) or str(event["updates"].get("authorized")).lower() != "false": return
+        a = str(event.get("owner_id"))
+        with self.lock:
+            if not any(r.get("athlete") in (a, None) for r in self.riders.values()): return  # nobody we hold
+            self.notices.add(a); self.keep_notices()
+        self.wake.set()
+
+    def keep_notices(self):
+        with open(os.open(self.waiting, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: json.dump(sorted(self.notices), f)
+
+    def process(self, now=None):
+        """Notes the Strava ID of sign-ins from older versions (a notice names only that), then settles waiting notices."""
+        now = time.monotonic() if now is None else now
+        for key in list(self.riders):
+            if "athlete" not in self.riders.get(key, {"athlete": 0}):
+                try: self.athlete(key)
+                except Problem as e: print("Strava ID not noted yet:", e, flush=True)
+        for a in list(self.notices):
+            if now - self.asked.get(a, -AGAIN) < AGAIN: continue
+            held = [r.get("athlete") for r in self.riders.values()]
+            if a not in held and None in held: continue  # it may be one whose ID isn't noted yet
+            self.asked[a] = now
+            if self.confirm(a):
+                with self.lock: self.notices.discard(a); self.keep_notices()
 
     def handle(self, j):
         if not isinstance(j, dict) or not re.fullmatch(r"[0-9a-f]{32}", str(j.get("rider"))): raise ValueError("rider")
@@ -162,7 +204,7 @@ class Strava:
             if not g: raise Problem("Strava didn't accept the sign-in. Try Connect again. If it keeps failing, check the Client ID and Secret on the Pi.")
             with self.lock:
                 a = who.get("id")
-                if a and self.history.has(a): g["athlete"] = a
+                if a: g["athlete"] = a
                 old = self.riders.get(key, {})
                 was = old.get("athlete")
                 if was not in (None, a) and self.history.has(was) and not any(r.get("athlete") == was for k, r in self.riders.items() if k != key):
@@ -192,9 +234,6 @@ class Strava:
             with self.lock:
                 a = self.athlete(key)
                 self.history.remove(a)
-                for r in self.riders.values():
-                    if r.get("athlete") == a: del r["athlete"]
-                self.save()
             return {"saved": 0}
         if do == "upload":
             try: fit = base64.b64decode(str(j.get("fit")), validate=True)
@@ -212,7 +251,9 @@ class Strava:
     def result(self, key, status, j):
         if status == 401:
             with self.lock:
-                if key in self.riders: self.riders[key]["expires"] = 0; self.save()  # ask for a new pass next time
+                if key in self.riders:
+                    self.riders[key]["expires"] = 0; self.save()
+                    self.token(key)  # renewing now tells whether the permission has ended, and says so if it has
             raise Problem("Strava refused the sign-in. Try again, or connect Strava again.")
         if status == 429: raise Problem("Strava is busy. Try again in 15 minutes.")
         if j.get("activity_id"): return {"activity": str(j["activity_id"])}
@@ -223,3 +264,29 @@ class Strava:
             raise Problem("Strava: " + re.sub(r"<[^>]+>", "", str(e))[:200])
         if status >= 400 or not (j.get("id_str") or j.get("id")): raise Problem("Strava refused the ride (%d)." % status)
         return {"upload": str(j.get("id_str") or j["id"])}
+
+
+def register(config, url):
+    """Asks Strava to send its notices to url. An app has one address, so another one is replaced. Returns what happened."""
+    s = Strava.__new__(Strava)  # only for talking to Strava: no files are touched
+    key = {"client_id": config["id"], "client_secret": config["secret"]}
+    status, got = s.call("/api/v3/push_subscriptions?" + urllib.parse.urlencode(key))
+    if status != 200: raise Problem("Strava didn't show the notice address (%d)." % status)
+    for old in got if isinstance(got, list) else []:
+        if old.get("callback_url") == url: return "Strava already sends its notices here."
+        r = urllib.request.Request(SITE + "/api/v3/push_subscriptions/%d?%s" % (int(old["id"]), urllib.parse.urlencode(key)), method="DELETE")
+        try: urllib.request.urlopen(r, timeout=40).close()
+        except OSError: raise Problem("The old notice address couldn't be removed.")
+    status, got = s.call("/api/v3/push_subscriptions", urllib.parse.urlencode(dict(key, callback_url=url, verify_token=hook_token(config["secret"]))).encode())
+    if status not in (200, 201): raise Problem("Strava didn't accept the notice address (%d): %s" % (status, json.dumps(got)[:300]))
+    return "Strava will send its notices to " + url
+
+
+def hook_token(secret): return hmac.new(secret.encode(), b"strava-hook", hashlib.sha256).hexdigest()[:32]
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or sys.argv[1] != "register": sys.exit("Use: ride_strava.py register <config file> <https address>")
+    with open(sys.argv[2]) as f: c = json.load(f)
+    try: print(register(c, sys.argv[3]))
+    except Problem as e: sys.exit(str(e))
