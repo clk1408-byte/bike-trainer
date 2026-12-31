@@ -36,6 +36,8 @@ final class GroupRide {
 
     /** Filled in by RideService on the main thread, read by the network thread. */
     volatile JSONObject mine;
+    volatile long mineAt;        // when the position in it was last moved on
+    private long trip;           // how long the last exchange took, there and back, in milliseconds
     volatile List<Pal> pals = Collections.emptyList();
     volatile JSONObject myGhost; // the ghost, when this app moves it for the group
     volatile Pal ghost;          // the ghost that a friend's app moves, or null
@@ -90,7 +92,11 @@ final class GroupRide {
             JSONObject me = mine;
             if (me != null) {
                 try {
-                    pals = parse(exchange(me.toString()), ghostId(me.getString("id")));
+                    long sent = System.currentTimeMillis();
+                    String answer = exchange(onTheWay(me, sent));
+                    long back = System.currentTimeMillis();
+                    trip = back - sent;
+                    pals = parse(answer, ghostId(me.getString("id")), sent + trip / 2);
                     failed = 0;
                     JSONObject g = myGhost;
                     if (g != null) try { exchange(g.toString()); } catch (Exception e) { DiagLog.add("Group: Silvio " + e); }
@@ -103,6 +109,14 @@ final class GroupRide {
             }
             try { Thread.sleep(failed > 5 ? 5000 : me == null ? 200 : 1000); } catch (InterruptedException e) { return; }
         }
+    }
+
+    /** Your place as it will be when it reaches the server: the ride moved it on up to a second ago, and sending takes a moment. */
+    private String onTheWay(JSONObject me, long now) throws Exception {
+        JSONObject j = new JSONObject(me.toString());
+        double lead = Math.max(0, Math.min(1.5, (now - mineAt + Math.min(1000, trip) / 2) / 1000.0));
+        j.put("d", Math.round((j.getDouble("d") + j.getDouble("v") * lead) * 10) / 10.0);
+        return j.toString();
     }
 
     private String exchange(String body) throws Exception { return post(link, body); }
@@ -131,11 +145,11 @@ final class GroupRide {
         }
     }
 
-    private List<Pal> parse(String s, String own) throws Exception {
+    /** then: when the server worked out the ages, about half way through the exchange. */
+    private List<Pal> parse(String s, String own, long then) throws Exception {
         JSONArray a = new JSONObject(s).getJSONArray("riders");
         List<Pal> l = new ArrayList<>();
         Pal first = null;
-        long now = System.currentTimeMillis();
         for (int i = 0; i < a.length() && i < 9; i++) {
             JSONObject j = a.getJSONObject(i);
             Pal p = new Pal();
@@ -148,7 +162,7 @@ final class GroupRide {
             p.lap = j.optInt("lap", 0);
             p.watts = j.optInt("w", 0);
             p.riding = j.optBoolean("riding", false);
-            p.at = now - Math.round(j.optDouble("age", 0) * 1000);
+            p.at = then - Math.round(j.optDouble("age", 0) * 1000);
             if (Double.isNaN(p.d) || Double.isNaN(p.v)) continue;
             if (p.kit.matches("ghost\\.[123]\\.\\d{1,4}")) {
                 p.state = p.kit.charAt(6) - '0';

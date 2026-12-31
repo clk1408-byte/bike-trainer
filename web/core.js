@@ -174,6 +174,8 @@ const CORE = (() => {
       place: () => [w.d, w.clock, w.work, w.began, w.laps, w.whole ? 1 : 0, w.key], restore(p) { w.seek(p[0]); w.clock = p[1]; w.work = p[2]; w.began = p[3]; w.laps = p[4]; w.whole = !!p[5]; },
       /* a whole lap from start to finish: its time in seconds with the pauses, the time moving, and average watts; or null */
       lap: now => w.finished() && w.whole ? { secs: Math.round(Math.max(w.clock, w.began ? (now - w.began) / 1000 : 0)), moving: Math.round(w.clock), w: Math.round(w.work / Math.max(1, w.clock)), len: w.length } : null, finished: () => w.d >= w.length,
+      /* metres to a friend's wheel ahead, 0 when they aren't ahead. age: how old their d and v are; mine: how long ago your own position was moved on (seconds). Both are rolled on to the same moment, or the one in front looks behind. 2 m to get into a slipstream, half a metre to stay: no flicker side by side */
+      wheel(theirD, theirV, age, mine) { const gap = theirD + theirV * clamp(age, 0, 3) - w.d - w.v * clamp(mine, 0, 3); return gap > (w.shelter > 0 ? .5 : 2) && gap < 60 ? gap : 0; },
       /* in the slipstream: once a second, with the metres to the rider ahead (0: nobody) */
       follow(gap) { w.shelter += ((w.v > 3 ? shelter(gap) : 0) - w.shelter) * .5; if (w.shelter < .01) w.shelter = 0; },
       load(kg) { return (track ? -.1 : w.slope()) /* a wooden floor rolls easier */ - 100 * .5 * w.wind() * w.v * w.v * w.shelter / (kg * G); },
