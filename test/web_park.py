@@ -22,11 +22,12 @@ with sync_playwright() as p:
     check(r["season"] == "summer", "it opens in summer")
     check(r["fronts"] >= 20 and r["blocks"] > 3000, "buildings: %d by hand, %d more" % (r["fronts"], r["blocks"]))
     near = g.evaluate("""()=>{const W=rideWorld,half=W.R.len;let cab=0,buggy=0,moved=0,hit=0;for(const d0 of[8300,8900,9400]){W.seek(d0);const start=new Map();
-      for(let i=0;i<900;i++){W.st.d+=6*.05;W.app.step(.05);W.place(.05);for(const c of W.park.buggies){buggy=Math.max(buggy,W.park.buggies.length);if(!start.has(c))start.set(c,c.d);if(Math.abs(c.d-W.st.d)<1.5&&Math.abs(c.o-W.app.where().o)<1.1)hit++}}
+      for(let i=0;i<900;i++){W.st.d+=6*.05;W.app.step(.05);W.place(.05);for(const c of W.park.pedicabs)if(Math.abs(c.d-W.st.d)<1.5&&Math.abs(c.o-W.app.where().o)<1)hit++;
+        for(const c of W.park.buggies){buggy=Math.max(buggy,W.park.buggies.length);if(!start.has(c))start.set(c,c.d);if(Math.abs(c.d-W.st.d)<1.5&&Math.abs(c.o-W.app.where().o)<1.1)hit++}}
       for(const[c,d]of start)if(Math.abs(c.d-d)>5)moved++;cab=Math.max(cab,W.park.cabs.length)}return{cab,buggy,moved,hit}}""")
     check(near["cab"] > 0, "yellow cabs on the streets (%d)" % near["cab"])
     check(near["buggy"] > 0 and near["moved"] > 0, "horse carriages on the southern part, moving")
-    check(near["hit"] == 0, "no carriage is ridden through (%d steps)" % near["hit"])
+    check(near["hit"] == 0, "no carriage or pedicab is ridden through (%d steps)" % near["hit"])
     check(not errors, "no page errors %s" % errors[:2])
     b.close()
 sys.exit(1 if bad else 0)

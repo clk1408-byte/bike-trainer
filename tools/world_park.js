@@ -7,7 +7,7 @@ const PARK=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const KEEP=330; // how far round the camera a piece of the roadside is shown
   const on=()=>!!(R&&R.park&&R.scan);
-  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,sinceHoof=0;
+  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,sinceHoof=0,cycleCabs=[],flock=null;
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+y,samp(R.z,q)+x/l*o]};
   const half=d=>SCAN.half(clamp(d,0,R.len));
   /* on the ground beside the road, not on the road's own level */
@@ -109,15 +109,32 @@ const PARK=(()=>{
     return{G,legs:h.legs,wheels}}
   /* the southern part of the park is where the drive's metres lie to the south */
   const south=d=>samp(R.z,clamp(d,0,R.len))>520;
-  const spot=d=>-(Math.min(half(d),4.2)-1.45);
+  const spot=d=>Math.min(half(d),5)-1.1; // the outer lane, with the faster traffic going by on their left
+  /* how many are about: most in the south, fewest up by Harlem */
+  const crowd=d=>{const z=samp(R.z,clamp(d,0,R.len));return z>520?1.35:z<-1200?.6:1};
   function carriages(){const places=[];for(let d=150;d<R.len-60;d+=40)if(south(d))places.push(d);const n=Math.min(6,places.length/6|0);for(let i=0;i<n;i++){const b=buggy();b.d=places[(places.length*(i+.3+Math.random()*.4)/n)|0];b.v=rr(2.2,3);b.ph=rr(0,TAU);group.add(b.G);buggies.push(b)}}
   /* where a carriage is, for whoever must go round it */
-  const lane=d=>{for(const b of buggies)if(b.G.visible&&d-b.d>-14&&d-b.d<6)return{d:b.d,o:b.o};return null};
+  const lane=d=>{for(const b of [...buggies,...cycleCabs])if(b.G.visible&&d-b.d>-14&&d-b.d<6)return{d:b.d,o:b.o};return null};
   function roll(dt,me){let nearest_=1e9;for(const b of buggies){b.d+=b.v*dt;if(b.d>R.len-30||!south(b.d)){let q=b.d;for(let i=0;i<R.len;i+=60){q=(q+60)%R.len;if(south(q)&&q>40&&q<R.len-60&&Math.abs(q-me)>200)break}b.d=q}
       const e=b.d-me;b.G.visible=e>-50&&e<230;if(!b.G.visible)continue;b.o=spot(b.d);const p=at(b.d,b.o),q=at(b.d+3,spot(b.d+3));b.G.position.set(p[0],p[1]+.02,p[2]);b.G.rotation.set(-Math.atan(slope(b.d)),Math.atan2(q[0]-p[0],q[2]-p[2]),0,'YXZ');
       b.ph+=b.v*dt*3.4;for(const{l,p}of b.legs)l.rotation.x=Math.sin(b.ph+p)*.42;for(const{m,r}of b.wheels)m.rotation.x+=b.v*dt/r;nearest_=Math.min(nearest_,Math.abs(e))}
     // hooves, quiet, only close by
     if(nearest_<28&&(sinceHoof-=dt)<=0){sinceHoof=sinceHoof<-.05?.2:(Math.random()<.5?.2:.34);clop(.09*(1-nearest_/30))}}
+
+  /* ---- pedicabs: a driver pedalling two passengers under a hood ---- */
+  function pedicab(){const G=new T.Group(),g=new Geo(),paint=any(['#b3262c','#1f5f9e','#1f7a55','#d59a18']),dark='#22262a';
+    const wheel=(x,z,r)=>{for(let i=0;i<12;i++){const a=i/12*TAU,b=(i+1)/12*TAU;rod(g,[x,r+Math.cos(a)*r,z+Math.sin(a)*r],[x,r+Math.cos(b)*r,z+Math.sin(b)*r],.03,dark,4);if(i%2===0)rod(g,[x,r,z],[x,r+Math.cos(a)*r,z+Math.sin(a)*r],.012,'#9aa0a6',3)}};
+    wheel(-.62,-.7,.34);wheel(.62,-.7,.34);wheel(0,1.15,.34);box(g,0,.42,-.7,1.15,.18,.7,0,paint);box(g,0,.6,-1.04,1.15,.6,.1,0,paint);
+    for(const s of[-1,1]){rod(g,[s*.55,.6,-1.05],[s*.55,1.85,-.95],.02,dark,4);rod(g,[s*.55,1.85,-.95],[s*.55,1.8,-.3],.02,dark,4)}box(g,0,1.82,-.65,1.2,.07,.8,0,paint);
+    rod(g,[0,.5,-.4],[0,.75,.45],.035,dark,4);rod(g,[0,.75,.45],[0,.34,1.15],.03,dark,4);rod(g,[-.25,1.05,.95],[.25,1.05,.95],.025,dark,4);rod(g,[0,.34,1.15],[0,1.05,.95],.025,dark,4);
+    const person=(x,y,z,shirt,lean)=>{rod(g,[x,y,z],[x,y+.55,z+lean],.15,shirt,6,.17);ball(g,[x,y+.75,z+lean*1.3],[.12,.13,.12],'#c99673',6,4);for(const s of[-1,1]){rod(g,[x+s*.1,y,z],[x+s*.12,y,z+.4],.07,'#2e3238',4);rod(g,[x+s*.12,y,z+.4],[x+s*.12,y-.45,z+.5],.055,'#2e3238',4);rod(g,[x+s*.18,y+.45,z+lean*.8],[x+s*.2,y+.2,z+lean+.3],.045,shirt,4)}};
+    person(-.28,.68,-.75,any(['#d9d4c5','#6b8fb3','#c2685a']),-.08);person(.28,.68,-.75,any(['#4f7a4a','#e6e2da','#8a5a9a']),-.08);person(0,.95,.35,any(['#e2683c','#2f5f96','#22262a']),.32);
+    G.add(solid(g,true));return{G}}
+  function pedicabs(){const places=[];for(let d=200;d<R.len-60;d+=60)if(samp(R.z,d)>520)places.push(d);const n=Math.min(5,places.length/5|0);for(let i=0;i<n;i++){const b=pedicab();b.d=places[(places.length*(i+Math.random()*.8)/n)|0];b.v=rr(2.6,3.8);group.add(b.G);cycleCabs.push(b)}}
+  function pedal(dt,me){for(const b of cycleCabs){b.d+=b.v*dt;if(b.d>R.len-30||!south(b.d)){let q=b.d;for(let i=0;i<R.len;i+=60){q=(q+60)%R.len;if(south(q)&&q>40&&q<R.len-60&&Math.abs(q-me)>250)break}b.d=q}
+      // never on top of a carriage
+      for(const c of buggies)if(c.d>b.d&&c.d-b.d<8)b.d=c.d-8;
+      const e=b.d-me;b.G.visible=e>-50&&e<230;if(!b.G.visible)continue;b.o=spot(b.d);const p=at(b.d,b.o),q=at(b.d+3,spot(b.d+3));b.G.position.set(p[0],p[1]+.02,p[2]);b.G.rotation.set(-Math.atan(slope(b.d)),Math.atan2(q[0]-p[0],q[2]-p[2]),0,'YXZ')}}
 
   /* ---- dog walkers on the grass beside the drive, people sitting in the meadow ---- */
   function bodies(make,list){const geo=make.geo(),n=list.length,P=new Float32Array(n*4),A=new Float32Array(n*4),m=new T.InstancedMesh(geo,W.mat,n);list.forEach((p,i)=>{P.set(p.pal,i*4);A[i*4]=rr(0,TAU)});
@@ -165,20 +182,29 @@ const PARK=(()=>{
   function raptor(){const G=new T.Group(),g=new Geo(),br='#6e4527';ball(g,[0,0,0],[.2,.18,.55],br);ball(g,[0,.02,.2],[.17,.14,.3],'#e8dcc3');ball(g,[0,.1,.55],[.12,.12,.15],br);rod(g,[0,.08,.66],[0,.02,.78],.035,'#e8b923',4,.005);quad(g,[-.16,0,-.45],[.16,0,-.45],[.3,0,-.95],[-.3,0,-.95],'#b0532a',1);G.add(solid(g,false));
     const wings=[];for(const s of[-1,1]){const w=new Geo(),n=new T.Group();quad(w,[0,0,.28],[s*.85,.02,.18],[s*.85,.02,-.22],[0,0,-.3],br,1);quad(w,[s*.85,.02,.18],[s*1.45,.03,-.05],[s*1.4,.03,-.3],[s*.85,.02,-.22],'#4a2c18',1);n.add(solid(w,false));G.add(n);wings.push({n,s})}G.scale.setScalar(1.35);return{G,wings}}
   function bunch_(){const G=new T.Group(),g=new Geo(),cols=['#d6262c','#f2bc16','#1f6fc0','#3f9a4f','#e2683c','#8a4fb0','#e9589a'];const list=[];for(let i=0;i<16;i++){const m=new Geo(),x=rr(-.8,.8),y=rr(2.2,3.3),z=rr(-.8,.8);rod(m,[0,0,0],[x,y-.3,z],.006,'#dddddd',3);ball(m,[x,y,z],[.24,.3,.24],cols[i%cols.length],8,5);const n=new T.Group();n.add(solid(m,false));G.add(n);list.push({n,vx:rr(-.5,.5),vy:rr(1.4,2.6),vz:rr(-.5,.5)})}return{G,list}}
-  function surprises(me,dt){
+  function birds(){const G=new T.Group(),list=[];for(let i=0;i<22;i++){const g=new Geo(),f=any(['#7c8288','#6a6f78','#9a9ea4','#555a62','#d8d8d4']);ball(g,[0,.11,0],[.07,.07,.14],f,6,4);ball(g,[0,.2,.11],[.045,.05,.05],f,5,3);const n=new T.Group();n.add(solid(g,false));const wings=[];for(const s of[-1,1]){const w=new Geo(),k=new T.Group();quad(w,[0,0,.07],[s*.3,0,.01],[s*.27,0,-.08],[0,0,-.07],f,1);k.add(solid(w,false));k.position.y=.13;k.visible=false;n.add(k);wings.push({k,s})}
+      G.add(n);list.push({n,wings,x:rr(-4.6,-2.4),z:rr(-5,5),vx:rr(-4.5,-1.5),vy:rr(2,4.5),vz:rr(-2,4),a:rr(0,TAU),t:rr(0,9)})}return{G,list}}
+  function flutter(){for(let i=0;i<26;i++)tone(rr(900,1500),rr(300,500),.05,.05,'sawtooth',i*.035+Math.random()*.02)}
+  function lift_(me,dt){const f=flock;if(!f||f.done)return;const e=f.at-me;if(!f.b){if(e>0&&e<120){f.b=birds();group.add(f.b.G)}else return}
+    if(!f.t&&e<16&&e>-4&&(st.v||0)>1){f.t=.001;flutter()}if(f.t)f.t+=dt;
+    for(const q of f.b.list){q.t+=dt;if(!f.t){const p=at(f.at+q.z,q.x);q.n.position.set(p[0],p[1]+Math.max(0,Math.sin(q.t*7))*.02,p[2]);q.n.rotation.y=q.a+Math.sin(q.t*.7)}
+      else{const k=f.t,p=at(f.at+q.z+q.vz*k,q.x+q.vx*k*1.6,q.vy*k);q.n.position.set(p[0],p[1],p[2]);for(const{k:w,s}of q.wings){w.visible=true;w.rotation.z=s*Math.sin(q.t*26)*.9}}}
+    if(f.t>6){group.remove(f.b.G);f.done=true}}
+
+  function surprises(me,dt){lift_(me,dt);
     if(hawk&&!hawk.done){const h=hawk;if(!h.t&&me>=h.at&&me<h.at+40&&(st.v||0)>1.5&&!SURPRISE.busy()){h.t=.001;h.b=raptor();group.add(h.b.G);h.d=me+75;tone(2900,1500,.9,.16,'sawtooth',.2)}
       if(h.t){h.t+=dt;const u=h.t/6,d=h.d-u*95+(st.v||0)*h.t*.55,o=mix(-22,20,u),y=1.6+26*(u-.45)*(u-.45),p=at(d,o,y),q=at(d-2,o+1.2,y);h.b.G.position.set(...p);h.b.G.lookAt(q[0],q[1],q[2]);const flap=Math.sin(h.t*(y<4?3:11))*(y<4?.12:.6);for(const{n,s}of h.b.wings)n.rotation.z=s*flap;if(h.t>2.6&&!h.two){h.two=1;tone(2700,1400,.8,.13,'sawtooth')}if(u>1){group.remove(h.b.G);h.done=true}}}
     const b=balloons;if(b&&!b.done){if(!b.g){if(me>b.at-160&&me<b.at){b.g=bunch_();const p=land_(b.at,half(b.at)+1.3);b.g.G.position.set(p[0],p[1],p[2]);const m=new Geo();box(m,0,0,0,.4,.85,.28,0,'#2f5f96');box(m,0,.85,0,.46,.62,.3,0,'#d6262c');ball(m,[0,1.68,0],[.14,.16,.14],'#d3a079');b.man=solid(m,false);b.man.position.set(...p);group.add(b.g.G,b.man);b.g.G.position.y+=.9}}
       else{if(!b.t&&b.at-me<22&&b.at-me>-5){b.t=.001;for(let i=0;i<9;i++)tone(rr(500,900),rr(1100,1700),.18,.09,'sine',i*.09)}if(b.t){b.t+=dt;for(const q of b.g.list){q.n.position.x+=q.vx*dt;q.n.position.y+=q.vy*dt;q.n.position.z+=q.vz*dt}if(b.t>14){group.remove(b.g.G,b.man);b.done=true}}}}}
 
   /* ---- build and run ---- */
-  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];clock=0;last=null;
-    for(let a=0;a<R.len;a+=200)piece(a);city();signs();landmarks();picnics();carriages();strollers();traffic();scamper();fall();
-    hawk={at:R.len*rr(.12,.9),t:0,done:false};balloons={at:R.len*rr(.2,.85),t:0,done:false}}
-  function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];leaves=null;hawk=balloons=null}
+  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];cycleCabs=[];clock=0;last=null;
+    for(let a=0;a<R.len;a+=200)piece(a);city();signs();landmarks();picnics();carriages();pedicabs();strollers();traffic();scamper();fall();
+    flock={at:R.len*rr(.15,.9),t:0,done:false};hawk={at:R.len*rr(.12,.9),t:0,done:false};balloons={at:R.len*rr(.2,.85),t:0,done:false}}
+  function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];leaves=null;hawk=balloons=null;cycleCabs=[];flock=null}
   function step(dt){if(!on()){if(group)clear();return}if(made!==R)build();dt=Math.min(dt||0,.1);clock+=dt;const me=st.real??st.d;
     if(last!==null&&Math.abs(me-last)>60){for(const b of buggies)if(Math.abs(b.d-me)<25)b.d=me+rr(60,120)}last=me;
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;
-    roll(dt,me);stroll(dt,me);drive(dt);dart(dt,me);drift(dt,me);surprises(me,dt)}
-  return{step,clear,on,lane,/* for the tests */get buggies(){return buggies},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
+    roll(dt,me);pedal(dt,me);stroll(dt,me);drive(dt);dart(dt,me);drift(dt,me);surprises(me,dt)}
+  return{step,clear,on,lane,crowd,/* for the tests */get buggies(){return buggies},get pedicabs(){return cycleCabs},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
 })();
