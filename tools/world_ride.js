@@ -9,6 +9,8 @@ const hdg=d=>Math.atan2(samp(R.x,clamp(d+6,0,R.len))-samp(R.x,clamp(d-6,0,R.len)
 const soft=d=>{const w=Math.max(0,Math.min(4,d,R.len-d));let x=0,z=0,s=0;for(let k=-4;k<=4;k++){const q=5-Math.abs(k),e=d+k*w/4;x+=samp(R.x,e)*q;z+=samp(R.z,e)*q;s+=q}return[x/s,z/s]};
 const way=d=>{const e=clamp(d,1,R.len-1),a=soft(e-1),b=soft(e+1);return Math.atan2(b[0]-a[0],b[1]-a[1])};
 const bank=(d,v)=>{let q=way(d+2.5)-way(d-1.5);q-=Math.round(q/6.28319)*6.28319;return Math.abs(q)>2?0:clamp(-Math.atan(v*v*q/4/9.81),-.5,.5)};
+/* on a turnaround the rider is off the line (FARM.fine), so the lean comes from the path ridden there, at the slower pace they are drawn at. real: the distance ridden, o: metres from the line */
+const fineBank=(real,o,v)=>{const d=FARM.warp(real),a=FARM.fine(d-1.5,o),b=FARM.fine(d+1.5,o);if(!a||!b)return 0;let q=b[3]-a[3];q-=Math.round(q/6.28319)*6.28319;const s=Math.hypot(b[0]-a[0],b[2]-a[2]);v*=(FARM.warp(real+1)-FARM.warp(real-1))/2;return s>.3?clamp(-Math.atan(v*v*q/s/9.81),-.5,.5):0};
 const bendMax=d=>{if(R.velo)return 25;for(const f of R.fine||[])if((f[2]==='u'||f[2]==='w')&&d>f[0]-20&&d<f[1]+20)return 7;let q=hdg(d+10)-hdg(d-10);q-=Math.round(q/6.28319)*6.28319;return Math.max(3.5,Math.sqrt(4.2*20/Math.max(Math.abs(q),.02)))}; // a comfortable cornering speed
 /* which way the road goes at the first real bend (10 degrees or more) ahead of a sign: 1 right, -1 left, 0 straight on. dir -1: for riders coming the other way */
 const bendAhead=(d,dir=1)=>{const h=hdg(d);for(let a=10;a<=400;a+=10){const e=d+dir*a;if(e<0||e>R.len)break;let q=hdg(e)-h;q-=Math.round(q/6.28319)*6.28319;if(Math.abs(q)>.1745)return q<0?1:-1}return 0};
@@ -23,7 +25,7 @@ function place(dt){
   const fresh=st.yaw===null;if(fresh)st.yaw=yaw;let q=yaw-st.yaw;q-=Math.round(q/6.28319)*6.28319;const ds=q*Math.min(1,dt*(U&&U[4]?11:4)*Math.max(1,st.fast*.7));st.yaw+=ds;
   let turn=(U?st.yaw:way(st.d))-(st.head??0);turn-=Math.round(turn/6.28319)*6.28319; // the bicycle points where it is going; the camera (st.yaw) comes round after it
   const head=st.head=U?st.yaw:fresh?way(st.d):st.head+clamp(turn*Math.min(1,dt*10),-4*dt,4*dt);
-  st.lean+=((U?clamp(-q*.55,-.32,.32):bank(st.d,st.v))-st.lean)*Math.min(1,dt*5);
+  st.lean+=((U?U[4]?fineBank(st.real,APP.offset(0,U),st.v):clamp(-q*.55,-.32,.32):bank(st.d,st.v))-st.lean)*Math.min(1,dt*5);
   // near the lookout the camera swings toward the valley
   let pan=0;for(const l of R.looks)if(st.view<2){const w=(1-sm(l[5]?25:10,l[5]?120:75,Math.abs(st.d-l[0]+12)))*(l[5]?1:l[6]?.75:.25);if(w>0){let t=Math.atan2(l[1],l[2])-st.yaw;t-=Math.round(t/6.28319)*6.28319;pan=clamp(t,-1.35,1.35)*w}}pan=pan||CARVE.pan();
   const s=Math.sin(st.yaw),c=Math.cos(st.yaw),g=U?0:slope(st.d),off=U&&U[4]?0:APP.offset(dt,U),ox=x-Math.cos(head)*off,oz=z+Math.sin(head)*off; // ride on the right-hand side, on the shoulder where there is one
