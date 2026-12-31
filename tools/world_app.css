@@ -44,6 +44,9 @@ body.app{-webkit-user-select:none;user-select:none}
 #keys .stop{background:#b3202a;color:#fff}
 #keys #level{min-width:86px;text-align:center}
 #stepline{flex-basis:100%;font-size:16px!important}
+#stepline span{margin-left:14px;font-weight:600;color:#3c4a5c;white-space:nowrap}
+@media(min-width:761px),(max-height:480px){body.workout #stepline{flex:0 0 auto;font-size:15px!important;align-self:center}#stepline span{display:block;margin:0;font-size:14px}}
+#wk{position:absolute;inset:0;background:#f7faff;pointer-events:none}#wk svg{display:block;width:100%;height:100%}#wk .done{fill:#f7faff;opacity:.6}#wk .at{fill:#13202f}
 #nw small{font-weight:600}
 #note{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--paper);border-radius:12px;padding:14px 20px;font-size:20px;font-weight:800;text-align:center;max-width:88vw}
 #ask{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:14px;padding:20px 22px;font-size:19px;text-align:center;width:min(380px,90vw);display:grid;gap:8px;box-shadow:0 8px 40px rgba(0,0,0,.3)}

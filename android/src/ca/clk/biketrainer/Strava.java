@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
 /**
  * Strava, one of two ways. Normally you just sign in: the ride server (server/ride_strava.py) keeps the
  * Strava app's key and passes each ride on. Or, with a Strava API app of your own (Client ID + Secret typed into
- * Settings), the phone talks to Strava directly. Rides go only when you tap "Upload to Strava".
+ * Settings), the phone talks to Strava directly. Once connected, finished rides are
+ * sent without a tap unless that is switched off in Settings; "Upload to Strava" sends any ride that is not there yet.
  */
 final class Strava {
     private Strava() {}
@@ -38,7 +39,6 @@ final class Strava {
     static String server(Context c) { return Store.prefs(c).getString("strava_server", ""); }
     static boolean connected(Context c) { return !server(c).isEmpty() || !Store.prefs(c).getString("strava_refresh", "").isEmpty(); }
     static boolean ready(Context c) { return !server(c).isEmpty() || configured(c) && connected(c); }
-    static String athlete(Context c) { return Store.prefs(c).getString("strava_athlete", ""); }
 
     /** Strava's sign-in page, with your own key. */
     static Uri authorizeUri(Context c) { return authorize(c, "", clientId(c)); }
@@ -71,9 +71,9 @@ final class Strava {
         if (want.isEmpty() || !want.equals(state)) throw new IOException("That sign-in is out of date. Tap Connect Strava again.");
         p.edit().remove("strava_state").remove("strava_pending").apply();
         if (!group.isEmpty()) {
-            String name = ask(c, group, json("do", "connect", "code", code)).optString("name", "");
+            ask(c, group, json("do", "connect", "code", code));
             disconnectLocal(c);
-            p.edit().putString("strava_server", group).putString("strava_athlete", name).apply();
+            p.edit().putString("strava_server", group).apply();
             return;
         }
         JSONObject j = post("https://www.strava.com/oauth/token",
@@ -81,11 +81,6 @@ final class Strava {
                         + "&code=" + enc(code) + "&grant_type=authorization_code");
         disconnectLocal(c);
         saveTokens(c, j);
-        JSONObject athlete = j.optJSONObject("athlete");
-        if (athlete != null) {
-            String name = (athlete.optString("firstname", "") + " " + athlete.optString("lastname", "")).trim();
-            Store.prefs(c).edit().putString("strava_athlete", name).apply();
-        }
     }
 
     /** Forgets Strava; a ride server is told to forget you too, so runs on a background thread. */
@@ -95,6 +90,17 @@ final class Strava {
         if (group.isEmpty()) return;
         try { ask(c, group, json("do", "disconnect")); }
         catch (IOException e) { throw new IOException("Disconnected on this phone. " + e.getMessage()); }
+    }
+
+    /** With your own key, Strava is told to end the permission. Through the ride server, Board.forget has already done that. */
+    static void forget(Context c) throws IOException {
+        if (server(c).isEmpty() && !Store.prefs(c).getString("strava_refresh", "").isEmpty()) {
+            HttpURLConnection h = open("https://www.strava.com/oauth/deauthorize", "POST", token(c));
+            int code = h.getResponseCode();
+            h.disconnect();
+            if (code != 200 && code != 401) throw new IOException("Strava answered " + code + ".");
+        }
+        disconnectLocal(c);
     }
 
     private static void disconnectLocal(Context c) {

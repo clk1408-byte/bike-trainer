@@ -22,6 +22,7 @@ adb install -r -g apk/BikeTrainer.apk
 adb logcat -c
 adb shell am start -n $A/.MainActivity --ez demo true; sleep 5
 shot 1-home
+adb shell input swipe 500 1700 500 700 600; sleep 2; shot 1b-home-lower; adb shell input swipe 500 700 500 2100 150; sleep 2   # "Try it" sits under "Choose a route"
 tap Set; adb shell input text 250; tap Save
 tap "Tempo 4 x 8 min"; shot 2-workout
 tap Start; sleep 12; shot 3-warmup

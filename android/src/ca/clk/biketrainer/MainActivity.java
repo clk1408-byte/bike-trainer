@@ -4,6 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.webkit.WebViewClient;
+import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
+import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -78,7 +82,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable updater;
-    private File summaryFile;
+    private File summaryFile, uploadFile; // uploadFile: the ride uploadStatus is about
     private boolean summaryFresh, uploading;
     private volatile String uploadStatus = "";
     private WorldView world;
@@ -200,7 +204,7 @@ public final class MainActivity extends Activity {
                 .setMessage(r.plan.name + ", " + Ride.hms(r.movingS) + ", " + Ride.km(r.distM) + " km. The app stopped before you finished."
                         + (r.place == null ? "" : " Continue takes you back to the same place on the route."))
                 .setPositiveButton("Continue", (d, x) -> { RideService.send(this, RideService.RECOVER); if (r.place != null) showWorld(); else showLive(); })
-                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) showSummary(f, true); })
+                .setNeutralButton("Save it", (d, x) -> { TrainerLog.end(this); File f = Store.finishJournal(this); if (f != null) { showSummary(f, true); sendByItself(f); } })
                 .setNegativeButton("Delete", (d, x) -> new AlertDialog.Builder(this).setMessage("Delete this unfinished ride?")
                         .setCancelable(false)
                         .setPositiveButton("Delete", (d2, x2) -> { j.delete(); TrainerLog.end(this); })
@@ -223,6 +227,7 @@ public final class MainActivity extends Activity {
                     if (world != null) { world.destroy(); world = null; } // starts fresh next time
                     uploadStatus = "";
                     showSummary(f, true);
+                    sendByItself(f);
                 } else if (riding() && screen == Screen.HOME) {
                     if (s.back != null) showWorld(); else showLive();
                 } else if (!riding() && screen == Screen.LIVE && s.plan != null && RideService.nextPlan == null) {
@@ -384,7 +389,6 @@ public final class MainActivity extends Activity {
             devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
         }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
-        devices.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         int ftp = Store.ftp(this);
         LinearLayout test = card(col, "FTP");
@@ -403,6 +407,7 @@ public final class MainActivity extends Activity {
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
         virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
+        virtual.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
@@ -540,7 +545,7 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private static String targetText(Plan.Step s, int ftp) {
+    static String targetText(Plan.Step s, int ftp) {
         if (s.kind == Plan.TEST) return "all out";
         if (s.kind == Plan.FREE) return "ERG off";
         long a = Math.round(ftp > 0 ? s.from * ftp / 100 : s.from), b = Math.round(ftp > 0 ? s.to * ftp / 100 : s.to);
@@ -757,11 +762,12 @@ public final class MainActivity extends Activity {
             state.setText(on ? "● RECORDING" : s.phase == RideService.Phase.ARMED ? (s.run ? "START THE BELT" : "START PEDALLING")
                     : s.manualPause ? "PAUSED" : s.run ? "PAUSED · start the belt to continue" : "PAUSED · pedal to continue");
             state.setTextColor(on ? GREEN : ORANGE);
-            step.setText(now == null ? "Complete" : s.hills() ? s.world.name : now.label);
+            step.setText(now == null ? "Complete" : s.hills() ? s.world.name : s.plan.steps.size() == 1 ? s.plan.name : now.label); // a free run says so, not "Free ride"
             power.setText(s.watts < 0 ? "–" : String.valueOf(s.watts));
             powerSub.setText(s.hills() ? "watts · hill " + String.format(Locale.CANADA, "%.1f", s.world.slope()) + " %" : now != null && !now.erg() ? "watts · ERG off" : "target " + s.target() + " W");
-            left.setText(s.hills() ? Ride.km(s.world.length - s.world.d) : now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
-            leftSub.setText(s.hills() ? "km to go" : "left in step");
+            boolean open = s.plan.steps.size() == 1; // a free ride: the time you have ridden, as on the laptop (three hours "left" did not fit)
+            left.setText(s.hills() ? Ride.km(s.world.length - s.world.d) : open ? Ride.hms(s.movingS) : now == null ? "0:00" : Ride.hms(now.start + now.seconds - s.pos));
+            leftSub.setText(s.hills() ? "km to go" : open ? "ride time" : "left in step");
             int i = s.plan.indexAt(s.pos);
             Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
             next.setText(after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + targetText(after, s.ftp));
@@ -852,7 +858,7 @@ public final class MainActivity extends Activity {
             strava.addView(button("Open on Strava", ORANGE, v -> startActivity(new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://www.strava.com/activities/" + id)))), matchWrap(dp(8)));
         } else {
-            st.setText(uploadStatus.isEmpty() ? "Not uploaded" : uploadStatus);
+            st.setText(f.equals(uploadFile) && !uploadStatus.isEmpty() ? uploadStatus : "Not uploaded");
             Button up = button("Upload to Strava", ORANGE, v -> upload(f, r));
             up.setEnabled(!uploading);
             strava.addView(up, matchWrap(dp(8)));
@@ -864,7 +870,7 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Delete", (d, x) -> { Store.delete(f); showHistory(); })
                 .setNegativeButton("Cancel", null).show()), matchWrap(dp(8)));
         col.addView(button("Done", GREEN, v -> { uploadStatus = ""; showHome(); }), matchWrap(dp(16)));
-        updater = () -> { if (uploading) st.setText(uploadStatus); };
+        updater = () -> { if (uploading && f.equals(uploadFile)) st.setText(uploadStatus); };
     }
 
     private void tiles(LinearLayout col, String a, String av, String b, String bv) {
@@ -884,6 +890,17 @@ public final class MainActivity extends Activity {
 
     private byte[] fit(Ride r) { return FitWriter.encode(r, TimeZone.getDefault().getOffset(r.startMs) / 1000); }
 
+    /** Once Strava is connected, a finished ride or run of 2 minutes or longer goes there without a tap, as on the laptop. */
+    private void sendByItself(File f) {
+        if (RideService.demo || !Strava.ready(this) || !Store.prefs(this).getBoolean("strava_auto", true)) return;
+        try {
+            Ride r = Ride.load(f);
+            if (r.samples.size() >= 120 && Store.meta(f).optLong("strava_id", 0) == 0) upload(f, r);
+        } catch (IOException e) {
+            DiagLog.add("Strava: " + e);
+        }
+    }
+
     private void upload(File f, Ride r) {
         if (!Strava.ready(this)) {
             new AlertDialog.Builder(this).setMessage("Connect your Strava account first. The ride stays saved here, so you can upload it later from History.")
@@ -892,6 +909,7 @@ public final class MainActivity extends Activity {
         }
         if (uploading) return;
         uploading = true;
+        uploadFile = f;
         uploadStatus = "Preparing…";
         showSummary(f, summaryFresh);
         new Thread(() -> {
@@ -1148,12 +1166,47 @@ public final class MainActivity extends Activity {
         LinearLayout help = card(col, "If something goes wrong");
         help.addView(button("Send a problem report", GREY, v -> sendReport()));
         help.addView(text("Saves the report to your Downloads folder and opens an email with it attached. Nothing is sent until you press Send.", 13, DIM, false));
+        LinearLayout about = card(col, "About and your data");
+        about.addView(button("About, privacy and credits", GREY, v -> showAbout()));
+        about.addView(button("Delete my data", GREY, v -> deleteData()), matchWrap(dp(8)));
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
-                + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
-                + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). All sources are listed under About, privacy and credits.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    /** About, privacy and credits: the same page as on the laptop, kept in the app. Links open in the browser. */
+    private void showAbout() {
+        Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        WebView w = new WebView(this);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
+                catch (ActivityNotFoundException e) { toast("No browser to open that link."); }
+                return true;
+            }
+        });
+        w.getSettings().setJavaScriptEnabled(true); // the app's own page; it only writes out the email address
+        w.loadUrl("file:///android_asset/about.html");
+        d.setContentView(w);
+        d.setOnDismissListener(x -> w.destroy());
+        d.show();
+    }
+
+    private void deleteData() {
+        new AlertDialog.Builder(this).setTitle("Delete your data from our server?")
+                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this phone stay.")
+                .setPositiveButton("Delete", (x, y) -> new Thread(() -> {
+                    String said = "Deleted.";
+                    try { Board.forget(getApplicationContext()); }
+                    catch (Exception e) {
+                        DiagLog.add("Delete my data: " + e);
+                        said = "Not deleted: the server can't be reached. Try again later, or write to " + TextUtils.join("@", new String[]{"hello", "gpxrideworld.com"}) + ".";
+                    }
+                    final String msg = said;
+                    runOnUiThread(() -> { toast(msg); showSettings(); });
+                }).start()).setNegativeButton("Cancel", null).show();
     }
 
     /** The log as a file in Downloads, attached to an email to us. */
@@ -1190,13 +1243,24 @@ public final class MainActivity extends Activity {
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
         LinearLayout strava = card(col, "Strava");
+        p.edit().remove("strava_athlete").apply(); // older versions kept the name; Strava allows seven days
         boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
-        strava.addView(text(on ? "Connected" + (Strava.athlete(this).isEmpty() ? "" : " as " + Strava.athlete(this)) : "Not connected", 16, on ? GREEN : DIM, true));
+        strava.addView(text(on ? "Connected" : "Not connected", 16, on ? GREEN : DIM, true));
+        // Above the Connect button, so it is seen before connecting
+        Switch auto = new Switch(this);
+        auto.setText("Send each ride and run to Strava when I finish (2 minutes or longer)");
+        auto.setTextColor(TEXT);
+        auto.setTextSize(16);
+        auto.setChecked(p.getBoolean("strava_auto", true));
+        auto.setOnCheckedChangeListener((b, yes) -> p.edit().putBoolean("strava_auto", yes).apply());
+        strava.addView(auto, matchWrap(dp(8)));
         // Your own Strava API app: only shown when you already use one, or ask for it
         LinearLayout own = vbox();
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
             own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "

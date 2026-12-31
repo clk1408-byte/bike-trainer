@@ -105,7 +105,7 @@ const SURPRISE=(()=>{
   /* ---------- where ---------- */
   /* d metres along, o metres to the right of the middle of the road; and which way the road goes there */
   const at=(d,o)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1;return[samp(R.x,clamp(d,0,R.len))-z/l*o,samp(R.z,clamp(d,0,R.len))+x/l*o,Math.atan2(x,z)]};
-  const floor=(x,z,d)=>land(x,z).d<4.6?samp(R.y,clamp(d,0,R.len))+.01:ground(x,z)-.02,half=d=>R.scan?SCAN.half(d):R.road?6:3.6;
+  const floor=(x,z,d)=>land(x,z).d<4.6?samp(R.y,clamp(d,0,R.len))+.01:ground(x,z)-.02,half=d=>R.circuit?7.3:R.scan?SCAN.half(d):R.road?6:3.6;
   /* open, fairly level ground beside the road, with nothing on it */
   function free(d,o,step){if(d<80||d>R.len-80)return false;const p=at(d,o);if(R.dutch&&!(DUTCH.med()?[0,4,9,10,11,12,14,20]:[4,7,9,11]).includes(DUTCH.klass(p[0],p[1])))return false;   // not in a canal, a street or a house
     const y=ground(p[0],p[1])-samp(R.y,d);if(Math.abs(y)>step||PLACES.keep(p[0],p[1])||nearRoad(p[0],p[1],1)||useMap&&MAP&&MAP.wd&&near(MAP.wd,p[0],p[1])<1.2||R.scan&&(SCAN.canopy(p[0],p[1])>2.5||SCAN.paved(p[0],p[1])))return false;
@@ -167,7 +167,7 @@ const SURPRISE=(()=>{
         q.vol=.85*clamp(1.2-Math.abs(q.a)/90,0,1);q.side=-.5*Math.sign(mine)*clamp(1-Math.abs(q.a)/30,0,1);q.far=Math.abs(q.a)/120;return q.a<170}}};
 
   /* which of them may come here. Death Road is a place where people died: on the old road nothing of this kind happens, nor near the memorial */
-  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0||HILLS.busy();return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross))};
+  const allowed=()=>{if(R.len<3000)return[];if(R.andes){const w=R.y[0]<R.y[R.n-1]?R.len-st.d:st.d;return w<29500?Object.keys(KIND).filter(k=>KIND[k].sky):[]}const cars=TRAFFIC.list().length>0||DUTCH.cars().length>0||HILLS.busy();return Object.keys(KIND).filter(k=>!(cars&&KIND[k].cross)&&!(R.circuit&&k==='shy'))}; // walls on both sides of a race circuit
   function drop(q){if(!q)return;q.over=true;if(q.sound)q.sound.end();for(const o of[q.g,q.extra])if(o){scene.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material!==mat)m.material.dispose()})}}
   function clear(){drop(now);now=null}
   /* k: which one; without it, any that suits the place, but not one of the last two */
@@ -179,10 +179,10 @@ const SURPRISE=(()=>{
   const crowded=q=>{if(q.bare||ren.info.render.triangles<330000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
   /* with every picture, after the rider and the camera have their place */
   function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
-    if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
+    if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CIRCUIT.busy()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
   const q=now;if(q.todo.length){q.todo.shift()();return}if(!q.ready)return;
     if(!q.shown){q.shown=true;scene.add(q.g);if(q.extra)scene.add(q.extra);if(q.sound)q.sound.play()}q.t+=dt;if(q.t>KIND[q.k].long||!KIND[q.k].go(q,q.t,dt,me,v)){clear();return}crowded(q);if(q.sound)q.sound.set(q.vol,q.side,q.far)}
   /* the switch only speaks of sound: a switch called "surprises" would give them away */
   const but=document.createElement('button');but.id='extrasound';const label=()=>{but.textContent='Extra sounds: '+(loud?'on':'off');but.setAttribute('aria-pressed',loud)};label();but.onclick=()=>{loud=!loud;store.set('extrasound',loud);label()};
-  return{step,start,clear,cook,but,allowed,kinds:Object.keys(KIND),busy:()=>!!now,chance,wait:s=>rest=s,get now(){return now}};
+  return{step,start,clear,cook,but,allowed,kinds:Object.keys(KIND),busy:()=>!!now,loud:()=>loud,chance,wait:s=>rest=s,get now(){return now}};
 })();

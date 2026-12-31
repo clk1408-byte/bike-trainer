@@ -13,6 +13,8 @@ class H(http.server.BaseHTTPRequestHandler):
         s.out(404, {})
     def do_POST(s):
         b = s.rfile.read(int(s.headers["Content-Length"]))
+        if s.path == "/oauth/deauthorize":
+            seen.setdefault("ended", []).append(s.headers["Authorization"]); return s.out(200, {})
         if s.path == "/api/v3/oauth/token":
             q = dict(urllib.parse.parse_qsl(b.decode())); seen["tokens"].append(q)
             if q["client_secret"] != "s3cret" * 5: return s.out(401, {})
