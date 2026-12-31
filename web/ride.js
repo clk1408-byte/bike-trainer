@@ -269,7 +269,7 @@ const App = (() => {
     if (group.ws) return Promise.resolve(group.ws);
     return new Promise((ok, no) => { const w = new WebSocket(LIVE), t = setTimeout(() => { w.close(); no(Error('timeout')); }, 3000); w.onopen = () => { clearTimeout(t); group.ws = w; ok(w); }; w.onerror = w.onclose = () => { clearTimeout(t); if (group.ws === w) group.ws = null; no(Error('closed')); }; });
   }
-  const ask = (w, m) => new Promise((ok, no) => { const t = setTimeout(() => { w.close(); no(Error('timeout')); }, 3000), end = w.onclose; w.onmessage = e => { clearTimeout(t); ok(JSON.parse(e.data)); }; w.onclose = () => { clearTimeout(t); if (group.ws === w) group.ws = null; no(Error('closed')); }; w.send(JSON.stringify(m)); });
+  const ask = (w, m) => new Promise((ok, no) => { const t = setTimeout(() => { w.close(); no(Error('timeout')); }, 3000); w.onmessage = e => { clearTimeout(t); ok(JSON.parse(e.data)); }; w.onclose = () => { clearTimeout(t); if (group.ws === w) group.ws = null; no(Error('closed')); }; w.send(JSON.stringify(m)); });
   const group = { status: '', pals: [], ghost: null, dots: [], live: false, ws: null, down: 0, pinged: 0, go: false, goAt: 0, busy: false, fails: 0, next: 0, trip: 0,
     async roads(now) {
       if (!LIVE || S.phase === 'idle' || S.demo || now < this.down) { hangUp(); return false; }
