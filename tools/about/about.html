@@ -16,7 +16,7 @@ a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 <body>
 <main>
 <h1>About GPX Ride World</h1>
-<p>A free, open-source app made by a cyclist. No ads, no account. Questions: hello<span>@</span>gpxrideworld.com.</p>
+<p>A free, open-source app made by a cyclist. No ads, no account. Questions: <a class="mail">write to us</a>.</p>
 
 <h2 id="works">What works with it</h2>
 <p>Android phones, and laptops using Chrome or Edge. Bluetooth only, not ANT+.</p>
@@ -94,5 +94,7 @@ a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 </ul>
 </details>
 </main>
+<script>/* the address is put together only here, so programs that collect addresses don't find it */
+var to=['hello','gpxrideworld.com'].join(String.fromCharCode(64));document.querySelectorAll('a.mail').forEach(function(a){a.href='mailto:'+to;a.textContent=to})</script>
 </body>
 </html>

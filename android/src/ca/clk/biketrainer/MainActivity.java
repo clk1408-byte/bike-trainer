@@ -1173,6 +1173,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        w.getSettings().setJavaScriptEnabled(true); // the app's own page; it only writes out the email address
         w.loadUrl("file:///android_asset/about.html");
         d.setContentView(w);
         d.setOnDismissListener(x -> w.destroy());
