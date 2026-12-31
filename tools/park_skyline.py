@@ -1,7 +1,6 @@
 """Every building that can be seen from the loop, with its height and shape. Run after convert.py:
 python3 tools/park_skyline.py OVERTURE.pkl OUT_DIR     (OVERTURE.pkl from overture.py: Overture Maps buildings and building parts, in the ride's metres)
-Heights and outlines come from the open map (in New York mostly the city's own measurements). Towers of the Central Park West
-buildings and the Dakota's roof are added by hand (guesses). The buildings listed in FRONTS are passed on as outlines and drawn by hand. Needs numpy."""
+Heights and outlines come from the open map (in New York mostly the city's own measurements). The buildings listed in FRONTS are passed on as outlines and drawn by hand. Needs numpy."""
 import json, math, pickle, sys, zlib
 import numpy as np
 ov, out = sys.argv[1:3]
@@ -35,10 +34,11 @@ def colour(r, h, key):
 
 parts = {}
 for p in O["building_part"]: parts.setdefault(p["building_id"], []).append(p)
-SPECIAL = {"The San Remo": (64, 2, 122), "The Majestic": (66, 2, 105), "The Century": (66, 2, 105), "El Dorado": (64, 2, 105), "The Beresford": (52, 3, 72), "The Dakota": None, "Guggenheim Museum": None}
 # buildings modelled one by one from photos (world_park_fronts.js): the start of the open map's id -> which model
 FRONTS = {"61e025db": "majestic", "d170e9ae": "dakota", "9f8d18c5": "langham", "044bf859": "sanremo", "6171e468": "kenilworth",
-          "891b1ad2": "church", "e322031d": "historical", "afc7bd3f": "museum"}
+          "891b1ad2": "church", "e322031d": "historical", "afc7bd3f": "museum",
+          "f27a8a0f": "15cpw", "22fc4969": "century", "9eba1157": "eldorado", "ec89f653": "plaza", "d2c22e79": "essex", "437b4344": "hampshire",
+          "55ed1df3": "sherry", "574c7831": "pierre", "dbea2620": "met", "acde5397": "jewish", "af8bf5cc": "cityny", "d7906682": "432park"}
 fronts = []
 B = []   # h, base, colour, glass, roof (0 flat, 1 point, 2 dome), roof height, ring
 def add(ring, h, lo, col, glass, roof=0, rh=0): B.append([float(h), float(lo), col, glass, roof, float(rh), ring])
@@ -49,25 +49,10 @@ for r in O["building"]:
     ring = r["rings"][0]; a = area(ring)
     key = FRONTS.get(r["id"][:8]) or ("beresford" if name == "The Beresford" else None)
     if key:
-        q = simplify(ring, 1.6 if key == "museum" else .9)
+        q = simplify(ring, 1.6 if key in ("museum", "met") else .9)
         if np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) < 0: q = q[::-1]
         fronts.append([key, round(float(h), 1)] + [round(float(v), 1) for v in q.ravel()])
         add(ring, h, 0, None, 0); continue   # still hides what is behind it
-    if name in SPECIAL and h > 40:
-        if name == "The Dakota":
-            add(ring, 34, 0, 0xb39a78, 0); add(ring, 51, 34, 0x5f8272, 0, 1, 17); continue
-        base, n, top = SPECIAL[name]; add(ring, base, 0, 0xc9b79a if name != "The Century" else 0xb8a384, 0)
-        c = ring.mean(0); u, s, vt = np.linalg.svd(ring - c); long_, short = vt[0], vt[1]
-        if long_[1] < 0: long_ = -long_
-        if short[0] < 0: short = -short          # towards the park (east)
-        t = (ring - c) @ long_; e = (ring - c) @ short; half, deep = (t.max() - t.min()) / 2, (e.max() - e.min()) / 2
-        for k in ([-1, 1] if n == 2 else [-1, 0, 1]):
-            m = c + long_ * k * half * .5 + short * deep * (.35 if k else -.2); w = min(8.0, deep * .5)
-            sq = lambda g: np.array([m + long_ * i * g + short * j * g for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-            add(sq(w), top - 14, base, 0xc9b79a, 0); add(sq(w * .7), top - 6, top - 14, 0xd8cbb2, 0); add(sq(w * .5), top + 6, top - 6, 0x7fa393, 0, 2 if name != "The Beresford" else 1, 12)
-        continue
-    if h > 50 and np.hypot(*(ring.mean(0) - route["park"]["marks"]["plaza"])) < 45:   # the white château with its green roof
-        add(ring, h - 14, 0, 0xe8e4da, 0); add(ring, h - 12, h - 14, 0x6f9c87, 0, 1, 12); continue
     pp = parts.get(r["id"]) if r.get("has_parts") else None
     if pp:
         covered = 0
