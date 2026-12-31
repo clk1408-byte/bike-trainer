@@ -30,14 +30,14 @@ with sync_playwright() as p:
     b_ = g.evaluate(BRIDGES); print(b_); check("the mapped bridges pass over the track", b_["over"] > 3, b_); check("and clear the riders", b_["low"] > 4, b_)
     g.evaluate("()=>{rideWorld.seek(0);rideWorld.place(.05)}")
     # sounds: a long day of them round the whole lap. None comes back soon, birds are the fewer part, each from a place near enough to be heard
-    sounds = g.evaluate("""()=>{const R=rideWorld.R,S=rideWorld.sound,out=[];for(let i=0;i<3000;i++){const k=(i*7)%(R.circuit.lap/5|0),q=S.island(k);out.push({...q,d:Math.hypot(q.at[0]-R.x[k],q.at[1]-R.z[k])})}
+    sounds = g.evaluate("""()=>{const R=rideWorld.R,S=rideWorld.sound,out=[];for(let i=0;i<3000;i++){const k=(i*7)%(R.circuit.lap/5|0),q=S.island(k);if(q)out.push({...q,d:Math.hypot(q.at[0]-R.x[k],q.at[1]-R.z[k])})}
       const h=(e,o)=>S.heardAt(e,o,20,200);return{out,missing:[...new Set(out.map(q=>q.name))].filter(n=>!(n in rideWorld.samples.rms)),near:h(10,0),mid:h(60,0),far:h(150,0),gone:h(201,0),left:h(30,-30),right:h(30,30),behind:h(-60,0)}}""")
     names = [q["name"] for q in sounds["out"]]; birds = sum(q["bird"] for q in sounds["out"]) / len(names)
     check("many different sounds", len(set(names)) >= 16, sorted(set(names))); check("none comes back soon", all(n not in names[max(0, i - 7):i] for i, n in enumerate(names)))
     check("birds are the fewer part", birds < .4, birds); check("all of them recorded", not sounds["missing"], sounds["missing"]); check("every one near enough to hear", all(q["d"] < q["range"] for q in sounds["out"]))
     check("quieter the farther off, then silent", sounds["near"]["k"] == 1 > sounds["mid"]["k"] > sounds["far"]["k"] > 0 == sounds["gone"]["k"], sounds)
     check("from its own side", sounds["left"]["pan"] < -.4 and sounds["right"]["pan"] > .4, sounds); check("duller far off and behind", sounds["near"]["cut"] > sounds["far"]["cut"] and sounds["mid"]["cut"] > sounds["behind"]["cut"], sounds)
-    heard = g.evaluate("""()=>{const w=rideWorld,S=w.sound,v={};for(let i=0;i<1500;i++){const q=S.island((i*7)%(w.R.circuit.lap/5|0));v[q.name]=q.v}return{top:Math.max(...Object.values(v)),at:w.circuit.at,boat:w.circuit.shell(0,0)}}""")
+    heard = g.evaluate("""()=>{const w=rideWorld,S=w.sound,v={};for(let i=0;i<1500;i++){const q=S.island((i*7)%(w.R.circuit.lap/5|0));if(q)v[q.name]=q.v}return{top:Math.max(...Object.values(v)),at:w.circuit.at,boat:w.circuit.shell(0,0)}}""")
     check("soft, well under a car going by", heard["top"] <= .008, heard["top"]); check("the horn has its ship and the oars their boat", heard["at"]["ship"] and heard["boat"], heard)
     g.evaluate("async()=>{await rideWorld.samples.ready}")
     r = g.evaluate(RIDE); print(r)
