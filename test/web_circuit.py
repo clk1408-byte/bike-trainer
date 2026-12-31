@@ -29,11 +29,14 @@ with sync_playwright() as p:
     check("five laps", g.evaluate("[rideWorld.R.circuit.laps,Math.round(rideWorld.R.len/rideWorld.R.circuit.lap)]") == [5, 5])
     b_ = g.evaluate(BRIDGES); print(b_); check("the mapped bridges pass over the track", b_["over"] > 3, b_); check("and clear the riders", b_["low"] > 4, b_)
     g.evaluate("()=>{rideWorld.seek(0);rideWorld.place(.05)}")
-    # sounds: a long day of them round the whole lap. None comes back soon, birds are the fewer part, and every one is a real recording
-    sounds = g.evaluate("""()=>{const R=rideWorld.R,out=[];for(let i=0;i<3000;i++){const k=(i*7)%(R.circuit.lap/5|0);out.push(rideWorld.sound.island(R.x[k],R.z[k]))}
-      return{names:out.map(e=>e[0]),birds:out.filter(e=>e[3]).length/out.length,missing:[...new Set(out.map(e=>e[0]))].filter(n=>!(n in rideWorld.samples.rms))}}""")
-    names = sounds["names"]; check("many different sounds", len(set(names)) >= 15, sorted(set(names))); check("none comes back soon", all(n not in names[max(0, i - 7):i] for i, n in enumerate(names)))
-    check("birds are the fewer part", sounds["birds"] < .4, sounds["birds"]); check("all of them recorded", not sounds["missing"], sounds["missing"])
+    # sounds: a long day of them round the whole lap. None comes back soon, birds are the fewer part, each from a place near enough to be heard
+    sounds = g.evaluate("""()=>{const R=rideWorld.R,S=rideWorld.sound,out=[];for(let i=0;i<3000;i++){const k=(i*7)%(R.circuit.lap/5|0),q=S.island(k);out.push({...q,d:Math.hypot(q.at[0]-R.x[k],q.at[1]-R.z[k])})}
+      const h=(e,o)=>S.heardAt(e,o,20,200);return{out,missing:[...new Set(out.map(q=>q.name))].filter(n=>!(n in rideWorld.samples.rms)),near:h(10,0),mid:h(60,0),far:h(150,0),gone:h(201,0),left:h(30,-30),right:h(30,30),behind:h(-60,0)}}""")
+    names = [q["name"] for q in sounds["out"]]; birds = sum(q["bird"] for q in sounds["out"]) / len(names)
+    check("many different sounds", len(set(names)) >= 16, sorted(set(names))); check("none comes back soon", all(n not in names[max(0, i - 7):i] for i, n in enumerate(names)))
+    check("birds are the fewer part", birds < .4, birds); check("all of them recorded", not sounds["missing"], sounds["missing"]); check("every one near enough to hear", all(q["d"] < q["range"] for q in sounds["out"]))
+    check("quieter the farther off, then silent", sounds["near"]["k"] == 1 > sounds["mid"]["k"] > sounds["far"]["k"] > 0 == sounds["gone"]["k"], sounds)
+    check("from its own side", sounds["left"]["pan"] < -.4 and sounds["right"]["pan"] > .4, sounds); check("duller far off and behind", sounds["near"]["cut"] > sounds["far"]["cut"] and sounds["mid"]["cut"] > sounds["behind"]["cut"], sounds)
     r = g.evaluate(RIDE); print(r)
     check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
     check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
