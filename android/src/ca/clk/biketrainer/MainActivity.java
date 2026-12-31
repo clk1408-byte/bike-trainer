@@ -45,6 +45,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -361,6 +362,9 @@ public final class MainActivity extends Activity {
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
+        final TextView online = text("", 15, TEXT, true);
+        online.setVisibility(View.GONE);
+        col.addView(online);
         Runnable version = updateCard(col, false);
 
         LinearLayout devices = card(col, "Devices");
@@ -397,10 +401,21 @@ public final class MainActivity extends Activity {
         test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
         if (run) test.setVisibility(View.GONE);
 
-        LinearLayout group = card(col, "Ride with friends");
+        LinearLayout group = card(col, "Riding with others");
         final TextView groupNow = text("", 15, DIM, false);
         String link = p.getString("group", "");
-        group.addView(deviceRow("Group ride", groupNow, link.isEmpty() ? "Join" : "Change", v -> showGroup()));
+        CheckBox seen = new CheckBox(this);
+        seen.setText("Let others on my route see me");
+        seen.setTextColor(TEXT);
+        seen.setChecked(p.getBoolean("visible", true));
+        seen.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("visible", on).putBoolean("told_open", true).apply());
+        group.addView(seen);
+        group.addView(text("Everyone riding the same route sees each other, on the road and on the map: your name, rider, place and speed. Never your watts or heart rate. Only while you ride. To meet friends, pick a route and a time. Turned off, you are still counted among the athletes online, as a number and nothing else.", 13, DIM, false));
+        if (!link.isEmpty()) {
+            group.addView(groupNow);
+            group.addView(text("Your old group is still used when this can't be reached.", 13, DIM, false));
+            group.addView(button("Leave the old group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showHome(); }), matchWrap(dp(8)));
+        }
 
         if (run) group.setVisibility(View.GONE);
 
@@ -430,7 +445,10 @@ public final class MainActivity extends Activity {
                     : status(Store.machine(this), s == null ? null : s.trainer, s == null ? null : run ? (s.kmh > .3 ? Treadmill.pace(s.kmh) + " /km" : null) : s.watts > 0 ? s.watts + " W" : null));
             StringBuilder who = new StringBuilder();
             if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
-            groupNow.setText(link.isEmpty() ? "Not in a group" : s == null || s.group == null ? "Connecting…" : who.length() > 0 ? "Here now: " + who : s.group.status);
+            groupNow.setText(who.length() > 0 ? "Here now: " + who : s == null || s.group == null ? "" : s.group.status);
+            GroupRide.count();
+            online.setText("Athletes online: " + GroupRide.online);
+            online.setVisibility(GroupRide.online > 0 ? View.VISIBLE : View.GONE);
             strap.setText(status("strap", s == null ? null : s.strap, s != null && s.hr > 0 ? s.hr + " bpm" : null));
         };
         updater.run();
@@ -646,6 +664,9 @@ public final class MainActivity extends Activity {
         }
         if (s == null || !riding()) return;
         switch (what) {
+            case "together": if (s.canStartTogether()) s.group.together = true; break;
+            case "seen":
+            case "unseen": Store.prefs(this).edit().putBoolean("told_open", true).putBoolean("visible", what.equals("seen")).apply(); break;
             case "easier": s.change(-1); break;
             case "harder": s.change(1); break;
             case "skip": s.skip(); break;
@@ -1041,116 +1062,6 @@ public final class MainActivity extends Activity {
             col.addView(row, matchWrap(dp(8)));
         }
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(16)));
-    }
-
-    // ---- GROUP ----
-
-    private void showGroup() {
-        LinearLayout col = page(Screen.SETTINGS);
-        SharedPreferences p = Store.prefs(this);
-        col.addView(text("Ride with friends", 28, TEXT, true));
-
-        LinearLayout you = card(col, "You");
-        EditText name = input(p.getString("rider_name", ""), "Your first name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        you.addView(name);
-        final String[] kit = {Store.kit(this)};
-        ImageView face = new ImageView(this);
-        TextView who = text("", 17, TEXT, true);
-        LinearLayout rider = hbox();
-        rider.setGravity(Gravity.CENTER_VERTICAL);
-        rider.addView(face, new LinearLayout.LayoutParams(dp(84), dp(84)));
-        who.setPadding(dp(14), 0, dp(8), 0);
-        rider.addView(who, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Runnable show = () -> { face.setImageBitmap(riderPicture(kit[0])); who.setText(riderName(kit[0])); };
-        rider.addView(button("Choose Rider", GREEN, v -> chooseRider(kit[0], k -> { kit[0] = k; p.edit().putString("kit", k).apply(); show.run(); })));
-        show.run();
-        you.addView(rider, matchWrap(dp(8)));
-
-        LinearLayout g = card(col, "Group");
-        String now = p.getString("group", "");
-        g.addView(text("Paste your friend's invite link. To start a new group, enter only your server's address, for example https://homepi.example.ts.net", 15, DIM, false));
-        EditText link = input(now, "https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        g.addView(link);
-        g.addView(text("Friends see your name, rider, route, position, speed and watts. Heart rate is not shared.", 13, DIM, false));
-        g.addView(button(now.isEmpty() ? "Join" : "Save", GREEN, v -> {
-            String n = name.getText().toString().trim(), invite = GroupRide.invite(link.getText().toString());
-            if (n.isEmpty()) { toast("Enter your first name."); return; }
-            if (invite == null) { toast("That isn't an invite link or a server address starting with https://"); return; }
-            p.edit().putString("rider_name", n.length() > 20 ? n.substring(0, 20) : n).putString("kit", kit[0]).putString("group", invite).apply();
-            ensureService();
-            showGroup();
-        }), matchWrap(dp(8)));
-        if (!now.isEmpty()) {
-            g.addView(button("Send invite", BLUE, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, p.getString("group", "")), "Send invite"))), matchWrap(dp(8)));
-            g.addView(button("Leave the group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showGroup(); }), matchWrap(dp(8)));
-        }
-        final TextView st = text("", 15, ORANGE, false);
-        g.addView(st, matchWrap(dp(8)));
-        updater = () -> {
-            RideService s = RideService.instance;
-            st.setText(s == null || s.group == null ? "" : s.group.status);
-        };
-        updater.run();
-        if (now.isEmpty()) col.addView(button("Save my name", GREY, v -> {
-            p.edit().putString("rider_name", name.getText().toString().trim()).putString("kit", kit[0]).apply();
-            toast("Saved");
-        }), matchWrap(dp(12)));
-        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-    }
-
-    /** The ten riders to choose from. Their pictures are made by tools/rider_pictures.py. */
-    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Onyx"}, {"sunny", "Sunny"}, {"forest", "Forest"},
-            {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}};
-    /** No longer offered, but still shown to whoever chose it earlier. */
-    private static final String[] OLD_RIDER = {"sky", "Sky"};
-
-    private static String riderName(String key) {
-        for (String[] r : RIDERS) if (r[0].equals(key)) return r[1];
-        if (OLD_RIDER[0].equals(key)) return OLD_RIDER[1];
-        return RIDERS[0][1];
-    }
-
-    private Bitmap riderPicture(String key) {
-        try (InputStream in = getAssets().open("world/riders/" + key + ".jpg")) {
-            return BitmapFactory.decodeStream(in);
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    private interface Picked { void rider(String key); }
-
-    private void chooseRider(String now, Picked done) {
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(12), dp(12), dp(12), dp(12));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Choose your rider").setView(scroll).setNegativeButton("Cancel", null).create();
-        for (int i = 0; i < RIDERS.length; i += 2) {
-            LinearLayout row = hbox();
-            for (int k = i; k < Math.min(i + 2, RIDERS.length); k++) {
-                String[] r = RIDERS[k];
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(dp(8), dp(8), dp(8), dp(8));
-                cell.setBackground(rounded(r[0].equals(now) ? GREEN : GREY));
-                ImageView picture = new ImageView(this);
-                picture.setImageBitmap(riderPicture(r[0]));
-                picture.setAdjustViewBounds(true);
-                cell.addView(picture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                TextView name = text(r[1], 16, TEXT, true);
-                name.setGravity(Gravity.CENTER);
-                cell.addView(name, matchWrap(dp(6)));
-                cell.setContentDescription(r[1] + (r[0].equals(now) ? ", chosen" : ""));
-                cell.setOnClickListener(v -> { d.dismiss(); done.rider(r[0]); });
-                row.addView(cell, weight(dp(5)));
-            }
-            list.addView(row);
-        }
-        d.show();
     }
 
     // ---- SETTINGS ----

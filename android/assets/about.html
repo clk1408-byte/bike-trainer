@@ -31,7 +31,9 @@ a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 <p><b>Our server</b> gets:</p>
 <ul>
 <li><b>Leaderboard</b> (on unless you turn it off): name, lap time, speed, average watts and date, visible to everyone.</li>
-<li><b>Group rides:</b> name, outfit, route, position, speed and watts while riding (positions kept 15 seconds), plus your best laps and lap summaries (watts, cadence, trainer, app version). Never heart rate or weight.</li>
+<li><b>Others on your route</b> (on unless you turn it off): between Start and Finish, everyone riding the same route sees your name, outfit, place and speed. Never watts, heart rate or weight. Places are passed on through Cloudflare, held for a few seconds and not saved. Cloudflare, like any web host, sees your internet address.</li>
+<li><b>Athletes online:</b> only a count of who is riding or running now, including people who are hidden.</li>
+<li><b>Groups joined before:</b> if yours can't use the above, your group also gets position, speed and watts (kept 15 seconds). It gets your best laps and lap summaries (watts, cadence, trainer, app version).</li>
 <li><b>Trainer list</b> (on unless you turn it off): trainer and device details and how the ride went. No name.</li>
 <li><b>Strava</b> (only if you connect): we see your first name and keep only the permission to upload, checked weekly and deleted if you remove the app in Strava. Rides, including heart rate, pass through and aren't kept. Strava collects its own <a href="https://www.strava.com/legal/privacy">usage data</a>.</li>
 </ul>

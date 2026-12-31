@@ -149,10 +149,7 @@ public final class RideService extends Service implements GattLink.Listener {
         boolean was = treadmill;
         treadmill = Store.running(this);
         if (was != treadmill) { watts = cadence = -1; kmh = 0; controlFailed = false; message = ""; }
-        if (treadmill) { // no group while running
-            if (group != null) group.close();
-            group = null;
-        } else group = GroupRide.of(this, group);
+        group = GroupRide.of(this, group); // runners are only counted
         if (demo) {
             if (trainer != null) { trainer.close(); trainer = null; }
             if (strap != null) { strap.close(); strap = null; }
@@ -366,7 +363,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** The ghost comes on free rides, alone or with your group. There it takes a place on the server. */
     private boolean ghostMay() {
-        return hills() && !race() && track == null && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.pals.size() < 9);
+        return hills() && !race() && track == null && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.live || group.pals.size() < 9);
     }
 
     private static double soon(GroupRide.Pal p, long now) { return p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0); }
@@ -374,7 +371,7 @@ public final class RideService extends Service implements GattLink.Listener {
     /** Friends on this road: where they are now, and their watts. */
     private double[][] onRoad(long now) {
         java.util.List<double[]> l = new java.util.ArrayList<>();
-        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key)) l.add(new double[]{soon(p, now), p.watts});
+        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key) && (!p.open || Math.abs(p.d - world.d) < 500)) l.add(new double[]{soon(p, now), p.open /* watts are never shared: your own stand in */ ? Math.max(0, watts) : p.watts});
         return l.toArray(new double[0][]);
     }
 
@@ -591,17 +588,48 @@ public final class RideService extends Service implements GattLink.Listener {
         return best;
     }
 
-    /** What the others in the group see: nothing personal beyond the name you typed. */
+    /** On a bicycle, on a road everybody has, on a real trainer: a route of your own stays private. */
+    private boolean shared() {
+        return phase != Phase.IDLE && world != null && !run && !demo && !practice && !world.key.startsWith("pack-") && !world.key.startsWith("own");
+    }
+
+    /** Before anything is shared, the rider is told once (in the road view). */
+    boolean untold() {
+        return Store.prefs(this).getBoolean("visible", true) && !Store.prefs(this).getBoolean("told_open", false) && shared();
+    }
+
+    /** Somebody is waiting where you are, before either of you has set off. */
+    boolean canStartTogether() {
+        if (group == null || !group.live || phase != Phase.ARMED || world == null) return false;
+        for (GroupRide.Pal p : group.pals) if (!p.riding && Math.abs(p.d - world.d) < 50) return true;
+        return false;
+    }
+
+    /** What the others see: nothing personal beyond the name you typed. */
     private void tellGroup() {
         if (group == null) return;
         World w = phase == Phase.IDLE ? preview : world;
+        boolean visible = Store.prefs(this).getBoolean("visible", true), ride = phase == Phase.RIDING;
         try {
+            String name = Store.prefs(this).getString("rider_name", "Rider"), kit = Store.kit(this);
+            double d = w == null ? 0 : Math.round(w.d * 10) / 10.0, v = ride && w != null ? Math.round(w.v * 100) / 100.0 : 0;
             group.mineAt = tickAt;
-            group.mine = new JSONObject().put("id", GroupRide.id(this)).put("name", Store.prefs(this).getString("rider_name", "Rider"))
-                    .put("kit", Store.kit(this)).put("key", w == null ? "" : w.key).put("d", w == null ? 0 : Math.round(w.d * 10) / 10.0)
-                    .put("v", phase == Phase.RIDING && w != null ? Math.round(w.v * 100) / 100.0 : 0).put("lap", w == null ? 0 : w.laps)
-                    .put("w", phase == Phase.RIDING ? Math.max(0, watts) : 0).put("riding", phase == Phase.RIDING);
-            boolean ours = phase == Phase.RIDING && world != null && ghost.state != Ghost.REST && !ghost.guest && onRoad(System.currentTimeMillis()).length > 0;
+            // the group's own server, as before; not for runners, and not for those who hide
+            group.mine = run || Store.running(this) || !visible ? null : new JSONObject().put("id", GroupRide.id(this)).put("name", name)
+                    .put("kit", kit).put("key", w == null ? "" : w.key).put("d", d).put("v", v).put("lap", w == null ? 0 : w.laps)
+                    .put("w", ride ? Math.max(0, watts) : 0).put("riding", ride);
+            boolean mineGhost = ride && ghost.state != Ghost.REST && !ghost.guest && world != null;
+            JSONObject open = null;
+            if (phase != Phase.IDLE && !demo && !practice && !untold()) {
+                if (visible && shared()) {
+                    open = new JSONObject().put("id", GroupRide.id(this)).put("name", name).put("kit", kit).put("key", w.key)
+                            .put("d", d).put("v", v).put("lap", w.laps).put("w", ride && watts > 0 ? 1 : 0).put("riding", ride);
+                    if (mineGhost) open.put("ghost", new JSONObject().put("d", Math.round(ghost.d() * 10) / 10.0).put("v", Math.round(ghost.v() * 100) / 100.0)
+                            .put("state", ghost.state).put("left", (int) Math.max(0, Math.ceil(ghost.left))).put("w", ghost.watts));
+                } else open = new JSONObject().put("here", true); // counted, not seen
+            }
+            group.open = open;
+            boolean ours = mineGhost && onRoad(System.currentTimeMillis()).length > 0;
             group.myGhost = !ours ? null : new JSONObject().put("id", GroupRide.ghostId(GroupRide.id(this))).put("name", "Silvio")
                     .put("kit", "ghost." + ghost.state + "." + (int) Math.max(0, Math.ceil(ghost.left))).put("key", world.key).put("d", Math.round(ghost.d() * 10) / 10.0)
                     .put("v", Math.round(ghost.v() * 100) / 100.0).put("lap", world.laps).put("w", ghost.watts).put("riding", true);

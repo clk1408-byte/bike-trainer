@@ -55,3 +55,5 @@
 @media (max-aspect-ratio:4/5){#opening{background:#1a407e url(splash.webp) center/cover}#opening svg,#opening img{display:none}}
 #report .t{color:#9aa3ab}
 #join{font-family:system-ui,sans-serif}#join .dev{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:14px 0}#join .dev span{grid-column:1;color:#9aa3ab}#join .dev span.ok{color:#2bb673}#join .dev button{grid-column:2;grid-row:1/3;min-width:120px;min-height:46px}#join .t{color:#9aa3ab;margin:10px 0 4px}#join .warn{margin:8px 0}#join .acts{display:flex;margin:8px 0}#join .acts button{flex:1;min-height:52px;font-size:19px}#join button{border:0;border-radius:8px;font:inherit;padding:6px 14px;cursor:pointer}#join button:disabled{opacity:.45;cursor:default}#join button.txt{background:none;text-decoration:underline;color:#8dbdf5;padding:0}
+#s-online{margin:0 0 6px;font-weight:700}
+#s-online[hidden]{display:none}
