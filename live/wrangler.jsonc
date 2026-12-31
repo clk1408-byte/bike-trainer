@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   // switch it off for everyone without a new app version: add the variable LIVE = off in the dashboard
   "keep_vars": true,
+  // nothing about riders is logged
+  "observability": { "enabled": false },
   "routes": [{ "pattern": "live.gpxrideworld.com", "custom_domain": true }],
   "durable_objects": { "bindings": [{ "name": "ROADS", "class_name": "Roads" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Roads"] }]
