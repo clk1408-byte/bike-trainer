@@ -11,4 +11,17 @@ One lap (9.8 km), counterclockwise, from a .gpx file.
 | Trees | High Resolution Canopy Height, Meta and World Resources Institute, CC BY 4.0 |
 | Season colour | Modified Copernicus Sentinel data |
 
-Drawn by hand in `tools/world_park.js`, from the map and general knowledge, with no photos: landmarks, bridges, carriages, cabs, signs, lamps and benches. Their shapes, sizes and colours are guesses, and so is the runners' lane. No company or brand is shown.
+## Buildings
+
+Every building that can be seen from the loop stands where the open map has it, with its mapped outline and, in most cases,
+its measured height (`tools/park_skyline.py`). Their windows and most colours are guesses.
+
+The best-known ones are modelled one by one in `tools/world_park_fronts.js`. Photos and descriptions on Wikipedia were looked
+at for the San Remo, Dakota, Beresford, Majestic, Century, Plaza, Sherry-Netherland, 15 Central Park West, the American Museum
+of Natural History, the Metropolitan Museum and the New York Historical. The others are drawn by their style from general
+knowledge. No photo or texture is copied into the app.
+
+## Drawn by hand
+
+In `tools/world_park.js`, from the map and general knowledge: landmarks, bridges, carriages, cabs, signs, lamps and benches.
+Their shapes, sizes and colours are guesses, and so are the lanes of the drive. No company or brand is shown.
