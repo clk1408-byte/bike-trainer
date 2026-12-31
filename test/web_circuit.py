@@ -10,11 +10,11 @@ def check(what, ok, more=""):
     assert ok, "%s %s" % (what, more)
     n += 1
 # the whole ride at 29 km/h without drawing: the car, how near it comes to the rider and to anybody else, and when the crowd is there
-RIDE = """()=>{const w=rideWorld,C=w.circuit,O=w.company,L=w.R.len,lap=w.R.circuit.lap;let cars=0,was=false,hit=1e9,through=0,early=0,first=null;w.st.v=8;
-  for(let d=1;d<L;d+=.8){w.st.d=w.st.real=d;O.step(.1);C.step(.1);const c=C.lane();if(!!c&&!was){cars++;first=d}was=!!c;const my=w.app.where().o;
+RIDE = """()=>{const w=rideWorld,C=w.circuit,O=w.company,L=w.R.len,lap=w.R.circuit.lap;let cars=0,was=false,hit=1e9,through=0,early=0,first=null,by=null;w.st.v=8;
+  for(let d=1;d<L;d+=.8){w.st.d=w.st.real=d;O.step(.1);C.step(.1);const c=C.lane();if(!by&&C.car&&C.car.heard&&C.car.d>=w.st.d)by={k:C.car.heard.k,late:C.car.t-C.car.heard.at-w.samples.peak[C.car.heard.k]};if(!!c&&!was){cars++;first=d}was=!!c;const my=w.app.where().o;
     if(c){if(Math.abs(c.d-d)<4)hit=Math.min(hit,Math.abs(c.o-my));for(const p of O.list())if(Math.abs(p.d-c.d)<2&&Math.abs(p.o-c.o)<1.4)through++}
     if(d<L-lap&&C.fans&&C.fans.visible)early++}
-  w.st.d=w.st.real=L;C.step(.1);return{cars,first:first/lap,hit,through,early,crowd:!!(C.fans&&C.fans.visible),done:C.done}}"""
+  w.st.d=w.st.real=L;C.step(.1);return{by,cars,first:first/lap,hit,through,early,crowd:!!(C.fans&&C.fans.visible),done:C.done}}"""
 # from the road surface straight up, right across the track, all round the lap: how low any bridge comes, and how many places one passes over
 BRIDGES = """()=>{const w=rideWorld,R=w.R,T=THREE,ray=new T.Raycaster(),lap=R.circuit.lap;let low=1e9,at=null,over=0;
   for(let from=0;from<lap;from+=400){w.seek(from+200);w.place(.05);w.scan.flush();const decks=[];w.scene.traverse(o=>{if(o.userData.over){o.material.side=T.DoubleSide;decks.push(o)}});
@@ -39,7 +39,9 @@ with sync_playwright() as p:
     check("from its own side", sounds["left"]["pan"] < -.4 and sounds["right"]["pan"] > .4, sounds); check("duller far off and behind", sounds["near"]["cut"] > sounds["far"]["cut"] and sounds["mid"]["cut"] > sounds["behind"]["cut"], sounds)
     heard = g.evaluate("""()=>{const w=rideWorld,S=w.sound,v={};for(let i=0;i<1500;i++){const q=S.island((i*7)%(w.R.circuit.lap/5|0));v[q.name]=q.v}return{top:Math.max(...Object.values(v)),at:w.circuit.at,boat:w.circuit.shell(0,0)}}""")
     check("soft, well under a car going by", heard["top"] <= .008, heard["top"]); check("the horn has its ship and the oars their boat", heard["at"]["ship"] and heard["boat"], heard)
+    g.evaluate("async()=>{await rideWorld.samples.ready}")
     r = g.evaluate(RIDE); print(r)
+    check("its loudest moment as it passes", r["by"] and abs(r["by"]["late"]) < 1, r)
     check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
     check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
     g.evaluate("()=>{rideWorld.seek(100);rideWorld.place(.05)}"); check("back on an ordinary lap", not g.evaluate("rideWorld.circuit.fans&&rideWorld.circuit.fans.visible"))

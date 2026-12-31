@@ -286,50 +286,22 @@ const CIRCUIT=(()=>{
     const G=new T.Group();G.add(solid(g,true),...wheels);G.userData.wheels=wheels;return G}
   /* how fast it can take the road there, and so where it brakes: it looks 90 m ahead */
   const pace=d=>{let v=62;for(let e=0;e<=90;e+=15){const q=Math.abs(turnAt(d+e))/24;if(q>.002)v=Math.min(v,Math.sqrt(19/q+2*14*e))}return Math.max(17,v)};
-  /* its engine, made here. Every firing of a cylinder is one sharp pulse, no two cylinders quite alike, which is what makes an engine growl and not buzz; the whole loop is
-     played faster and slower as it revs, through an exhaust that rings at the same pitches whatever the revs, with the turbo whistling over it. A V6 of today, or the older V10 that screamed */
-  const KINDS={v6:{cyl:6,per:20,low:8400,high:11800,base:500,ring:[[750,3,7],[1700,4,6],[3200,3,4]],turbo:.022},v10:{cyl:10,per:12,low:12500,high:17800,base:1150,ring:[[1300,3,4],[2700,4,7],[4600,3,5]],turbo:0}};
-  const GEARS=[24,31,39,47,55,64,73]; // the speed (m/s) at which each gear is at the top of its revs
-  function voice(c,dest,kind='v6'){const K=KINDS[kind],r=c.sampleRate,period=r/K.base,cycles=K.cyl*40,buf=c.createBuffer(1,Math.round(period*cycles),r),x=buf.getChannelData(0),N=x.length;
-    let seed=7;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647,cyl=Array.from({length:K.cyl},()=>[.65+rand()*.7,(rand()-.5)*.12]);
-    for(let n=0;n<cycles;n++){const[a,late]=cyl[n%K.cyl],at_=Math.round((n+late+(rand()-.5)*.03)*period),amp=a*(.9+rand()*.2);
-      for(let i=0;i<period*1.6;i++){const u=i/period;x[((at_+i)%N+N)%N]+=amp*(Math.exp(-u*7)-.55*Math.exp(-u*2.6)*Math.sin(u*9)+(rand()-.5)*.35*Math.exp(-u*5))}}
-    let top=0,mean=0;for(let i=0;i<N;i++)mean+=x[i]/N;for(let i=0;i<N;i++){x[i]-=mean;top=Math.max(top,Math.abs(x[i]))}for(let i=0;i<N;i++)x[i]/=top;
-    const src=c.createBufferSource();src.buffer=buf;src.loop=true;
-    const curve=new Float32Array(512);for(let i=0;i<512;i++)curve[i]=Math.tanh((i/256-1)*3.5);const rough=c.createWaveShaper();rough.curve=curve;
-    const thin=c.createBiquadFilter();thin.type='highpass';thin.frequency.value=kind==='v10'?420:200;
-    const low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=900;
-    const load=c.createGain(),crack=c.createGain(),out=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();out.gain.value=0;load.gain.value=1;crack.gain.value=0;
-    let node=src;node.connect(rough);node=rough;for(const[f,q,db]of K.ring){const b=c.createBiquadFilter();b.type='peaking';b.frequency.value=f;b.Q.value=q;b.gain.value=db;node.connect(b);node=b}node.connect(thin);thin.connect(load);load.connect(low);
-    /* unburnt fuel popping in the exhaust when the driver lifts off */
-    const pop=c.createBuffer(1,r,r),y=pop.getChannelData(0);for(let i=0;i<y.length;){const n=(r*(.015+rand()*.07))|0,a=.3+rand()*.7;for(let k=0;k<n&&i<y.length;k++,i++)y[i]=a*(rand()*2-1)*Math.exp(-k/(r*.004))}
-    const pops=c.createBufferSource(),pf=c.createBiquadFilter();pops.buffer=pop;pops.loop=true;pf.type='bandpass';pf.frequency.value=1100;pf.Q.value=.8;pops.connect(pf);pf.connect(crack);crack.connect(low);
-    const whistle=c.createOscillator(),wg=c.createGain();whistle.type='sine';whistle.frequency.value=4000;wg.gain.value=K.turbo;whistle.connect(wg);wg.connect(low);
-    low.connect(out);out.connect(pan);pan.connect(dest);src.start();pops.start();whistle.start();
-    let gear=-1,shifted=-9;
-    return{kind,/* t: when; v: the car's speed; pull: how hard it speeds up (m/s²); bend: the change of pitch as it comes and goes */
-      set(t,v,pull,vol,side,bright,bend){const last=GEARS.length-1;if(gear<0){gear=0;while(gear<last&&K.high*v/GEARS[gear]>K.high*.96)gear++}
-        const rpm=()=>clamp(K.high*v/GEARS[gear],K.low*.7,K.high);
-        if(t-shifted>.16){const was=gear;if(gear<last&&K.high*v/GEARS[gear]>K.high*.98&&pull>=0)gear++;else if(gear>0&&K.high*v/GEARS[gear]<K.low)gear--;if(gear!==was){shifted=t;
-          if(gear>was){load.gain.cancelScheduledValues(t);load.gain.setValueAtTime(.15,t);load.gain.setTargetAtTime(1,t+.045,.012)} // the cut of the upshift
-          else{crack.gain.cancelScheduledValues(t);crack.gain.setValueAtTime(1.3,t);crack.gain.setTargetAtTime(pull<-4?.35:0,t+.09,.05)}}}
-        const f=rpm()/K.per*bend,braking=pull<-4;
-        src.playbackRate.setTargetAtTime(f/K.base,t,t-shifted<.1?.014:.05);whistle.frequency.setTargetAtTime((2500+rpm()*.33)*bend,t,.2);
-        if(t-shifted>.2){crack.gain.setTargetAtTime(braking?.45:0,t,.08);load.gain.setTargetAtTime(braking?.55:1,t,.06)}
-        out.gain.setTargetAtTime(vol,t,.08);low.frequency.setTargetAtTime(bright,t,.1);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),t,.08)},
-      get gear(){return gear},
-      end(){out.gain.setTargetAtTime(0,c.currentTime,.3);setTimeout(()=>{try{for(const o of[src,pops,whistle])o.stop();out.disconnect();pan.disconnect()}catch(e){}},1500)}}}
-  /* what reaches the rider: how loud, from which side, how muffled, and the pitch bent as it closes and leaves */
-  function reaching(gap,mine,o,closing,age){const d=Math.abs(gap),past=clamp(gap/10,-1,1);return[.3*clamp(1.25/(1+d/45),0,1)*Math.min(1,age),(o-mine)/14*clamp(1-d/60,0,1),gap<0?clamp(5200-d*10,1400,5200):clamp(9000-d*16,1800,9000),1-past*clamp(closing,0,60)/420]}
-  let ac=null,snd=null;
-  function engine(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});snd=voice(ac,ac.destination)}catch(e){snd=null}}
+  /* its sound: two real recordings from a race (world_samples.js). One of a car going by and changing up, one of a car braking hard,
+     for where it slows for a bend as it comes past. The loudest moment is started so that it falls as the car passes */
+  let snd=null;
+  /* how long until it is level with the rider, and where that will be */
+  function pass(c,me,v){let d=c.d,u=c.v,m=me,t=0;while(d<m&&t<12){const want=d-m<-30?Math.max(48,v+25):pace(d);u+=clamp(want-u,-2.2,1.3);d+=u*.1;m+=v*.1;t+=.1}return{t,d}}
+  const which=d=>Math.min(pace(d),pace(d+40))<pace(d-90)-8?'f1Brake':'f1By';
+  function sound(k){const c=speaker(),b=c&&SAMPLES.buf[k];if(!b)return null;const s=c.createBufferSource(),g=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();s.buffer=b;g.gain.value=0;s.connect(g);g.connect(pan);pan.connect(bus);s.start();
+    return{k,set(vol,side){g.gain.setTargetAtTime(vol/SAMPLES.rms[k],c.currentTime,.05);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),c.currentTime,.1)},end(){g.gain.setTargetAtTime(0,c.currentTime,.3);try{s.stop(c.currentTime+1.5)}catch(e){}}}}
   function drive(dt,me,v){if(!plan)return;if(!car){
       /* once a ride, at a moment nobody can know, somewhere in laps two to four (so never at the race finish) */
-      if(!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3};car.g.visible=false;group.add(car.g);engine()}return}
-    car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);const pull=clamp(want-car.v,-22*dt,13*dt)/(dt||1);car.v+=pull*dt;car.d+=car.v*dt;
+      if(!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3,heard:null};car.g.visible=false;group.add(car.g)}return}
+    car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);car.v+=clamp(want-car.v,-22*dt,13*dt);car.d+=car.v*dt;
     const mine=APP.where().o,side=mine>0?-3.3:3.3;car.o+=clamp(side-car.o,-3*dt,3*dt);
     car.g.visible=car.d>0&&gap>-60;if(car.g.visible){const q=wrap(car.d),p=at(q,car.o),h=head(q);car.g.position.set(p[0],p[1]+.02,p[2]);car.g.rotation.set(-Math.atan(slope(q)),h,0,'YXZ');for(const w of car.g.userData.wheels)w.rotation.x+=car.v*dt/.35}
-    if(snd){const[vol,pn,br,bend]=reaching(gap,mine,car.o,car.v-v,car.t);snd.set(ac.currentTime,car.v,pull,document.hidden||!SURPRISE.loud()?0:vol,pn,br,bend)}
+    if(!car.heard&&gap<0){const p=pass(car,me,v),k=which(p.d);if(p.t<=(SAMPLES.peak[k]||0)){car.heard={k,at:car.t};snd=sound(k)}}
+    if(snd)snd.set(document.hidden||!SURPRISE.loud()?0:.09,(car.o-mine)/14*clamp(1-Math.abs(gap)/60,0,1));
     if(gap>650||car.d>=R.len){dropCar()}}
   function dropCar(){if(!car)return;group&&group.remove(car.g);car.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});car=null;if(snd){snd.end();snd=null}}
 
@@ -357,5 +329,5 @@ const CIRCUIT=(()=>{
     if(before!==null&&me-before<60){const bell=R.len-LAP()+8;if(before<bell&&me>=bell&&!rung){rung=true;hear('lastlap',.14)}}
     if(!crowdOn||!fans.visible)return;finale(dt,R.len-me);
     if(hogFlag)hogFlag.rotation.z=Math.sin(clock*7)*.6}
-  return{step,clear,on,busy:()=>!!car,voice,reaching,pace,at:{ship:SHIP,church:CHURCH,coaster:COASTER},/* the rowing boat nearest a spot */shell:(x,z)=>shells.map(q=>q.at).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0]||null,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
+  return{step,clear,on,busy:()=>!!car,pass,which,pace,at:{ship:SHIP,church:CHURCH,coaster:COASTER},/* the rowing boat nearest a spot */shell:(x,z)=>shells.map(q=>q.at).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0]||null,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
 })();
