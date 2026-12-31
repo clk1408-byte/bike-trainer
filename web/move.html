@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Moving to GPX Ride World</title>
+<style>body{margin:0;background:#10213c;color:#fff;font:18px/1.5 system-ui,sans-serif}main{max-width:32em;margin:15vh auto;padding:0 20px}a{display:inline-block;background:#fff;color:#10213c;border-radius:8px;padding:12px 20px;font-weight:800;text-decoration:none}a[hidden]{display:none}</style>
+<main><h1>GPX Ride World</h1><p id="said" role="status">Bringing your rides and settings over…</p><p><a id="go" href="./" hidden>Open GPX Ride World</a></p></main>
+<script>
+/* The new address's side of the move (web/move.js is the other). It runs no part of the app, so nothing overwrites what arrives.
+   It listens only to the window that opened it, and only when that is the old address. */
+(() => {
+  const OLD = 'https://clk1408-byte.github.io';
+  const said = t => document.getElementById('said').textContent = t, go = () => document.getElementById('go').hidden = false;
+  const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  /* two lists as one, without the same entry twice */
+  const join = (a, b, id) => { const seen = new Set(); return [...(a || []), ...(b || [])].filter(x => { const k = id(x); return !seen.has(k) && seen.add(k); }); };
+  function settings(all) {
+    const first = !localStorage.getItem('biketrainer.moved');
+    for (const [k, v] of Object.entries(all)) {
+      if (!/^(biketrainer|gpxride)\./.test(k)) continue; const had = localStorage.getItem(k); let out = v;
+      if (had !== null) {
+        const mine = parse(had), theirs = parse(v);
+        if (k === 'biketrainer.settings') out = JSON.stringify(first ? Object.assign({}, mine, theirs) : Object.assign({}, theirs, mine));
+        else if (k === 'biketrainer.laps') { for (const c in theirs) mine[c] = join(mine[c], theirs[c], l => l.at + ' ' + l.secs).sort((a, b) => b.kmh - a.kmh).slice(0, 10); out = JSON.stringify(mine); }
+        else if (/^biketrainer\.(laplog|lapout|tout)$/.test(k)) out = JSON.stringify({ list: join(theirs && theirs.list, mine && mine.list, JSON.stringify).slice(k === 'biketrainer.laplog' ? -500 : k === 'biketrainer.lapout' ? -100 : -20) });
+        else if (!first) continue;
+      }
+      localStorage.setItem(k, out);
+    }
+  }
+  /* adds what isn't here yet; nothing already here is replaced */
+  const store = (base, stores, fill) => new Promise((ok, no) => {
+    const q = indexedDB.open(base, 1); q.onupgradeneeded = () => stores.forEach(([s, o]) => q.result.createObjectStore(s, o)); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const d = q.result, t = d.transaction(stores.map(s => s[0]), 'readwrite'); fill(t); t.oncomplete = () => { d.close(); ok(); }; t.onerror = t.onabort = () => no(t.error); };
+  });
+  const absent = (s, key, put) => { s.getKey(key).onsuccess = e => { if (e.target.result === undefined) put(); }; };
+  async function take(m) {
+    await store('biketrainer', [['rides', { keyPath: 'start' }], ['active', { autoIncrement: true }]], t => {
+      const rides = t.objectStore('rides'), active = t.objectStore('active');
+      for (const r of m.rides) absent(rides, r.start, () => rides.put(r));
+      active.count().onsuccess = e => { if (!e.target.result) for (const x of m.active) active.add(x); };
+    });
+    await store('rides', [['packs']], t => { const s = t.objectStore('packs'); for (const [k, v] of m.packs) absent(s, k, () => s.put(v, k)); });
+    settings(m.local); localStorage.setItem('biketrainer.moved', Date.now()); // last: this tells any open tab to start again
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+  }
+  if (!window.opener) { said('To bring your rides over, open GPX Ride World at its old address and press "Move my rides and settings".'); go(); return; }
+  addEventListener('message', async e => {
+    if (e.source !== window.opener || e.origin !== OLD || !e.data || e.data.gpx !== 'data') return;
+    try { await take(e.data); e.source.postMessage({ gpx: 'done' }, OLD); const n = e.data.rides.length; said('Done. ' + (n === 1 ? '1 saved ride' : n + ' saved rides') + ', your best laps and your settings are here. Connect your trainer again the first time.'); go(); }
+    catch (x) { e.source.postMessage({ gpx: 'failed', why: String(x && x.message || x) }, OLD); said('This browser would not store everything. Your rides are still at the old address.'); }
+  });
+  window.opener.postMessage({ gpx: 'ready' }, OLD);
+})();
+</script></html>

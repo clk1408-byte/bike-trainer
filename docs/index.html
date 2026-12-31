@@ -134,6 +134,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #photos{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padding:20px 22px;width:min(1000px,94vw);max-width:none;max-height:94vh;overflow:auto;background:var(--paper);color:var(--ink);font:inherit;font-size:17px}#photos::backdrop{background:rgba(8,26,54,.6)}#photos header{display:flex;justify-content:space-between;align-items:center}#photos h2{margin:0;font-size:25px;font-weight:800}#photos button{background:#dfe8f4}#photos .act{display:flex;gap:18px;align-items:center;margin:0 0 14px}#photos .act .main{background:#174a8c;color:#fff;font-weight:800}#photos a{color:#174a8c}
 #photos .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}#photos .g button{padding:0 0 8px;display:grid;gap:6px;overflow:hidden;font-weight:700;border-radius:10px}#photos .g img{width:100%;aspect-ratio:16/9;object-fit:cover}
 #s-new{background:#1d3557;border-radius:8px;padding:14px;margin:12px 0}#s-new[hidden]{display:none}#s-new div{margin-top:10px}
+#s-move{background:#1d3557;border-radius:8px;padding:14px;margin:12px 0}#s-move[hidden],#setup.busy #s-move{display:none}#s-move div{margin-top:10px}
 #s-back{background:#1d3557;border-radius:8px;padding:14px;margin:12px 0;display:grid;gap:10px}#s-back[hidden]{display:none}#s-back b{font-weight:800}#s-back button{margin-right:10px}
 #nobt{border:0;border-radius:14px;padding:22px;width:min(460px,92vw);background:var(--paper);color:var(--ink);font:inherit;font-size:17px}#nobt::backdrop{background:rgba(8,26,54,.6)}#nobt h2{margin:0 0 10px;font-size:22px;font-weight:800}#nobt input{width:100%;box-sizing:border-box;margin-bottom:10px;font:inherit;min-height:44px}#nobt button{background:#dfe8f4;margin:4px 6px 0 0}#nobt button.main{background:#174a8c;color:#fff;font-weight:800}
 #opening{position:fixed;inset:0;z-index:999;background:#1a407e;pointer-events:none;transition:opacity .45s}
@@ -175,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='14af6c';
+<script>window.LAPTOP=1;window.BUILD='c4d1d6';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -566,9 +567,11 @@ const App = (() => {
   // the Parkway was changed once and only its start moved: laps saved on the first course count on the second
   for (const k of ['parkway', 'run-parkway']) if (laps[k]) { laps[k + '.2'] = (laps[k + '.2'] || []).concat(laps[k]).sort((a, b) => b.kmh - a.kmh).slice(0, 10); delete laps[k]; write('laps', laps); }
 
+  const HOME = () => ['clk1408-byte.github.io', 'gpxrideworld.com'].includes(location.hostname); // the real page, not a test or a copy
+
   // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
   const tlog = (() => {
-    const TO = window.__trainerLog || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
+    const TO = window.__trainerLog || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac/.test(ua) && navigator.maxTouchPoints > 1, mac = !ios && /Mac/.test(ua), android = /Android/.test(ua);
     const system = () => (ios ? 'iPhone or iPad' : mac ? 'Mac' : android ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : 'Linux') + ', ' + (/Bluefy/.test(ua) ? 'Bluefy' : /Edg/.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'another browser');
     /* the name a trainer sends, without an owner's name or a serial number */
@@ -826,7 +829,7 @@ const App = (() => {
     } };
 
   // ---- the leaderboard: your best laps are kept here. Everybody's is on the Pi (server/ride_world.py): every rider's best lap of every course goes there, the ones ridden before too, until they turn it off ----
-  const WORLD = window.__world || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
+  const WORLD = window.__world || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
   const worldPost = b => fetch(WORLD, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
   const secret = () => { if (!cfg.worldId) { cfg.worldId = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); } return cfg.worldId; }; // only this laptop and the Pi see it, so nobody else can change your row
   const onBoard = () => cfg.world !== 'no', publicName = () => cfg.name.trim() || 'Rider ' + (parseInt(secret().slice(0, 6), 16) % 900 + 100); // your own name, or a made-up one
@@ -894,7 +897,7 @@ const App = (() => {
   }
 
   // ---- Strava: the Pi holds the key and passes each ride on ----
-  const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
+  const PI = window.__strava || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
   const strava = { info: null, note: '', busy: false,
     async ask(o) {
       const to = [PI, cfg.group && cfg.group.replace('/r/', '/strava/')].filter(Boolean); // the second is for a Pi not updated yet
@@ -906,7 +909,7 @@ const App = (() => {
     /* a laptop that never tried Strava has nothing to ask about */
     async look() { if (!PI && !cfg.group) { this.info = null; this.note = ''; return paintStrava(); } if (!cfg.rider) { this.info = { connected: false }; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
     async connect() {
-      if (S.phase !== 'idle') return; try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
+      if (S.phase !== 'idle') return; if (window.movedTo) { this.note = 'Strava sign-in is now at ' + window.movedTo + '. Move there first (top of this page), then connect.'; return paintStrava(); } try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
         location.assign('https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: i.client, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'read,activity:write', state })); } catch (e) { this.note = e.message; paintStrava(); }
     },
     /* back from Strava's page: the address holds a one-time code */
@@ -1177,6 +1180,53 @@ const App = (() => {
     log: () => log
   };
 })();
+/* The move to gpxrideworld.com. A browser keeps rides and settings per address, so they have to be handed over: this page opens
+   move.html on the new one and passes everything across. It stays quiet until the new address really serves the app (moved.json),
+   and the old address goes on working, so anyone can move whenever they like and nothing is deleted. */
+addEventListener('DOMContentLoaded', () => {
+  const NEW = location.hostname === 'clk1408-byte.github.io' ? 'https://gpxrideworld.com/' : '', panel = document.getElementById('setup');
+  if (!panel) return;
+  if (location.hostname === 'gpxrideworld.com') { // on the new address: a way back for someone who hasn't brought their things
+    let had = false; try { had = !!localStorage.getItem('biketrainer.moved'); } catch (e) { }
+    if (!had) { const p = document.createElement('p'); p.className = 'hint'; p.id = 's-old'; p.innerHTML = 'Used GPX Ride World at its old address? <a href="https://clk1408-byte.github.io/bike-trainer/docs/">Bring your rides and settings over</a>.'; panel.querySelector('.in').append(p); }
+    addEventListener('storage', e => { if (e.key === 'biketrainer.moved' && !JSON.parse(App.state()).riding) location.reload(); }); // another tab here must not write its old settings back
+    return;
+  }
+  if (!NEW) return;
+  const origin = new URL(NEW).origin, box = document.createElement('div'); box.id = 's-move'; box.hidden = true;
+  box.innerHTML = '<b></b> <span role="status"></span><div><button class="main"></button> <button class="txt" hidden>Copy them over again</button></div>';
+  const [title, said] = [box.querySelector('b'), box.querySelector('span')], [main, again] = box.querySelectorAll('button'), name = origin.replace(/^https?:\/\//, '');
+  const away = () => { try { return !!localStorage.getItem('biketrainer.away'); } catch (e) { return false; } };
+  function paint() {
+    const a = away(); title.textContent = a ? 'Your rides and settings are at ' + name + '.' : 'GPX Ride World has moved to ' + name + '.';
+    said.textContent = a ? '' : 'Bring your rides, laps and settings with you. Nothing is deleted here.'; main.textContent = a ? 'Open ' + name : 'Move my rides and settings'; again.hidden = !a;
+  }
+  /* everything one database holds */
+  const read = (base, stores) => new Promise((ok, no) => {
+    const q = indexedDB.open(base, 1); q.onupgradeneeded = () => stores.forEach(([s, o]) => q.result.createObjectStore(s, o)); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const d = q.result, names = stores.map(s => s[0]), t = d.transaction(names, 'readonly'), got = names.map(s => [t.objectStore(s).getAllKeys(), t.objectStore(s).getAll()]);
+      t.oncomplete = () => { d.close(); ok(got.map(([k, v]) => v.result.map((x, i) => [k.result[i], x]))); }; t.onerror = t.onabort = () => no(t.error); };
+  });
+  async function everything() {
+    const local = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^(biketrainer|gpxride)\./.test(k) && !/^biketrainer\.(away|moved)$/.test(k)) local[k] = localStorage.getItem(k); }
+    const [rides, active] = await read('biketrainer', [['rides', { keyPath: 'start' }], ['active', { autoIncrement: true }]]), [packs] = await read('rides', [['packs']]);
+    return { gpx: 'data', local, rides: rides.map(x => x[1]), active: active.map(x => x[1]), packs };
+  }
+  let win = null;
+  function move() {
+    win = open(NEW + 'move.html', '_blank');
+    said.textContent = win ? 'Moving… keep both windows open.' : 'Your browser blocked the new window. Allow pop-ups for this page and press again.';
+  }
+  addEventListener('message', async e => {
+    if (!win || e.source !== win || e.origin !== origin || !e.data) return;
+    if (e.data.gpx === 'ready') { try { win.postMessage(await everything(), origin); } catch (x) { said.textContent = 'This browser could not read your rides. Nothing was moved.'; App.log().push('move: ' + x); } }
+    else if (e.data.gpx === 'done') { win = null; try { localStorage.setItem('biketrainer.away', Date.now()); } catch (x) { } paint(); said.textContent = 'Done.'; }
+    else if (e.data.gpx === 'failed') { win = null; said.textContent = 'The move did not work: ' + e.data.why + ' Everything is still here.'; }
+  });
+  main.onclick = () => away() ? location.assign(NEW) : move(); again.onclick = move;
+  fetch(NEW + 'moved.json', { cache: 'no-store', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .then(r => r.json()).then(j => { if (j.app !== 'gpx-ride-world') return; window.movedTo = name; paint(); panel.querySelector('header').after(box); box.hidden = false; }).catch(() => { }); // not there yet
+});
 </script>
 <script src="three.min.js"></script>
 <script>
