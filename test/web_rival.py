@@ -10,6 +10,9 @@ def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
 state = lambda g: json.loads(g.evaluate("App.state()")); cfg = lambda g: json.loads(g.evaluate("localStorage['biketrainer.settings']")); draw = "async()=>{for(let i=0;i<60;i++){rideWorld.app.step(.05);rideWorld.place(.05);if(i%6===5)await new Promise(r=>setTimeout(r))};rideWorld.render()}"   # with breathers: a page that stands still for some seconds on a slow computer hears no trainer, pauses the ride, and Silvio leaves
+# The ride's one-second clock runs in a worker. When drawing freezes the page for some seconds, the worker's ticks queue up and all run before the
+# made-up trainer is heard again: the app takes it for silent, pauses, and calls Silvio off. With the page's own timer (the app's fallback) they don't pile up.
+PAGE_CLOCK = "window.Worker=function(){throw Error('the page keeps the time')}"
 def choose(g, k): g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
 def far(g):   # if he is never seen far ahead, say what the ride was doing
     try: g.wait_for_function("window.__far&&__far.ghost.d-__far.d>150&&__far.ghost.v>__far.v+5", timeout=90000)
@@ -19,7 +22,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     bad = []
     def page():   # each its own laptop: in the same browser the second window finds the first one's ride, saved as it goes, and rightly asks to finish that first
-        c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
+        c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.add_init_script(PAGE_CLOCK); g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/?ghost" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); return g
     # race mode on the triathlon course, and its steepest climb at 100 W: slow, but never standing still. It rides on in its own window during the rest
     r = page(); r.click("#s-tb"); r.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); r.click("#s-close"); choose(r, "tremblant"); r.click("#opt"); check("off until you choose it", r.inner_text("#race") == "Race mode: off"); r.click("#race"); r.wait_for_timeout(400); check("no drafting, no ghost", "off in race mode" in r.inner_text("#draft") and "off in race mode" in r.inner_text("#ghosts"), r.inner_text("#menu")); check("remembered", cfg(r)["race"] is True); r.evaluate(draw); r.screenshot(path=out + "/v-menu.png"); r.click("#menux")
     r.evaluate("rideWorld.seek(72250)"); r.evaluate("window.__watts=100"); r.click("[data-p=start]"); r.wait_for_function("JSON.parse(App.state()).time>5", timeout=60000); check("no time before two minutes", r.inner_text("#fin b") == "–")
