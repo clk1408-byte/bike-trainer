@@ -37,6 +37,8 @@ with sync_playwright() as p:
     check("birds are the fewer part", birds < .4, birds); check("all of them recorded", not sounds["missing"], sounds["missing"]); check("every one near enough to hear", all(q["d"] < q["range"] for q in sounds["out"]))
     check("quieter the farther off, then silent", sounds["near"]["k"] == 1 > sounds["mid"]["k"] > sounds["far"]["k"] > 0 == sounds["gone"]["k"], sounds)
     check("from its own side", sounds["left"]["pan"] < -.4 and sounds["right"]["pan"] > .4, sounds); check("duller far off and behind", sounds["near"]["cut"] > sounds["far"]["cut"] and sounds["mid"]["cut"] > sounds["behind"]["cut"], sounds)
+    heard = g.evaluate("""()=>{const w=rideWorld,S=w.sound,v={};for(let i=0;i<1500;i++){const q=S.island((i*7)%(w.R.circuit.lap/5|0));v[q.name]=q.v}return{top:Math.max(...Object.values(v)),at:w.circuit.at,boat:w.circuit.shell(0,0)}}""")
+    check("soft, well under a car going by", heard["top"] <= .008, heard["top"]); check("the horn has its ship and the oars their boat", heard["at"]["ship"] and heard["boat"], heard)
     r = g.evaluate(RIDE); print(r)
     check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
     check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
