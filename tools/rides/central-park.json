@@ -1,0 +1,29 @@
+{
+ "ride": "central-park",
+ "name": "Central Park",
+ "version": 1,
+ "length_km": 9.8,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "city park in summer",
+ "season": "summer",
+ "line": {
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "USA",
+  "ground": "USGS 3DEP 1 m lidar, Copernicus GLO-30 far away",
+  "map": "OpenStreetMap",
+  "houses": "Overture Maps (OpenStreetMap)",
+  "trees": "Meta and WRI canopy height, about 1 m",
+  "satellite": "Sentinel-2, ESA WorldCover 2021",
+  "photos": "none",
+  "height_datum": "NAVD88"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {}
+}

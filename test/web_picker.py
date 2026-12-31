@@ -23,7 +23,7 @@ with sync_playwright() as p:
     card = lambda g, k: g.inner_text('#worlds .card[data-k="%s"]' % k)
     g = open_(WEB, "window.__hold=1")
     check("no pop-up in the tests' browser", g.locator("#nobt").count() == 0); check("not open by itself", not g.is_visible("#worlds"))
-    g.click("#s-worlds"); check("opens from the setup page", g.is_visible("#worlds") and not g.is_visible("#setup")); k = cards(g); check("every world", len(k) == 13 and k[0] == "parkway" and k[-1] == "athens", k)
+    g.click("#s-worlds"); check("opens from the setup page", g.is_visible("#worlds") and not g.is_visible("#setup")); k = cards(g); check("every world", len(k) == 14 and k[0] == "parkway" and k[-1] == "athens", k)
     check("every picture", g.evaluate(pictures)); check("no power buttons", g.locator("#w-power").count() == 0); check("times from FTP, and says how to fit them", "FTP of 200 W" in g.inner_text("#w-note") and "Set your own" in g.inner_text("#w-note"), g.inner_text("#w-note")); t = card(g, "moraine"); check("figures", "90.9 km" in t and "1203 m" in t and " h " in t, t)
     if out: g.screenshot(path=out + "/picker-laptop.png")
     g.click("#w-back"); slow = t; g.fill("#s-w", "320"); g.locator("#s-w").blur(); g.click("#s-worlds"); check("more FTP, less time", slow != card(g, "moraine") and "FTP of 320 W" in g.inner_text("#w-note") and "Set your own" not in g.inner_text("#w-note"), slow)
