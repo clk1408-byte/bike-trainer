@@ -27,6 +27,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
+- `tools/world_airfield.js`: the aviation museum, the airfield and biplanes past the far turning place of the parkway.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. What stands where is in `tools/rides/scenes/`.
 - `tools/world_ends.js`: the road and painted lines behind the start line and beyond the finish, so they don't stop at the rider. Drawn only: courses, lengths and leaderboards are unchanged.
