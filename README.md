@@ -26,6 +26,7 @@ https://gpxrideworld.com/ in Chrome or Edge on a computer with Bluetooth (Safari
 - `Erg.java`: eases the load in after a start or pause, and backs off if cadence collapses.
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
+- `Roads.java`: the app carries one ride; the others are downloaded when first chosen, checked against the list `android/pack_rides.py` writes at build time, and kept in `files/roads`.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_airfield.js`: the aviation museum, the airfield and biplanes past the far turning place of the parkway.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.

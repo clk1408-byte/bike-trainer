@@ -3,6 +3,7 @@ package ca.clk.biketrainer;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -21,12 +22,18 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The 3D world: a page stored in the app (assets/world), with no internet access.
@@ -62,7 +69,13 @@ final class WorldView extends WebView {
                 String name = u.getLastPathSegment();
                 if (HOST.equals(u.getHost()) && name != null) {
                     try {
-                        InputStream in = activity.getAssets().open("world/" + name);
+                        InputStream in;
+                        Roads roads = roads(activity);
+                        if (roads.listed(name)) { // a downloaded ride
+                            File f = roads.file(name);
+                            if (f == null) throw new IOException("not downloaded");
+                            in = new FileInputStream(f);
+                        } else in = activity.getAssets().open("world/" + name);
                         String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".jpg") ? "image/jpeg" : "application/json";
                         return new WebResourceResponse(type, "utf-8", in);
                     } catch (IOException ignored) { }
@@ -119,6 +132,7 @@ final class WorldView extends WebView {
     }
 
     private boolean trying, tryNext; // "Try it": waiting for a world to be picked, and then for its road
+    private World before;            // the route that was on the screen when it was picked
 
     /** "Choose a route": the page opens its picker of worlds. */
     void chooseWorld() { asked++; refresh(); }
@@ -207,11 +221,32 @@ final class WorldView extends WebView {
 
         @JavascriptInterface public void press(String what) { ui(() -> activity.worldPress(what)); }
 
+        /** The page wants to open a ride: see Roads.need. */
+        @JavascriptInterface public String need(String ride, boolean start) { return roads(activity).need(ride, start); }
+
+        @JavascriptInterface public void stopDownload() { roads(activity).cancel(); }
+
+        /** For the picker: the megabytes each ride not yet on the phone needs. */
+        @JavascriptInterface public String toDownload() {
+            JSONObject j = new JSONObject();
+            try {
+                for (Map.Entry<String, Long> r : roads(activity).wanted().entrySet()) j.put(r.getKey(), Math.max(1, Math.round(r.getValue() / 1e6)));
+            } catch (Exception e) {
+                DiagLog.add("Rides: " + e);
+            }
+            return j.toString();
+        }
+
+        /** The world picked for "Try it" could not be downloaded: the next one picked is tried instead. */
+        @JavascriptInterface public void missed() { ui(() -> {
+            if (tryNext) { tryNext = false; trying = true; route = before; }
+        }); }
+
         /** A world was picked; "same" when it is the one already on the screen. */
         @JavascriptInterface public void chosen(boolean same) { ui(() -> {
             if (!trying) return;
             trying = false;
-            if (same && route != null) activity.startPractice(); else { route = null; tryNext = true; }
+            if (same && route != null) activity.startPractice(); else { before = route; route = null; tryNext = true; }
         }); }
 
         @JavascriptInterface public void seek(double d) { ui(() -> {
@@ -265,6 +300,29 @@ final class WorldView extends WebView {
         }
 
         private void ui(Runnable r) { post(() -> { if (!dead) r.run(); }); }
+    }
+
+    private static Roads roads;
+
+    /** The downloaded rides, in files/roads. One for the whole app, so a download goes on when the screen changes. */
+    static synchronized Roads roads(Context any) {
+        if (roads == null) {
+            Context c = any.getApplicationContext();
+            File dir = new File(c.getFilesDir(), "roads");
+            try {
+                try (Reader list = new InputStreamReader(c.getAssets().open("world/rides.txt"), StandardCharsets.UTF_8)) {
+                    roads = new Roads(dir, list);
+                }
+                roads.riding = () -> {
+                    RideService s = RideService.instance;
+                    return s != null && s.phase != RideService.Phase.IDLE;
+                };
+            } catch (IOException e) {
+                DiagLog.add("Rides: " + e);
+                try { roads = new Roads(dir, null); } catch (IOException x) { throw new IllegalStateException(x); }
+            }
+        }
+        return roads;
     }
 
     private static float[] floats(JSONArray a) throws Exception {

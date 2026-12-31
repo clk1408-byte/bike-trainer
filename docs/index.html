@@ -183,7 +183,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='812885';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='bca056';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -6138,14 +6138,26 @@ let pick='champlain';const extra={},maps={champlain:'champlain-map.json','frank-
 /* a ride the other way round shares the files of the first one: its own file only says which one and what it is called */
 const mapFile={...maps};async function rideFile(k){if(k==='velodrome')return VELO.src();if(k==='athens')return STADIUM.src();const s=await(await fetch(k+'.json')).json();return s.of?ANDES.turned(await(await fetch(s.of+'.json')).json(),s):s}
 /* while a ride loads the last picture stays: drawing the old ride only holds up the unpacking of the new one */
+/* The phone app carries one ride. Any other is downloaded when it is first chosen (Roads.java) and then stays. The laptop page
+   fetches its rides itself (web/sw.js) and has no App.need. Throws with .download = why when it can't be had */
+async function fetchRide(k,over){if(!App.need)return;let s=App.need(k,true),was='';const box=document.createElement('div'),text=document.createElement('p'),stop=document.createElement('button');
+  stop.textContent='Cancel';stop.onclick=()=>{wanted++;App.stopDownload();APP.dropStart();if(App.missed)App.missed();$('pick').value=pick;say('');if(!R)APP.worlds()};box.append(text,stop);
+  while(s.startsWith('loading ')){const[got,total]=s.slice(8).split(' ').map(Number);if(got!==was){was=got;if(window.rideProgress)window.rideProgress()}
+    const t='Downloading the ride… '+(got/1e6).toFixed(1)+' of '+(total/1e6).toFixed(1)+' MB';if(text.textContent!==t)text.textContent=t;
+    if(box.parentNode!==$('msg')){$('msg').textContent='';$('msg').append(box)}$('msg').hidden=false;await new Promise(r=>setTimeout(r,250));if(over())return;s=App.need(k,false)}
+  if(s!=='ready')throw Object.assign(Error('download: '+s),{download:s})}
+/* why the ride isn't there, with a way on */
+function noRide(k,why){$('msg').textContent=why==='space'?'There is not enough free space on the phone for this ride.':'This ride has to be downloaded once, and that did not work. Check that the phone is online.';
+  const d=document.createElement('div');for(const[label,go]of[['Try again',()=>{$('pick').value=k;$('pick').dispatchEvent(new Event('change'))}],['Choose another',()=>APP.worlds()]]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{say('');go()};d.append(b)}$('msg').append(d);$('msg').hidden=false}
 /* one ride loads at a time. Choose another one meanwhile, and the first stops at its next step: only the last choice is opened. Gives false when a later choice took over */
 let loadingRide=0,wanted=0,turn=Promise.resolve();const choose=async(k,d)=>{const me=++wanted;loadingRide++;$('pick').value=k;let t=0;const late=()=>{$('msg').textContent='This ride is taking very long to load. ';const b=document.createElement('button');b.textContent='Try again';b.onclick=()=>location.reload();$('msg').append(b);$('msg').hidden=false},wait=()=>{clearTimeout(t);t=setTimeout(late,45000)}; // 45 s without any progress: say so
-  window.rideProgress=wait;wait();const before=turn;let end;turn=new Promise(r=>end=r);try{await before;if(me!==wanted)return false;window.rideProgress=wait;return await openRide(k,d,()=>me!==wanted)}catch(e){if(me!==wanted)return false;throw e}finally{clearTimeout(t);end();if(window.rideProgress===wait)window.rideProgress=null;loadingRide--}};
+  window.rideProgress=wait;wait();const before=turn;let end;turn=new Promise(r=>end=r);try{await before;if(me!==wanted)return false;window.rideProgress=wait;await fetchRide(k,()=>me!==wanted);if(me!==wanted)return false;return await openRide(k,d,()=>me!==wanted)}catch(e){if(me!==wanted)return false;throw e}finally{clearTimeout(t);end();if(window.rideProgress===wait)window.rideProgress=null;loadingRide--}};
 async function openRide(k,d,over){for(const o of Object.keys(extra))if(o!==k&&!/^(pack-|own)/.test(o)){delete extra[o];if(mapFile[o])maps[o]=mapFile[o]}pick=k;$('pick').value=k;let src;if(k==='own')src=store.get('route');else src=extra[k]||(extra[k]=await rideFile(k));if(over())return false;
   {const had=useMap;useMap=false;MAP=null;if(had)await 0}if(maps[k]){if(typeof maps[k]==='string')try{maps[k]=await JOINTS.open(await(await fetch(maps[k])).json())}catch(e){console.warn('No map file, using invented scenery')}if(over())return false;if(typeof maps[k]==='object')MAP=maps[k];if(src.of&&MAP&&MAP.names!==src.names)MAP={...MAP,names:src.names}}
   if(src.scan)await SCAN.open(src.scan,src.pts[0]);if(over())return false;load(src,(typeof d==='function'?d(src):d)??App.saved(APP.key(src)));save();return true}
 function ownOption(name){let o=$('pick').querySelector('[value=own]');if(!o){o=document.createElement('option');o.value='own';$('pick').append(o)}o.textContent=name||'My .gpx'}
-$('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');loadingRide++;await new Promise(r=>setTimeout(r,40));loadingRide--;try{if(await choose(k)===false)return;say('');run(true)}catch(x){console.error(x);const back=shown;if(back&&back!==k)await choose(back).catch(()=>0);if(pick===back||pick===k){say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}}}; // back to the ride that was there
+$('pick').onchange=async e=>{save();const k=e.target.value;say('Building the road…');loadingRide++;await new Promise(r=>setTimeout(r,40));loadingRide--;try{if(await choose(k)===false)return;say('');run(true)}catch(x){console.error(x);if(x.download){APP.dropStart();if(App.missed)App.missed()} // a ride that isn't there never starts another one
+  const back=shown;if(x.download&&pick===(back||pick))$('pick').value=pick;else if(back&&back!==k)await choose(back).catch(()=>0);if(x.download){noRide(k,x.download);return}if(pick===back||pick===k){say('That ride could not be loaded. Try again.');setTimeout(()=>say(''),4000)}}}; // back to the ride that was there
 $('open').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
 for(const e of['dragover','drop'])addEventListener(e,x=>x.preventDefault());
 $('go').onclick=()=>{if(!st.on&&st.d>=R.len)seek(0);run(!st.on)};$('watts').oninput=e=>watts(+e.target.value);
@@ -6312,6 +6324,7 @@ const PICKER=(()=>{
     q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
+    const need=App.toDownload?JSON.parse(App.toDownload()):{}; // the phone app: what isn't on it yet
     const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
     const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
@@ -6321,6 +6334,7 @@ const PICKER=(()=>{
       const b=el('span','b');b.append(el('b','',x.name),el('small','',x.place));
       if(x.level){const d=el('span','d');for(let i=1;i<6;i++){const s=el('i');if(i<=x.level)s.style.background=COL[x.level];d.append(s)}d.append(el('span','',WORD[x.level]));b.append(d)}
       b.append(el('span','l',x.line));
+      if(need[x.k])b.append(el('span','l get','Download once: '+need[x.k]+' MB'));
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
@@ -6418,6 +6432,7 @@ const APP=(()=>{
   const ask=document.createElement('div');ask.id='ask';ask.hidden=true;ask.setAttribute('role','dialog');ask.setAttribute('aria-labelledby','askt');
   ask.innerHTML='<b id="askt">You rode the whole route!</b><span>Ride it again?</span><div><button data-p="done">No, finish</button><button data-p="again" class="main">Yes, again</button></div>';document.body.append(ask);
   keys.onclick=ask.onclick=e=>{const p=e.target.dataset.p;if(p==='start'&&loadingRide){if(!early)early=setInterval(()=>{if(loadingRide)return;clearInterval(early);early=0;setTimeout(()=>{App.press('start');setTimeout(poll,120)},250)},100);say('The ride starts as soon as the road is ready.');return}if(p){App.press(p);setTimeout(poll,120)}};let early=0;
+  const dropStart=()=>{clearInterval(early);early=0},worlds=()=>PICKER.open(A.me,A.run);
   /* another lap: the bike swings round from the finish to the start instead of jumping */
   let lap=0,U=null;
   function turnStart(){if(R.velo){U=null;return}const L=R.len,at=d=>[samp(R.x,clamp(d,0,L)),samp(R.z,clamp(d,0,L))],s0=at(0),e0=at(L);st.d=0;st.k=null;{const g=Math.hypot(e0[0]-s0[0],e0[1]-s0[1]);if(R.ring&&g<20){U=null;return}if(g>400){st.yaw=null;U=null;return}}
@@ -6540,10 +6555,10 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
     /* nothing to carry on with: no world is loaded until one is chosen (the browser tests, which hold the drawing, load at once unless they ask) */
     if(!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
-    else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
+    else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined);say('')}catch(e){console.warn(e);await choose('champlain',0);if(e.download)noRide(k,e.download)}
     setInterval(poll,250);
   }
-  return{self:dt=>{self(dt);me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,bunch,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{self:dt=>{self(dt);me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,bunch,turning,step,loaded,importPack,begin,dropStart,worlds,on:()=>!!A.riding};
 })();
 window.rideWorld={cam,scene,ren,sound:PLACE,samples:SAMPLES,hear:HEAR,surprise:SURPRISE,scan:SCAN,farm:FARM,bike,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,airfield:AIRFIELD,company:COMPANY,circuit:CIRCUIT,park:PARK,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
