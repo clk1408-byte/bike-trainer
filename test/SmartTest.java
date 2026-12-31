@@ -48,6 +48,19 @@ public final class SmartTest {
         check("wheel speed", Math.abs(r.kmh - 30.24) < 0.01 && r.watts == 200);
         check("answers", Smart.problem(Smart.FTMS, b(0x80, 0x05, 0x01)) == null && Smart.problem(Smart.FTMS, b(0x80, 0x05, 0x03)) != null
                 && Smart.problem(Smart.WAHOO, b(0x01, 0x42, 0x01, 0x00)) == null);
+        // readings nobody can produce count as no reading
+        r = Smart.bikeData(b(0x44, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F));
+        check("impossible trainer numbers", r.watts == -1 && r.cadence == -1 && r.kmh == -1);
+        check("impossible meter watts", new Smart.PowerMeter().read(b(0x00, 0x00, 0xFF, 0x7F)).watts == -1);
+        m = new Smart.PowerMeter();
+        m.read(b(0x30, 0x00, 0xC8, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        r = m.read(b(0x30, 0x00, 0xC8, 0x00, 100, 0, 0, 0, 1, 0, 10, 0, 1, 0)); // many turns in almost no time
+        check("impossible wheel and cranks", r.kmh == 0 && r.cadence == -1 && r.watts == 200);
+        Fec.Reading f = Fec.parse(b(0xA4, 0x09, 0x4E, 0x00, 0x19, 0, 90, 0, 0, 0xC4, 0x09, 0, 0));
+        check("Tacx 2500 W is still read", f.watts == 2500);
+        check("Tacx impossible watts", Fec.parse(b(0xA4, 0x09, 0x4E, 0x00, 0x19, 0, 254, 0, 0, 0xFE, 0x0F, 0, 0)).watts == -1);
+        check("impossible belt", Treadmill.speed(b(0, 0, 0xFF, 0xFF)) == -1 && Treadmill.speed(b(0, 0, 0xB0, 0x04)) == 12);
+        check("impossible pod", Treadmill.podSpeed(b(0, 0xFF, 0xFF, 0), 100) == -1 && Treadmill.podSpeed(b(0, 0x00, 0x03, 0), 100) > 10);
         System.out.println("Other trainers: " + count + " checks passed");
     }
 }

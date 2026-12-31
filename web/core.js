@@ -4,6 +4,8 @@
 const CORE = (() => {
   const MAX_WATTS = 600, TACX = 0, FTMS = 1, WAHOO = 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // more than any rider, bike or runner can do: a reading above these is a fault in the sensor, and counts as no reading (Ble.java)
+  const TOP_WATTS = 2500, TOP_CADENCE = 250, TOP_KMH = 150, TOP_RUN_KMH = 45;
 
   // ---- Tacx: FE-C messages over Bluetooth ----
   const message = (...d) => { const m = new Uint8Array(13); m.set([0xA4, 9, 0x4F, 5, ...d]); m[12] = xor(m, 12); return m; };
@@ -17,8 +19,8 @@ const CORE = (() => {
     parse(b) {
       if (!b || b.length < 13 || b[0] !== 0xA4 || b[1] !== 9 || xor(b, 12) !== b[12]) return null;
       const d = b.subarray(4), r = { page: d[0], watts: -1, cadence: -1, kmh: -1, status: -1 };
-      if (r.page === 0x19) { if (d[2] !== 255) r.cadence = d[2]; const w = d[5] | (d[6] & 15) << 8; if (w !== 0xFFF) r.watts = w; }
-      else if (r.page === 0x10) { const s = d[4] | d[5] << 8; if (s !== 0xFFFF) r.kmh = s * .0036; }
+      if (r.page === 0x19) { if (d[2] <= TOP_CADENCE) r.cadence = d[2]; const w = d[5] | (d[6] & 15) << 8; if (w <= TOP_WATTS) r.watts = w; }
+      else if (r.page === 0x10) { const s = d[4] | d[5] << 8; if (s * .0036 <= TOP_KMH) r.kmh = s * .0036; }
       else if (r.page === 0x47) { r.last = d[1]; r.status = d[3]; }
       return r;
     }
@@ -48,6 +50,7 @@ const CORE = (() => {
         if (f & 32) i += 2;
         if (f & 64) r.watts = Math.max(0, v.getInt16(i, true));
       } catch (e) { return null; }
+      if (r.watts > TOP_WATTS) r.watts = -1; if (r.cadence > TOP_CADENCE) r.cadence = -1; if (r.kmh > TOP_KMH) r.kmh = -1;
       return r;
     },
     meter() {
@@ -55,17 +58,18 @@ const CORE = (() => {
       return b => {
         if (!b || b.length < 4) return null;
         const v = new DataView(b.buffer, b.byteOffset, b.length), f = v.getUint16(0, true), r = { watts: Math.max(0, v.getInt16(2, true)), cadence: -1, kmh: -1 }; let i = 4;
+        if (r.watts > TOP_WATTS) r.watts = -1;
         try {
           if (f & 1) i += 1;
           if (f & 4) i += 2;
           if (f & 16) {
             const n = v.getInt32(i, true), at = v.getUint16(i + 4, true); i += 6;
-            if (wheel !== null && wheel >= 0) { const t = n - wheel | 0, dt = at - wheelAt & 65535; if (t > 0 && t < 200 && dt > 0) kmh = t * 2.1 * 2048 / dt * 3.6; else if (r.watts === 0) kmh = 0; }
+            if (wheel !== null && wheel >= 0) { const t = n - wheel | 0, dt = at - wheelAt & 65535; if (t > 0 && t < 200 && dt > 0) { const s = t * 2.1 * 2048 / dt * 3.6; if (s <= TOP_KMH) kmh = s; } else if (r.watts === 0) kmh = 0; }
             wheel = n; wheelAt = at; r.kmh = kmh;
           }
           if (f & 32) {
             const n = v.getUint16(i, true), at = v.getUint16(i + 2, true);
-            if (crank >= 0) { const t = n - crank & 65535, dt = at - crankAt & 65535; if (t > 0 && t < 20 && dt > 0) { cadence = Math.round(t * 61440 / dt); quiet = 0; } else if (++quiet > 3) cadence = 0; }
+            if (crank >= 0) { const t = n - crank & 65535, dt = at - crankAt & 65535; if (t > 0 && t < 20 && dt > 0) { const rpm = Math.round(t * 61440 / dt); if (rpm <= TOP_CADENCE) { cadence = rpm; quiet = 0; } } else if (++quiet > 3) cadence = 0; }
             crank = n; crankAt = at; r.cadence = cadence;
           }
         } catch (e) { /* the power is still good */ }
@@ -122,7 +126,8 @@ const CORE = (() => {
   /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
   const FREE_RUN = ['Free run', 'The app records your run. Set speed and incline on the treadmill itself.', '180:00@free'];
   // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
-  const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : (b[2] | b[3] << 8) / 100, podSpeed = (b, percent) => b.length < 4 ? -1 : (b[1] | b[2] << 8) / 256 * 3.6 * percent / 100;
+  const running = v => v <= TOP_RUN_KMH ? v : -1;
+  const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : running((b[2] | b[3] << 8) / 100), podSpeed = (b, percent) => b.length < 4 ? -1 : running((b[1] | b[2] << 8) / 256 * 3.6 * percent / 100);
   const pace = kmh => { if (!(kmh >= 1)) return '–'; const s = Math.round(3600 / kmh); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   // ---- ERG: eases the load in, and backs off when cadence collapses ----
