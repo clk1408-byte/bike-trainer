@@ -74,6 +74,9 @@ final class Smart {
         } catch (IndexOutOfBoundsException e) {
             return null;
         }
+        if (r.watts > Ble.TOP_WATTS) r.watts = -1;
+        if (r.cadence > Ble.TOP_CADENCE) r.cadence = -1;
+        if (r.kmh > Ble.TOP_KMH) r.kmh = -1;
         return r;
     }
 
@@ -88,6 +91,7 @@ final class Smart {
             int f = u16(b, 0), i = 4;
             Reading r = new Reading();
             r.watts = Math.max(0, (short) u16(b, 2));
+            if (r.watts > Ble.TOP_WATTS) r.watts = -1;
             try {
                 if ((f & 1) != 0) i += 1;                                    // pedal balance
                 if ((f & 1 << 2) != 0) i += 2;                               // torque
@@ -96,7 +100,7 @@ final class Smart {
                     i += 6;
                     if (wheel >= 0) {
                         int turns = n - wheel, dt = at - wheelAt & 0xFFFF;
-                        if (turns > 0 && turns < 200 && dt > 0) kmh = turns * 2.1 * 2048 / dt * 3.6;
+                        if (turns > 0 && turns < 200 && dt > 0) { double v = turns * 2.1 * 2048 / dt * 3.6; if (v <= Ble.TOP_KMH) kmh = v; }
                         else if (r.watts == 0) kmh = 0;
                     }
                     wheel = n; wheelAt = at;
@@ -106,7 +110,7 @@ final class Smart {
                     int n = u16(b, i), at = u16(b, i + 2);
                     if (crank >= 0) {
                         int turns = n - crank & 0xFFFF, dt = at - crankAt & 0xFFFF;
-                        if (turns > 0 && turns < 20 && dt > 0) { cadence = (int) Math.round(turns * 1024.0 * 60 / dt); quiet = 0; }
+                        if (turns > 0 && turns < 20 && dt > 0) { int rpm = (int) Math.round(turns * 1024.0 * 60 / dt); if (rpm <= Ble.TOP_CADENCE) { cadence = rpm; quiet = 0; } }
                         else if (++quiet > 3) cadence = 0;
                     }
                     crank = n; crankAt = at;

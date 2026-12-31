@@ -72,7 +72,7 @@ final class WorldView extends WebView {
 
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (HOST.equals(r.getUrl().getHost())) return false;
-                try { // the OpenStreetMap credit opens in the browser
+                if ("https".equals(r.getUrl().getScheme())) try { // the OpenStreetMap credit opens in the browser; nothing but web pages
                     activity.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
                 } catch (ActivityNotFoundException ignored) { }
                 return true;
