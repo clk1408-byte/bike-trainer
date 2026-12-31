@@ -5,7 +5,7 @@ Run after a ride's course changes (needs playwright, node, and a built android/a
 import functools, http.server, json, os, subprocess, tempfile, threading
 from playwright.sync_api import sync_playwright
 R = os.path.dirname(os.path.abspath(__file__)) + "/../"
-KEYS = ["parkway", "frank-kenny", "amsterdam", "velodrome", "bolivia", "champlain", "pollenca", "rushmore", "tremblant", "moraine", "bolivia-up"]
+KEYS = ["parkway", "frank-kenny", "amsterdam", "velodrome", "bolivia", "champlain", "pollenca", "rushmore", "tremblant", "moraine", "bolivia-up", "villeneuve"]
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=R + "android/assets/world")); threading.Thread(target=srv.serve_forever, daemon=True).start()

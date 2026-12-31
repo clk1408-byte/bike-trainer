@@ -1,0 +1,29 @@
+"""Circuit Gilles Villeneuve: an ordinary day until the last lap, then the crowd and the finish; the racing car once, never through the rider or the others. Needs playwright."""
+import functools, http.server, os, sys, threading
+from playwright.sync_api import sync_playwright
+here = os.path.dirname(os.path.abspath(__file__)); n = 0
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=here + "/../docs")); threading.Thread(target=srv.serve_forever, daemon=True).start()
+def check(what, ok, more=""):
+    global n
+    assert ok, "%s %s" % (what, more)
+    n += 1
+# the whole ride at 29 km/h without drawing: the car, how near it comes to the rider and to anybody else, and when the crowd is there
+RIDE = """()=>{const w=rideWorld,C=w.circuit,O=w.company,L=w.R.len,lap=w.R.circuit.lap;let cars=0,was=false,hit=1e9,through=0,early=0,first=null;w.st.v=8;
+  for(let d=1;d<L;d+=.8){w.st.d=w.st.real=d;O.step(.1);C.step(.1);const c=C.lane();if(!!c&&!was){cars++;first=d}was=!!c;const my=w.app.where().o;
+    if(c){if(Math.abs(c.d-d)<4)hit=Math.min(hit,Math.abs(c.o-my));for(const p of O.list())if(Math.abs(p.d-c.d)<2&&Math.abs(p.o-c.o)<1.4)through++}
+    if(d<L-lap&&C.fans&&C.fans.visible)early++}
+  w.st.d=w.st.real=L;C.step(.1);return{cars,first:first/lap,hit,through,early,crowd:!!(C.fans&&C.fans.visible),done:C.done}}"""
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    g = b.new_page(viewport={"width": 960, "height": 540}); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
+    g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'villeneuve'});localStorage['gpxride.state']=JSON.stringify({pick:'villeneuve',season:'summer'})")
+    g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("document.querySelector('#s-close')?.click()")
+    check("five laps", g.evaluate("[rideWorld.R.circuit.laps,Math.round(rideWorld.R.len/rideWorld.R.circuit.lap)]") == [5, 5])
+    r = g.evaluate(RIDE); print(r)
+    check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
+    check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
+    g.evaluate("()=>{rideWorld.seek(100);rideWorld.place(.05)}"); check("back on an ordinary lap", not g.evaluate("rideWorld.circuit.fans&&rideWorld.circuit.fans.visible"))
+    check("no page errors", not bad, bad); b.close()
+print("Circuit: %d checks passed" % n)
