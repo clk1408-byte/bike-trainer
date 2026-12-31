@@ -32,5 +32,9 @@ for ride in ("champlain", "frank-kenny", "tremblant", "parkway", "moraine", "rus
                 continue
             if d < 415: loose.append((round(d), [round(float(v)) for v in e], x))
     print("%s: %d road ends, %d loose" % (ride, ends, len(loose)), sorted(loose)[:8]); bad += len(loose)
+# Death Road's buildings: none stands in a road (tools/road_clear.py bolivia repairs it)
+import gzip, struct; from road_clear import Road, houses
+b = open(R + "bolivia-scan.bin", "rb").read(); n = struct.unpack("<I", b[4:8])[0]; B = json.loads(gzip.decompress(b[8:8 + n]))["build"]; r = json.load(open(R + "bolivia.json", encoding="utf-8"))
+_, c = houses(Road(r["pts"], r["half"]), B, [(x[0], x[3]) for x in json.load(open(R + "bolivia-map.json", encoding="utf-8"))["roads"]]); print("bolivia: %d buildings, on a road: %s" % (len(B), c or "none")); bad += sum(c.values())
 if "--save" in sys.argv: json.dump(new, open(F, "w"), separators=(",", ":"))
 sys.exit(1 if bad else 0)
