@@ -29,6 +29,10 @@ const PLACE=(()=>{
     /* who calls, the recordings, and how loud against the level asked for */
     const CALL={};for(const[who,l,k]of[['duck',['duck1','duck1','duck2'],.15],['hen',['duck1'],.15],['coot',['coot'],.12],['goose',['goose1','goose2'],.25],['stork',['stork1','stork2'],.13],['gull',['gull1','gull2'],.22],['raven',['raven'],.19],['goats',['goats'],.16],['sheep',['sheep'],.184],['dog',['dog'],.26]])CALL[who]=(t,v,p)=>play(any(l),t,v*k,p);
     const BIRDS={north:['north1','north2','north3'],dutch:['bird1','bird2','dutch1','dutch2'],med:['bird1','bird2','med1','med2'],andes:['andes1','andes2']};
+    /* a bird across the valley (Death Road): comes and goes softly, the high end lost on the way, and the far side gives a little back */
+    const far=(name,t)=>when(()=>{const b=SAMPLES.buf[name];if(!b)return;const s=ctx.createBufferSource(),g=G(0),l=F('lowpass',5000),p=Pan(),e=ctx.createDelay(1),q=Pan(),r=.94+rnd()*.12,v=.012*(.45+rnd()*.55)/SAMPLES.rms[name],end=t+b.duration/r,side=rnd()*1.4-.7;
+      s.buffer=b;s.playbackRate.value=r;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.25);g.gain.setValueAtTime(v,end-.4);g.gain.linearRampToValueAtTime(0,end);if(p.pan){p.pan.value=side;q.pan.value=-side*.6}e.delayTime.value=.33;
+      chain(s,l,g,p,live);chain(g,e,F('lowpass',2800),G(.28),q,live);s.start(t)});
     /* something going by: how loud at its loudest */
     const BY={car:.027,van:.027,moto:.027,bus:.045,tractor:.045,truck:.045,truckSlow:.045,boat1:.016,boat2:.016};
     return{out,water,tyre,motor,engine,epan,free,fpan,run,rpan,train,tpan,calls:CALL,play,
@@ -40,7 +44,7 @@ const PLACE=(()=>{
       pass(name,t,k,p,skip){play(name,t,BY[name]*k,p,out,skip)},
       bell(t,v,p){play('bell',t,v*.362,p)},clang(t,v,p){play('tram',t,v*.245,p)},whistle(t,v,p){play('freight',t,v,p)},
       honk(t,v){play('horn',t,v*.77,0)},drop(t){play('drip',t,.007,rnd()*1.6-.8,live)},
-      sing(t,where){play(any(BIRDS[where]||BIRDS.andes),t,.012,rnd()*1.6-.8,live)},
+      sing(t,where){const name=any(BIRDS[where]||BIRDS.andes);if(BIRDS[where]&&where!=='andes')play(name,t,.012,rnd()*1.6-.8,live);else far(name,t)},
       /* someone goes over the edge: a yell from close by that drops, dulls and dies away, and the far wall gives a little of it back */
       yell(t,pan=0,k=1){const L=3.6,p=Pan(),l=F('lowpass',5200),g=G(0),e=ctx.createDelay(1),w=G(.22),o=ctx.createOscillator(),vib=ctx.createOscillator(),va=G(13);if(p.pan)p.pan.value=clamp(pan,-.7,.7);o.type='sawtooth';for(const[a,f]of[[0,330],[.16,560],[.7,610],[1.5,520],[L,250]])a?o.frequency.exponentialRampToValueAtTime(f*k,t+a):o.frequency.setValueAtTime(f*k,t);vib.frequency.value=6.3;chain(vib,va,o.frequency);
         g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.setValueAtTime(.2,t+.55);g.gain.exponentialRampToValueAtTime(.0005,t+L);l.frequency.setValueAtTime(5200,t+.5);l.frequency.exponentialRampToValueAtTime(450,t+L);
