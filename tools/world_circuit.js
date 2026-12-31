@@ -9,7 +9,15 @@ const CIRCUIT=(()=>{
   const WALL=8.4,KEEP=520; // metres from the middle of the road to the walls; how far round the camera a piece is shown
   const on=()=>!!(R&&R.circuit&&R.scan);
   /* where the far things stand, and the sounds that come from them */
-  const SHIP=[-830,170],CHURCH=[-2109,82],COASTER=[-285,-1770],WATER=8.5,BASIN=[[228,-1231],[331,-731],[438,-231],[544,269],[650,769]];
+  const SHIP=[-830,170],CHURCH=[-2109,82],COASTER=[-320,-2180],WATER=8.5,BASIN=[[228,-1231],[331,-731],[438,-231],[544,269],[650,769]];
+  /* [track seen from above (open map), height along it (0 to 1), rail colour, post colour, wooden] */
+  const RONDE=[
+    [[[-394,-2813],[-433,-2749],[-467,-2685],[-527,-2573],[-564,-2519],[-565,-2484],[-531,-2409],[-504,-2351],[-538,-2407],[-560,-2492],[-556,-2528],[-505,-2623],[-463,-2699],[-427,-2769],[-394,-2813]],(s,w)=>8+45*w(s,5)**2*(1-.45*s),'#e2762b','#d9dde0'], // Goliath
+    [[[-346,-2231],[-322,-2199],[-297,-2160],[-296,-2115],[-280,-2101],[-255,-2103],[-237,-2137],[-263,-2163],[-289,-2168],[-350,-2240],[-370,-2267],[-393,-2269],[-402,-2251],[-393,-2234],[-372,-2234]],(s,w)=>7+32*w(s,4)*(1-.3*s),'#e9e2d2','#cdbfa4',1], // Le Monstre, both tracks
+    [[[-347,-2231],[-299,-2158],[-298,-2113],[-276,-2098],[-258,-2099],[-234,-2140],[-267,-2167],[-288,-2171],[-376,-2273],[-397,-2269],[-405,-2252],[-397,-2233],[-369,-2233]],(s,w)=>6+30*w(s,4.5)*(1-.3*s),'#e9e2d2','#cdbfa4',1],
+    [[[-699,-1877],[-713,-1901],[-731,-1957],[-748,-2019],[-739,-2031],[-731,-1992],[-722,-1963],[-693,-1905],[-692,-1887],[-706,-1888]],(s,w)=>8+24*w(s,3),'#6b2f74','#44484f'], // Vampire
+    [[[-220,-1956],[-295,-1987],[-288,-1964],[-302,-1964],[-269,-1958],[-220,-1953]],s=>6+30*(2*s-1)**2,'#d5452f','#e7b93c'], // Boomerang
+    [[[-606,-2279],[-598,-2327],[-570,-2325],[-573,-2259],[-578,-2235],[-599,-2226],[-612,-2236],[-604,-2260],[-592,-2273]],(s,w)=>6+17*w(s,3),'#2c8f9b','#e6e8ea']]; // Ednör
   let group=null,made=null,pieces=[],far=null,fans=null,life=[],flag=null,car=null,plan=null,clock=0,last=null,crowdOn=false,rung=false,done=false;
   /* ---- places along the road: d metres along, o metres to the right of its middle ---- */
   const LAP=()=>R.circuit.lap,wrap=d=>((d%LAP())+LAP())%LAP();
@@ -215,9 +223,15 @@ const CIRCUIT=(()=>{
     // the church of Notre-Dame, where the bells are: its two square towers
     {const y=Math.max(base,SCAN.height(CHURCH[0],CHURCH[1])||base),[x,z]=CHURCH;for(const s of[-1,1]){box(g,x,y,z+s*15,13,64,13,0,'#a7a197');for(const h of[34,50])box(g,x+6.6,y+h,z+s*15,.6,9,4,0,'#3a3d42');const top=[x,y+78,z+s*15],c=[[-6.5,-6.5],[6.5,-6.5],[6.5,6.5],[-6.5,6.5]].map(([u,v])=>[x+u,y+64,z+s*15+v]);for(let i=0;i<4;i++)quad(g,c[i],c[(i+1)%4],top,top,'#6f9d8c',.85+.1*i)}
       box(g,x-30,y,z,48,34,30,0,'#b4ada1');box(g,x-30,y+34,z,48,6,22,0,'#6f7d84')}
-    // and a roller coaster at La Ronde, beside the wheel
-    {const[cx,cz]=COASTER,n=56,P=k=>{const a=(k%n)/n*TAU,y=Math.max(base,SCAN.height(cx,cz)||base);return[cx+Math.cos(a)*95+Math.sin(a*2)*18,y+14+30*Math.max(0,Math.sin(a*3))**2+22*Math.max(0,Math.cos(a-.6))**3,cz+Math.sin(a)*48]};
-      for(let k=0;k<n;k++){const a=P(k),b=P(k+1);rod(g,a,b,1.1,'#d5452f',3);rod(g,[a[0],a[1]-2.6,a[2]],[b[0],b[1]-2.6,b[2]],.5,'#e9e4d8',3);if(k%2===0)rod(g,[a[0],base,a[2]],[a[0],a[1]-2.6,a[2]],.6,'#e9e4d8',3)}}
+    /* La Ronde, the amusement park on the island to the north, laid out from the open map: each coaster's track as it runs seen from above
+       (the hills and colours are ours), the wooden Monstre's two tracks, and the two tall tower rides. The closed Spirale is left out */
+    {const gy=(x,z)=>Math.max(base,SCAN.height(x,z)||base),wave=(s,n)=>Math.abs(Math.sin(s*Math.PI*n));
+      for(const[line,h,col,leg,wood]of RONDE){const len=[0];for(let i=1;i<line.length;i++)len.push(len[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]));
+        /* the hills are finer than the mapped corners */
+        const pts=[];for(let i=0;i+1<line.length;i++){const a=line[i],b=line[i+1],n=Math.max(1,Math.round((len[i+1]-len[i])/22));for(let k=0;k<n;k++){const s=(len[i]+(len[i+1]-len[i])*k/n)/len[len.length-1];pts.push([mix(a[0],b[0],k/n),h(s,wave),mix(a[1],b[1],k/n)])}}pts.push([line[line.length-1][0],h(1,wave),line[line.length-1][1]]);
+        for(let i=0;i<pts.length;i++){const a=pts[i],y=gy(a[0],a[2]),top=[a[0],y+a[1],a[2]];rod(g,[a[0],y,a[2]],top,wood?.55:.7,leg,3);const b=pts[i+1];if(!b)continue;const e=gy(b[0],b[2]),to=[b[0],e+b[1],b[2]];rod(g,top,to,wood?.9:1.2,col,3);
+          if(wood){rod(g,[a[0],y,a[2]],to,.3,leg,3);rod(g,[a[0],y+a[1]*.5,a[2]],[b[0],e+b[1]*.5,b[2]],.3,leg,3)}}}
+      for(const[x,z,h,col]of[[-596,-2023,48,'#3f6fb5'],[-430,-2103,55,'#c8392f']]){const y=gy(x,z);rod(g,[x,y,z],[x,y+h,z],1.6,'#e6e8ea',5);box(g,x,y+h*.72,z,9,3,9,.4,col);ball(g,[x,y+h+1,z],[2.4,2.4,2.4],col,6,4)}}
     // Habitat 67 on the near quay: concrete homes stacked in three hills, set back and forth
     for(let i=0;i<26;i++){const t=i/25,x=-1100-t*170+0,z=470+t*260,tall=2+Math.round(3*Math.abs(Math.sin(t*Math.PI*3))),y=Math.max(base,SCAN.height(x,z)||base);for(let k=0;k<tall;k++)box(g,x+(h2(i,k)-.5)*14-k*2.5,y+k*5.4,z+(h2(i,k+9)-.5)*6,13,5,9.5,-.45+(h2(i,k+3)>.6?1.57:0),k%2?'#c3b8a6':'#b3a795')}
     // the old port: the white clock tower, and the long grey grain silos
@@ -227,9 +241,12 @@ const CIRCUIT=(()=>{
     {const cx=-4750,cz=100,n=36,hill=(k,f)=>{const a=k/n*TAU,w=1+.1*Math.sin(a*3+1),sn=Math.sin(a);return[cx+Math.cos(a)*800*f*w,base+(225-30*f*Math.max(0,-sn)+12*f*Math.max(0,sn))*(1-f*f),cz+sn*1350*f*w]};for(let k=0;k<n;k++)for(const[f0,f1]of[[0,.35],[.35,.65],[.65,.85],[.85,1]])quad(g,hill(k,f0),hill(k,f1),hill(k+1,f1),hill(k+1,f0),h2(k,f1*9|0)>.5?'#46683f':'#537a48',.85+.2*h2(k+7,f1*9|0));
       box(g,-4520,base+195,-420,5,40,5,0,'#f4f6f8');box(g,-4520,base+220,-420,5,5,22,0,'#f4f6f8')}
     // the big wheel of the amusement park, and the Jacques Cartier bridge
-    {const o=[-425,base+27,-1810],r=24;for(let i=0;i<24;i++){const a=i/24*TAU,b=(i+1)/24*TAU,p=q=>[o[0]+Math.cos(q)*r,o[1]+Math.sin(q)*r,o[2]];rod(g,p(a),p(b),.6,'#e9ecee',3);if(i%2===0){rod(g,o,p(a),.3,'#c9ced2',3);ball(g,p(a),[1.8,1.8,1.8],['#c8262c','#1f5fa0','#e7b93c'][i/2%3],6,4)}}for(const s of[-1,1])rod(g,[o[0]+s*12,base,o[2]],o,.9,'#aeb4ba',4)}
-    {const A=[-1480,-1530],B=[-75,-2030],n=24,P=(f,y)=>[mix(A[0],B[0],f),base+y,mix(A[1],B[1],f)],top=f=>30+10+34*Math.max(0,1-Math.abs(f-.3)*5)+34*Math.max(0,1-Math.abs(f-.62)*5);
-      for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;rod(g,P(a,30),P(b,30),2.2,'#4f7d67',4);rod(g,P(a,top(a)),P(b,top(b)),1.1,'#5d8f77',3);rod(g,P(a,30),P(a,top(a)),.8,'#5d8f77',3);rod(g,P(a,30),P(b,top(b)),.8,'#5d8f77',3);if(i%3===0)rod(g,P(a,-4),P(a,30),3,'#b9b3a6',4)}}
+    {const o=[-693,Math.max(base,SCAN.height(-693,-2238)||base)+27,-2238],r=24;for(let i=0;i<24;i++){const a=i/24*TAU,b=(i+1)/24*TAU,p=q=>[o[0]+Math.cos(q)*r,o[1]+Math.sin(q)*r,o[2]];rod(g,p(a),p(b),.6,'#e9ecee',3);if(i%2===0){rod(g,o,p(a),.3,'#c9ced2',3);ball(g,p(a),[1.8,1.8,1.8],['#c8262c','#1f5fa0','#e7b93c'][i/2%3],6,4)}}for(const s of[-1,1])rod(g,[o[0]+s*12,o[1]-27,o[2]],o,.9,'#aeb4ba',4)}
+    {const way=[[-1900,-2215],[-1520,-2010],[-1320,-1910],[-760,-1770],[-450,-1712],[-200,-1735],[100,-1775],[700,-1862]],len=[0];for(let i=1;i<way.length;i++)len.push(len[i-1]+Math.hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1]));
+      const n=60,L=len[len.length-1],P=(f,y)=>{const d=f*L;let i=0;while(i<way.length-2&&len[i+1]<d)i++;const t=(d-len[i])/(len[i+1]-len[i]);return[mix(way[i][0],way[i+1][0],t),base+y,mix(way[i][1],way[i+1][1],t)]},
+        /* its two humps stand over the main channel of the river */
+        top=f=>40+34*Math.max(0,1-Math.abs(f-.17)*11)+34*Math.max(0,1-Math.abs(f-.31)*11);
+      for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;rod(g,P(a,30),P(b,30),2.2,'#4f7d67',4);rod(g,P(a,top(a)),P(b,top(b)),1.1,'#5d8f77',3);rod(g,P(a,30),P(a,top(a)),.8,'#5d8f77',3);rod(g,P(a,30),P(b,top(b)),.8,'#5d8f77',3);if(i%4===0)rod(g,P(a,-4),P(a,30),3,'#b9b3a6',4)}}
     const m=solid(g,false);m.frustumCulled=false;group.add(m)}
 
   /* ---- rowing fours going up and down the Olympic basin, where the sound of oars comes from ---- */
@@ -269,23 +286,50 @@ const CIRCUIT=(()=>{
     const G=new T.Group();G.add(solid(g,true),...wheels);G.userData.wheels=wheels;return G}
   /* how fast it can take the road there, and so where it brakes: it looks 90 m ahead */
   const pace=d=>{let v=62;for(let e=0;e<=90;e+=15){const q=Math.abs(turnAt(d+e))/24;if(q>.002)v=Math.min(v,Math.sqrt(19/q+2*14*e))}return Math.max(17,v)};
-  /* its engine, made here: two buzzing tones that climb through the gears, a hiss of air, muffled behind and far */
+  /* its engine, made here. Every firing of a cylinder is one sharp pulse, no two cylinders quite alike, which is what makes an engine growl and not buzz; the whole loop is
+     played faster and slower as it revs, through an exhaust that rings at the same pitches whatever the revs, with the turbo whistling over it. A V6 of today, or the older V10 that screamed */
+  const KINDS={v6:{cyl:6,per:20,low:8400,high:11800,base:500,ring:[[750,3,7],[1700,4,6],[3200,3,4]],turbo:.022},v10:{cyl:10,per:12,low:12500,high:17800,base:1150,ring:[[1300,3,4],[2700,4,7],[4600,3,5]],turbo:0}};
+  const GEARS=[24,31,39,47,55,64,73]; // the speed (m/s) at which each gear is at the top of its revs
+  function voice(c,dest,kind='v6'){const K=KINDS[kind],r=c.sampleRate,period=r/K.base,cycles=K.cyl*40,buf=c.createBuffer(1,Math.round(period*cycles),r),x=buf.getChannelData(0),N=x.length;
+    let seed=7;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647,cyl=Array.from({length:K.cyl},()=>[.65+rand()*.7,(rand()-.5)*.12]);
+    for(let n=0;n<cycles;n++){const[a,late]=cyl[n%K.cyl],at_=Math.round((n+late+(rand()-.5)*.03)*period),amp=a*(.9+rand()*.2);
+      for(let i=0;i<period*1.6;i++){const u=i/period;x[((at_+i)%N+N)%N]+=amp*(Math.exp(-u*7)-.55*Math.exp(-u*2.6)*Math.sin(u*9)+(rand()-.5)*.35*Math.exp(-u*5))}}
+    let top=0,mean=0;for(let i=0;i<N;i++)mean+=x[i]/N;for(let i=0;i<N;i++){x[i]-=mean;top=Math.max(top,Math.abs(x[i]))}for(let i=0;i<N;i++)x[i]/=top;
+    const src=c.createBufferSource();src.buffer=buf;src.loop=true;
+    const curve=new Float32Array(512);for(let i=0;i<512;i++)curve[i]=Math.tanh((i/256-1)*3.5);const rough=c.createWaveShaper();rough.curve=curve;
+    const thin=c.createBiquadFilter();thin.type='highpass';thin.frequency.value=kind==='v10'?420:200;
+    const low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=900;
+    const load=c.createGain(),crack=c.createGain(),out=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain();out.gain.value=0;load.gain.value=1;crack.gain.value=0;
+    let node=src;node.connect(rough);node=rough;for(const[f,q,db]of K.ring){const b=c.createBiquadFilter();b.type='peaking';b.frequency.value=f;b.Q.value=q;b.gain.value=db;node.connect(b);node=b}node.connect(thin);thin.connect(load);load.connect(low);
+    /* unburnt fuel popping in the exhaust when the driver lifts off */
+    const pop=c.createBuffer(1,r,r),y=pop.getChannelData(0);for(let i=0;i<y.length;){const n=(r*(.015+rand()*.07))|0,a=.3+rand()*.7;for(let k=0;k<n&&i<y.length;k++,i++)y[i]=a*(rand()*2-1)*Math.exp(-k/(r*.004))}
+    const pops=c.createBufferSource(),pf=c.createBiquadFilter();pops.buffer=pop;pops.loop=true;pf.type='bandpass';pf.frequency.value=1100;pf.Q.value=.8;pops.connect(pf);pf.connect(crack);crack.connect(low);
+    const whistle=c.createOscillator(),wg=c.createGain();whistle.type='sine';whistle.frequency.value=4000;wg.gain.value=K.turbo;whistle.connect(wg);wg.connect(low);
+    low.connect(out);out.connect(pan);pan.connect(dest);src.start();pops.start();whistle.start();
+    let gear=-1,shifted=-9;
+    return{kind,/* t: when; v: the car's speed; pull: how hard it speeds up (m/s²); bend: the change of pitch as it comes and goes */
+      set(t,v,pull,vol,side,bright,bend){const last=GEARS.length-1;if(gear<0){gear=0;while(gear<last&&K.high*v/GEARS[gear]>K.high*.96)gear++}
+        const rpm=()=>clamp(K.high*v/GEARS[gear],K.low*.7,K.high);
+        if(t-shifted>.16){const was=gear;if(gear<last&&K.high*v/GEARS[gear]>K.high*.98&&pull>=0)gear++;else if(gear>0&&K.high*v/GEARS[gear]<K.low)gear--;if(gear!==was){shifted=t;
+          if(gear>was){load.gain.cancelScheduledValues(t);load.gain.setValueAtTime(.15,t);load.gain.setTargetAtTime(1,t+.045,.012)} // the cut of the upshift
+          else{crack.gain.cancelScheduledValues(t);crack.gain.setValueAtTime(1.3,t);crack.gain.setTargetAtTime(pull<-4?.35:0,t+.09,.05)}}}
+        const f=rpm()/K.per*bend,braking=pull<-4;
+        src.playbackRate.setTargetAtTime(f/K.base,t,t-shifted<.1?.014:.05);whistle.frequency.setTargetAtTime((2500+rpm()*.33)*bend,t,.2);
+        if(t-shifted>.2){crack.gain.setTargetAtTime(braking?.45:0,t,.08);load.gain.setTargetAtTime(braking?.55:1,t,.06)}
+        out.gain.setTargetAtTime(vol,t,.08);low.frequency.setTargetAtTime(bright,t,.1);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),t,.08)},
+      get gear(){return gear},
+      end(){out.gain.setTargetAtTime(0,c.currentTime,.3);setTimeout(()=>{try{for(const o of[src,pops,whistle])o.stop();out.disconnect();pan.disconnect()}catch(e){}},1500)}}}
+  /* what reaches the rider: how loud, from which side, how muffled, and the pitch bent as it closes and leaves */
+  function reaching(gap,mine,o,closing,age){const d=Math.abs(gap),past=clamp(gap/10,-1,1);return[.3*clamp(1.25/(1+d/45),0,1)*Math.min(1,age),(o-mine)/14*clamp(1-d/60,0,1),gap<0?clamp(5200-d*10,1400,5200):clamp(9000-d*16,1800,9000),1-past*clamp(closing,0,60)/420]}
   let ac=null,snd=null;
-  function engine(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});const out=ac.createGain(),low=ac.createBiquadFilter(),pan=ac.createStereoPanner?ac.createStereoPanner():ac.createGain(),mix_=ac.createGain();out.gain.value=0;low.type='lowpass';low.frequency.value=900;
-      const curve=new Float32Array(256);for(let i=0;i<256;i++)curve[i]=Math.tanh((i/128-1)*3);const rough=ac.createWaveShaper();rough.curve=curve;
-      const osc=[['sawtooth',1,.5],['square',.5,.28],['sawtooth',1.5,.22],['sawtooth',2.01,.2]].map(([type,k,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=120*k;g.gain.value=v;o.connect(g);g.connect(mix_);o.start();return{o,k}});
-      const buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),x=buf.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;const air=ac.createBufferSource(),ag=ac.createGain();air.buffer=buf;air.loop=true;ag.gain.value=.12;air.connect(ag);ag.connect(low);air.start();
-      mix_.connect(rough);rough.connect(low);low.connect(out);out.connect(pan);pan.connect(ac.destination);
-      snd={set(f,vol,side,bright){const t=ac.currentTime;for(const{o,k}of osc)o.frequency.setTargetAtTime(f*k,t,.03);out.gain.setTargetAtTime(document.hidden||!SURPRISE.loud()?0:vol,t,.08);low.frequency.setTargetAtTime(bright,t,.1);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),t,.08)},
-        end(){out.gain.setTargetAtTime(0,ac.currentTime,.3);setTimeout(()=>{try{for(const{o}of osc)o.stop();air.stop();out.disconnect();pan.disconnect()}catch(e){}},1500)}}}catch(e){snd=null}}
+  function engine(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});snd=voice(ac,ac.destination)}catch(e){snd=null}}
   function drive(dt,me,v){if(!plan)return;if(!car){
       /* once a ride, at a moment nobody can know, somewhere in laps two to four (so never at the race finish) */
       if(!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3};car.g.visible=false;group.add(car.g);engine()}return}
-    car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);car.v+=clamp(want-car.v,-22*dt,13*dt);car.d+=car.v*dt;
+    car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);const pull=clamp(want-car.v,-22*dt,13*dt)/(dt||1);car.v+=pull*dt;car.d+=car.v*dt;
     const mine=APP.where().o,side=mine>0?-3.3:3.3;car.o+=clamp(side-car.o,-3*dt,3*dt);
     car.g.visible=car.d>0&&gap>-60;if(car.g.visible){const q=wrap(car.d),p=at(q,car.o),h=head(q);car.g.position.set(p[0],p[1]+.02,p[2]);car.g.rotation.set(-Math.atan(slope(q)),h,0,'YXZ');for(const w of car.g.userData.wheels)w.rotation.x+=car.v*dt/.35}
-    if(snd){const gear=Math.min(7,car.v/9.5|0),rev=(car.v/9.5)%1,shift=car.v/9.5>=7?1:rev,f=150+shift*150+gear*9,dist=Math.abs(gap),doppler=gap<0?1.09:.9;
-      snd.set(f*doppler,.22*clamp(1.25/(1+dist/45),0,1)*Math.min(1,car.t),(car.o-mine)/14*clamp(1-dist/60,0,1),gap<0?clamp(2600-dist*5,700,2600):clamp(5200-dist*9,900,5200))}
+    if(snd){const[vol,pn,br,bend]=reaching(gap,mine,car.o,car.v-v,car.t);snd.set(ac.currentTime,car.v,pull,document.hidden||!SURPRISE.loud()?0:vol,pn,br,bend)}
     if(gap>650||car.d>=R.len){dropCar()}}
   function dropCar(){if(!car)return;group&&group.remove(car.g);car.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});car=null;if(snd){snd.end();snd=null}}
 
@@ -313,5 +357,5 @@ const CIRCUIT=(()=>{
     if(before!==null&&me-before<60){const bell=R.len-LAP()+8;if(before<bell&&me>=bell&&!rung){rung=true;hear('lastlap',.14)}}
     if(!crowdOn||!fans.visible)return;finale(dt,R.len-me);
     if(hogFlag)hogFlag.rotation.z=Math.sin(clock*7)*.6}
-  return{step,clear,on,busy:()=>!!car,at:{ship:SHIP,church:CHURCH,coaster:COASTER},/* the rowing boat nearest a spot */shell:(x,z)=>shells.map(q=>q.at).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0]||null,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
+  return{step,clear,on,busy:()=>!!car,voice,reaching,pace,at:{ship:SHIP,church:CHURCH,coaster:COASTER},/* the rowing boat nearest a spot */shell:(x,z)=>shells.map(q=>q.at).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0]||null,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
 })();
