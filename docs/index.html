@@ -176,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='fcdf44';
+<script>window.LAPTOP=1;window.BUILD='9ab19f';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -4501,7 +4501,7 @@ c=streetOn(c,vW.xz,n,smoothstep(.43,.52,big));diffuseColor.rgb=c;}`)};
      stop signs with the street names on top, stop lines, and along Chemin du Lac-Meech its hydro poles, wires, signs and the park's boards. Kept here,
      not in the ride's data, so that a rebuild of the course keeps it. signs: [m, side, kind]; drop: signs of the data not to draw; bars: stop lines [m, side of the road];
      gates: [m, kind]; round: every metre of the course that passes a gate (up and down); meech: where the corner is, and the way along Lac-Meech (north-west) */
-  const MORE={'champlain-scan.bin':{signs:[[3668,1,'guide']],drop:[16783],corners:[[3356.5,1,'ch. du Lac-Meech','prom. de la Gatineau'],[16815,1,'ch. du Lac-Meech','ch. Dunlop']],bars:[[3356,1],[16818,1],[3718,-1]],gates:[[3349,'black'],[3731,'brown']],round:[3349,3731,16463,16845],meech:{at:[-1614.5,-1086],u:[-.858,-.513]}}};
+  const MORE={'champlain-scan.bin':{signs:[[3668,1,'guide']],drop:[16783],rails:[[3245,1,3325]],corners:[[3356.5,1,'ch. du Lac-Meech','prom. de la Gatineau'],[16815,1,'ch. du Lac-Meech','ch. Dunlop']],bars:[[3356,1],[16818,1],[3718,-1]],gates:[[3349,'black'],[3731,'brown']],round:[3349,3731,16463,16845],meech:{at:[-1614.5,-1086],u:[-.858,-.513]}}};
   const here=()=>R&&R.scan&&MORE[R.scan.split('/').pop()]||null,more=k=>here()&&here()[k]||[];
   /* o metres to the right of the course at d metres, moved out to the gravel past the end of a closed gate, and back */
   const round=(d,o)=>{let w=0;for(const g of more('round'))w=Math.max(w,1-sm(3,19,Math.abs(d-g)));return w?mix(o,4.75+(o-1.7)*.3,w):o};
@@ -4557,7 +4557,8 @@ c=streetOn(c,vW.xz,n,smoothstep(.43,.52,big));diffuseColor.rgb=c;}`)};
   const HUT=shape([[box(1.9,2.5,1.9,0,1.25,0),0],[roof(2.6,1.05,2.7,2.45),1],[box(.85,2,.06,0,1.05,.96),2],[box(.22,.22,.05,.62,1.6,.96),3]]),KIOSK=shape([[box(.14,2.7,.14,-1.5,1.35,0),0],[box(.14,2.7,.14,1.5,1.35,0),0],[box(3.4,.12,1.3,0,2.75,.1).rotateX(.08),0],[box(3.5,.1,.08,0,2.74,.78),1],[box(2.3,1.3,.07,0,1.45,0),2]]);
   const postM=new T.MeshLambertMaterial({color:C('#2f2a26')});
   /* W-beam guardrails where the photos show them */
-  function rails(){for(const[a,b,s,k]of S.props.rails||[]){const g=new Geo(),beam=C(k==='dark'?'#3f3b39':'#a9afb2'),pc=C(k==='steel'?'#8b9296':'#6a4a36'),cap=C(k==='wood'?'#ddd8cc':'#6a4a36'),i0=Math.floor(a/STEP),i1=Math.ceil(b/STEP),pt=(i,o,y)=>{const p=at(i,s*o,0);p[1]=Math.max(p[1]-.25,height(p[0],p[2]))+y;return p},prof=[[.44,0],[.52,.06],[.6,0],[.68,.06],[.76,0]];
+  function rails(){for(let[a,b,s,k]of S.props.rails||[]){for(const c of more('rails'))if(c[0]===a&&c[1]===s)b=c[2]; // cut short where riders pass round a gate
+      const g=new Geo(),beam=C(k==='dark'?'#3f3b39':'#a9afb2'),pc=C(k==='steel'?'#8b9296':'#6a4a36'),cap=C(k==='wood'?'#ddd8cc':'#6a4a36'),i0=Math.floor(a/STEP),i1=Math.ceil(b/STEP),pt=(i,o,y)=>{const p=at(i,s*o,0);p[1]=Math.max(p[1]-.25,height(p[0],p[2]))+y;return p},prof=[[.44,0],[.52,.06],[.6,0],[.68,.06],[.76,0]];
       for(let i=i0;i<=i1;i++){const p=pt(i,4.75,0),n=nr(i),r=Math.atan2(-n[1],n[0]);g.stamp(RP,p[0],p[1]-.4,p[2],1,1,r,[pc,cap]);if(i===i1)break;for(let q=0;q<4;q++)g.quad(pt(i,4.6-prof[q][1],prof[q][0]),pt(i+1,4.6-prof[q][1],prof[q][0]),pt(i+1,4.6-prof[q+1][1],prof[q+1][0]),pt(i,4.6-prof[q+1][1],prof[q+1][0]),beam)}put(g.mesh(true),450)}}
   const RP=shape([[box(.17,1.1,.2,0,.55,0),0],[box(.18,.1,.21,0,1.12,0),1]]);
   function walls(){for(const[k,l]of S.props.walls||[]){if(R.site&&l.some(q=>LOOK.inSite(q[0],q[1])))continue;const p=line(l.flat(),2),v=[],u=[];let d=0;const T4=p.map(q=>{const a=height(q[0]+q[2]*1.3,q[1]+q[3]*1.3),b=height(q[0]-q[2]*1.3,q[1]-q[3]*1.3);return[Math.max(a,b)+(k==='wall'?.75:.45),Math.min(a,b)-.5]});
