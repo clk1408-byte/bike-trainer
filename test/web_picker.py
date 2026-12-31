@@ -39,13 +39,13 @@ with sync_playwright() as p:
     g.click("#w-back"); check("phone: Back goes home", g.evaluate("__pressed") == ["numbers"]); g.wait_for_timeout(700); check("phone: stays closed", not g.is_visible("#worlds"))
     g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" in card(g, "parkway"), cards(g))
     srcs = g.eval_on_selector_all("#worlds img", "a=>a.map(i=>i.getAttribute('src'))"); check("running: a runner in the pictures", sorted(s for s in srcs if s.startswith("pic-run-")) == sorted("pic-run-%s.jpg" % k for k in ("amsterdam", "bolivia", "bolivia-up", "frank-kenny", "parkway", "tremblant", "villeneuve")), srcs); check("running: the pictures load", g.evaluate(pictures))
-    for v in ("time", "climb", "level"): g.click('#w-sort [data-v="%s"]' % v); check("running: the track is first, sorted by " + v, cards(g)[0] == "athens" and len(cards(g)) == 12, cards(g))
+    for v in ("time", "climb", "level"): g.click('#w-sort [data-v="%s"]' % v); check("running: the track is first, sorted by " + v, cards(g)[0] == "athens" and len(cards(g)) == 13, cards(g))
     g.evaluate("__a.riding=true"); g.wait_for_selector("#worlds", state="hidden", timeout=30000); check("closes when a ride starts", True); check("no page errors on the phone", not g.bad, g.bad); g.context.close()
     # no world is loaded, drawn or heard until one is chosen (__defer: as outside the tests)
     def fresh(url, init, w, h):
         c = b.new_context(viewport={"width": w, "height": h}); c.add_init_script(init); g = c.new_page(); g.bad = []; g.got = []; g.on("pageerror", lambda e: g.bad.append(str(e))); g.on("request", lambda r: g.got.append(r.url.split("/")[-1])); g.goto(url); g.wait_for_function("window.worlds&&document.getElementById('msg').hidden", timeout=60000); g.wait_for_timeout(1500); return g
     state = lambda g: __import__("json").loads(g.evaluate("App.state()"))
-    rides = lambda g: sorted({u for u in g.got if u.endswith((".json", ".bin")) and u != "manifest.json"})
+    rides = lambda g: sorted({u for u in g.got if u.endswith((".json", ".bin")) and u not in ("manifest.json", "build.json")})
     none = lambda g: not rides(g) and g.evaluate("!rideWorld.R")
     # while the page is still opening it says nothing about building a road: a plain dark screen, then the picker
     c = b.new_context(viewport={"width": 390, "height": 844}); c.add_init_script(PHONE + ";window.__defer=1"); g = c.new_page(); g.route("**/three.min.js", lambda r: None); g.goto(APP, wait_until="commit"); g.wait_for_selector("#msg", state="attached"); g.wait_for_timeout(500)
