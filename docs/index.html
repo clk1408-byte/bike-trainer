@@ -176,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='2f83b4';
+<script>window.LAPTOP=1;window.BUILD='b1ea8e';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -4318,7 +4318,7 @@ const PLACE=(()=>{
     if(R.scan)for(const t of SCAN.S?.trees||[])add(t[0],t[1]);for(const t of FARM.listed())add(t.x,t.z);return grove}
   /* a tree within `off` metres of the road at step i, or null where there is none: open ground */
   function treeAt(i,off){const k=clamp(i,1,R.n-2),x=R.x[k],z=R.z[k],G=groves(),l=[],a=Math.floor(x/40),b=Math.floor(z/40),m=Math.ceil(off/40);
-    for(let p=a-m;p<=a+m;p++)for(let q=b-m;q<=b+m;q++)for(const t of G.get(p+','+q)||[]){const d=Math.hypot(t[0]-x,t[1]-z);if(d>6&&d<off)l.push(t)}
+    for(let p=a-m;p<=a+m;p++)for(let q=b-m;q<=b+m;q++)for(const t of G.get(p+','+q)||[]){const d=Math.hypot(t[0]-x,t[1]-z);if(d>6&&d<off&&!((st.v||0)>2&&HEAR.from(t[0],t[1])[0]<5))l.push(t)}
     return l.length?l[rnd()*l.length|0]:null}
   /* how far up the road to look for a spot, so that it sounds as the rider comes by it */
   const ahead=i=>i+((clamp((st.v||0)*1.4,8,35)+rnd()*12)/STEP|0);
