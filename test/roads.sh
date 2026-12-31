@@ -8,7 +8,10 @@ FULL=213c0f6b7f229b6ce22f9384bb6656ac262c1817  # version 2.0 as first built, wit
 say() { if [ "$1" = 0 ]; then echo "  ok    $2"; else echo "  WRONG $2"; bad=1; fi | tee -a shots/roads.txt; [ "$1" = 0 ] || bad=1; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 dump() { for i in 1 2 3 4 5; do adb shell rm -f /sdcard/u.xml; timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "hierarchy" && { adb shell cat /sdcard/u.xml; return 0; }; sleep 2; done; return 1; }
-has() { local x; x=$(dump); grep -qF "$1" <<< "$x"; }  # not a pipe: grep -q would cut it short, and pipefail call that a failure
+# Several looks: the road page's words only show up to the emulator some seconds after its first look. Not a pipe either:
+# grep -q would cut it short, and pipefail call that a failure
+has() { local i x; for i in 1 2 3 4 5; do x=$(dump); grep -qF "$1" <<< "$x" && return 0; sleep 3; done; return 1; }
+texts() { echo "  on the screen:"; dump | grep -o ' text="[^"]\+"' | head -30; }
 tap() { # a pattern for the whole text; scrolls down until found
   for i in 1 2 3 4 5 6 7 8 9 10; do
     P=$(dump | T="$1" python3 -c '
@@ -59,7 +62,7 @@ net enable; open; world 60; shot 41-offline-kept
 ! has "has to be downloaded"; say $? "without internet the downloaded ride opens"
 press start; sleep 30; shot 42-offline-ride; has "Pause"; say $? "and can be ridden"; press finish; sleep 4
 adb shell am force-stop $A; adb shell "rm -r /data/data/$A/files/roads"
-open; world 30; shot 43-offline-missing; has "has to be downloaded once"; say $? "without internet a ride that isn't there says so"
+open; world 30; shot 43-offline-missing; has "has to be downloaded once" || { texts; false; }; say $? "without internet a ride that isn't there says so"
 net disable; sleep 10; tap "Try again"; sleep 60; roads | grep -q "^set-"; say $? "try again downloads it"; shot 44-try-again
 open; tap Settings; tap 'Download all rides [(][^"]*'
 for i in $(seq 40); do has "All rides are on this phone" && break; sleep 5; done
