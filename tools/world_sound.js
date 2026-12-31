@@ -150,10 +150,9 @@ const PLACE=(()=>{
     const i=clamp(d/STEP|0,0,R.n-1),sound=q=>{const h=N.place(t+.05,q.name,where(q),q.echo);if(h)voices.push({h,set:now=>h.set(where(q),now),name:q.name,bird:true})};
     const q=due(i,w,m,R.circuit&&(voices.some(q=>q.bird)||CIRCUIT.busy()||CIRCUIT.fans?.visible));if(q)sound(q);if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
-  const credit=document.createElement('p');credit.id='soundcredit';credit.style.cssText='font-size:12px;opacity:.75;margin:0';credit.textContent='Recorded sounds from freesound.org, trimmed: adda_records, alukahn, Benboncan, dobroide, eliasheuninck, Guillermo_de_La_Matera, JustinAmolsch, klankbeeld, savvah, Soundholder, tim.kahn, uair01, WeenyBeany, xtrgamr, YleArkisto (CC BY) and others';
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   /* for the whistle and the bell that other parts play: the sound switch silences them too */
   /* for a sound that another part times itself, as the steam train does */
   const play=(name,level,pan)=>{wake();if(show&&ac&&ac.state==='running')N.play(name,ac.currentTime+.05,level,pan)};
-  return{ac:()=>{wake();return show?ac:null},step,but,play,island,heardAt,where,treeAt,due,travel,passes,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  return{ac:()=>{wake();return show?ac:null},step,but,play,island,heardAt,where,treeAt,due,travel,passes,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
