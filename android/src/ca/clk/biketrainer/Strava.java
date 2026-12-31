@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
 /**
  * Strava, one of two ways. Normally you just sign in: the ride server (server/ride_strava.py) keeps the
  * Strava app's key and passes each ride on. Or, with a Strava API app of your own (Client ID + Secret typed into
- * Settings), the phone talks to Strava directly. Rides go only when you tap "Upload to Strava".
+ * Settings), the phone talks to Strava directly. Once connected, finished rides are
+ * sent without a tap unless that is switched off in Settings; "Upload to Strava" sends any ride that is not there yet.
  */
 final class Strava {
     private Strava() {}
