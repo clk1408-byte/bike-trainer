@@ -180,7 +180,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='f5fde8';
+<script>window.LAPTOP=1;window.BUILD='64945e';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -978,7 +978,7 @@ const App = (() => {
   panel.innerHTML = `<div class="in"><header><h1>GPX Ride World</h1><button id="s-close" class="main" hidden>Back to the road</button></header><p id="s-msg" role="status" hidden></p><div id="s-new" hidden><b>A new version is ready.</b> <span>It opens in a few seconds. Rides and settings stay, and you connect the trainer again.</span><div><button id="s-nb" class="main">Update now</button></div></div><div id="s-back" hidden><b id="s-bt"></b><div><button id="s-bc" class="main">Continue ride</button><button id="s-bs">End it and save</button></div></div><button id="s-ftp" class="main" hidden></button><section id="s-sum" hidden></section>
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><div class="main-col">
-   <button id="s-worlds"><span class="pics" aria-hidden="true"><img src="pic-moraine.jpg" alt=""><img src="pic-tremblant.jpg" alt=""><img src="pic-pollenca.jpg" alt=""><img src="pic-amsterdam-home.jpg" alt=""></span><span class="txt2"><b id="s-h1"></b><span id="s-h2"></span></span><span class="go2">Choose a world &rarr;</span></button>
+   <button id="s-worlds"><span class="pics" aria-hidden="true"><img src="pic-moraine.jpg" alt=""><img src="pic-tremblant.jpg" data-pic="tremblant" data-run alt=""><img src="pic-pollenca.jpg" alt=""><img src="pic-amsterdam-home.jpg" data-pic="amsterdam-home" data-run alt=""></span><span class="txt2"><b id="s-h1"></b><span id="s-h2"></span></span><span class="go2">Choose a world &rarr;</span></button>
    <section id="s-now"><h2>Your ride is still going</h2><p class="hint">The worlds and workouts are back when you finish.</p><div><button id="s-go" class="main">Back to your ride</button> <button id="s-end">Finish and save</button></div></section><div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div><p class="hint run">You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.</p></div></div>
    <div class="side"><section><h2>Connect</h2><div class="seg" role="group" aria-label="Sport"><button type="button" id="s-ride">Cycling</button><button type="button" id="s-run">Running</button></div><div class="dev run"><b id="s-mn">Treadmill or foot pod</b><span id="s-m"></span><button id="s-mb" class="main">Connect</button></div><div class="run" id="s-pod"><p id="s-cal"></p><button id="s-slower">Slower</button> <button id="s-faster">Faster</button><p class="hint">If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only.</p></div><div class="dev ride"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint run">Press a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.</p><p class="hint ride">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint ride"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span id="s-look">Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
@@ -1067,7 +1067,7 @@ const App = (() => {
   function paintSport() {
     const run = cfg.sport === 'run', set = (i, t) => { $id(i).textContent = t; }; panel.classList.toggle('running', run); $id('s-ride').setAttribute('aria-pressed', !run); $id('s-run').setAttribute('aria-pressed', run);
     set('s-h1', run ? 'Run a world' : 'Ride a world'); set('s-h2', run ? 'Real routes in 3D, and a 400 m stadium track. Your treadmill sets the speed.' : 'Real roads in 3D, from Ottawa to Banff and Mallorca. The trainer follows the hills.'); set('s-wh', run ? 'Run on its own, or in a world.' : 'Pick one to ride it on its own, or in a world.');
-    set('s-look', run ? 'Run the roads without a treadmill. Nothing is saved.' : 'Ride the roads without a trainer. Nothing is saved.'); $id('s-pod').hidden = !(cfg.pod && mill.state === 'on'); set('s-cal', 'Speed calibration: ' + cfg.podPercent + ' %'); paintWorkouts(); nameStart();
+    set('s-look', run ? 'Run the roads without a treadmill. Nothing is saved.' : 'Ride the roads without a trainer. Nothing is saved.'); $id('s-pod').hidden = !(cfg.pod && mill.state === 'on'); for (const e of document.querySelectorAll('#s-worlds [data-pic]')) e.src = 'pic-' + (run && e.dataset.run !== undefined ? 'run-' : '') + e.dataset.pic + '.jpg'; set('s-cal', 'Speed calibration: ' + cfg.podPercent + ' %'); paintWorkouts(); nameStart();
   }
 
   // ---- the summary of a ride, as on the phone ----
@@ -5425,6 +5425,7 @@ const PICKER=(()=>{
     ['pollenca','Port de Pollença','Mallorca, Spain',3,'Seafront, bay road and a climb to La Victoria.'],['rushmore','Mount Rushmore loop','South Dakota, USA',4,'Rolling hills with four familiar faces.'],
     ['tremblant','Mont-Tremblant triathlon course','Quebec, Canada',4,'The full 90 km bike course.'],['moraine','Moraine Lake','Banff, Canada',5,'Mountain road past Lake Louise to Moraine Lake.'],
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only.']];
+  const ON_FOOT=['parkway','frank-kenny','villeneuve','tremblant','amsterdam','bolivia','bolivia-up']; // pictures with a rider up close have a second one with a runner
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
   box.innerHTML='<div class="in"><header><h2>Choose a world</h2><button id="w-back">Back</button></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
   document.body.append(box);
@@ -5450,7 +5451,7 @@ const PICKER=(()=>{
     const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
     for(const x of rows.sort((a,b)=>top(a)-top(b)||key[sort](a)-key[sort](b))){
       const c=el('button','card');c.dataset.k=x.k;c.setAttribute('aria-current',x.k===$('pick').value);
-      const img=el('img');img.src='pic-'+x.k+'.jpg';img.alt='';img.loading='lazy';
+      const img=el('img');img.src='pic-'+(run&&ON_FOOT.includes(x.k)?'run-':'')+x.k+'.jpg';img.alt='';img.loading='lazy';
       const b=el('span','b');b.append(el('b','',x.name),el('small','',x.place));
       if(x.level){const d=el('span','d');for(let i=1;i<6;i++){const s=el('i');if(i<=x.level)s.style.background=COL[x.level];d.append(s)}d.append(el('span','',WORD[x.level]));b.append(d)}
       b.append(el('span','l',x.line));
