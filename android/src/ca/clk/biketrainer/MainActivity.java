@@ -4,6 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.webkit.WebViewClient;
+import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
+import android.app.Dialog;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -1161,12 +1165,47 @@ public final class MainActivity extends Activity {
         LinearLayout help = card(col, "If something goes wrong");
         help.addView(button("Send a problem report", GREY, v -> sendReport()));
         help.addView(text("Saves the report to your Downloads folder and opens an email with it attached. Nothing is sent until you press Send.", 13, DIM, false));
+        LinearLayout about = card(col, "About and your data");
+        about.addView(button("About, privacy and credits", GREY, v -> showAbout()));
+        about.addView(button("Delete my data", GREY, v -> deleteData()), matchWrap(dp(8)));
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0. "
-                + "Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. "
-                + "Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors' photos, CC BY-SA 4.0.", 12, DIM, false), matchWrap(dp(16)));
+        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). All sources are listed under About, privacy and credits.", 12, DIM, false), matchWrap(dp(16)));
+    }
+
+    /** About, privacy and credits: the same page as on the laptop, kept in the app. Links open in the browser. */
+    private void showAbout() {
+        Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar);
+        WebView w = new WebView(this);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
+                catch (ActivityNotFoundException e) { toast("No browser to open that link."); }
+                return true;
+            }
+        });
+        w.getSettings().setJavaScriptEnabled(true); // the app's own page; it only writes out the email address
+        w.loadUrl("file:///android_asset/about.html");
+        d.setContentView(w);
+        d.setOnDismissListener(x -> w.destroy());
+        d.show();
+    }
+
+    private void deleteData() {
+        new AlertDialog.Builder(this).setTitle("Delete your data from our server?")
+                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this phone stay.")
+                .setPositiveButton("Delete", (x, y) -> new Thread(() -> {
+                    String said = "Deleted.";
+                    try { Board.forget(getApplicationContext()); }
+                    catch (Exception e) {
+                        DiagLog.add("Delete my data: " + e);
+                        said = "Not deleted: the server can't be reached. Try again later, or write to " + TextUtils.join("@", new String[]{"hello", "gpxrideworld.com"}) + ".";
+                    }
+                    final String msg = said;
+                    runOnUiThread(() -> { toast(msg); showSettings(); });
+                }).start()).setNegativeButton("Cancel", null).show();
     }
 
     /** The log as a file in Downloads, attached to an email to us. */

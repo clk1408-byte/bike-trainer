@@ -4,7 +4,7 @@
 const MED=(()=>{
   const TAU=6.28318,K=LOOK.kit,on=()=>!!(R&&R.dutch&&R.dutch.med),D0=()=>DUTCH.kit,rnd=(a,b)=>a+Math.random()*(b-a),of=l=>l[Math.random()*l.length|0];
   /* the name and the colours on the delivery trucks: change them here, and every truck changes */
-  const LIVERY={body:'#5b3a1a',dark:'#33200f',roof:'#e4e0d6',mark:'#f5b400',text:'UPS'};
+  const LIVERY={body:'#5b3a1a',dark:'#33200f',roof:'#e4e0d6',mark:'#e4e0d6',text:''};
   const MILD={...S.summer,top:'#6f9dc6',low:'#e6e6e1',sun:'#ffe9c8',si:1.15,verge:'#7f9450'};   // it does not snow down here: winter is green, with a lower light
 
   /* ---- walls, roofs and paving: the same places in the stack as the Dutch ones, drawn anew ---- */

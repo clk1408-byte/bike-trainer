@@ -98,6 +98,17 @@ final class Strava {
         catch (IOException e) { throw new IOException("Disconnected on this phone. " + e.getMessage()); }
     }
 
+    /** With your own key, Strava is told to end the permission. Through the ride server, Board.forget has already done that. */
+    static void forget(Context c) throws IOException {
+        if (server(c).isEmpty() && !Store.prefs(c).getString("strava_refresh", "").isEmpty()) {
+            HttpURLConnection h = open("https://www.strava.com/oauth/deauthorize", "POST", token(c));
+            int code = h.getResponseCode();
+            h.disconnect();
+            if (code != 200 && code != 401) throw new IOException("Strava answered " + code + ".");
+        }
+        disconnectLocal(c);
+    }
+
     private static void disconnectLocal(Context c) {
         Store.prefs(c).edit().remove("strava_access").remove("strava_refresh").remove("strava_expires")
                 .remove("strava_athlete").remove("strava_server").apply();

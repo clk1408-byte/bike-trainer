@@ -4,4 +4,5 @@
 set -e
 cd "$(dirname "$0")/.."
 python3 tools/make_world.py
+python3 tools/make_about.py
 python3 tools/make_web.py

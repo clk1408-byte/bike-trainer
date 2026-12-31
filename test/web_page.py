@@ -67,12 +67,12 @@ with sync_playwright() as p:
         g.context.close()
     # a problem report: a choice of where to write from, the report in the message, the address nowhere in the page's source
     g = page("tacx"); g.evaluate("window.__open=[];window.open=u=>{__open.push(u)};window.__links=[];HTMLAnchorElement.prototype.click=function(){__links.push(this.href)};Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__copied=t}}})")
-    g.click("#s-log"); check("says where to write", "hello@gpxrideworld.com" in g.inner_text("#report"))
+    g.click("#s-log"); check("says where to write", "hello" + "@gpxrideworld.com" in g.inner_text("#report"))
     for kind, start in (("gmail", "https://mail.google.com/mail/?view=cm"), ("outlook", "https://outlook.live.com/mail/0/deeplink/compose?"), ("yahoo", "https://compose.mail.yahoo.com/?")):
         g.click("#report [data-web=%s]" % kind); u = g.evaluate("__open").pop(); check(kind, u.startswith(start) and "hello%40gpxrideworld.com" in u and "Mozilla" in u, u)
-    g.click("#report [data-app]"); mail = g.evaluate("__links").pop(); check("email app", mail.startswith("mailto:hello@gpxrideworld.com?subject=") and "Mozilla" in mail and len(mail) <= 1900, mail)
+    g.click("#report [data-app]"); mail = g.evaluate("__links").pop(); check("email app", mail.startswith("mailto:hello" + "@gpxrideworld.com?subject=") and "Mozilla" in mail and len(mail) <= 1900, mail)
     g.click("#report [data-copy]"); until(g, "window.__copied&&window.__copied.includes('Mozilla')", "copied"); g.click("#report [data-x]"); g.wait_for_selector("#report", state="detached")
-    check("address not in the page", "hello@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
+    check("address not in the page", "hello" + "@gpxrideworld" not in open("docs/index.html", encoding="utf-8").read()); g.context.close()
     g = page("tacx"); g.click("#s-close"); g.click("[data-p=start]"); g.wait_for_selector("#join"); check("nothing connected: a box, not the home page", not g.is_visible("#setup") and g.is_disabled("#jn-go"))
     g.click("#join [data-k=t] button"); g.wait_for_function("!document.getElementById('jn-go').disabled", timeout=60000); g.click("#jn-go"); until(g, "JSON.parse(App.state()).d>5", "starts from the box"); check("a real ride", not state(g)["demo"]); g.context.close()
     g = page("tacx"); g.click("#s-close"); g.click("[data-p=start]"); g.click("#jn-try"); until(g, "JSON.parse(App.state()).d>5", "try it from the box"); check("a practice ride", state(g)["demo"]); g.context.close()

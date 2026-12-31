@@ -328,6 +328,16 @@ const App = (() => {
   };
   lapLog.send();
 
+  /* "Delete my data": the leaderboard goes off first, so nothing is sent again while the Pi forgets this laptop */
+  async function forget() {
+    const was = cfg.world, to = [...new Set([WORLD && WORLD.replace(/\/world$/, '/forget'), cfg.group && cfg.group.replace(/\/r\/.*$/, '/forget')].filter(Boolean))];
+    cfg.world = 'no'; save(); write('lapout', {});
+    try {
+      for (const u of to) { const r = await fetch(u, { method: 'POST', body: JSON.stringify({ id: cfg.id || undefined, world: cfg.worldId || undefined, rider: cfg.rider || undefined }), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(20000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); if (!r.ok) throw Error('answered ' + r.status); }
+    } catch (e) { note('forget: ' + e); cfg.world = was; save(); return false; }
+    cfg.worldLeave = false; cfg.worldSent = {}; cfg.rider = ''; save(); return true;
+  }
+
   // ---- Strava: the Pi holds the key and passes each ride on ----
   const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
   const strava = { info: null, note: '', busy: false,
@@ -378,7 +388,7 @@ const App = (() => {
    <section class="ride"><h2>Ride with friends</h2><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts. Never your heart rate.</p></section>
    <section><h2>Strava</h2><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section></div></div>
    <section><h2>History</h2><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
-   <p class="hint"><button class="txt" id="s-up">Check for updates</button> <span id="s-upt" role="status"></span></p><p class="hint"><button class="txt" id="s-log">Send a problem report</button></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors’ photos, CC BY-SA 4.0. Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0.</p></div>`;
+   <p class="hint"><button class="txt" id="s-up">Check for updates</button> <span id="s-upt" role="status"></span></p><p class="hint"><button class="txt" id="s-log">Send a problem report</button></p><p class="hint"><a href="about.html" target="_blank" rel="noopener">About, privacy and credits</a> · <button class="txt" id="s-forget">Delete my data</button> <span id="s-forgot" role="status"></span></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. All sources are listed under About, privacy and credits.</p></div>`;
 
   // ---- the workouts, drawn as on the phone ----
   const zone = p => p < 56 ? '#6b7785' : p < 76 ? '#3b82f6' : p < 88 ? '#2bb673' : p < 106 ? '#e0a81e' : p < 121 ? '#f07a2b' : '#e5484d';
@@ -497,6 +507,8 @@ const App = (() => {
     $id('s-world').checked = onBoard(); $id('s-world').onchange = e => { world.share(e.target.checked); shownAs(); }; $id('s-as').addEventListener('name', shownAs); shownAs();
     $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
     $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
+    $id('s-forget').onclick = async () => { const said = $id('s-forgot'); if (S.phase !== 'idle') return; if (!confirm("Delete your data from our server?\n\nIt takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this laptop stay.")) return;
+      said.textContent = 'Deleting…'; const ok = await forget(); said.textContent = ok ? 'Deleted.' : "Not deleted: the server can't be reached. Try again later, or write to " + ['hello', 'gpxrideworld.com'].join('@') + '.'; if (ok) { $id('s-world').checked = false; shownAs(); strava.look(); } };
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };

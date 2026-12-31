@@ -94,6 +94,15 @@ class Strava:
             if not g: raise Problem("Strava didn't accept the sign-in. Try Connect again. If it keeps failing, check the Client ID and Secret on the Pi.")
             with self.lock: self.riders[key] = g; self.save()
             return {"connected": True, "name": g["name"]}
+        if do == "forget":  # "Delete my data": Strava is told to end the permission too, not only forgotten here
+            with self.lock:
+                if key in self.riders:
+                    try:
+                        if self.call("/oauth/deauthorize", b"", self.token(key))[0] not in (200, 401): raise Problem("Strava isn't answering properly. Try again later.")
+                    except Problem as e:
+                        if key in self.riders: raise  # Strava or the network is down: try again later
+                    self.riders.pop(key, None); self.save()
+            return {"connected": False}
         if do == "disconnect":
             with self.lock:
                 if self.riders.pop(key, None): self.save()

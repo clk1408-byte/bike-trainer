@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
 Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the group leaderboard is in ride_board.py, the one everybody shares in ride_world.py (no group code),
+POST /forget is the app's "Delete my data".
 and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
@@ -27,6 +28,7 @@ LAPS = re.compile(r"/board/([A-Z0-9]{8,16})")
 board = ride_board.Board.load()
 summaries = ride_board.Laps.load()
 SUMMARY = re.compile(r"/lap/([A-Z0-9]{8,16})")
+FORGET = "/forget"
 trainers = ride_trainers.Log.load()
 world = ride_world.World.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
@@ -93,6 +95,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == ride_trainers.PATH: return self.trainer()
         if self.path == ride_world.PATH: return self.everybody()
+        if self.path == FORGET: return self.forget()
         m = STRAVA.fullmatch(self.path)
         if m: return self.strava(m.group(1))
         m = LAPS.fullmatch(self.path)
@@ -115,6 +118,23 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", ""))
             if not 0 < n <= ride_trainers.BODY: return self.answer(413, {"error": "too large"})
             self.answer(*((200, {}) if trainers.add(self.rfile.read(n)) else (503, {"error": "full"})))
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
+
+    def forget(self):
+        """"Delete my data": {"id": the group id, "rider": the Strava secret, "world": the leaderboard secret}, each if the device has one."""
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= BODY: return self.answer(413, {"error": "too large"})
+            j = json.loads(self.rfile.read(n))
+            if not isinstance(j, dict): raise ValueError("forget")
+            who = lambda k, p: str(j[k]) if k in j and re.fullmatch(p, str(j[k])) else None
+            me, secret, rider = who("id", r"[0-9a-f]{8,20}"), who("world", r"[0-9a-f]{32}"), who("rider", r"[0-9a-f]{32}")
+            if secret: world.handle({"id": secret, "remove": True})
+            if me: ride_board.forget_lines(summaries, me); board.forget(me)
+            if rider and strava: strava.handle({"rider": rider, "do": "forget"})
+            self.answer(200, {})
+        except ride_strava.Problem as e: self.answer(502, {"error": str(e)})
         except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
         except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
 
