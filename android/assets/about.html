@@ -8,6 +8,7 @@
 <style>
 body{margin:0;background:#10213c;color:#e8eef7;font:16px/1.55 system-ui,sans-serif}
 main{max-width:44rem;margin:0 auto;padding:1.25rem}
+summary{cursor:pointer;font-size:1.2rem;font-weight:700;margin-top:2rem}
 h1{font-size:1.6rem}h2{font-size:1.2rem;margin-top:2rem}h3{font-size:1rem;margin-top:1.4rem}
 a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 </style>
@@ -15,51 +16,33 @@ a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 <body>
 <main>
 <h1>About GPX Ride World</h1>
-<p>GPX Ride World is a free community app, made by a cyclist for friends and anyone else who wants to use it. It is free to use, with no ads and no account. Questions or problems: hello<span>@</span>gpxrideworld.com.</p>
-<p>The code is <a href="https://github.com/clk1408-byte/bike-trainer">public</a>, under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL 3.0</a>.</p>
+<p>A free, open-source app made by a cyclist. No ads, no account. Questions: hello<span>@</span>gpxrideworld.com.</p>
 
-<h2 id="works">What works with the app</h2>
-<p>The app runs on Android phones, and on laptops in Chrome or Edge with Bluetooth. It connects over Bluetooth only.</p>
-<h3>Known to work</h3>
+<h2 id="works">What works with it</h2>
+<p>Android phones, and laptops using Chrome or Edge. Bluetooth only, not ANT+.</p>
 <ul>
-<li>Tacx Neo 2T smart trainer</li>
-<li>Wahoo KICKR smart trainer</li>
-<li>Horizon 7.0 AT treadmill</li>
-</ul>
-<h3>Should work, but we haven't tried it</h3>
-<ul>
-<li><b>Smart trainers</b> with standard Bluetooth control (FTMS), Tacx's own Bluetooth control, or Wahoo's.</li>
-<li><b>Treadmills</b> with standard Bluetooth fitness data (FTMS). The app only reads speed: you set speed and incline on the treadmill.</li>
-<li><b>Foot pods and watches</b> that send running speed over Bluetooth, such as Stryd, or a COROS or Garmin watch in virtual run mode.</li>
-<li><b>Heart rate straps</b> that use standard Bluetooth.</li>
-</ul>
-<h3>Won't work</h3>
-<ul>
-<li>Devices that only use ANT+.</li>
-<li>Treadmills with only their maker's own connection, such as many iFit (NordicTrack, ProForm), WalkingPad, Domyos and Echelon models. A foot pod or watch can be used with them instead.</li>
-<li>Safari and Firefox on a laptop, which can't reach Bluetooth devices.</li>
+<li><b>Tried:</b> Tacx Neo 2T, Wahoo KICKR, Horizon 7.0 AT treadmill.</li>
+<li><b>Should work:</b> other smart trainers, treadmills with Bluetooth fitness data (FTMS), Bluetooth foot pods and heart rate straps.</li>
+<li><b>Won't work:</b> treadmills that only talk to their maker's app (many iFit, WalkingPad, Domyos, Echelon), and Safari or Firefox on a laptop.</li>
 </ul>
 
-<h2 id="privacy">Your privacy, in plain words</h2>
-<h3>Stays on your phone or laptop</h3>
-<p>Your rides, heart rate, weight, settings, photos and your own routes.</p>
-<h3>Sent to our small server, a Raspberry Pi</h3>
+<h2 id="privacy">Your privacy</h2>
+<p>Your rides, heart rate, weight, settings, photos and routes stay on your device. We don't sell your information, show ads or track you.</p>
+<p><b>Our server</b> gets:</p>
 <ul>
-<li><b>Leaderboard</b> (on unless you turn it off): your rider name, lap time, speed, average watts and date. Everybody using the app can see these.</li>
-<li><b>Group rides</b>, when you join one: your name, outfit, route, position, speed and watts, while you ride. Positions are forgotten after 15 seconds. Your group's own leaderboard keeps your best laps.</li>
-<li><b>Lap summaries in group rides:</b> lap time, watts (average, best 5 and 20 minutes), cadence, trainer model and app version. Nobody can read these over the internet. Never heart rate or weight.</li>
-<li><b>Trainer list</b> (on unless you turn it off): trainer model, what worked, ride length, dropouts, device and app version. No name.</li>
-<li><b>Strava</b>, only if you connect it: your Strava first name and permission to upload. Each ride, with its heart rate if you wore a strap, passes through to Strava and is not kept. Strava also collects information about how the app uses its service, and may use it for its own purposes (<a href="https://www.strava.com/legal/privacy">Strava's privacy policy</a>).</li>
+<li><b>Leaderboard</b> (on unless you turn it off): name, lap time, speed, average watts and date, visible to everyone.</li>
+<li><b>Group rides:</b> name, outfit, route, position, speed and watts while riding (positions kept 15 seconds), plus your best laps and lap summaries (watts, cadence, trainer, app version). Never heart rate or weight.</li>
+<li><b>Trainer list</b> (on unless you turn it off): trainer and device details and how the ride went. No name.</li>
+<li><b>Strava</b> (only if you connect): your first name and permission to upload. Rides, including heart rate, pass through and aren't kept. Strava collects its own <a href="https://www.strava.com/legal/privacy">usage data</a>.</li>
 </ul>
-<h3>Other services</h3>
-<p>The app and its updates come from GitHub. A problem report is an email you send yourself, with a technical log that can include your trainer's name.</p>
-<p>We don't sell or share your information, and there is no advertising or tracking.</p>
+<p>The app updates from GitHub. A problem report is an email you send, and can include your trainer's name.</p>
 
 <h2 id="delete">Delete your data</h2>
-<p>Press <b>Delete my data</b>: in Settings on the phone, or at the bottom of the home page on the laptop. It takes you off the leaderboard and turns it off, removes your lap summaries from our server and ends the Strava connection. It works for the device you press it on, so press it on each one you use. Laps you ride in a group afterwards are saved again. The trainer list has no names, so there is nothing to match to you.</p>
-<p>You can also write to hello<span>@</span>gpxrideworld.com.</p>
+<p>Press <b>Delete my data</b> (phone: Settings; laptop: bottom of the home page), on each device you use. It removes your leaderboard and lap entries and disconnects Strava. Or email us.</p>
 
-<h2 id="credits">Sources and credits</h2>
+<details id="credits">
+<summary>Sources, credits and licences</summary>
+<p>The <a href="https://github.com/clk1408-byte/bike-trainer">code</a> is under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL 3.0</a>.</p>
 <p>No photo is included in the app. Nothing in it is approved or sponsored by any company named here. “CC BY” and “CC BY-SA” are Creative Commons licences: <a href="https://creativecommons.org/licenses/by/4.0/">BY 4.0</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">BY-SA 4.0</a>.</p>
 <h3>All rides with real maps</h3>
 <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0. 3D drawing by <a href="https://threejs.org">three.js</a>, MIT licence, © 2010–2021 three.js authors.</p>
@@ -162,6 +145,7 @@ a{color:#8fc1ff}li{margin:.35rem 0}.small{font-size:.85rem;color:#b9c6da}
 <li>Velodrome crowd: <a href="https://freesound.org/s/130568/">130568</a> by benfree, CC0</li>
 <li>Last-lap bell: <a href="https://freesound.org/s/503134/">503134</a> by se2001, CC0</li>
 </ul>
+</details>
 </main>
 </body>
 </html>

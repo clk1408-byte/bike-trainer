@@ -1,6 +1,6 @@
 # GPX Ride World
 
-A free community app for riding and running real roads indoors, on a smart trainer or treadmill, on an Android phone or a laptop. It is free to use, with no ads and no account. It talks to the trainer directly over Bluetooth. What leaves your device, and how to delete it, is on the app's [About page](https://clk1408-byte.github.io/bike-trainer/docs/about.html).
+A free, open-source app for riding and running real roads indoors, on a smart trainer or treadmill, on an Android phone or a laptop. It is free to use, with no ads and no account. It talks to the trainer directly over Bluetooth. What leaves your device, and how to delete it, is on the app's [About page](https://clk1408-byte.github.io/bike-trainer/docs/about.html).
 
 Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (tried on a real one). What else should work is on the About page.
 
