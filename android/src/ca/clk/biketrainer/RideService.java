@@ -53,6 +53,7 @@ public final class RideService extends Service implements GattLink.Listener {
     double kmh, distM;
     World world;                     // the virtual route, when one is in use
     boolean askAgain;                // the route is done: ride it again?
+    int lapAsk;                      // the same question on a loop, while the next lap is under way: seconds of riding left to show it
     double feel = 1;                 // share of the route's gradient sent to the trainer
     long tickAt;                     // when the position was last moved on
     int movingS;
@@ -301,6 +302,7 @@ public final class RideService extends Service implements GattLink.Listener {
         nextPlan = null;
         world = nextWorld;
         askAgain = false;
+        lapAsk = 0;
         nextWorld = null;
         run = Store.running(this);
         if (!ready()) { message = run ? "The treadmill isn't connected yet" : "The trainer isn't connected yet"; return; }
@@ -389,6 +391,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** Another lap of the route. */
     void again() {
+        if (lapAsk > 0) { lapAsk = 0; return; } // already riding it
         if (!askAgain) return;
         askAgain = false;
         world.again();
@@ -448,6 +451,7 @@ public final class RideService extends Service implements GattLink.Listener {
         phase = Phase.IDLE;
         back = null;
         askAgain = false;
+        lapAsk = 0;
         manualPause = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         justFinished = practice ? null : Store.finishJournal(this);
@@ -616,6 +620,8 @@ public final class RideService extends Service implements GattLink.Listener {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);
             boolean done = world.finished();
+            double speed = world.v;
+            if (lapAsk > 0) lapAsk--;
             if (run) world.run(dt, kmh);
             else world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
@@ -636,7 +642,13 @@ public final class RideService extends Service implements GattLink.Listener {
                 Ride.Sample end = new Ride.Sample(); // this second is not in the journal yet
                 end.t = now; end.watts = Math.max(0, watts); end.cadence = cadence; end.hr = hr;
                 Board.lap(this, world, end);
-                if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
+                if (hills() && !run && world.loop && track == null) { // the next lap is already under way while we ask
+                    world.again();
+                    world.v = speed;
+                    kmhShown = speed * 3.6;
+                    lapAsk = 30;
+                    DiagLog.add("Lap " + (world.laps + 1));
+                } else if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
                 else world.again(); // the workout isn't over, so keep the scenery going
             }
         } else {

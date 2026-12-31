@@ -24,6 +24,7 @@ with sync_playwright() as p:
     r = g.evaluate(RIDE); print(r)
     check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
     check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
+    g.evaluate("()=>{rideWorld.seek(5);rideWorld.place(.05)}"); check("riding on over the line: the party is still there behind", g.evaluate("rideWorld.circuit.done&&rideWorld.circuit.fans.visible"))
     g.evaluate("()=>{rideWorld.seek(100);rideWorld.place(.05)}"); check("back on an ordinary lap", not g.evaluate("rideWorld.circuit.fans&&rideWorld.circuit.fans.visible"))
     check("no page errors", not bad, bad); b.close()
 print("Circuit: %d checks passed" % n)
