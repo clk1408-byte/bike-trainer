@@ -59,6 +59,12 @@ https://gpxrideworld.com/ in Chrome or Edge on a computer with Bluetooth (Safari
 - GitHub Actions tests and builds the app without Gradle and commits it to `apk/`.
 - The app is signed with a private key kept in the GitHub secrets of the `release` environment (main only). Without it `android/build.sh` stops. Losing it ends updates, so the owner keeps a backup (`tools/make-signing-key.ps1` made both). `android/bike-trainer-sideload.p12` is the retired public key: keep it, phones with an older app need it to move to the new one.
 
+## Open roads
+
+Everyone riding the same route sees each other, on the road and on the map, with no group: friends pick a route and a time, and "Start together" counts down for those waiting at the start. Only between Start and Finish, on a real trainer, on a built-in route (never your own), and after the rider has been told once. It sends the name, outfit, route, position, speed and whether the pedals turn; no watts. Each rider can turn it off. The home page shows how many are riding or running now.
+
+The server is `live/worker.js`, a Cloudflare Worker of its own (`gpxrideworld-live`, at live.gpxrideworld.com), apart from the website's. Deploy it from the `live` folder with `npx wrangler deploy`. Nothing is stored or logged. To switch it off for everyone, add the variable `LIVE` = `off` to the Worker in the Cloudflare dashboard: apps then ride as before. Groups joined earlier are the stand-in whenever it is off or can't be reached.
+
 ## Group rides
 Phones and laptops send their place on the route to a small server once a second and get the others' back. It sees the name you typed, outfit, route, position, speed and watts; never heart rate. Positions stay in memory for 15 seconds and are never written to disk. Anyone with a group's invite link can join it. Up to 10 riders in a group, you included: as many as the Strava app may have.
 
