@@ -18,7 +18,7 @@ sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUIL
 # main address: the old one (GitHub Pages) serves these same files, and this points search engines to the new one without
 # moving anybody, whose saved rides are at the old address
 SITE = "https://gpxrideworld.com/"
-TITLE = "GPX Ride World: free indoor cycling and running on real routes"
+TITLE = "GPX Ride World: free indoor cycling and running on real routes around the world"
 ABOUT = "Ride and run real routes indoors with a smart trainer or treadmill, on a laptop or Android phone. A free community app, never for sale. No ads, no account."
 def head(url, title, text):
     meta = (("property", "og:type", "website"), ("property", "og:site_name", "GPX Ride World"), ("property", "og:url", url), ("property", "og:title", title),

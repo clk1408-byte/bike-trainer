@@ -21,6 +21,6 @@ name = d.textlength("GPX Ride World", font=font(56)); x = round(600 - (name + 16
 assert x >= 305, "the name is wider than the middle square"
 d.text((x, 262), "GPX Ride World", font=font(56), fill="white", anchor="lm")
 page.paste(bolt, (round(x + name + 16), 262 - 31), bolt)
-for text, y in (("Free indoor cycling and running", 340), ("on real routes", 380)):
+for text, y in (("Free indoor cycling and running", 340), ("on real routes around the world", 380)):
     d.text((600, y), text, font=font(30), fill="white", anchor="mm")
 page.save(R + "tools/share.jpg", quality=86, optimize=True, progressive=True)
