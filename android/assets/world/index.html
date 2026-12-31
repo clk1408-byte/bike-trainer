@@ -1026,7 +1026,7 @@ const CROWD=(()=>{
     for(let k=0;k<n;k++){let e,o,t=0;do{e=d+rr(-.5,.5)*span;o=edge+(k%3===2?rr(.9,1.5):rr(0,.5));t++}while(t<12&&pts.some(p=>Math.hypot(p[0]-e,p[1]-o)<.62));pts.push([e,o]);
       const p=FARM.P3(e,o*side),kid=rr(0,1)<.16,s=kid?rr(.62,.78):rr(.92,1.06),h=k<signs,face=FARM.head(e)+(side>0?-Math.PI/2:Math.PI/2)+rr(-.35,.35),tn=h?4:rr(0,4)|0,ph=rr(0,6),cl=[C(LEG[rr(0,5)|0]),C(TOPS[rr(0,10)|0]),C(SKIN[rr(0,4)|0]),C(HAIR[rr(0,6)|0])];
       for(const[g1,a1,t0]of[[g,aw,FULL[tn]],[g2,aw2,LIGHT[tn]]]){g1.stamp(t0,p[0],p[1],p[2],s,s,face,cl);for(let v=0;v<t0.p.length/3;v++)a1.push(h?0:Math.max(0,t0.p[v*3+1]-1.45)*(Math.abs(t0.p[v*3])>.2?1.6:0),h?0:ph)}
-      if(h){const mine=names.length&&(k+i)%2===0,x=names[(i+(k>>1))%Math.max(1,names.length)],t=mine?HEY[(i*5+k)%HEY.length].replace('%',x):SAY[(i*7+k*5)%SAY.length],c=(i+k*2)%CARD.length;
+      if(h){const mine=names.length&&(k+i)%2===0,x=names[(i+(k>>1))%Math.max(1,names.length)],t=mine?HEY[(i*5+k)%HEY.length].replace(/%/g,()=>x):SAY[(i*7+k*5)%SAY.length],c=(i+k*2)%CARD.length;
         // both faces carry the text, and the card is turned toward the riders coming from either way
         const q=new T.Group(),yaw=FARM.head(e);for(const b of[0,1]){const f=new T.Mesh(plane,sign(t,c));f.rotation.y=b?Math.PI:0;f.position.z=b?-.012:.012;f.castShadow=!b;q.add(f)}
         q.position.set(p[0],p[1]+2.02*s+.32,p[2]);q.userData={y:q.position.y,r:yaw+(side>0?.5:-.5),ph};q.rotation.y=q.userData.r;G.add(q);hold.push(q)}}
