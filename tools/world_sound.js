@@ -45,6 +45,9 @@ const PLACE=(()=>{
       bell(t,v,p){play('bell',t,v*.362,p)},clang(t,v,p){play('tram',t,v*.245,p)},whistle(t,v,p){play('freight',t,v,p)},
       honk(t,v){play('horn',t,v*.77,0)},drop(t){play('drip',t,.007,rnd()*1.6-.8,live)},
       sing(t,where){const name=any(BIRDS[where]||BIRDS.andes);if(BIRDS[where]&&where!=='andes')play(name,t,.012,rnd()*1.6-.8,live);else far(name,t)},
+      /* a sound from a place: gain, side and dullness can be changed while it plays. Null until the recordings are unpacked */
+      place(t,name,h){const b=SAMPLES.done&&SAMPLES.buf[name];if(!b)return null;const s=ctx.createBufferSource(),l=F('lowpass',h.cut,.5),g=G(h.gain/SAMPLES.rms[name]),p=Pan();if(p.pan)p.pan.value=h.pan;s.buffer=b;chain(s,l,g,p,live);s.start(t);
+        return{end:t+b.duration,set(h,now){g.gain.setTargetAtTime(h.gain/SAMPLES.rms[name],now,.15);l.frequency.setTargetAtTime(h.cut,now,.15);if(p.pan)p.pan.setTargetAtTime(h.pan,now,.15)}}},
       /* someone goes over the edge: a yell from close by that drops, dulls and dies away, and the far wall gives a little of it back */
       yell(t,pan=0,k=1){const L=3.6,p=Pan(),l=F('lowpass',5200),g=G(0),e=ctx.createDelay(1),w=G(.22),o=ctx.createOscillator(),vib=ctx.createOscillator(),va=G(13);if(p.pan)p.pan.value=clamp(pan,-.7,.7);o.type='sawtooth';for(const[a,f]of[[0,330],[.16,560],[.7,610],[1.5,520],[L,250]])a?o.frequency.exponentialRampToValueAtTime(f*k,t+a):o.frequency.setValueAtTime(f*k,t);vib.frequency.value=6.3;chain(vib,va,o.frequency);
         g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.setValueAtTime(.2,t+.55);g.gain.exponentialRampToValueAtTime(.0005,t+L);l.frequency.setValueAtTime(5200,t+.5);l.frequency.exponentialRampToValueAtTime(450,t+L);
@@ -53,6 +56,32 @@ const PLACE=(()=>{
   /* what can be heard at a place: y height, d metres of this ride, v speed in m/s. The water only from close by */
   function mixAt(y,d,v=0){if(!R.andes)return{tyre:0,water:0,birds:P===S.winter?0:R.forest?1:.7,drips:0,old:false};let s='asphalt';for(const[a,k]of R.andes.surf||[])if(d>=a)s=k;let w=0;for(const f of R.andes.falls||[])w=Math.max(w,Math.min(1,.45+f.flow_dry+f.width_bottom_m*.08)/(1+(Math.abs(d-f.d_m)/22)**4));
     return{tyre:s==='gravel'&&v>.5?.042*Math.sqrt(clamp(v/9,.15,1.4)):0,water:w<.02?0:.016*w,birds:ramp(1200,1500,y)*(1-ramp(3000,3400,y))+.5*(1-ramp(1200,1500,y)),drips:ramp(2000,2300,y)*(1-ramp(3000,3300,y)),old:s==='gravel'}}
+  /* Montreal's island on a summer day: many different things, one at a time and far apart, so none of them comes to be expected.
+     Each comes from a place of its own, and is as loud, as far to one side and as muffled as that place is from the rider.
+     [recording, how loud close by, how often against the others, is it a bird, where it is, full loudness within (m), not heard beyond (m)] */
+  const at=(x,z)=>()=>[x,z],
+    /* in the trees beside the road, a little way ahead */
+    trees=(near,wide)=>i=>{const k=clamp(i+(rnd()*22-5|0),1,R.n-2),dx=R.x[k+1]-R.x[k-1],dz=R.z[k+1]-R.z[k-1],l=Math.hypot(dx,dz)||1,o=(rnd()<.5?-1:1)*(near+rnd()*wide);return[R.x[k]-dz/l*o,R.z[k]+dx/l*o]},
+    /* the nearest water's edge */
+    shore=(i,x,z)=>{let best=1e12,p=null;for(const[,o]of SCAN.S?.water||[])for(const q of o){const d=(q[0]-x)**2+(q[1]-z)**2;if(d<best){best=d;p=q}}return p&&[p[0],p[1]]},
+    /* the things far off are drawn by world_circuit.js, which says where they are */
+    drawn=k=>()=>CIRCUIT.at[k],boat=(i,x,z)=>CIRCUIT.shell(x,z),
+    /* where the geese stand, as world_circuit.js puts them */
+    geese=(i,x,z)=>[1520,3380].map(d=>{const k=d/STEP|0;return[R.x[k],R.z[k]]}).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0],
+    /* soft, behind everything: all of them well under a car or a bike going by, and far under the surprises */
+    MTL=[['mtlRobin',.0075,.45,1,trees(14,26),22,160],['mtlBlackbird',.007,.45,1,trees(14,30),22,170],['mtlSparrow',.007,.45,1,trees(14,26),22,150],['mtlGoldfinch',.0065,.4,1,trees(12,24),20,130],['mtlCardinal',.0065,.4,1,trees(16,30),24,180],
+      ['mtlCrows',.0065,.8,0,trees(35,90),40,450],['mtlCicada',.0045,1,0,trees(14,30),22,140],['dog',.0055,.4,0,trees(20,50),25,220],
+      ['gull1',.007,.6,0,shore,30,350],['gull2',.0055,.5,0,shore,30,350],['duck2',.0055,.6,0,shore,15,110],['mtlWater',.005,.8,0,shore,12,70],['goose1',.007,.8,0,geese,20,220],
+      /* far things: the bells of Notre-Dame and a ship on the river, the coaster at La Ronde, the oars of a rowing boat */
+      ['mtlBells',.0045,.8,0,drawn('church'),600,3600],['mtlShip',.005,.7,0,drawn('ship'),450,2600],['mtlCoaster',.006,1.6,0,drawn('coaster'),250,1700],['mtlOars',.007,1.6,0,boat,40,420]];
+  /* from e metres ahead and o metres to the right: how loud against close by (0: too far), which side, and how much of the high end is left */
+  function heardAt(e,o,ref,range){const d=Math.hypot(e,o),k=d>=range?0:Math.pow(ref/Math.max(ref,d),.8)*ramp(range,range*.8,d);return{k,pan:clamp(o/(d||1)*.85*Math.min(1,d/8),-.85,.85),cut:clamp(20000/(1+d/140),900,16000)*(e<0?.7:1)}}
+  let heard=[],voices=[];
+  function island(i){const x=R.x[i],z=R.z[i],l=[];for(const e of MTL){if(heard.includes(e[0]))continue;const p=e[4](i,x,z);if(p&&Math.hypot(p[0]-x,p[1]-z)<e[6]*.95)l.push([e,p])}
+    let n=rnd()*l.reduce((s,q)=>s+q[0][2],0),pickd=null;for(const q of l){pickd=q;if((n-=q[0][2])<0)break}if(!pickd)return null;const[e,p]=pickd;heard.push(e[0]);if(heard.length>7)heard.shift();
+    return{name:e[0],v:e[1],bird:!!e[3],at:p,ref:e[5],range:e[6]}}
+  /* where a source is now, seen from the rider: it moves round and fades as they ride on */
+  const where=q=>{const[e,o]=HEAR.from(q.at[0],q.at[1]),h=heardAt(e,o,q.ref,q.range);return{gain:q.v*h.k,pan:h.pan,cut:h.cut}}
   const land1=()=>R.andes?'andes':!R.dutch?'north':R.dutch.med?'med':'dutch';
   /* those who pass: the loudest engine, the nearest bike within 16 m, 9 where there are many (one that keeps beside you does not tick on and on), a runner and a train */
   /* where there are many bikes most of them pedal, without a sound, and one in three coasts */
@@ -82,12 +111,12 @@ const PLACE=(()=>{
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),d,v),still=v<.5;S(N.out.gain,(still?.45:.8)*(SURPRISE.busy()?.3:1),.6);S(N.water.gain,m.water,.6);S(N.tyre.gain,m.tyre,.35);N.surface(!!(R.andes&&m.old),t);
     {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);N.wheel(q.which,q.fast,t);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
-    if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
+    if(R.circuit){voices=voices.filter(q=>q.h.end>t);for(const q of voices)q.h.set(where(q),t);/* one at a time, and a long quiet after it; none while the racing car is by or at the finish */ if(!voices.length&&!CIRCUIT.busy()&&!CIRCUIT.fans?.visible&&(bird-=w)<0){bird=45+rnd()*45;const q=island(clamp(d/STEP|0,0,R.n-1));if(q&&(q.h=N.place(t+.05,q.name,where(q))))voices.push(q)}}else if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   const credit=document.createElement('p');credit.id='soundcredit';credit.style.cssText='font-size:12px;opacity:.75;margin:0';credit.textContent='Recorded sounds from freesound.org, trimmed: adda_records, alukahn, Benboncan, dobroide, eliasheuninck, Guillermo_de_La_Matera, JustinAmolsch, klankbeeld, savvah, Soundholder, tim.kahn, uair01, WeenyBeany, xtrgamr, YleArkisto (CC BY) and others';
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   /* for the whistle and the bell that other parts play: the sound switch silences them too */
   /* for a sound that another part times itself, as the steam train does */
   const play=(name,level,pan)=>{wake();if(show&&ac&&ac.state==='running')N.play(name,ac.currentTime+.05,level,pan)};
-  return{ac:()=>{wake();return show?ac:null},step,but,play,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  return{ac:()=>{wake();return show?ac:null},step,but,play,island,heardAt,where,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
