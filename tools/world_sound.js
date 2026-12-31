@@ -71,7 +71,7 @@ const PLACE=(()=>{
       ['mtlCrows',.0065,.8,0,trees(35,90),40,450],['mtlCicada',.0045,1,0,trees(14,30),22,140],['dog',.0055,.4,0,trees(20,50),25,220],
       ['gull1',.007,.6,0,shore,30,350],['gull2',.0055,.5,0,shore,30,350],['duck2',.0055,.6,0,shore,15,110],['mtlWater',.005,.8,0,shore,12,70],['goose1',.007,.8,0,geese,20,220],
       /* far things: the bells of Notre-Dame and a ship on the river, the coaster at La Ronde, the oars of a rowing boat */
-      ['mtlBells',.0045,.8,0,drawn('church'),600,3600],['mtlShip',.005,.7,0,drawn('ship'),450,2600],['mtlCoaster',.006,1.6,0,drawn('coaster'),250,1700],['mtlOars',.007,1.6,0,boat,40,420]];
+      ['mtlBells',.0045,.8,0,drawn('church'),600,3600],['mtlShip',.005,.7,0,drawn('ship'),450,2600],['mtlCoaster',.006,1.6,0,drawn('coaster'),420,2100],['mtlOars',.007,1.6,0,boat,40,420]];
   /* from e metres ahead and o metres to the right: how loud against close by (0: too far), which side, and how much of the high end is left */
   function heardAt(e,o,ref,range){const d=Math.hypot(e,o),k=d>=range?0:Math.pow(ref/Math.max(ref,d),.8)*ramp(range,range*.8,d);return{k,pan:clamp(o/(d||1)*.85*Math.min(1,d/8),-.85,.85),cut:clamp(20000/(1+d/140),900,16000)*(e<0?.7:1)}}
   /* the rider closing on a sound raises its pitch a little, leaving it lowers it */

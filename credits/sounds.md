@@ -70,5 +70,7 @@ From freesound.org, picked by ear; cut short, made mono, some cleaned of backgro
 | Roller coaster, far off | [535910](https://freesound.org/s/535910/) | freesound.org user 2061858 | CC0 |
 | Oars | [438846](https://freesound.org/s/438846/) | freesound.org user 2524442 | CC0 |
 | Water on the bank | [318064](https://freesound.org/s/318064/) | freesound.org user 4457609 | CC0 |
+| Racing car going by | [150337](https://freesound.org/s/150337/) | Ears68 | CC0 |
+| Racing car braking | [44289](https://freesound.org/s/44289/) | rfhache | CC BY 4.0 |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ . Do not add NonCommercial recordings.

@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #   'loop', from second (None: the loudest part), seconds          goes round and round
 #   'shot', from second (None: the loudest part), seconds          once
 #   'pass', seconds                                                something going by, its loudest moment kept and noted
+#   'by', from second, seconds, fade in, fade out                  the same, from a stretch picked by ear
 #   'calls', low Hz, high Hz, longest call, how many               single calls cut out, what is behind them taken off
 #   'clicks', low Hz, high Hz                                      a stork's bill: each click kept and nothing between
 S = {
@@ -80,6 +81,8 @@ S = {
  'mtlCoaster': (535910, '535/535910_2061858', 'freesound.org user 2061858', 'CC0', 'Roller coaster, far off', 'pass', 8.0),
  'mtlOars': (438846, '438/438846_2524442', 'freesound.org user 2524442', 'CC0', 'Oars', 'shot', 8.0, 5.0),
  'mtlWater': (318064, '318/318064_4457609', 'freesound.org user 4457609', 'CC0', 'Water on the bank', 'shot', None, 4.5),
+ 'f1By': (150337, '150/150337_2214631', 'Ears68', 'CC0', 'Racing car going by', 'by', 77.6, 8.4, .8, 2.0),
+ 'f1Brake': (44289, '44/44289_201367', 'rfhache', 'CC BY 4.0', 'Racing car braking', 'by', 1.0, 6.0, 1.2, 2.0),
 }
 
 
@@ -180,6 +183,10 @@ for name, (n, path, who, lic, what, how, *p) in S.items():
         i = max(0, min(top - int(sec * R / 2), len(x) - int(sec * R)))
         y = fade(x[i:i + int(sec * R)].copy(), 1.2, 1.5)
         peak = (top - i) / R
+    elif how == 'by':
+        a, sec, fi, fo = p
+        y = fade(load(f)[int(a * R):int((a + sec) * R)].copy(), fi, fo)
+        peak = int(np.convolve(y[::320] ** 2, np.ones(50), 'same').argmax()) * 320 / R   # the loudest half second
     elif how == 'calls':
         lo, hi, longest, many = p
         gap = np.zeros(R // 2)
