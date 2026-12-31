@@ -607,7 +607,7 @@ public final class RideService extends Service implements GattLink.Listener {
         int i = plan.indexAt(pos);
         if (i != lastStep) {
             if (lastStep >= 0) beep(true);
-            if (i < 0) message = "Workout complete. Spin easy, then tap Finish.";
+            if (i < 0) message = run ? "Workout complete. Slow the belt down, then tap Finish." : "Workout complete. Spin easy, then tap Finish.";
             lastStep = i;
         }
         if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
@@ -657,6 +657,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (st != null && plan.steps.size() > 1) {
             int left = st.start + st.seconds - pos;
             if (left <= 3 && left >= 1) beep(false);
+            else if (left == 10 && st.kind == Plan.RUN && st != plan.steps.get(plan.steps.size() - 1)) beep(true);
         }
     }
 

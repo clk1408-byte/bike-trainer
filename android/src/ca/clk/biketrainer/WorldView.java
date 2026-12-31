@@ -156,7 +156,10 @@ final class WorldView extends WebView {
                 j.put("canSkip", s.plan.steps.size() > 1);
                 if (!hills && s.plan.steps.size() > 1) { // the workout, for the world's small chart
                     JSONArray chart = new JSONArray();
-                    for (Plan.Step p : s.plan.steps) chart.put(new JSONArray().put(p.seconds).put(p.from).put(p.to).put(p.erg() ? 1 : 0));
+                    for (Plan.Step p : s.plan.steps) chart.put(p.kind == Plan.RUN ? new JSONArray().put(p.seconds).put(Plan.effort(p.run)).put(Plan.effort(p.run)).put(1)
+                            : new JSONArray().put(p.seconds).put(p.from).put(p.to).put(p.erg() ? 1 : 0));
+                    Plan.Coach c = s.run ? s.plan.coach(s.pos, s.kmh) : null;
+                    if (c != null) j.put("coach", new JSONObject().put("target", c.target).put("you", c.you).put("say", c.say).put("incline", c.incline).put("next", c.next).put("soon", c.soon));
                     int i = s.plan.indexAt(s.pos);
                     Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
                     j.put("chart", chart).put("pos", s.pos).put("next", after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + MainActivity.targetText(after, s.ftp));

@@ -88,6 +88,9 @@ body.app{-webkit-user-select:none;user-select:none}
 #worlds .card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}#worlds .card .b{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;width:100%;box-sizing:border-box;flex:1}
 #worlds .card .b>b{font-size:19px}#worlds small{font-size:13px;color:#b4c0cc;font-weight:400}#worlds .d{display:flex;align-items:center;gap:3px;font-size:14px}#worlds .d i{width:18px;height:6px;border-radius:3px;background:#3a4a5c}#worlds .d span{margin-left:5px}
 #worlds .l{font-size:14px;color:#d3dbe3;font-weight:400;flex:1}#worlds svg{width:100%;height:40px;fill:none;stroke:#8cc4ff;stroke-width:2}#worlds .n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#worlds .n span{display:flex;flex-direction:column}#worlds .n b{font-size:17px}
+#coach{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translateX(-50%);background:rgba(13,20,32,.9);color:#f2f4f5;border-radius:12px;padding:8px 18px 10px;text-align:center;width:max-content;max-width:94vw;pointer-events:none}#coach[hidden]{display:none}#coach div{display:flex;gap:28px;justify-content:center}#coach span{display:grid}#coach b{font-size:46px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}#coach small{color:#aab4c0;font-size:13px}#coach p{margin:2px 0 0;font-size:15px}#coach p:first-of-type{font-size:25px;font-weight:800;color:#ffb02e}#coach p:first-of-type.ok{color:#4ade80}#coach p.soon{font-size:19px;font-weight:800}
+@media(max-width:760px){#coach{top:calc(env(safe-area-inset-top) + 212px);padding:4px 12px 6px}#coach b{font-size:36px}#coach p{font-size:13px}#coach p:first-of-type{font-size:19px}#coach p.soon{font-size:16px}}
+@media(max-height:480px){#coach{top:8px;padding:4px 14px 6px}#coach b{font-size:30px}#coach p:first-of-type{font-size:18px}}
 /* ---- laptop version ---- */
 #setup,#live{position:fixed;inset:0;overflow:auto;background:#0d1420;color:#f2f4f5;z-index:5;font-size:17px;color-scheme:dark}#setup[hidden],#live[hidden]{display:none}
 #setup .in{max-width:1240px;margin:auto;padding:18px 24px 32px}
@@ -118,6 +121,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #workout ul{list-style:none;margin:0;padding:0}#workout li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;white-space:pre}#workout li.in{padding-left:18px}#workout li.x{color:#9aa3ab;font-weight:800}
 #live .in{max-width:900px;min-height:100%;box-sizing:border-box;margin:auto;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;text-align:center}
 #l-state{margin:0;color:#ff9c5a;font-weight:800}#l-state.on{color:#8dbdf5}#l-step{margin:2px 0;font-size:28px;font-weight:800}#live .big{display:grid;grid-template-columns:1fr 1fr}#live .big span{display:grid}#live .big b{font-size:clamp(56px,13vh,120px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}#live small{color:#9aa3ab;font-size:15px}
+#l-cue{margin:4px 0 0;font-size:clamp(30px,6vh,52px);line-height:1.15;font-weight:800;color:#ffb02e;min-height:1.2em}#l-cue.ok{color:#4ade80}#l-next.soon{color:#fff;font-size:24px;font-weight:800}#wk-pace label{display:block;margin:8px 0}#wk-pace input{width:8em}#wk-pace .warn{color:#ff9c5a}
 #l-chart .chart{height:clamp(70px,14vh,130px);margin-top:8px}#l-next{margin:6px 0 0;color:#9aa3ab;min-height:1.4em}#l-msg{color:#ff9c5a;font-weight:800;min-height:1.4em;margin:8px 0}
 #live .acts{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:6px}#live .acts button{flex:1;max-width:200px;min-height:50px}#live button.stop{background:#c73a40}#l-level{min-width:120px;font-weight:800}
 @media(min-width:761px){#pals{font-size:19px}}
@@ -176,7 +180,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='eab194';
+<script>window.LAPTOP=1;window.BUILD='f5fde8';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -264,22 +268,24 @@ const CORE = (() => {
   const heartRate = b => { if (!b || b.length < 2 || (b[0] & 6) === 4 || (b[0] & 1 && b.length < 3)) return -1; const v = b[0] & 1 ? b[1] | b[2] << 8 : b[1]; return v > 0 && v < 255 ? v : -1; };
 
   // ---- workouts ----
+  /* a step of a run: walk, easy, steady, tempo, fast or hill. The number is only how tall and what colour it is drawn */
+  const EFFORT = { w: 50, e: 70, s: 82, t: 95, f: 115, h: 100 }, RUN_WORD = { w: 'Walk', e: 'Easy', s: 'Steady', t: 'Tempo', f: 'Fast', h: 'Hill' };
   function plan(name, note, text) {
     const steps = []; let total = 0;
     const add = (t, repeats) => {
       let pos = 0;
-      for (const m of t.matchAll(/(\d+)x\(([^()]*)\)|(\d+):(\d\d)@(free|test|(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)/g)) {
+      for (const m of t.matchAll(/(\d+)x\(([^()]*)\)|(\d+):(\d\d)@(free|test|([westfh])(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?|(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)/g)) {
         if (t.slice(pos, m.index).trim()) throw Error("Can't read: " + t.slice(pos, m.index));
         pos = m.index + m[0].length;
         if (m[1]) { const n = +m[1]; if (!repeats || n < 1 || n > 60) throw Error('Bad repeat'); for (let i = 0; i < n; i++) add(m[2], false); }
-        else { const s = { seconds: m[3] * 60 + +m[4], erg: m[5] !== 'free' && m[5] !== 'test', test: m[5] === 'test', from: 0, to: 0 }; if (s.seconds < 5) throw Error('Step too short'); if (s.erg) { s.from = +m[6]; s.to = m[7] === undefined ? s.from : +m[7]; } steps.push(s); }
+        else { const s = { seconds: m[3] * 60 + +m[4], erg: m[5] !== 'free' && m[5] !== 'test' && !m[6], test: m[5] === 'test', run: m[6] || '', from: 0, to: 0 }; if (s.seconds < 5) throw Error('Step too short'); if (s.erg) { s.from = +m[9]; s.to = m[10] === undefined ? s.from : +m[10]; } else if (s.run) { s.kmh = +m[7]; s.incline = +(m[8] || 0); s.effort = EFFORT[s.run]; if (s.kmh < 2 || s.kmh > 25 || s.incline > 15) throw Error('Target out of range'); } steps.push(s); }
       }
       if (t.slice(pos).trim()) throw Error("Can't read: " + t.slice(pos));
     };
     add(text.trim(), true); if (!steps.length) throw Error('Empty workout');
     steps.forEach((s, i) => {
       s.start = total; total += s.seconds; const first = !i, last = i === steps.length - 1, p = Math.max(s.from, s.to);
-      s.label = s.test ? 'FTP test' : !s.erg ? (first && last ? 'Free ride' : 'Hard effort') : first && !last && p < 76 ? 'Warm-up' : last && !first && p <= 60 ? 'Cool-down'
+      s.label = s.run ? (first && !last ? 'Warm-up' : last && !first ? 'Cool-down' : RUN_WORD[s.run]) : s.test ? 'FTP test' : !s.erg ? (first && last ? 'Free ride' : 'Hard effort') : first && !last && p < 76 ? 'Warm-up' : last && !first && p <= 60 ? 'Cool-down'
         : p < 56 ? 'Recovery' : p < 76 ? 'Endurance' : p < 88 ? 'Tempo' : p < 95 ? 'Sweet spot' : p < 106 ? 'Threshold' : p < 121 ? 'VO2 max' : 'Sprint';
     });
     const indexAt = t => steps.findIndex(s => t < s.start + s.seconds);
@@ -304,6 +310,35 @@ const CORE = (() => {
 
   /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
   const FREE_RUN = ['Free run', 'The app records your run.', '180:00@free'];
+  /* guided runs (Plan.java): the screen says how fast to set the treadmill, and you set it. Speeds are shares of your 5 km pace */
+  const RUNS = [
+    ['Easy run', 'Relaxed running. You should be able to talk.', '5:00@W 20:00@e 5:00@W'],
+    ['Run/walk', 'For beginners: one minute of easy running, one minute of walking, ten times.', '5:00@w 10x(1:00@e 1:00@w) 5:00@w'],
+    ['2-minute repeats', 'Six fast blocks of 2 minutes, with 2 minutes easy after each.', '10:00@W 6x(2:00@f 2:00@e) 6:00@W'],
+    ['Tempo', '20 minutes comfortably hard.', '10:00@W 20:00@t 5:00@W'],
+    ['Rolling hills', 'Six 2-minute hills at 5% incline, with 2 minutes flat after each. You slow down on the hills so the effort stays steady.', '10:00@W 6x(2:00@h 2:00@e) 6:00@W'],
+    ['Pyramid', 'Fast for 1, 2, 3, 2 and 1 minutes, with easy running between.', '10:00@W 1:00@f 2:00@e 2:00@f 2:00@e 3:00@f 2:00@e 2:00@f 2:00@e 1:00@f 5:00@W'],
+    ['Build-up run', 'Ten minutes easy, ten steady, ten at tempo.', '10:00@e 10:00@s 10:00@t 5:00@W']
+  ];
+  /* v: your 5 km speed in km/h. nudge: steps of 2% up or down. W in the list above is the warm-up jog */
+  function runPlans(v, nudge) {
+    const k = 1 + (nudge || 0) * .02, at = x => (Math.round(Math.max(2, Math.min(25, x * k)) * 10) / 10).toFixed(1);
+    const step = { w: 'w' + at(Math.min(5.5, v * .5)), W: 'e' + at(v * .72), e: 'e' + at(v * .79), s: 's' + at(v * .86), t: 't' + at(v * .92), f: 'f' + at(v), h: 'h' + at(v * .75) + '/5' };
+    return RUNS.map(([name, note, text]) => [name, note, text.replace(/@([wWestfh])/g, (m, c) => '@' + step[c])]);
+  }
+  /* your 5 km speed from a recent 5 km time ("25:00") or else a comfortable running speed in km/h; 0 when neither reads */
+  function runSpeed(time, easy) {
+    const m = String(time).trim().match(/^(\d{1,2})(?::([0-5]\d))?$/); if (m) { const s = m[1] * 60 + +(m[2] || 0); return s >= 13 * 60 && s <= 75 * 60 ? 18000 / s : 0; }
+    const e = parseFloat(String(easy).replace(',', '.')); return !String(time).trim() && e >= 4 && e <= 18 ? e / .79 : 0;
+  }
+  const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  /* what the screen says during a guided run; null otherwise. kmh: your speed now */
+  function coach(p, pos, kmh) {
+    const i = p.indexAt(pos), s = p.steps[i]; if (!s || !s.run) return null;
+    const hills = p.steps.some(x => x.incline > 0), n = p.steps[i + 1], left = s.start + s.seconds - pos, off = kmh - s.kmh;
+    const what = n && n.kmh.toFixed(1) + ' km/h' + (hills ? ', incline ' + n.incline + '%' : '') + ' for ' + clock(n.seconds), soon = !!n && left <= 10;
+    return { target: s.kmh.toFixed(1), you: Math.max(0, kmh).toFixed(1), say: kmh < .3 ? '' : Math.abs(off) < .35 ? 'On target' : off < 0 ? 'Speed up' : 'Slow down', incline: hills ? 'Incline ' + s.incline + '%' : '', soon, next: !n ? 'Last step' : (soon ? 'In ' + left + ' s: ' : 'Next: ') + what };
+  }
   // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
   const running = v => v <= TOP_RUN_KMH ? v : -1;
   const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : running((b[2] | b[3] << 8) / 100), podSpeed = (b, percent) => b.length < 4 ? -1 : running((b[1] | b[2] << 8) / 256 * 3.6 * percent / 100);
@@ -556,13 +591,13 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
 const App = (() => {
   const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
-  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true, beeps: true, sport: 'ride', pod: false, podPercent: 100 }, read('settings'));
+  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true, beeps: true, sport: 'ride', pod: false, podPercent: 100, runPlan: 0, run5k: 0, runNudge: 0 }, read('settings'));
   function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
   const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -682,7 +717,7 @@ const App = (() => {
 
   // ---- the ride ----
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
-  const running = () => S.phase === 'idle' ? cfg.sport === 'run' : !!S.run, ready = () => S.demo || (running() ? mill.state === 'on' : trainer.state === 'on' && controlled), planOf = i => C.plan(...(cfg.sport === 'run' ? C.FREE_RUN : C.LIBRARY[i])), step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
+  const running = () => S.phase === 'idle' ? cfg.sport === 'run' : !!S.run, ready = () => S.demo || (running() ? mill.state === 'on' : trainer.state === 'on' && controlled), runs = () => [C.FREE_RUN, ...C.runPlans(cfg.run5k || 12, cfg.runNudge)], planOf = i => C.plan(...(cfg.sport === 'run' ? runs() : C.LIBRARY)[i]), chosen = () => cfg.sport === 'run' ? (cfg.run5k ? cfg.runPlan : 0) : cfg.plan, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
   // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
   const race = () => !!(S.world && !S.run && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; S.track = !S.run && onTrack() ? C.track(cfg.ftp, Math.random) : null; }, onTrack = () => !!S.world && C.onTrack(S.world.key), ghostMay = () => hills() && !race() && !onTrack() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
   /* friends on this road: where they are now, and their watts */
@@ -704,7 +739,7 @@ const App = (() => {
     if (S.back) { S.demo = DEMO; openSetup('First continue your unfinished ride, or save it.'); return; }
     if (!ready()) { connectBox(bare); return; }
     if (!bare && !S.route) { closeSetup(); queued = true; return; } // no world chosen yet: the page loads the last one, then the ride starts
-    S.run = cfg.sport === 'run'; S.plan = planOf(cfg.plan); S.world = bare ? null : S.route; if (S.world) { S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d); }
+    S.run = cfg.sport === 'run'; S.plan = planOf(chosen()); S.world = bare ? null : S.route; if (S.world) { S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d); }
     Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup(); if (bare) showLive();
   }
   function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; if (S.world) S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
@@ -731,7 +766,7 @@ const App = (() => {
   /* metres to the nearest moving rider ahead on this road, 0 when there is none */
   function ahead(now) { const w = S.world; let best = S.track ? S.track.ahead(w) : 0; for (const p of group.pals) { if (!p.riding || p.v < 2 || p.key !== w.key) continue; const g = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000) - w.d; if (g > .5 && g < 60 && (!best || g < best)) best = g; } return best; }
   function ride(now, dt) {
-    const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
+    const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = S.run ? 'Workout complete. Slow the belt down, then press Finish.' : 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     if (S.run) { // the belt moves you. A runner is on a moving belt: at the finish just go on
       if (w) { const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.run(dt, S.kmh); S.dist += w.d - from; if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples); w.again(); } } else S.dist += S.kmh / 3.6 * dt;
       S.tickAt = now; record(now, S.kmh, w && hills() ? +w.height().toFixed(2) : null); return;
@@ -749,7 +784,7 @@ const App = (() => {
     if (!S.demo && !S.run) tlog.second(S.watts, S.cadence, S.kmh);
     const s = [now, Math.max(0, S.watts), S.cadence, +kmh.toFixed(2), +S.dist.toFixed(1), S.hr, target(), Math.min(S.pos, S.plan.total), height];
     S.samples.push(s); if (!S.demo) { S.unsaved.push(s); if (S.unsaved.length >= 5) flush(); }
-    S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); }
+    S.moving++; if (S.pos < S.plan.total) S.pos++; const t = step(); if (t && S.plan.steps.length > 1) { const l = t.start + t.seconds - S.pos; if (l <= 3 && l >= 1) beep(0); else if (l === 10 && t.run && t !== S.plan.steps[S.plan.steps.length - 1]) beep(1); }
   }
   let ac; function beep(big) { if (!cfg.beeps) return; try { ac = ac || new AudioContext(); ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, l = big ? .3 : .09; o.frequency.value = big ? 990 : 740; g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l); } catch (e) { } }
   let lock = null; async function awake(on) { try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } else if (!on && lock) await lock.release(); } catch (e) { note('screen lock: ' + e); } }
@@ -958,7 +993,7 @@ const App = (() => {
   /* the workout as coloured blocks. In a ride: where you are, and your power (share of FTP) on top */
   function chart(p, now, trace, ftp) {
     const W = 1000, H = 100, top = Math.max(120, ...p.steps.map(s => Math.max(s.from, s.to) * 1.05)), x = t => +(W * t / p.total).toFixed(1), y = v => +Math.max(1, H - H * v / top).toFixed(1);
-    let h = p.steps.map(s => { const a = s.erg ? s.from : 100, b = s.erg ? s.to : 100, x0 = x(s.start), x1 = x(s.start + s.seconds) - (p.steps.length > 1 ? 2 : 0); return '<path d="M' + x0 + ' ' + H + 'V' + y(a) + 'L' + x1 + ' ' + y(b) + 'V' + H + 'Z" fill="' + (s.erg ? zone(Math.max(a, b)) : '#8b5cf6') + '"' + (now >= s.start + s.seconds ? ' opacity=".45"' : '') + '/>'; }).join('');
+    let h = p.steps.map(s => { const a = s.erg ? s.from : s.effort || 100, b = s.erg ? s.to : a, x0 = x(s.start), x1 = x(s.start + s.seconds) - (p.steps.length > 1 ? 2 : 0); return '<path d="M' + x0 + ' ' + H + 'V' + y(a) + 'L' + x1 + ' ' + y(b) + 'V' + H + 'Z" fill="' + (s.erg || s.run ? zone(Math.max(a, b)) : '#8b5cf6') + '"' + (now >= s.start + s.seconds ? ' opacity=".45"' : '') + '/>'; }).join('');
     if (trace && ftp > 0) { const n = Math.min(400, trace.length); let d = '', pen = false; for (let i = 0; i < n; i++) { const a = Math.floor(i * trace.length / n), b = Math.floor((i + 1) * trace.length / n); let sum = 0, c = 0; for (let k = a; k < b; k++) if (trace[k] > 0) { sum += trace[k]; c++; } if (!c) { pen = false; continue; } d += (pen ? 'L' : 'M') + x((a + b) / 2) + ' ' + y(100 * sum / c / ftp); pen = true; } if (d) h += '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>'; }
     if (now >= 0) h += '<rect x="' + (x(now) - 2) + '" y="0" width="4" height="' + H + '" fill="#fff"/>';
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + h + '</svg>';
@@ -966,20 +1001,31 @@ const App = (() => {
   const mins = s => { const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
   function paintWorkouts() {
     const l = $id('s-wl'); l.textContent = '';
-    (cfg.sport === 'run' ? [0] : C.LIBRARY.map((w, i) => i)).sort((a, b) => !a - !b /* the free ride last, as on the phone */).forEach(i => {
+    (cfg.sport === 'run' ? runs() : C.LIBRARY).map((w, i) => i).sort((a, b) => !a - !b /* the free ride last, as on the phone */).forEach(i => {
       const p = planOf(i), b = document.createElement('button'); b.dataset.plan = i;
       b.innerHTML = '<span><b></b><small></small></span>' + (p.steps.length > 1 ? chart(p, -1) : '<small></small>'); b.querySelector('b').textContent = p.name; b.querySelector('small').textContent = p.steps.length > 1 ? mins(p.total) : ''; if (p.steps.length === 1) b.lastChild.textContent = p.note;
       b.onclick = () => showWorkout(i); l.append(b);
     });
   }
-  const target1 = s => s.test ? 'all out' : !s.erg ? 'ERG off' : (Math.round(cfg.ftp * s.from / 100) === Math.round(cfg.ftp * s.to / 100) ? Math.round(cfg.ftp * s.from / 100) : Math.round(cfg.ftp * s.from / 100) + '–' + Math.round(cfg.ftp * s.to / 100)) + ' W';
+  const target1 = s => s.run ? s.kmh.toFixed(1) + ' km/h' + (s.incline ? ', ' + s.incline + '%' : '') : s.test ? 'all out' : !s.erg ? 'ERG off' : (Math.round(cfg.ftp * s.from / 100) === Math.round(cfg.ftp * s.to / 100) ? Math.round(cfg.ftp * s.from / 100) : Math.round(cfg.ftp * s.from / 100) + '–' + Math.round(cfg.ftp * s.to / 100)) + ' W';
   function showWorkout(i) {
-    const p = planOf(i), d = document.createElement('dialog'); d.id = 'workout'; d.setAttribute('aria-labelledby', 'wk-h');
-    d.innerHTML = '<header><h2 id="wk-h"></h2><button id="wk-x">Close</button></header><p class="t"></p><p class="note"></p>' + (p.steps.length > 1 ? chart(p, -1) : '') + '<div class="acts"><button id="wk-go" class="main">Start</button><button id="wk-world" class="main"></button></div><ul></ul>';
+    const p = planOf(i), d = document.createElement('dialog'), guided = !!p.steps[0].run; d.id = 'workout'; d.setAttribute('aria-labelledby', 'wk-h');
+    d.innerHTML = '<header><h2 id="wk-h"></h2><button id="wk-x">Close</button></header><p class="t"></p><p class="note"></p>' + (p.steps.length > 1 ? chart(p, -1) : '') + '<div id="wk-pace"></div><div class="acts"><button id="wk-go" class="main">Start</button><button id="wk-world" class="main"></button></div><ul></ul>';
+    const again = () => { save(); paintWorkouts(); d.onclose = null; d.close(); d.remove(); showWorkout(i); }, pace = d.querySelector('#wk-pace');
+    /* a guided run needs your pace before it can say a speed */
+    if (guided && !cfg.run5k) {
+      pace.innerHTML = '<p><b>How fast do you run?</b> Your speeds are worked out from this.</p><label>A recent 5 km time (minutes:seconds) <input id="wk-time" inputmode="numeric" placeholder="25:00" autocomplete="off"></label><label>Or a comfortable running speed (km/h) <input id="wk-easy" inputmode="decimal" placeholder="9.5" autocomplete="off"></label><p class="warn" role="alert" hidden>Enter a time such as 25:00, or a speed between 4 and 18 km/h.</p><button id="wk-save" class="main">Show my speeds</button>';
+      pace.querySelector('#wk-save').onclick = () => { const v = C.runSpeed(pace.querySelector('#wk-time').value, pace.querySelector('#wk-easy').value); if (!v) { pace.querySelector('.warn').hidden = false; return; } cfg.run5k = v; cfg.runNudge = 0; again(); };
+    } else if (guided) {
+      pace.innerHTML = '<p>You set the treadmill. The screen tells you when to speed up or slow down.</p><div class="acts"><button id="wk-slow">All slower</button><button id="wk-fast">All faster</button><button id="wk-pc">Change my pace</button></div>';
+      for (const [id, by] of [['wk-slow', -1], ['wk-fast', 1]]) pace.querySelector('#' + id).onclick = () => { cfg.runNudge = C.clamp(cfg.runNudge + by, -10, 10); again(); };
+      pace.querySelector('#wk-pc').onclick = () => { cfg.run5k = 0; again(); };
+    }
     d.querySelector('#wk-world').textContent = cfg.sport === 'run' ? 'Run in a world' : 'Ride it in a world'; d.querySelector('h2').textContent = p.name; d.querySelector('.t').textContent = p.steps.length > 1 ? mins(p.total) : ''; d.querySelector('.note').textContent = p.note;
-    const u = d.querySelector('ul'), row = (s, cls) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'); li.className = cls || ''; a.textContent = C.hms(s.seconds) + '  ' + s.label; b.textContent = target1(s); li.append(a, b); u.append(li); }, same = (a, b) => a.seconds === b.seconds && a.erg === b.erg && a.from === b.from && a.to === b.to;
+    const u = d.querySelector('ul'), row = (s, cls) => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span'); li.className = cls || ''; a.textContent = C.hms(s.seconds) + '  ' + s.label; b.textContent = target1(s); li.append(a, b); u.append(li); }, same = (a, b) => a.seconds === b.seconds && a.erg === b.erg && a.from === b.from && a.to === b.to && a.run === b.run && a.kmh === b.kmh;
+    if (guided && !cfg.run5k) { d.querySelector('.acts').hidden = true; u.hidden = true; }
     if (p.steps.length > 1) for (let k = 0; k < p.steps.length;) { const s = p.steps[k]; let n = 1; while (k + 2 * n + 1 < p.steps.length && same(s, p.steps[k + 2 * n]) && same(p.steps[k + 1], p.steps[k + 2 * n + 1])) n++; if (n > 1) { const li = document.createElement('li'); li.className = 'x'; li.textContent = n + ' x'; u.append(li); row(s, 'in'); row(p.steps[k + 1], 'in'); k += 2 * n; } else { row(s); k++; } }
-    const pick1 = () => { cfg.plan = i; save(); nameStart(); };
+    const pick1 = () => { if (cfg.sport === 'run') cfg.runPlan = i; else cfg.plan = i; save(); nameStart(); };
     d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; d.querySelector('#wk-x').onclick = () => d.close();
     d.querySelector('#wk-go').onclick = () => { pick1(); if (!ready() && !S.back) { d.close(); S.demo = DEMO; connectBox(true); return; } d.close(); S.demo = DEMO; start(true); };
     d.querySelector('#wk-world').onclick = () => { if (!window.worlds) return; pick1(); d.close(); openWorlds(); };
@@ -989,7 +1035,7 @@ const App = (() => {
   /* Try it: a practice ride with a made-up trainer, in a world you choose first */
   function tryIt() {
     if (S.phase !== 'idle') return; if (S.back) return openSetup('First continue your unfinished ride, or save it.');
-    if (!window.worlds) return say2('The 3D world is still loading.'); cfg.plan = 0; save(); nameStart(); openWorlds(); S.demo = trying = true;
+    if (!window.worlds) return say2('The 3D world is still loading.'); cfg.plan = cfg.runPlan = 0; save(); nameStart(); openWorlds(); S.demo = trying = true;
   }
   /* Start was pressed with nothing connected: connect right here, without leaving the world or the workout chosen */
   function connectBox(bare) {
@@ -1012,7 +1058,7 @@ const App = (() => {
   /* out of a practice ride from the road: Home ends it, Back ends it and offers the worlds again */
   function leavePractice(again) { finish(); if (again) tryIt(); else openSetup(''); }
   /* the Start button on the road says which workout it starts */
-  const nameStart = () => { const b = document.querySelector('#keys [data-p=start]'); if (b) b.textContent = cfg.sport === 'run' ? 'Start run' : cfg.plan ? 'Start ' + C.LIBRARY[cfg.plan][0] : 'Start ride'; };
+  const nameStart = () => { const b = document.querySelector('#keys [data-p=start]'); if (b) b.textContent = cfg.sport === 'run' ? (cfg.runPlan && runs()[cfg.runPlan] ? 'Start ' + runs()[cfg.runPlan][0] : 'Start run') : cfg.plan ? 'Start ' + C.LIBRARY[cfg.plan][0] : 'Start ride'; };
   /* cycling or running: two different machines, and the page shows what belongs to the one chosen */
   function setSport(sport) {
     if (S.phase !== 'idle' || cfg.sport === sport) return; const old = sport === 'run' ? trainer : mill; if (old.wanted || old.state !== 'off') { old.wanted = false; old.state = 'off'; lost(old); old.out = null; try { old.dev.gatt.disconnect(); } catch (e) { } }
@@ -1037,7 +1083,7 @@ const App = (() => {
 
   // ---- riding without a world: the numbers, as on the phone ----
   const live = document.createElement('div'); live.id = 'live'; live.hidden = true; live.setAttribute('role', 'dialog'); live.setAttribute('aria-label', 'Your ride');
-  live.innerHTML = '<div class="in"><p id="l-state"></p><h2 id="l-step"></h2><div class="big"><span><b id="l-w"></b><small id="l-t"></small></span><span><b id="l-left"></b><small id="l-ls"></small></span></div><div id="l-chart"></div><p id="l-next"></p><div class="tiles"><span><small>Cadence (rpm)</small><b id="l-cad"></b></span><span><small>Heart rate (bpm)</small><b id="l-hr"></b></span><span><small>Ride time</small><b id="l-time"></b></span><span><small>Distance (km)</small><b id="l-dist"></b></span></div><p id="l-msg" role="status"></p><div class="acts"><button data-p="easier">Easier</button><span id="l-level"></span><button data-p="harder">Harder</button></div><div class="acts"><button data-p="pause" class="main" id="l-pause">Pause</button><button data-p="skip" id="l-skip">Skip step</button><button data-p="finish" class="stop">Finish</button><button data-p="full">Full screen</button></div></div>';
+  live.innerHTML = '<div class="in"><p id="l-state"></p><h2 id="l-step"></h2><div class="big"><span><b id="l-w"></b><small id="l-t"></small></span><span><b id="l-left"></b><small id="l-ls"></small></span></div><div id="l-chart"></div><p id="l-cue" role="status"></p><p id="l-next"></p><div class="tiles"><span><small>Cadence (rpm)</small><b id="l-cad"></b></span><span><small>Heart rate (bpm)</small><b id="l-hr"></b></span><span><small>Ride time</small><b id="l-time"></b></span><span><small>Distance (km)</small><b id="l-dist"></b></span></div><p id="l-msg" role="status"></p><div class="acts"><button data-p="easier">Easier</button><span id="l-level"></span><button data-p="harder">Harder</button></div><div class="acts"><button data-p="pause" class="main" id="l-pause">Pause</button><button data-p="skip" id="l-skip">Skip step</button><button data-p="finish" class="stop">Finish</button><button data-p="full">Full screen</button></div></div>';
   live.onclick = e => { const b = e.target.closest('button'); if (!b) return; const p = b.dataset.p; if (p === 'finish') { if (b.textContent === 'Finish' && S.moving >= 10) { b.textContent = 'Finish and save?'; setTimeout(() => b.textContent = 'Finish', 4000); return; } b.textContent = 'Finish'; } press(p); paintLive(); };
   function showLive() { panel.hidden = true; live.hidden = false; paintLive(); live.querySelector('#l-pause').focus({ preventScroll: true }); }
   function paintLive() {
@@ -1047,7 +1093,9 @@ const App = (() => {
     set('l-step', !s ? 'Complete' : many ? s.label : S.plan.name); set('l-w', S.run ? C.pace(S.kmh) : S.watts < 0 ? '–' : S.watts); set('l-t', S.run ? 'min per km · ' + Math.max(0, S.kmh).toFixed(1) + ' km/h' : s && !s.erg ? 'watts · ERG off' : 'target ' + target() + ' W'); for (const e of [$id('l-level').parentNode, $id('l-cad').parentNode]) e.hidden = S.run;
     set('l-left', many ? (s ? C.hms(s.start + s.seconds - S.pos) : '0:00') : C.hms(S.moving)); set('l-ls', many ? 'left in step' : 'ride time');
     const t = []; for (const x of S.samples) if (x[7] >= 0 && x[7] < S.plan.total) t[x[7]] = x[1]; const c = many ? chart(S.plan, S.pos, Array.from({ length: S.plan.total }, (v, k) => t[k] || 0), cfg.ftp) : ''; if (live.__c !== c) { live.__c = c; $id('l-chart').innerHTML = c; }
-    set('l-next', next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : ''); set('l-cad', S.cadence < 0 ? '–' : S.cadence); set('l-hr', S.hr > 0 ? S.hr : '–'); set('l-time', C.hms(S.moving)); set('l-dist', (S.dist / 1000).toFixed(2));
+    set('l-next', next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '');
+    /* a guided run: the speed to set, large, beside your own */
+    const c2 = S.run ? C.coach(S.plan, S.pos, S.kmh) : null, cue = $id('l-cue'); cue.hidden = !c2; $id('l-next').className = c2 && c2.soon ? 'soon' : ''; if (c2) { set('l-step', s.label + ' · ' + C.hms(s.start + s.seconds - S.pos) + ' left'); set('l-w', c2.target); set('l-t', 'set the treadmill to, km/h'); set('l-left', c2.you); set('l-ls', 'your speed, km/h'); set('l-cue', [c2.say, c2.incline].filter(Boolean).join(' · ')); cue.className = c2.say === 'On target' ? 'ok' : ''; set('l-next', c2.next); } set('l-cad', S.cadence < 0 ? '–' : S.cadence); set('l-hr', S.hr > 0 ? S.hr : '–'); set('l-time', C.hms(S.moving)); set('l-dist', (S.dist / 1000).toFixed(2));
     set('l-msg', !ready() ? (S.run ? 'Treadmill disconnected. Reconnecting… (your run is kept)' : 'Trainer disconnected. Reconnecting… (your ride is kept)') : on && S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message);
     set('l-level', s && !s.erg ? 'Slope ' + S.slope.toFixed(1) + ' %' : Math.round(S.scale * 100) + ' %'); set('l-pause', S.manual ? 'Resume' : 'Pause'); $id('l-pause').disabled = S.phase === 'armed'; $id('l-skip').hidden = !many;
   }
@@ -1061,7 +1109,7 @@ const App = (() => {
     $id('s-name').onchange = e => { cfg.name = e.target.value.trim(); save(); world.send(); if ($id('s-as')) $id('s-as').dispatchEvent(new Event('name')); };
     const num = (id, k, a, b) => $id(id).onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg[k] = C.clamp(v, a, b); e.target.value = cfg[k]; save(); }; $id('s-kg').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg.kg = C.clamp(cfg.unit === 'lb' ? Math.round(v / LB * 100) / 100 : v, 35, 160); showKg(); save(); }; $id('s-bike').onchange = e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) cfg.bike = C.clamp(cfg.unit === 'lb' ? Math.round(v / LB * 1000) / 1000 : v, 4, 30); showKg(); save(); }; for (const u of ['kg', 'lb']) $id('s-u' + u).onclick = () => { cfg.unit = u; showKg(); save(); }; num('s-w', 'ftp', 60, 500);
     $id('s-kit').onclick = chooseRider;
-    $id('s-worlds').onclick = () => { if (S.phase === 'idle') { cfg.plan = 0; save(); nameStart(); } openWorlds(); }; /* from the picture: a free ride, as on the phone */
+    $id('s-worlds').onclick = () => { if (S.phase === 'idle') { cfg.plan = cfg.runPlan = 0; save(); nameStart(); } openWorlds(); }; /* from the picture: a free ride, as on the phone */
     $id('s-close').onclick = closeSetup; const tap = l => () => { if (l.state === 'on' || l.wanted) { l.wanted = false; l.state = 'off'; lost(l); try { l.dev.gatt.disconnect(); } catch (e) { } paint(); } else pick(l); }; $id('s-tb').onclick = tap(trainer); $id('s-hb').onclick = tap(strap); tapMill = tap(mill); $id('s-any').onclick = () => pick(trainer, true);
     $id('s-demo').onclick = tryIt; $id('s-go').onclick = closeSetup; $id('s-end').onclick = finish;
     $id('s-join').onclick = () => { const l = C.invite($id('s-link').value, rnd); if (!l) { say2("That isn't a group link. It starts with https://"); return; } cfg.group = l; group.status = 'Connecting…'; group.fails = group.next = 0; $id('s-link').value = ''; save(); showGroup(); group.tell(); strava.look(); };
@@ -1168,7 +1216,7 @@ const App = (() => {
         const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
         Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
           message: !ready() ? (S.run ? 'Treadmill' : 'Trainer') + ' disconnected. Reconnecting…' : S.phase === 'armed' ? (S.run ? 'Start the belt' : 'Start pedalling') : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : S.run ? 'Paused. Start the belt to continue.' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask, last: S.ask ? S.last : null, d: w.d, v: m ? w.v : 0, shelter: m ? w.shelter : 0, ahead: m ? ahead(now) : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
-        if (!h && S.plan.steps.length > 1) { const next = S.plan.steps[S.plan.indexAt(S.pos) + 1], on = S.plan.indexAt(S.pos) >= 0; Object.assign(j, { chart: S.plan.steps.map(p => [p.seconds, p.from, p.to, p.erg ? 1 : 0]), pos: S.pos, next: on && next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '' }); }
+        if (!h && S.plan.steps.length > 1) { const next = S.plan.steps[S.plan.indexAt(S.pos) + 1], on = S.plan.indexAt(S.pos) >= 0; Object.assign(j, { chart: S.plan.steps.map(p => p.run ? [p.seconds, p.effort, p.effort, 1] : [p.seconds, p.from, p.to, p.erg ? 1 : 0]), pos: S.pos, coach: S.run ? C.coach(S.plan, S.pos, S.kmh) : null, next: on && next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '' }); }
         if (S.track) { const t = S.track, [title, text] = t.text(w); j.track = { state: t.state, surge: t.surge, place: t.place, lane: w.lane, title, text, field: t.field.map(r => ({ id: r.id, name: r.name, d: r.d, v: S.phase === 'riding' ? r.v : 0, lane: r.lane })) }; }
         if (race()) j.finish = S.finishAt; if (S.ghost.state) { const g = S.ghost, [title, text] = g.text(w); j.ghost = { state: g.state, d: g.d(), v: g.v(), w: g.watts, left: g.left, won: g.won, title, text }; }
       }
@@ -5439,6 +5487,10 @@ const APP=(()=>{
       wk.innerHTML='<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+c.map(([secs,from,to,erg])=>{const a=X(t),b=X(t+=secs)-2;return'<path d="M'+a+' 100V'+Y(erg?from:100)+'L'+b+' '+Y(erg?to:100)+'V100Z" fill="'+(erg?zoneInk(Math.max(from,to)):'#8b5cf6')+'"/>'}).join('')+'<rect class="done" x="0" y="0" height="100"/><rect class="at" y="0" width="4" height="100"/></svg>'}
     const x=X(Math.min(A.pos,total));wk.querySelector('.done').setAttribute('width',x);wk.querySelector('.at').setAttribute('x',Math.min(996,Math.max(0,x-2)));
   }
+  /* a guided run: the speed to set the treadmill to, large, beside your own, and what comes next */
+  const co=document.createElement('div');co.id='coach';co.hidden=true;co.setAttribute('role','status');co.innerHTML='<div><span><b></b><small>set, km/h</small></span><span><b></b><small>you, km/h</small></span></div><p></p><p></p>';document.body.append(co);
+  function coach(on){const c=on&&A.coach;co.hidden=!c;document.body.classList.toggle('coached',!!c);if(!c)return;const[t,y]=co.querySelectorAll('b'),[s,n]=co.querySelectorAll('p'),put=(e,v)=>{if(e.textContent!==v)e.textContent=v};
+    put(t,c.target);put(y,c.you);put(s,[c.say,c.incline].filter(Boolean).join(' · '));s.className=c.say==='On target'?'ok':'';put(n,c.next);n.className=c.soon?'soon':''}
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,PLACE.credit,speedB)}
@@ -5579,9 +5631,9 @@ const APP=(()=>{
       if(A.run){const s=st.v>.3?Math.round(1000/st.v):0;$('aw').textContent=s?(s/60|0)+':'+String(s%60).padStart(2,'0'):'–';$('at').textContent='pace'}
       $('nw').querySelector('small').textContent=A.run?'/km':'W';$('ac').parentNode.hidden=!!A.run;for(const e of keys.querySelectorAll('[data-p=easier],[data-p=harder],#level'))e.hidden=!!A.run;
 $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
-      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;const now=A.step+(A.left?', '+A.left+' left':''),then=A.next||'',l=$('stepline');if(l.dataset.t!==now+then){l.dataset.t=now+then;l.textContent=now;if(then){const n=document.createElement('span');n.textContent=then;l.append(n)}}}
+      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;const now=A.step+(A.left?', '+A.left+' left':''),then=A.coach?'':A.next||'',l=$('stepline');if(l.dataset.t!==now+then){l.dataset.t=now+then;l.textContent=now;if(then){const n=document.createElement('span');n.textContent=then;l.append(n)}}}
     else $('stepline').hidden=true;
-    workout(on);
+    workout(on);coach(on);
     if(A.photos!==undefined&&A.photos!==auto){auto=!!A.photos;paintAuto()}if(A.draft!==undefined)draft=!!A.draft;paintDraft();showZone();
     showPals();del.hidden=on||!pick.startsWith('pack-');
     const k=[on,!!A.step,!!A.next,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
