@@ -34,7 +34,7 @@ const mapFile={...maps};async function rideFile(k){if(k==='velodrome')return VEL
 /* while a ride loads the last picture stays: drawing the old ride only holds up the unpacking of the new one */
 /* The phone app carries one ride. Any other is downloaded when it is first chosen (Roads.java) and then stays. The laptop page
    fetches its rides itself (web/sw.js) and has no App.need. Throws with .download = why when it can't be had */
-async function fetchRide(k,over){if(!App.need)return;let s=App.need(k,true),was='';const box=document.createElement('div'),text=document.createElement('p'),stop=document.createElement('button');
+async function fetchRide(k,over){if(!App.need)return;let s=App.need(k,true)||'ready',was='';const box=document.createElement('div'),text=document.createElement('p'),stop=document.createElement('button');
   stop.textContent='Cancel';stop.onclick=()=>{wanted++;App.stopDownload();APP.dropStart();if(App.missed)App.missed();$('pick').value=pick;say('');if(!R)APP.worlds()};box.append(text,stop);
   while(s.startsWith('loading ')){const[got,total]=s.slice(8).split(' ').map(Number);if(got!==was){was=got;if(window.rideProgress)window.rideProgress()}
     const t='Downloading the ride… '+(got/1e6).toFixed(1)+' of '+(total/1e6).toFixed(1)+' MB';if(text.textContent!==t)text.textContent=t;
