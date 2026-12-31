@@ -142,7 +142,7 @@ const PARK=(()=>{
   const PAL=()=>[any([4,5,6,7,8,9,10,11,12,3,0,14]),any([0,1,15,2,30,31]),any([16,17,18,18,19]),any([20,21,22,23,4,5,9])],COAT=()=>{const c=any([30,31,20,4]);return[c,c,c,c]};
   const mx=new T.Matrix4(),qt=new T.Quaternion(),up=new T.Vector3(0,1,0),sc=new T.Vector3(),ps=new T.Vector3();
   const place=(m,i,p,yaw,s=1)=>m.setMatrixAt(i,mx.compose(ps.set(p[0],p[1],p[2]),qt.setFromAxisAngle(up,yaw),sc.set(s,s,s)));
-  function strollers(){const list=[];for(let d=120;d<R.len-80;d+=rr(110,210)){const s=Math.random()<.5?1:-1,o=s*(half(d)+rr(2.6,5));if(crowded(at(d,o),d,10)||parkTaken(d,s))continue;list.push({d,o,dir:Math.random()<.5?1:-1,v:rr(.8,1.3),dogs:Math.random()<.2?3:1,pal:PAL()})}
+  function strollers(){const list=[];for(let d=120;d<R.len-80;d+=rr(170,300)){const s=Math.random()<.5?1:-1,o=s*(half(d)+rr(2.6,5));if(crowded(at(d,o),d,10)||parkTaken(d,s))continue;list.push({d,o,dir:Math.random()<.5?1:-1,v:rr(.8,1.3),dogs:Math.random()<.2?3:1,pal:PAL()})}
     if(!list.length)return;const dogs=[];for(const w of list)for(let k=0;k<w.dogs;k++)dogs.push({w,x:(k-(w.dogs-1)/2)*.55,z:rr(.9,1.4),s:rr(.7,1.15),pal:COAT()});
     const men=bodies(W.walker(0,{long:1}),list),pups=bodies(W.dog(0),dogs),lead=new T.BufferGeometry();lead.setAttribute('position',new T.BufferAttribute(new Float32Array(dogs.length*6),3));const leads=new T.LineSegments(lead,new T.LineBasicMaterial({color:0x30343a}));leads.frustumCulled=false;group.add(men,pups,leads);walkers={list,dogs,men,pups,leads}}
   function stroll(dt,me){const w=walkers;if(!w||!w.list)return;const{list,dogs,men,pups,leads}=w,line=leads.geometry.attributes.position;
