@@ -17,6 +17,11 @@ if m:
   done
   echo "NOT FOUND: $1" | tee -a shots/result.txt; return 1
 }
+see() { # what is on the screen, without scrolling
+  adb shell rm -f /sdcard/u.xml; timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -qiF "text=\"$1\""; }
+expect() { see "$1" || echo "MISSING: $1 ($2)" | tee -a shots/result.txt; }
+unwanted() { ! see "$1" || echo "UNWANTED: $1 ($2)" | tee -a shots/result.txt; }
+back() { adb shell input keyevent 4; sleep 3; }
 press() { adb shell am start -n $A/.MainActivity --es press $1 > /dev/null; sleep 1; }
 adb install -r -g apk/BikeTrainer.apk
 adb logcat -c
@@ -42,7 +47,15 @@ sleep 30; shot 11-world
 adb shell input tap 540 1440; sleep 85; shot 11-world-chosen   # the first world in the list: nothing loads before this
 press start; sleep 45; shot 12-world-ride
 press end; sleep 25; shot 16-ask-again; press again; sleep 12; shot 17-again
-press numbers; sleep 3; shot 13-world-numbers
+# Back during a ride in a world asks, and never shows the plain numbers
+back; shot 13-world-leave; expect "Leave the ride?" "back swipe"; unwanted "3D view" "back swipe"
+back; unwanted "Leave the ride?" "back again keeps riding"
+back; tap "Pause"; back; shot 13b-world-leave-paused; unwanted "Pause" "already paused"; tap "Back to the ride"
+press resume; sleep 2
+# Android closes the app's screen while you are away: coming back goes to the road
+adb shell settings put global always_finish_activities 1; adb shell input keyevent 3; sleep 3
+adb shell am start -n $A/.MainActivity --ez demo true; sleep 8; shot 13c-world-return; unwanted "3D view" "coming back"
+adb shell settings put global always_finish_activities 0
 press finish; sleep 4; shot 14-world-summary
 # A workout seen in the 3D view
 tap Done; tap "Tempo 4 x 8 min"; tap Start; sleep 5
@@ -57,7 +70,7 @@ press finish; sleep 4; tap Done; tap Settings
 adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity; sleep 6
 tap "Try it"; sleep 30; shot 22-try-choose
 adb shell input tap 540 1440; sleep 100; shot 23-try-riding
-press numbers; sleep 3; shot 24-try-numbers
+back; shot 24-try-leave; expect "Leave the ride?" "Try it"; tap "Keep riding"
 press finish; sleep 6; shot 25-try-finished
 # Start with no trainer: the connect box opens where you are, and offers Try it
 tap "Free ride"; tap Start; sleep 3; shot 26-connect-box; tap Close
@@ -65,6 +78,7 @@ adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -iE "AndroidRuntime|FATAL|$A" | tail -80 > shots/log.txt
 adb logcat -d | grep -iE "CONSOLE|WebGL" | tail -30 > shots/web.txt
+if grep -qE "^(MISSING|UNWANTED)" shots/result.txt 2>/dev/null; then cat shots/result.txt; exit 1; fi
 if grep -q "$A" shots/crash.txt; then echo "CRASHED" | tee -a shots/result.txt; cat shots/crash.txt; exit 1; fi
 echo "No crash" | tee -a shots/result.txt
 adb logcat -d | grep -F "chromium" | grep -iE "console|error" | tail -30 > shots/web.txt
