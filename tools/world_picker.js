@@ -3,7 +3,7 @@
 const PICKER=(()=>{
   const WORD=['','Easy','Moderate','Hard','Very hard','Extreme'],COL=['','#6fd08c','#6fd08c','#f0c454','#f29a4a','#ee6a5f'];
   // ride, name, place, difficulty 1-5 (0: running only), one line
-  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
+  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['central-park','Central Park','New York, USA',2,'One lap of the park drive on a summer weekend.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
     ['amsterdam','Amsterdam, Edam, Purmerend','Netherlands',2,'Canals, meadows and harbour villages.'],['velodrome','Velodrome race','Indoor track',3,'30 laps against seven riders matched to your FTP.'],
     ['bolivia','Death Road','Bolivia',2,'A long descent on gravel beside the drop.'],['champlain','Champlain Lookout','Gatineau Park, Canada',2,'A short forest climb to the lookout.'],
     ['pollenca','Port de Pollença','Mallorca, Spain',3,'Seafront, bay road and a climb to La Victoria.'],['rushmore','Mount Rushmore loop','South Dakota, USA',4,'Rolling hills with four familiar faces.'],

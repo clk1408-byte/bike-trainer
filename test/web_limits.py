@@ -33,7 +33,7 @@ with sync_playwright() as p:
                     if v > top.get(n, 0): top[n] = v; where[n] = round(d)
             g.evaluate("gc()"); u = c.send("Runtime.getHeapUsage"); m = (u["usedSize"] + u.get("embedderHeapUsedSize", 0) + u.get("backingStorageSize", 0)) / 1e6
             if m > top["memory"]: top["memory"] = round(m); where["memory"] = round(d)
-        W = DOCS; top["download"] = round(sum(os.path.getsize(os.path.join(W, f)) for f in os.listdir(W) if f in (ride + ".json", ride + "-map.json", ride + "-scan.bin")) / 1e6, 1)
+        W = DOCS; top["download"] = round(sum(os.path.getsize(os.path.join(W, f)) for f in os.listdir(W) if f in (ride + ".json", ride + "-map.json", ride + "-scan.bin", ride + "-music.json")) / 1e6, 1)
         b.close(); print("%-12s" % ride, "  ".join("%s %s%s" % (n, format(v, ","), " at %.1f km" % (where[n] / 1000) if n in where else "") for n, v in top.items()), *err, flush=True)
         for n, v in top.items():
             lim = LIM[n.split()[0]]; k = KNOWN.get(ride, {}).get(n)

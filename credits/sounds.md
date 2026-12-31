@@ -74,3 +74,15 @@ From freesound.org, picked by ear; cut short, made mono, some cleaned of backgro
 | Racing car braking | [44289](https://freesound.org/s/44289/) | rfhache | CC BY 4.0 |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ . Do not add NonCommercial recordings.
+
+## The quartet in Central Park
+Recordings by Kevin MacLeod, chosen by Christian. Each is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the app plays the first 90 seconds,
+in mono, with soft ends and its loudness changed (`tools/park_quartet.py` makes `android/assets/world/central-park-music.json`).
+Titles, instruments and licences read from incompetech.com on 2026-12-31.
+
+| Song | By | Licence | Who is seen playing |
+|---|---|---|---|
+| "Study And Relax" | Kevin MacLeod (incompetech.com) | CC BY 4.0 | saxophone, piano, bass, percussion |
+| "Sidewalk Shade" (slower version) | Kevin MacLeod (incompetech.com) | CC BY 4.0 | vibraphone, piano, bass, drums |
+| "Shades of Spring" | Kevin MacLeod (incompetech.com) | CC BY 4.0 | piano, bass, drums |
+| "Backbay Lounge" | Kevin MacLeod (incompetech.com) | CC BY 4.0 | guitar, piano, bass, drums |
