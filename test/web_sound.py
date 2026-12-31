@@ -11,7 +11,7 @@ def check(what, ok, more=""):
     global n; n += 1
     assert ok, "%s %s" % (what, more)
 PLAY = """async([y,d,ev,v])=>{await rideWorld.samples.ready;const S=rideWorld.sound,c=new OfflineAudioContext(2,24000*8,24000),N=S.make(c),m=S.mixAt(y,d,v||0);N.out.gain.value=.8;N.water.gain.value=m.water;N.tyre.gain.value=m.tyre;
-if(ev){if(m.birds>.2){N.sing(.5);N.sing(1.5)}if(m.drips>.2){N.drop(.5);N.drop(3);N.drop(5)}if(ev>1)N.honk(4,.12)}const b=await c.startRendering(),o=new Int16Array(b.length*2);for(let k=0;k<2;k++){const x=b.getChannelData(k);for(let i=0;i<x.length;i++)o[i*2+k]=Math.max(-1,Math.min(1,x[i]))*32767}const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return[btoa(s),m]}"""
+if(ev){if(m.birds>.2){const h={gain:.012,pan:0,cut:9000};N.place(.5,'andes1',h,1);N.place(1.5,'andes2',h,1)}if(m.drips>.2){N.drop(.5);N.drop(3);N.drop(5)}if(ev>1)N.honk(4,.12)}const b=await c.startRendering(),o=new Int16Array(b.length*2);for(let k=0;k<2;k++){const x=b.getChannelData(k);for(let i=0;i<x.length;i++)o[i*2+k]=Math.max(-1,Math.min(1,x[i]))*32767}const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return[btoa(s),m]}"""
 db = lambda x: 20 * np.log10(max(float(np.sqrt((x ** 2).mean())), 1e-6))
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--mute-audio"])
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     X = {}
     for name, y, d, ev in (("top", 4600, 500, 1), ("gravel", 2900, 35000, 1), ("falls", 2300, 42063, 1), ("low", 1300, 58000, 1), ("horn", 2500, 40000, 2)):
         s, m = g.evaluate(PLAY, [y, d, ev]); x = np.frombuffer(base64.b64decode(s), np.int16).reshape(-1, 2); w = wave.open("%s/sound-%s.wav" % (out, name), "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(24000); w.writeframes(x.tobytes()); w.close()
-        x = x.astype(float) / 32768; X[name] = x; print("  %-10s %6.1f dB, peak %.2f" % (name, db(x), abs(x).max()), {k: round(v, 3) for k, v in m.items() if not isinstance(v, bool)}); check(name + ": never too loud", abs(x).max() < .9 and db(x) < -30, (db(x), abs(x).max()))
+        x = x.astype(float) / 32768; X[name] = x; print("  %-10s %6.1f dB, peak %.2f" % (name, db(x), abs(x).max()), {k: round(v, 3) for k, v in m.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}); check(name + ": never too loud", abs(x).max() < .9 and db(x) < -30, (db(x), abs(x).max()))
         j = np.abs(np.diff(x.mean(1))); check(name + ": no clicks", j.max() < .5, j.max())
     back = lambda k: db(X[k][-int(24000 * .8):])   # without a bird or a horn
     for k in ("top", "gravel", "low", "horn"): check(k + ": nothing sounds all the time", back(k) < -90, back(k))
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     o, ev = go("amsterdam", 1500, 40); check("bikes are heard, and not all the time", 0 < (o[:, 1] > .003).mean() < .5, (o[:, 1] > .003).mean()); o, ev = go("champlain", 5000, 10); check("nothing drives at Champlain: no engine", o[:, 0].max() == 0)
     # each voice by itself: soft enough, and over within a few seconds
     V = g.evaluate("""async()=>{await rideWorld.samples.ready;const S=rideWorld.sound,r={},one=async(n,f)=>{const c=new OfflineAudioContext(2,24000*11,24000),N=S.make(c);N.out.gain.value=.8;f(N);const b=await c.startRendering(),x=b.getChannelData(0),y=b.getChannelData(1);let m=0,e=0,z=0;for(let i=0;i<x.length;i++){const a=Math.max(Math.abs(x[i]),Math.abs(y[i]));m=Math.max(m,a);if(i>24000*9.5)z=Math.max(z,a)}r[n]=[m,z]};
-      for(const k of['bell','clang','whistle'])await one(k,N=>N[k](.1,k==='whistle'?.035:.05,0));const c0=S.make(new OfflineAudioContext(2,24000,24000));for(const k in c0.calls)await one(k,N=>N.calls[k](.1,.055,0));for(const w of['north','dutch','med'])await one('bird '+w,N=>N.sing(.1,w));
+      for(const k of['bell','clang','whistle'])await one(k,N=>N[k](.1,k==='whistle'?.035:.05,0));const c0=S.make(new OfflineAudioContext(2,24000,24000));for(const k in c0.calls)await one(k,N=>N.calls[k](.1,.055,0));for(const w of['north1','bird1','med1','andes1','mtlSparrow'])await one('bird '+w,N=>N.place(.1,w,{gain:.014,pan:0,cut:16000,rate:1},w==='andes1'));
       for(const k of['car','van','bus','moto','tractor','truck','truckSlow','boat1','boat2'])await one(k,N=>N.pass(k,.1,1,0,0));await one('horn',N=>N.honk(.1,.12));await one('drop',N=>N.drop(.1));await one('steam',N=>N.play('steam',.1,.044,0));await one('freewheel',N=>{N.free.gain.setValueAtTime(.035,0);N.free.gain.setValueAtTime(0,5)});
       for(const[k,a]of[['run',.05],['train',.11]])await one(k,N=>{N[k].gain.setValueAtTime(a,0);N[k].gain.setValueAtTime(0,5)});return r}"""); print("  voices      ", {k: round(v[0], 3) for k, v in V.items()})
     check("every voice is heard, softly, and stops", all(.008 < m < .4 and z < .001 for m, z in V.values()), V); check("no errors", not bad, bad); b.close()
