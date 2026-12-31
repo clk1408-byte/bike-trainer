@@ -389,7 +389,6 @@ public final class MainActivity extends Activity {
             devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
         }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
-        devices.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         int ftp = Store.ftp(this);
         LinearLayout test = card(col, "FTP");
@@ -408,6 +407,7 @@ public final class MainActivity extends Activity {
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
         virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
+        virtual.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
