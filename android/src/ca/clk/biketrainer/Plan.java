@@ -125,7 +125,7 @@ public final class Plan {
     }
 
     public static Plan freeRun() {
-        return new Plan("Free run", "The app records your run. Set speed and incline on the treadmill itself.", "180:00@free");
+        return new Plan("Free run", "The app records your run.", "180:00@free");
     }
 
     public static Plan freeRide() {
