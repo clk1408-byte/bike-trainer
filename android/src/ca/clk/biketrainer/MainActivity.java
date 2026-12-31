@@ -344,15 +344,26 @@ public final class MainActivity extends Activity {
             Updater.Step s = Updater.step;
             boolean busy = s == Updater.Step.CHECKING || s == Updater.Step.LOADING;
             c.setVisibility(always || s == Updater.Step.READY || s == Updater.Step.LOADING || s == Updater.Step.ASKING || s == Updater.Step.FAILED ? View.VISIBLE : View.GONE);
-            now.setText(s == Updater.Step.NEWEST ? "You have the newest version, " + version() + "."
+            now.setText(smallBuild(s == Updater.Step.NEWEST ? "You have the newest version, " + version() + "."
                     : s == Updater.Step.READY ? "Version " + Updater.name + " is ready. You have " + version() + ". Your rides and settings stay."
                     : s == Updater.Step.LOADING ? "Downloading version " + Updater.name + ". Keep the app open."
                     : s == Updater.Step.ASKING ? "Version " + Updater.name + " is downloaded. The app closes while Android installs it."
-                    : s == Updater.Step.FAILED ? Updater.problem : "You have version " + version() + ".");
+                    : s == Updater.Step.FAILED ? Updater.problem : "You have version " + version() + "."));
             b.setText(s == Updater.Step.READY ? "Update (" + Updater.megabytes() + ")" : s == Updater.Step.LOADING ? Updater.percent + "%"
                     : s == Updater.Step.ASKING ? "Install" : s == Updater.Step.CHECKING ? "Looking…" : s == Updater.Step.FAILED ? "Try again" : "Check for updates");
             b.setEnabled(!busy);
         };
+    }
+
+    /** "Version 2.0 (build 310)": the build number in small print. */
+    private static CharSequence smallBuild(String s) {
+        android.text.SpannableString out = new android.text.SpannableString(s);
+        for (int a = s.indexOf("(build "), b; a >= 0; a = s.indexOf("(build ", b)) {
+            b = s.indexOf(')', a) + 1;
+            if (b <= 0) break;
+            out.setSpan(new android.text.style.RelativeSizeSpan(.75f), a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return out;
     }
 
     // ---- HOME ----

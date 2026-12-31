@@ -20,7 +20,7 @@ what() { # what is on the screen, for the log
   adb shell dumpsys window | grep -m1 mCurrentFocus; see | grep -o ' text="[^"]\+"' | head -40; adb logcat -d -b crash | tail -30; adb logcat -d | grep -E 'ActivityTaskManager: START|PackageInstaller|ActivityManager: Killing' | tail -15
 }
 down() { for i in 1 2 3 4 5; do adb shell input swipe 500 1700 500 700 200; done; sleep 1; }
-version() { adb shell dumpsys package $A | grep -m1 -o 'versionName=[0-9.]*'; }
+version() { adb shell dumpsys package $A | grep -m1 -o 'versionCode=[0-9]*'; }  # the build number
 cp apk/BikeTrainer.apk "$W/keep.apk"; [ -f apk/version.json ] && cp apk/version.json "$W/keep.json"
 build() { UPDATE_FROM=http://localhost:8099/ GITHUB_RUN_NUMBER=$1 bash android/build.sh > "$W/build.txt" 2>&1 || { cat "$W/build.txt"; exit 1; }; }
 # One key for every version built here, and the old app signed as the phones out there have it: with the retired key only.
@@ -33,29 +33,29 @@ offer 2; cp "$W/old.apk" apk/BikeTrainer.apk
 (cd "$W/web" && exec python3 -m http.server 8099 > "$W/http.txt" 2>&1) & S=$!; trap 'kill $S' EXIT
 adb reverse tcp:8099 tcp:8099; adb uninstall $A > /dev/null; adb install apk/BikeTrainer.apk; cp "$W/keep.apk" apk/BikeTrainer.apk; [ -f "$W/keep.json" ] && cp "$W/keep.json" apk/version.json
 for p in BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb shell pm grant $A android.permission.$p; done
-[ "$(version)" = versionName=1.1 ]; say $? "the old version is installed"
+[ "$(version)" = versionCode=1 ]; say $? "the old version is installed"
 adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 see | grep -q "A new version is ready"; say $? "the app asks about the new version when it opens"; shot 29-update-popup; tap Later
 tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
 # a download that is not what was promised is refused
 mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
 tap 'Update [(][^"]*'; shot 31-update-allow; tap Continue; sleep 3; what; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
-see | grep -q "Try again"; say $? "a damaged download is refused"; shot 33-update-damaged; [ "$(version)" = versionName=1.1 ]; say $? "and the old version is still there"
+see | grep -q "Try again"; say $? "a damaged download is refused"; shot 33-update-damaged; [ "$(version)" = versionCode=1 ]; say $? "and the old version is still there"
 mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update [(][^"]*'; sleep 4; what; shot 34-update-question
 # Cancel, then again
 tap Cancel; sleep 2; tap 'Update [(][^"]*'; sleep 4; tap Update; sleep 15
-[ "$(version)" = versionName=1.2 ]; say $? "the new version is installed"
+[ "$(version)" = versionCode=2 ]; say $? "the new version is installed"
 adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated[^"]*'; sleep 5; shot 36-update-opened
 see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
 down; tap Settings; sleep 1; down; tap 'Check for updates|Looking…'; sleep 4
-see | grep -q "You have the newest version, 1.2"; say $? "nothing newer: it says so"; shot 37-update-newest
+see | grep -q "You have the newest version, $(cat android/version.txt) (build 2)"; say $? "nothing newer: it says so"; shot 37-update-newest
 # and the version after that, again with the button: the app is now on the new key
 offer 3; tap 'Check for updates'; sleep 4; tap 'Update [(][^"]*'; sleep 4; what; tap Update; sleep 15
-[ "$(version)" = versionName=1.3 ]; say $? "the version after that installs too"
+[ "$(version)" = versionCode=3 ]; say $? "the version after that installs too"
 # a fake signed with the retired key alone, the one anybody can download, is now refused
 build 4; retired "$W/fake.apk"; R=$(adb install -r "$W/fake.apk" 2>&1); echo "$R"
 echo "$R" | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE; say $? "an app signed only with the retired key is refused"
-[ "$(version)" = versionName=1.3 ]; say $? "and the good version is still there"
+[ "$(version)" = versionCode=3 ]; say $? "and the good version is still there"
 adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 down; tap Settings; sleep 1; down; kill $S; tap 'Check for updates'; sleep 3; see | grep -q "phone is online"; say $? "without internet: it says so"; shot 38-update-offline
 adb logcat -d -b crash | grep -q $A && { adb logcat -d -b crash | tail -40; say 1 "no crash"; }

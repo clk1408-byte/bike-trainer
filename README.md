@@ -1,17 +1,17 @@
 # GPX Ride World
 
-A free, open-source app for riding and running real roads indoors, on a smart trainer or treadmill, on an Android phone or a laptop. It is free to use, with no ads and no account. It talks to the trainer directly over Bluetooth. What leaves your device, and how to delete it, is on the app's [About page](https://clk1408-byte.github.io/bike-trainer/docs/about.html).
+A free, open-source app for riding and running real roads indoors, on a smart trainer or treadmill, on an Android phone or a laptop. It is free to use, with no ads and no account. It talks to the trainer directly over Bluetooth. What leaves your device, and how to delete it, is on the app's [About page](https://gpxrideworld.com/about.html).
 
 Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (tried on a real one). What else should work is on the About page.
 
 ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, crash-safe recording, Strava upload.
 
-Install: open [the website](https://clk1408-byte.github.io/bike-trainer/docs/) on the phone and tap Get the Android app.
+Install: open [the website](https://gpxrideworld.com/) on the phone and tap Get the Android app.
 
 Update: when there is a new version, the home screen shows an Update button (also in Settings, "Check for updates"). It installs over the old one: never uninstall first, because that deletes your rides and settings. On the laptop the page renews itself when you open it, and Setup has the same button. `Updater.java` reads `apk/version.json`, which `android/build.sh` writes; `test/update.sh` tries a whole update in an emulator.
 
 ## Laptop version
-https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files; with a Pi set up for it, they go to Strava by themselves (see Group rides).
+https://gpxrideworld.com/ in Chrome or Edge on a computer with Bluetooth (Safari and Firefox can't reach a trainer). The same roads, workouts and group rides. Roads, settings and rides stay on the laptop, and it opens without internet after the first visit. Rides are saved as .fit files; with a Pi set up for it, they go to Strava by themselves (see Group rides).
 
 - `web/core.js`: the Android classes again in JavaScript; `test/web_core.js` checks that both give the same answers.
 - `web/ride.js`: Bluetooth, recording and the setup screen. It gives the 3D page the same `App` object as Android does.
@@ -85,7 +85,7 @@ An older Pi needs the newer server: run the first two commands above again. Stra
 To take it off the internet: `sudo tailscale funnel --https=8443 off`. To remove it: `sudo systemctl disable --now ride-server`.
 
 ### Strava uploads
-A web page or a public app can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`clk1408-byte.github.io`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. After that, anyone with the app connects by signing in to Strava: on the phone Settings, Connect Strava; on the laptop Setup, Strava, Connect. No group and no key to type. The Pi has to be on when someone connects or uploads. It keeps each rider's permission and first name; rides are not kept. Strava limits how many people can connect. A phone can use its own Strava app instead ("Use my own Strava key instead").
+A web page or a public app can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`gpxrideworld.com`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. After that, anyone with the app connects by signing in to Strava: on the phone Settings, Connect Strava; on the laptop Setup, Strava, Connect. No group and no key to type. The Pi has to be on when someone connects or uploads. It keeps each rider's permission and first name; rides are not kept. Strava limits how many people can connect. A phone can use its own Strava app instead ("Use my own Strava key instead").
 
 ## Trainer list
 When a ride ends, finished or not, the app sends one anonymous line to the Pi: trainer model (serial number and owner's name removed), what it sent (watts, cadence, speed), whether it took resistance, minutes, dropouts, kind of device and app version. A connection that fails is reported too, with the step that failed. No names, and riders can turn it off in Settings. It works without joining a group. Read it on the Pi with `sudo cat /var/lib/private/ride-server/trainers.log`.

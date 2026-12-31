@@ -35,7 +35,7 @@ def line(j, today):
     parts = [today, "rode %d min" % number(j.get("mins"), 1000) if j["result"] == "rode" else "FAILED: " + FAILED[j["result"]], name + (" (%s)" % kind if kind else "")]
     if j["result"] == "rode":
         parts += ["watts %s, cadence %s, speed %s, resistance %s" % (yes("watts"), yes("cadence"), yes("speed"), RESISTANCE.get(j.get("resistance"), "not used")), "dropouts %d" % number(j.get("drops"), 999)]
-    parts += [", ".join(x for x in (word(j.get("device"), 10), word(j.get("system"), 30)) if x), "app " + (word(j.get("app"), 16) or "?")]
+    parts += [", ".join(x for x in (word(j.get("device"), 10), word(j.get("system"), 30)) if x), "app " + (word(j.get("app"), 24) or "?")]
     return " | ".join(parts)
 
 

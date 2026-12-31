@@ -8,8 +8,9 @@ SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
 # Newest stable platform (skip previews like android-38.0-beta1)
 JAR="$(ls -d "$SDK"/platforms/android-* | grep -E '/android-[0-9]+$' | sort -V | tail -1)/android.jar"
-VERSION_CODE="${GITHUB_RUN_NUMBER:-1}"
-echo "build-tools: $BT"; echo "platform: $JAR"; echo "version: $VERSION_CODE"
+VERSION_CODE="${GITHUB_RUN_NUMBER:-1}"  # the build number: counts every build, never resets, and is what phones compare
+VERSION_NAME="$(tr -d '[:space:]' < version.txt) (build $VERSION_CODE)"  # what people see; version.txt holds 2.0, 2.1, ...
+echo "build-tools: $BT"; echo "platform: $JAR"; echo "version: $VERSION_NAME"
 
 rm -rf build && mkdir -p build/classes build/dex build/gen ../apk
 
@@ -24,7 +25,7 @@ fi
 "$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest $MANIFEST -A assets build/res.zip \
   --java build/gen --auto-add-overlay \
   --min-sdk-version 33 --target-sdk-version 34 \
-  --version-code "$VERSION_CODE" --version-name "1.$VERSION_CODE"
+  --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
 
 javac -source 8 -target 8 -nowarn -Xlint:-options -encoding UTF-8 -classpath "$JAR" -d build/classes \
   $(find src build/gen -name '*.java')
@@ -58,7 +59,7 @@ NOW=$(signer)
 [ -n "$NOW" ] && [ -n "$RETIRED" ] && [ "$NOW" != "$RETIRED" ] || { echo "the app is not signed with a new key" >&2; rm ../apk/BikeTrainer.apk; exit 1; }
 echo "signer: $NOW"
 # What the Update button in the app reads
-printf '{"code": %s, "name": "1.%s", "size": %s, "sha256": "%s"}\n' "$VERSION_CODE" "$VERSION_CODE" \
+printf '{"code": %s, "name": "%s", "size": %s, "sha256": "%s"}\n' "$VERSION_CODE" "$VERSION_NAME" \
   "$(stat -c %s ../apk/BikeTrainer.apk)" "$(sha256sum ../apk/BikeTrainer.apk | cut -d' ' -f1)" > ../apk/version.json
 cat ../apk/version.json
 ls -l ../apk/BikeTrainer.apk
