@@ -26,7 +26,7 @@ const COMPANY=(()=>{
     for(const k in bodies)group.add(...bodies[k]);scene.add(group)}
   function clear(){list=[];last=null;mine=myCalls=0;if(group){scene.remove(group);group=null}}
   const mx=new T.Matrix4(),qt=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),ps=new T.Vector3(),sc=new T.Vector3(),fw=new T.Vector3();
-  function step(dt){if(!on()){if(group)clear();return}if(!group)make();dt=Math.min(dt||0,.1);const me=st.real??st.d,v0=st.v||0,first=last===null||Math.abs(me-last)>120;if(first)list=[];last=me;arrive(dt,me,v0,first);const my=APP.where().o;
+  function step(dt){if(!on()){if(group)clear();return}if(!group)make();dt=Math.min(dt||0,.1);const me=st.real??st.d,v0=st.v||0,first=last===null||Math.abs(me-last)>120;if(first)list=[];last=me;arrive(dt,me,v0,first);const my=APP.where().o,all=APP.bunch();
     list=list.filter(p=>p.d-me<AHEAD+10&&p.d-me>-BEHIND-10&&p.d>4&&p.d<R.len-4&&(p.dir>0||!cut(p.d,p.d)));
     for(const p of list){const e=p.d-me,lim=edge(p.d);let v=p.foot?p.top:clamp(p.top*(1-slope(p.d)*p.dir*6),2.4,14),o=Math.min(p.o0,lim);if(!p.foot)v=Math.min(v,bendMax(p.d));
       if(!p.foot)for(const r of list)if(r!==p&&r.dir===p.dir){const g=(r.d-p.d)*p.dir;if(g>0&&g<(race()?12:9)&&Math.abs(r.o-p.o)<.75&&v>r.v){if(r.o>1.1)o=Math.min(o,r.o-1);else if(g<4)v=Math.min(v,r.v*.96)}
@@ -35,7 +35,9 @@ const COMPANY=(()=>{
       if(p.dir>0){/* racers stay out of each other's draft: whoever is close behind the rider is already out to the left */
         const side=Math.abs(e)<3.5?(p.o>=my&&lim>=my+.7?1:-1):race()&&e<0&&e>-18?-1:p.foot||p.v<v0?(e>0&&e<10+(v0-p.v)*4?(lim>=my+.7?1:-1):0):e<0&&e>-16?-1:0;
         if(side>0)o=Math.min(lim,Math.max(o,my+1.15));else if(side<0)o=Math.min(o,my-1.2)}
-      p.v+=clamp(v-p.v,-2.5*dt,.9*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.8),-1.2*dt,1.2*dt);p.run+=dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:slope(p.d)*p.dir<-.03?0:p.k==='city'?6.4:8.8);p.spin+=p.v*dt/.34}
+      p.v+=clamp(v-p.v,-2.5*dt,.9*dt);p.d+=p.dir*p.v*dt;p.o+=clamp((o-p.o)*Math.min(1,dt*1.8),-1.2*dt,1.2*dt);
+      /* whatever happens, never inside a rider of the group */
+      if(!race()||p.dir>0)for(const r of all){if(Math.abs(p.d-r.d)>1.9)continue;const q=p.o*p.dir-r.o;if(Math.abs(q)<.65)p.o=(r.o+(q<0?-.65:.65))*p.dir}p.run+=dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:slope(p.d)*p.dir<-.03?0:p.k==='city'?6.4:8.8);p.spin+=p.v*dt/.34}
     /* the nearest first, and only as many as there is room for in the picture */
     const i0=ren.info.render;let room=338000-(i0.triangles-mine),calls=250-(i0.calls-myCalls);mine=myCalls=0;cam.getWorldDirection(fw);const n={};for(const k in bodies)n[k]=[0,0];
     for(const p of[...list].sort((a,b)=>Math.abs(a.d-me)-Math.abs(b.d-me))){const h=way(p.d),at=soft(p.d),q=p.dir<0&&race()?over(p.d):[0,0,0],w=[at[0]+q[0]-Math.cos(h)*p.o*p.dir,at[1]+q[1]+Math.sin(h)*p.o*p.dir];if(Math.abs(fw.y)<.9&&(w[0]-cam.position.x)*fw.x+(w[1]-cam.position.z)*fw.z<-4)continue;const B=bodies[p.k];let l=Math.hypot(w[0]-cam.position.x,w[1]-cam.position.z)<26&&n[p.k][0]<4&&room>B[0].userData.cost+4000?0:1;const m=B[l],i=n[p.k][l],c=l?1:2;if(i>=m.instanceMatrix.count||room<m.userData.cost||!i&&calls<c)continue;n[p.k][l]++;if(!i){calls-=c;myCalls+=c}room-=m.userData.cost;mine+=m.userData.cost;
