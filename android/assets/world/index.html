@@ -1895,7 +1895,7 @@ const CIRCUIT=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const WALL=8.4,KEEP=520; // metres from the middle of the road to the walls; how far round the camera a piece is shown
   const on=()=>!!(R&&R.circuit&&R.scan);
-  let group=null,made=null,pieces=[],far=null,fans=null,life=[],flag=null,confetti=null,car=null,plan=null,clock=0,last=null,crowdOn=false,rung=false,done=false,share=1;
+  let group=null,made=null,pieces=[],far=null,fans=null,life=[],flag=null,car=null,plan=null,clock=0,last=null,crowdOn=false,rung=false,done=false;
   /* ---- places along the road: d metres along, o metres to the right of its middle ---- */
   const LAP=()=>R.circuit.lap,wrap=d=>((d%LAP())+LAP())%LAP();
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+SCAN.tilt(q,clamp(o,-6.4,6.4))+y,samp(R.z,q)+x/l*o]};
@@ -1974,19 +1974,106 @@ const CIRCUIT=(()=>{
   function people(body,list){const geo=body.geo(),n=list.length,P=new Float32Array(n*4),A=new Float32Array(n*4),m=new T.InstancedMesh(geo,W.mat,n),mx=new T.Matrix4(),q=new T.Quaternion(),up=V(0,1,0),sc=V(1,1,1);
     list.forEach((p,i)=>{const x=at(wrap(p.d),p.o),c=at(wrap(p.d),0),yaw=Math.atan2(c[0]-x[0],c[2]-x[2]);q.setFromAxisAngle(up,yaw+rr(-.25,.25));sc.setScalar(rr(.9,1.05));m.setMatrixAt(i,mx.compose(V(x[0],p.y??x[1],x[2]),q,sc));P.set(PAL(),i*4);A[i*4]=rr(0,TAU)});
     geo.setAttribute('iPal',new T.InstancedBufferAttribute(P,4));const run=new T.InstancedBufferAttribute(A,4);run.setUsage(T.DynamicDrawUsage);geo.setAttribute('iRun',run);m.frustumCulled=false;m.userData.run=run;return m}
-  /* the race finish: full stands, a wall of people, flags, the banner and the flag man */
-  function raceDay(){const g=new T.Group(),shapes=new Geo(),take=(l,n)=>{for(let i=l.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}return l.slice(0,n)};
-    g.add(people(W.sitter(0,0),take([...far.seats],110)));const rail=[];for(let d=-110;d<45;d+=1.05)for(const s of[-1,1]){if(s>0?d<-110||Math.random()<.45:Math.random()<.3)continue;rail.push({d:d+rr(-.3,.3),o:s*(s>0?WALL-.55:WALL+.9+rr(0,.7))})}
-    g.add(people(W.stander(0),take(rail,55)));
-    for(let d=-120;d<=40;d+=16)for(const s of[-1,1]){const p=at(wrap(d),s*(WALL+.25),3.1),col=any(['#c8262c','#f4f3ef','#1f5fa0','#e7b93c']);rod(shapes,p,[p[0],p[1]+2.2,p[2]],.04,'#cfd3d6',4);const q=at(wrap(d+1.5),s*(WALL+.25),3.1);quad(shapes,[p[0],p[1]+1.3,p[2]],[q[0],q[1]+1.45,q[2]],[q[0],q[1]+2.05,q[2]],[p[0],p[1]+2.2,p[2]],col,1)}
+  /* ---- the race finish, as big as a modern one: packed stands that jump and wave, pit crews, screens, arches, a podium, fireworks, coloured smoke,
+     confetti and five jets. A crowd of thousands is made of very simple people, all drawn at once; a few proper ones wave at the wall ---- */
+  const RIM=['#c8262c','#f4f3ef','#1f5fa0','#e7b93c','#4f9a58','#e2683c','#6a4c93','#17a2a8'],time={value:0};
+  /* one simple person: body, head and both arms in the air. part: 0 takes the person's own colour, 1 skin, 2 an arm, which waves */
+  function figure(){const P=[],N=[],A=[],C0=[];const add=(g,part,col)=>{const q=g.index?g.toNonIndexed():g,p=q.attributes.position.array,m=q.attributes.normal.array,k=C(col);for(let i=0;i<p.length;i+=3){P.push(p[i],p[i+1],p[i+2]);N.push(m[i],m[i+1],m[i+2]);A.push(part);C0.push(k.r,k.g,k.b)}};
+    add(new T.CylinderGeometry(.2,.16,.72,4,1,true).rotateY(TAU/8).translate(0,.36,0),0,'#ffffff');add(new T.OctahedronGeometry(.14).translate(0,.9,0),1,'#d3a079');
+    for(const s of[-1,1])add(new T.PlaneGeometry(.09,.52).translate(0,.26,0).rotateZ(-s*.45).translate(s*.2,.62,0),2,'#e2b18c');
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('part',new T.Float32BufferAttribute(A,1));g.setAttribute('color',new T.Float32BufferAttribute(C0,3));return g}
+  function crowd(list){const g=figure(),n=list.length,ph=new Float32Array(n),m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+    m.onBeforeCompile=s=>{s.uniforms.uT=time;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float part,phase;uniform float uT;')
+      .replace('#include <color_vertex>','vColor.xyz=color;\n#ifdef USE_INSTANCING_COLOR\nif(part<.5)vColor.xyz=instanceColor;\n#endif')
+      .replace('#include <begin_vertex>','vec3 transformed=position;if(part>1.5)transformed.x+=sin(uT*9.+phase*3.)*.16*(transformed.y-.6);transformed.y+=max(0.,sin(uT*5.2+phase))*.32;')};
+    m.customProgramCacheKey=()=>'racecrowd';
+    const I=new T.InstancedMesh(g,m,n),mx=new T.Matrix4(),q=new T.Quaternion(),up=V(0,1,0),sc=V(1,1,1);
+    list.forEach((p,i)=>{const x=at(wrap(p.d),p.o),c=at(wrap(p.d),0);q.setFromAxisAngle(up,Math.atan2(c[0]-x[0],c[2]-x[2])+rr(-.3,.3));sc.set(1,1,1).multiplyScalar(rr(1.15,1.38));I.setMatrixAt(i,mx.compose(V(x[0],p.y??x[1],x[2]),q,sc));I.setColorAt(i,C(any(RIM)));ph[i]=p.d*.22+rr(-.5,.5)}); // by the distance: a wave runs round the stands
+    g.setAttribute('phase',new T.InstancedBufferAttribute(ph,1));I.frustumCulled=false;return I}
+  /* soft round dots that can each have their own place and colour: fireworks, smoke and confetti */
+  function dots(n,size,soft,see=1){const p=new Float32Array(n*3).fill(-999),c=new Float32Array(n*3),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3));
+    const map=soft===null?null:LOOK.kit.paint(64,64,x=>{const r=x.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(soft,'rgba(255,255,255,.85)');r.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=r;x.fillRect(0,0,64,64)});
+    const m=new T.Points(g,new T.PointsMaterial({size,vertexColors:true,map,transparent:!!map,opacity:see,depthWrite:!map,fog:false,toneMapped:false}));m.frustumCulled=false;
+    const l=Array.from({length:n},()=>({life:0,v:[0,0,0],g:0,drag:0}));let next=0;
+    return{m,add(at_,v,col,life,grav=0,drag=0){const i=next;next=(next+1)%n;const q=l[i];q.life=life;q.v=v;q.g=grav;q.drag=drag;p.set(at_,i*3);const k=C(col);c.set([k.r,k.g,k.b],i*3);g.attributes.color.needsUpdate=true},
+      step(dt){for(let i=0;i<n;i++){const q=l[i];if(q.life<=0)continue;if((q.life-=dt)<=0){p[i*3+1]=-999;continue}const d=Math.max(0,1-q.drag*dt);q.v[0]*=d;q.v[2]*=d;q.v[1]=q.v[1]*d-q.g*dt;for(let j=0;j<3;j++)p[i*3+j]+=q.v[j]*dt}g.attributes.position.needsUpdate=true}}}
+  /* a big screen on two legs, facing back down the road */
+  function screen(d,o){const can=document.createElement('canvas');can.width=512;can.height=288;const map=new T.CanvasTexture(can);map.encoding=T.sRGBEncoding;
+    const G=new T.Group(),f=new Geo(),p=at(wrap(d),o),yaw=head(d);for(const u of[-1,1])box(f,p[0]+Math.cos(yaw)*u*4.6,p[1]-.3,p[2]-Math.sin(yaw)*u*4.6,.55,4.6,.55,yaw,'#3a3f46');box(f,p[0],p[1]+4.1,p[2],13.8,8,.5,yaw,'#14161a');G.add(solid(f,false));
+    const face=new T.Mesh(new T.PlaneGeometry(13.2,7.4),new T.MeshBasicMaterial({map,fog:false,toneMapped:false}));face.position.set(p[0]-Math.sin(yaw)*.3,p[1]+8.1,p[2]-Math.cos(yaw)*.3);face.rotation.y=yaw+Math.PI;G.add(face);
+    return{G,x:can.getContext('2d'),map}}
+  function paintScreens(togo){const won=done,blink=(clock*3|0)%2,secs=Math.round(st.t||0),time_=(secs>=3600?(secs/3600|0)+':'+String((secs/60|0)%60).padStart(2,'0'):(secs/60|0))+':'+String(secs%60).padStart(2,'0');
+    for(const s of screens){const x=s.x,w=512,h=288;x.fillStyle=won?(blink?'#c8102e':'#0b1d5c'):'#0b1020';x.fillRect(0,0,w,h);x.save();chequer(x,w,34,16,2);x.translate(0,h-34);chequer(x,w,34,16,2);x.restore();x.textAlign='center';x.textBaseline='middle';
+      const t=(text,y,size,col)=>{x.fillStyle=col;x.font='900 '+size+'px Arial,sans-serif';x.fillText(text,w/2,y,w-30)};
+      if(won){t('WINNER!',112,108,blink?'#ffe14a':'#ffffff');t('ALLEZ! '+(time_!=='0:00'?time_:''),215,52,'#ffffff')}else{t('FINAL LAP',92,76,blink?'#ffe14a':'#ffffff');t(Math.max(0,Math.round(togo/5)*5)+' m',196,110,'#ffffff')}s.map.needsUpdate=true}}
+  /* five jets of our own shape, in an arrow, with red, white and blue smoke */
+  const WING=[[0,0],[-9,-7],[9,-7],[-18,-14],[18,-14]],TRAIL=['#f4f3ef','#1f5fa0','#1f5fa0','#d22630','#d22630'];
+  function jets(){const g=new Geo(),a='#d9dde2',k='#1d2f7a';for(const[u,v]of WING){box(g,u,0,v,1,.9,7,0,a);rod(g,[u,.45,v+3.5],[u,.45,v+5.4],.3,k,6);for(const s of[-1,1]){quad(g,[u+s*.5,.4,v+1.5],[u+s*4.2,.4,v-2],[u+s*4.2,.4,v-3],[u+s*.5,.4,v-2.4],a,1);quad(g,[u+s*.4,.5,v-2.4],[u+s*2,.5,v-3.9],[u+s*2,.5,v-4.4],[u+s*.4,.5,v-3.6],k,1)}rod(g,[u,.8,v-3],[u,2.2,v-4],.12,k,4)}const m=solid(g,false);m.frustumCulled=false;m.visible=false;return m}
+  let throng=null,screens=[],fire=null,smoke=null,paper=null,squad=null,fly=null,passes=0,since=0,tFire=0,tCheer=0,tScreen=0,lamps=[];
+  function raceDay(){const g=new T.Group(),shapes=new Geo(),floor=at(0,0)[1],all=[];
+    const take=(l,n)=>{for(let i=l.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}return l.slice(0,n)};
+    // every seat taken, and more stands put up for the day before and after the permanent one
+    const more=[];stand(shapes,-250,STAND[0]-4,-1,7,more);stand(shapes,STAND[1]+4,150,-1,7,more);stand(shapes,PITS[1]+4,200,1,6,more);
+    all.push(...take([...far.seats],1100),...take(more,1000));
+    // on the roof of the pit building, along the pit wall and in front of the stands
+    const roof=floor;for(let d=PITS[0]+26;d<PITS[1]-2;d+=1.15)for(const o of[18.6,20.6,23])if(Math.random()<.8)all.push({d:d+rr(-.3,.3),o,y:roof+7.4+(o-15.8)*.038});
+    for(let d=-140;d<95;d+=.9){if(Math.random()<.7)all.push({d:d+rr(-.3,.3),o:-(WALL+1+rr(0,.6))});if(Math.random()<.55)all.push({d:d+rr(-.3,.3),o:9.7+rr(0,3),y:floor})}
+    throng=crowd(take(all,all.length));g.add(throng); // in mixed order, so that drawing fewer thins the crowd evenly
+    const rail=[];for(let d=-90;d<40;d+=2.6)for(const s of[-1,1])rail.push({d:d+rr(-.6,.6),o:s*(WALL-.55)});g.add(people(W.stander(0),take(rail,44)));
+    // flags on the walls
+    for(let d=-200;d<=130;d+=9)for(const s of[-1,1]){const p=at(wrap(d),s*(WALL+.25),3.1),col=any(RIM),q=at(wrap(d+2.2),s*(WALL+.25),3.1);rod(shapes,p,[p[0],p[1]+2.8,p[2]],.05,'#cfd3d6',4);quad(shapes,[p[0],p[1]+1.6,p[2]],[q[0],q[1]+1.8,q[2]],[q[0],q[1]+2.7,q[2]],[p[0],p[1]+2.9,p[2]],col,1)}
+    // arches over the road that count the rider in
+    for(const[d,text,col]of[[-200,'200 m','#1f5fa0'],[-100,'100 m','#c8262c']]){const n=18,P=(i,r)=>at(wrap(d),-Math.cos(i/n*Math.PI)*r,Math.sin(i/n*Math.PI)*r*.82);for(let i=0;i<n;i++)rod(shapes,P(i,WALL-.3),P(i+1,WALL-.3),.55,i%2?col:'#f4f3ef',7);
+      g.add(sign(512,128,words(text,'#ffffff',col),[at(wrap(d-.6),-2.6,5.2),at(wrap(d-.6),2.6,5.2),at(wrap(d-.6),2.6,6.5),at(wrap(d-.6),-2.6,6.5)]))}
+    // the podium, across the road past the line, with the winner's step left free and a gold cup on it
+    {const yaw=head(24),P=(o,y)=>at(24,o,y);for(const[o,h,col]of[[0,1.1,'#d4a62a'],[2,.75,'#b9bec4'],[-2,.5,'#b0713b']]){const p=P(o,0);box(shapes,p[0],p[1],p[2],1.9,h,1.3,yaw,'#f4f3ef');box(shapes,p[0],p[1]+h,p[2],1.95,.08,1.35,yaw,col)}
+      const c=P(0,1.18),gold='#e8b923';box(shapes,c[0],c[1],c[2],.5,.14,.5,yaw,'#5a3b1e');rod(shapes,[c[0],c[1]+.1,c[2]],[c[0],c[1]+.55,c[2]],.07,gold,8);ball(shapes,[c[0],c[1]+.86,c[2]],[.3,.36,.3],gold,12,6);for(const s of[-1,1]){const u=Math.cos(yaw)*s,v=-Math.sin(yaw)*s;rod(shapes,[c[0]+u*.28,c[1]+1.02,c[2]+v*.28],[c[0]+u*.5,c[1]+.85,c[2]+v*.5],.035,gold,5);rod(shapes,[c[0]+u*.5,c[1]+.85,c[2]+v*.5],[c[0]+u*.22,c[1]+.66,c[2]+v*.22],.035,gold,5)}
+      g.add(sign(1024,160,words('CHAMPION','#ffe14a','#14161a'),[at(25.4,-3.4,3.3),at(25.4,3.4,3.3),at(25.4,3.4,4.35),at(25.4,-3.4,4.35)]));for(const s of[-1,1])rod(shapes,at(25.45,s*3.5),at(25.45,s*3.5,4.35),.09,'#585e66',6)}
     g.add(solid(shapes,false));
-    g.add(sign(1024,150,(x,w,h)=>{chequer(x,w,h,32,5);x.fillStyle='#b3202a';x.fillRect(w*.17,8,w*.66,h-16);words('ARRIVÉE · FINISH','#fff',null,.62)(x,w,h)},[at(3.3,-7,7.5),at(3.3,7,7.5),at(3.3,7,9.5),at(3.3,-7,9.5)]));
+    g.add(sign(1024,190,(x,w,h)=>{chequer(x,w,h,32,6);x.fillStyle='#b3202a';x.fillRect(w*.14,8,w*.72,h-16);words('ARRIVÉE · FINISH','#fff',null,.68)(x,w,h)},[at(3.3,-9.3,7.5),at(3.3,9.3,7.5),at(3.3,9.3,10.9),at(3.3,-9.3,10.9)]));
+    // two big screens
+    screens=[screen(22,-15.5),screen(64,15)];for(const s of screens)g.add(s.G);
+    // the lamps on the gantry: red, then all green
+    lamps=[];for(let i=-2;i<=2;i++){const m=new T.Mesh(new T.SphereGeometry(.3,8,6),new T.MeshBasicMaterial({color:0xff2a20,fog:false,toneMapped:false}));m.position.set(...at(3.4,i*1.3,5.95));g.add(m);lamps.push(m)}
     // the flag man, on a small stand by the line
     const man=new T.Group(),base=new Geo(),p=at(9,-(WALL-1.6));box(base,p[0],p[1],p[2],1.2,.6,1.2,head(0),'#c8262c');box(base,p[0],p[1]+.6,p[2],.34,.85,.24,head(0),'#1d2430');box(base,p[0],p[1]+1.45,p[2],.5,.68,.3,head(0),'#f4f3ef');ball(base,[p[0],p[1]+2.33,p[2]],[.15,.17,.15],'#d9a47e');man.add(solid(base,true));
-    const pole=new T.Group(),stick=new Geo();rod(stick,[0,0,0],[0,1.5,0],.025,'#d8d4cc',5);pole.add(solid(stick,false));
-    const cloth=new T.PlaneGeometry(1.35,.9,12,6),cm=new T.Mesh(cloth,new T.MeshLambertMaterial({map:LOOK.kit.paint(384,256,(x,w,h)=>chequer(x,w,h,6,4)),side:T.DoubleSide,emissive:0x333333}));cm.position.set(.69,1.05,0);cm.frustumCulled=false;pole.add(cm);
+    const pole=new T.Group(),stick=new Geo();rod(stick,[0,0,0],[0,2,0],.035,'#d8d4cc',5);pole.add(solid(stick,false));
+    const cloth=new T.PlaneGeometry(2.1,1.4,12,6),cm=new T.Mesh(cloth,new T.MeshLambertMaterial({map:LOOK.kit.paint(384,256,(x,w,h)=>chequer(x,w,h,6,4)),side:T.DoubleSide,emissive:0x333333}));cm.position.set(1.07,1.3,0);cm.frustumCulled=false;pole.add(cm);
     pole.position.set(p[0],p[1]+1.95,p[2]);man.add(pole);g.add(man);flag={pole,cloth,flat:cloth.attributes.position.array.slice(),yaw:head(0)};
-    return g}
+    fire=dots(3200,2.4,.55);smoke=dots(900,3.6,.1,.55);paper=dots(2600,.14,null);squad=jets();g.add(fire.m,smoke.m,paper.m,squad);
+    fly=null;passes=0;since=0;tFire=tCheer=tScreen=0;return g}
+
+  /* ---- the sounds of the finish: recordings from world_samples.js, and air horns, bangs and jets made here ---- */
+  let fanAc=null,bus=null,hiss=null;
+  function speaker(){if(!SURPRISE.loud()||document.hidden)return null;try{if(!fanAc){fanAc=new(window.AudioContext||window.webkitAudioContext)();bus=fanAc.createDynamicsCompressor();bus.connect(fanAc.destination);hiss=fanAc.createBuffer(1,fanAc.sampleRate*3,fanAc.sampleRate);const x=hiss.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1}if(fanAc.state==='suspended')fanAc.resume().catch(()=>{});return fanAc}catch(e){return null}}
+  function hear(k,level){const c=speaker(),b=c&&SAMPLES.buf[k];if(!b)return;const s=c.createBufferSource(),g=c.createGain();g.gain.value=level/SAMPLES.rms[k];s.buffer=b;s.connect(g);g.connect(bus);s.start()}
+  const swell=(g,t,l)=>{g.gain.setValueAtTime(0,t);for(const[d,v]of l)g.gain.linearRampToValueAtTime(v,t+d)};
+  function rumble(type,f0,f1,secs,env,delay=0){const c=speaker();if(!c)return;const t=c.currentTime+delay,s=c.createBufferSource(),q=c.createBiquadFilter(),g=c.createGain();s.buffer=hiss;q.type=type;q.Q.value=.8;q.frequency.setValueAtTime(f0,t);q.frequency.exponentialRampToValueAtTime(f1,t+secs);swell(g,t,env);s.connect(q);q.connect(g);g.connect(bus);s.start(t,0,secs)}
+  function horns(){const c=speaker();if(!c)return;for(const[at_,len]of[[0,.25],[.32,.25],[.64,1.3]])for(const f of[370,466,554]){const t=c.currentTime+at_,o=c.createOscillator(),g=c.createGain();o.type='sawtooth';o.frequency.value=f*rr(.995,1.005);swell(g,t,[[.02,.05],[len-.05,.045],[len,0]]);o.connect(g);g.connect(bus);o.start(t);o.stop(t+len+.05)}}
+  /* a shell goes up somewhere beyond the line and bursts */
+  function burst(){const d=rr(35,170),s=Math.random()<.5?-1:1,p=at(wrap(d),s*rr(4,38)),y=p[1]+rr(17,38),col=any(['#e01010','#e8a800','#0f9d30','#0a4fe0','#9a20d0','#ee6a00','#d0107a']),two=Math.random()<.35?any(['#e8a800','#0a4fe0']):col,v=rr(9,15);
+    for(let i=0;i<170;i++){const a=rr(0,TAU),z=rr(-1,1),r=Math.sqrt(1-z*z),k=v*rr(.75,1);fire.add([p[0],y,p[2]],[Math.cos(a)*r*k,z*k+2,Math.sin(a)*r*k],i%3?col:two,rr(1.1,2),5,1.1)}
+    rumble('lowpass',900,90,.9,[[.005,.5],[.12,.2],[.9,0]],.15);if(Math.random()<.4)rumble('highpass',3000,5000,.8,[[.25,0],[.35,.07],[.8,0]],.3)}
+  function finale(dt,togo){time.value=clock;const near=togo<320,p0=at(0,0);if(done)since+=dt;const party_=done?since<40:near;
+    if(togo<12&&!done){done=true;since=0;horns();hear('roar1',.2);hear('roar2',.16);hear('cheerOnce',.14);for(let i=0;i<7;i++)burst();
+      for(let i=0;i<1400;i++)paper.add([p0[0]+rr(-14,14),p0[1]+rr(3,16),p0[2]+rr(-14,14)],[rr(-.6,.6),rr(-1.8,-.6),rr(-.6,.6)],any(RIM),rr(5,12))}
+    if(party_){
+      if((tFire-=dt)<=0){tFire=done?rr(.18,.45):togo<120?rr(.4,.8):rr(1,1.7);burst()}
+      if((tCheer-=dt)<=0){tCheer=done||togo<80?1.3:2.4;hear(any(['cheer1','cheer2','cheer3','cheer4']),done?.09:.03+.08*(1-togo/320));if(done&&Math.random()<.2)horns()}
+      // smoke in colours from along both walls, and more confetti falling
+      for(let i=done||togo<120?6:2;i>0;i--){const d=any([-55,-38,-22,-6,10,26,40]),s=Math.random()<.5?-1:1,q=at(wrap(d),s*(WALL-.2),1);smoke.add(q,[rr(-.5,.5),rr(1.6,3.2),rr(-.5,.5)],s<0?'#e0322b':'#1d5fd0',rr(1.4,2.6),-.1,.3)}
+      if(done||togo<60)for(let i=0;i<14;i++){const q=at(wrap(rr(-12,18)),rr(-9,9),rr(6,11));paper.add(q,[rr(-.5,.5),rr(-1.6,-.7),rr(-.5,.5)],any(RIM),6)}}
+    // the jets: once as the rider comes up to the line, and once more just after
+    if(!fly&&(passes===0&&togo<130||passes===1&&done&&since>9)){passes++;fly={t:0};rumble('bandpass',220,1500,4.5,[[2.6,.55],[3.3,.6],[4.5,0]],2.2)}
+    if(fly){fly.t+=dt;const along=-520+fly.t*105,yaw=head(0),fx=Math.sin(yaw),fz=Math.cos(yaw),b=at(0,0);squad.visible=true;squad.position.set(b[0]+fx*along,b[1]+31,b[2]+fz*along);squad.rotation.y=yaw;
+      WING.forEach(([u,v],i)=>{for(let k=0;k<2;k++){const a=along+v-4-k*105*dt/2;smoke.add([b[0]+fx*a+Math.cos(yaw)*u,b[1]+31.4,b[2]+fz*a-Math.sin(yaw)*u],[0,0,0],TRAIL[i],3.2)}});if(along>620){fly=null;squad.visible=false}}
+    fire.step(dt);smoke.step(dt);paper.step(dt);
+    // with a full group at the line there is not room for everybody: fewer onlookers, never more than the picture can take
+    {const t=ren.info.render.triangles;throng.count=Math.round(clamp(throng.count+(t>345000?-150:t<320000?40:0),600,throng.instanceMatrix.count))}
+    if((tScreen-=dt)<=0){tScreen=.16;paintScreens(togo)}
+    lamps.forEach((m,i)=>m.material.color.setHex(done?((clock*5+i|0)%2?0x40ff60:0xc8ffd0):togo>150-i*28?0x3a1214:0xff2a20));
+    if(flag){const{pole,cloth,flat,yaw}=flag,hot=togo<200?1:0,swing=Math.sin(clock*(hot?6.5:1.6))*(hot?1.05:.15);pole.rotation.set(0,yaw,swing,'YXZ');const a=cloth.attributes.position;for(let i=0;i<a.count;i++){const x=flat[i*3]+1.05;a.array[i*3+2]=Math.sin(x*4-clock*10)*.13*x}a.needsUpdate=true;cloth.computeVertexNormals()}
+    for(const m of fans.children)if(m.userData.run){const r=m.userData.run;for(let i=0;i<r.count;i++)r.array[i*4]+=dt*7;r.needsUpdate=true}}
 
   /* ---- what is far off: the dome on the next island, the casino, the city and the mountain, the big wheel, the old green bridge ---- */
   function distance(){const g=new Geo(),base=8;
@@ -2052,17 +2139,13 @@ const CIRCUIT=(()=>{
     if(gap>650||car.d>=R.len){dropCar()}}
   function dropCar(){if(!car)return;group&&group.remove(car.g);car.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});car=null;if(snd){snd.end();snd=null}}
 
-  /* ---- the sounds of the finish: the bell for the last lap, then the crowd. Recordings from world_samples.js ---- */
-  let fanAc=null,when=0;
-  function hear(k,level){if(!SURPRISE.loud()||document.hidden)return;try{if(!fanAc)fanAc=new(window.AudioContext||window.webkitAudioContext)();if(fanAc.state==='suspended')fanAc.resume().catch(()=>{});const b=SAMPLES.buf[k];if(!b)return;const s=fanAc.createBufferSource(),g=fanAc.createGain();g.gain.value=level/SAMPLES.rms[k];s.buffer=b;s.connect(g);g.connect(fanAc.destination);s.start()}catch(e){}}
-
   /* ---- last surprise ---- */
   let hogFlag=null;
   function mascot(){const h=hog();h.scale.setScalar(2.6);const g=new T.Group(),p=at(11,WALL-1.5),s=new Geo();rod(s,[0,0,0],[0,1.1,0],.02,'#d8d4cc',5);const m=new T.Mesh(new T.PlaneGeometry(.6,.42),new T.MeshLambertMaterial({map:LOOK.kit.paint(256,192,(x,w,hh)=>chequer(x,w,hh,5,4)),side:T.DoubleSide,emissive:0x333333}));m.position.set(.31,.9,0);const stick=new T.Group();stick.add(solid(s,false),m);stick.position.set(.45,.5,.5);
     const c=at(-20,0);h.position.set(0,0,0);g.add(h,stick);g.position.set(p[0],p[1],p[2]);g.rotation.y=Math.atan2(c[0]-p[0],c[2]-p[2]);hogFlag=stick;return g}
 
   /* ---- build and run ---- */
-  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];life=[];fans=null;flag=null;hogFlag=null;car=null;confetti=null;clock=0;last=null;crowdOn=rung=done=false;when=0;share=1;
+  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];life=[];fans=null;flag=null;hogFlag=null;car=null;clock=0;last=null;crowdOn=rung=done=false;
     for(let a=0;a<LAP();a+=200)piece(a);line();pits();
     far={seats:[]};{const g=new Geo(),seats=far.seats;stand(g,STAND[0],STAND[1],-1,9,seats);stand(g,2990,3050,turnAt(3060)>0?1:-1,7,[]);stand(g,760,820,turnAt(800)>0?1:-1,6,[]);group.add(solid(g,false))}
     // a few people sunning themselves in the empty stand
@@ -2077,21 +2160,9 @@ const CIRCUIT=(()=>{
     /* the last lap: once the line is well behind, the crowd turns out */
     const final=me>R.len-LAP()+260;if(final!==crowdOn){crowdOn=final;if(final){if(!fans){fans=raceDay();fans.add(mascot());group.add(fans)}}}
     if(fans)fans.visible=crowdOn&&R.len-me<750; // further back than that the finish is out of sight
-    if(before!==null&&me-before<60){const bell=R.len-LAP()+8;if(before<bell&&me>=bell&&!rung){rung=true;hear('lastlap',.09)}}
-    if(!crowdOn)return;const togo=R.len-me;
-    if(togo<260&&!done&&(when-=dt)<=0){when=togo<60?2.2:3.6;hear(any(['cheer1','cheer2','cheer3','cheer4']),.02+.06*(1-togo/260))}
-    if(togo<12&&!done){done=true;hear('roar1',.11);hear('cheerOnce',.09);party()}
-    if(flag){const{pole,cloth,flat,yaw}=flag,hot=togo<150?1:0,swing=Math.sin(clock*(hot?6:1.6))*(hot?1.05:.15);pole.rotation.set(0,yaw,swing,'YXZ');const a=cloth.attributes.position;for(let i=0;i<a.count;i++){const x=flat[i*3]+.69;a.array[i*3+2]=Math.sin(x*5-clock*9)*.12*x}a.needsUpdate=true;cloth.computeVertexNormals()}
-    if(hogFlag)hogFlag.rotation.z=Math.sin(clock*7)*.6;
-    if(fans&&togo<400)for(const m of fans.children)if(m.userData.run){const r=m.userData.run;for(let i=0;i<r.count;i++)r.array[i*4]+=dt*(togo<150?7:2.5);r.needsUpdate=true}
-    if(confetti)fall(dt);
-    /* with a full group at the line there is not room to draw everybody: fewer onlookers, never more than the picture can take */
-    if(fans&&fans.visible){const t=ren.info.render.triangles;share=clamp(share+(t>338000?-.12:t<300000?.03:0),.3,1);for(const m of fans.children)if(m.userData.run)m.count=Math.round(m.userData.run.count*share)}}
-  /* confetti over the line as the rider crosses it */
-  function party(){const n=500,p=new Float32Array(n*3),c=new Float32Array(n*3),o=at(R.len,0),col=['#c8262c','#f4f3ef','#1f5fa0','#e7b93c','#4f9a58'].map(C);
-    for(let i=0;i<n;i++){p.set([o[0]+rr(-7,7),o[1]+rr(3,11),o[2]+rr(-7,7)],i*3);const k=any(col);c.set([k.r,k.g,k.b],i*3)}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3));confetti=new T.Points(g,new T.PointsMaterial({size:.14,vertexColors:true}));confetti.frustumCulled=false;fans.add(confetti)}
-  function fall(dt){const a=confetti.geometry.attributes.position;for(let i=0;i<a.count;i++){if(a.array[i*3+1]>samp(R.y,R.len)+.05){a.array[i*3+1]-=dt*(.9+(i%5)*.25);a.array[i*3]+=Math.sin(clock*3+i)*dt*.6}}a.needsUpdate=true}
+    if(before!==null&&me-before<60){const bell=R.len-LAP()+8;if(before<bell&&me>=bell&&!rung){rung=true;hear('lastlap',.14)}}
+    if(!crowdOn||!fans.visible)return;finale(dt,R.len-me);
+    if(hogFlag)hogFlag.rotation.z=Math.sin(clock*7)*.6}
   return{step,clear,on,busy:()=>!!car,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
 })();
 /* ---------- Running only: a flat 400 m track in the Panathenaic Stadium in Athens. A marble horseshoe, open at one end, the Acropolis beyond it,
