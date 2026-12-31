@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
         String press = i.getStringExtra("press");
         if ("world".equals(press) && RideService.demo) { showWorld(); world.chooseWorld(); }
         if ("start".equals(press) && RideService.demo) { worldPress(press); return; }
-        if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
+        if (("numbers".equals(press) || "worlds".equals(press)) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
         if (press == null || s == null || !RideService.demo) return;
         if (press.equals("again")) s.again();
@@ -172,7 +172,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-        if (screen == Screen.WORLD && riding()) leaveWorld();
+        if (screen == Screen.WORLD && riding()) leaveWorld(null);
         else if (screen == Screen.LIVE && riding()) moveTaskToBack(true);
         else if (screen != Screen.HOME) showHome();
         else super.onBackPressed();
@@ -191,8 +191,8 @@ public final class MainActivity extends Activity {
 
     private AlertDialog leaving; // "Leave the ride?", while it is open
 
-    /** Back during a ride in the road view. Only a workout with no route has the plain numbers to go to. */
-    private void leaveWorld() {
+    /** Back swipe or button during a ride in the road view. {@code elsewhere} is where "Try it"'s Back button leads, or null. Only a workout with no route has the plain numbers to go to. */
+    private void leaveWorld(Runnable elsewhere) {
         if (!inWorld()) { showLive(); return; }
         if (leaving != null && leaving.isShowing()) return;
         RideService s = RideService.instance;
@@ -200,7 +200,7 @@ public final class MainActivity extends Activity {
         // Back again, or a tap outside, is the same as keeping on: nothing stops by accident
         AlertDialog.Builder box = new AlertDialog.Builder(this).setTitle(s.run ? "Leave the run?" : "Leave the ride?")
                 .setPositiveButton(paused ? (s.run ? "Back to the run" : "Back to the ride") : s.run ? "Keep running" : "Keep riding", null)
-                .setNegativeButton("Finish", (d, x) -> confirmFinish());
+                .setNegativeButton(elsewhere == null ? "Finish" : "Leave", (d, x) -> { if (elsewhere == null) confirmFinish(); else elsewhere.run(); });
         if (RideService.practice) box.setMessage("This is only a try. Nothing is saved.");
         if (!paused && s.phase != RideService.Phase.ARMED) box.setNeutralButton("Pause", (d, x) -> RideService.send(this, RideService.PAUSE));
         leaving = box.show();
@@ -604,9 +604,11 @@ public final class MainActivity extends Activity {
     /** A button pressed in the 3D view. */
     void worldPress(String what) {
         RideService s = RideService.instance;
-        if (what.equals("numbers")) { if (riding()) leaveWorld(); else showHome(); return; } // the road view's "Back" before a ride
+        if (what.equals("numbers")) { if (riding()) leaveWorld(null); else showHome(); return; } // the road view's "Back" before a ride
         if (what.equals("worlds")) { // the practice ride's "Back": end it, and offer the worlds again
-            if (RideService.practice) { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); }
+            if (!RideService.practice) return;
+            Runnable others = () -> { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); };
+            if (riding()) leaveWorld(others); else others.run();
             return;
         }
         if (what.equals("start")) {

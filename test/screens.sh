@@ -71,6 +71,9 @@ adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity; sle
 tap "Try it"; sleep 30; shot 22-try-choose
 adb shell input tap 540 1440; sleep 100; shot 23-try-riding
 back; shot 24-try-leave; expect "Leave the ride?" "Try it"; tap "Keep riding"
+# "Try it" has its own Back button on the road: it asks too, and Leave goes to the worlds
+press worlds; sleep 2; shot 24b-try-back-button; expect "Leave the ride?" "Try it Back button"; tap "Leave"; sleep 30; shot 24c-try-other-world
+adb shell input tap 540 1440; sleep 100
 press finish; sleep 6; shot 25-try-finished
 # Start with no trainer: the connect box opens where you are, and offers Try it
 tap "Free ride"; tap Start; sleep 3; shot 26-connect-box; tap Close
