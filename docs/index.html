@@ -150,7 +150,7 @@ body.app{-webkit-user-select:none;user-select:none}
 
 <canvas id="view" style="visibility:hidden" aria-label="3D view of the ride"></canvas>
 <div id="top">
- <div id="sign"><select id="pick" hidden><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant triathlon course</option><option value="parkway">Cartier Parkway, Ottawa</option><option value="villeneuve">Circuit Gilles Villeneuve</option><option value="central-park">Central Park, New York</option><option value="moraine">Moraine Lake, Banff</option><option value="amsterdam">Amsterdam, Edam, Purmerend</option><option value="pollenca">Port de Pollença, Mallorca</option><option value="rushmore">Mount Rushmore loop</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option><option value="velodrome">Velodrome race</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><a id="osm" href="https://www.openstreetmap.org/copyright" hidden>Map data © OpenStreetMap contributors</a><input id="file" type="file" hidden></div></div>
+ <div id="sign"><select id="pick" hidden><option value="champlain">Champlain Lookout climb</option><option value="frank-kenny">Frank Kenny Road</option><option value="tremblant">Mont-Tremblant triathlon course</option><option value="parkway">Cartier Parkway, Ottawa</option><option value="villeneuve">Circuit Gilles Villeneuve</option><option value="central-park">Central Park, New York</option><option value="moraine">Moraine Lake, Banff</option><option value="amsterdam">Amsterdam, Edam, Purmerend</option><option value="pollenca">Port de Pollença, Mallorca</option><option value="rushmore">Mount Rushmore loop</option><option value="bolivia">Death Road, Bolivia</option><option value="bolivia-up">Death Road, uphill</option><option value="velodrome">Velodrome race</option></select><div hidden><h1 id="name" hidden>Building the road…</h1><p id="sub">&nbsp;</p><p id="where"></p><div id="btns"><button id="real" hidden>Scenery: real map</button><button id="jump" hidden></button><button id="open">Open a .gpx</button></div><input id="file" type="file" hidden></div></div>
  <div id="corner"><canvas id="map" aria-label="Route map, north up"></canvas></div>
 </div>
 <div id="msg" role="status"></div>
@@ -176,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='5270c3';
+<script>window.LAPTOP=1;window.BUILD='427a80';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -4728,12 +4728,11 @@ const PLACE=(()=>{
     {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);N.wheel(q.which,q.fast,t);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
     if(R.circuit){if((bird-=w)<0){bird=22+rnd()*30;const i=clamp(d/STEP|0,0,R.n-1),e=island(R.x[i],R.z[i]);N.far(t+.05,e[0],e[1])}}else if((bird-=w*m.birds)<0){bird=25+rnd()*50;N.sing(t+.05,land1())}if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
-  const credit=document.createElement('p');credit.id='soundcredit';credit.style.cssText='font-size:12px;opacity:.75;margin:0';credit.textContent='Recorded sounds from freesound.org, trimmed: adda_records, alukahn, Benboncan, dobroide, eliasheuninck, Guillermo_de_La_Matera, JustinAmolsch, klankbeeld, savvah, Soundholder, tim.kahn, uair01, WeenyBeany, xtrgamr, YleArkisto (CC BY) and others';
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   /* for the whistle and the bell that other parts play: the sound switch silences them too */
   /* for a sound that another part times itself, as the steam train does */
   const play=(name,level,pan)=>{wake();if(show&&ac&&ac.state==='running')N.play(name,ac.currentTime+.05,level,pan)};
-  return{ac:()=>{wake();return show?ac:null},step,but,play,island,credit,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  return{ac:()=>{wake();return show?ac:null},step,but,play,island,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
 /* ---------- Road ends: what lies behind the start line and beyond the finish. A course is only a line from start to finish, so its road and painted lines used to stop right behind the rider.
    A piece is a line in the ride's own metres (so it also serves a ride that is ridden the other way round):
@@ -5699,7 +5698,7 @@ let seeking=false;
 const run=on=>{st.on=on;$('go').textContent=on?'Pause':'Ride'};
 const watts=w=>{st.w=clamp(w,0,500);$('watts').value=st.w;$('wv').textContent=st.w};
 function seek(d){st.near=0;st.d=clamp(d,0,R.len);st.yaw=null;st.lean=0;st.k=null;say('');place(0);hud();App.seek(st.d)}
-function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMap?'real map':'invented');$('osm').hidden=!useMap;$('osm').textContent='Map data © OpenStreetMap contributors'+(MAP&&MAP.credit?'. '+MAP.credit:'')}
+function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMap?'real map':'invented')}
 let shown=''; // the ride whose road is on the screen; while another one loads, pick is already the new one
 function load(src,d){shown=pick;if(src.season){if(ownSeason===null)ownSeason=$('season').value;$('season').value=src.season}else if(ownSeason!==null){$('season').value=ownSeason;ownSeason=null}const mine=!!MAP;useMap=false;buildRoute(src);PLACES.setup(src);st.d=0;$('real').hidden=!mine;$('jump').hidden=!(mine&&src.home);
   if(mine){useMap=true;if(!MAP.ch){prepMap();MAP.spans=[];MAP.rails=new Set();let o=-1;for(let i=0;i<=R.n;i++){const k=i<R.n&&inBox(R.x[i],R.z[i]);if(k&&o<0)o=i;if(!k&&o>=0){MAP.spans.push([o*STEP,(i-1)*STEP]);o=-1}}
@@ -5931,7 +5930,7 @@ const APP=(()=>{
   }
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
-  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,PLACE.credit,speedB)}
+  const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
   menu.insertBefore(SURPRISE.but,speedB);menu.insertBefore(STADIUM.but,speedB);
   /* the running track is offered only when you run */
   const track=document.createElement('option');track.value='athens';track.textContent='Athens stadium, 400 m track';track.hidden=track.disabled=true;$('pick').append(track);let leaving=false;
