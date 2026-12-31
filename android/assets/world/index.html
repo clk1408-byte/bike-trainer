@@ -4149,7 +4149,7 @@ const APP=(()=>{
     keys.querySelectorAll('.pre').forEach(b=>b.hidden=on);keys.querySelectorAll('.go').forEach(b=>b.hidden=!on);
     document.querySelectorAll('.live').forEach(b=>b.hidden=!on);$('nw').hidden=!on;
     if(on&&A.lap!==undefined){if(A.lap>lap)turnStart();lap=A.lap}else if(!on)lap=0;ask.hidden=!(on&&A.ask);if(!ask.hidden){const t=askText();if(ask.children[1].textContent!==t)ask.children[1].textContent=t}showBoard();if(on)lb.hidden=true;$('note').hidden=!(on&&A.message);$('note').textContent=A.message||'';
-    $('kw').hidden=!A.demo;if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
+    $('kw').hidden=!A.demo;if(!window.LAPTOP){const go=keys.querySelector('[data-p=start]'),t=A.run?'Start run':'Start ride';if(go.textContent!==t)go.textContent=t}if(on){$('ks').hidden=!A.canSkip;$('kp').textContent=A.paused?'Resume':'Pause';$('level').textContent=A.level;
       $('aw').textContent=A.watts<0?'–':A.watts;$('at').textContent=A.target?'target '+A.target:'power';
       if(A.run){const s=st.v>.3?Math.round(1000/st.v):0;$('aw').textContent=s?(s/60|0)+':'+String(s%60).padStart(2,'0'):'–';$('at').textContent='pace'}
       $('nw').querySelector('small').textContent=A.run?'/km':'W';$('ac').parentNode.hidden=!!A.run;for(const e of keys.querySelectorAll('[data-p=easier],[data-p=harder],#level'))e.hidden=!!A.run;
