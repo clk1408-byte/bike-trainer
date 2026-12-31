@@ -18,6 +18,7 @@ import java.util.Locale;
  *   W,place on the route (see World.place), so a ride can go on after a crash
  *   R,name of the route              (written when the ride gets one)
  *   K,run                          (a run on a treadmill; without it, a ride)
+ *   C,id of the route              (beside its name; rides saved by older versions have none)
  *   E,timeMs
  */
 public final class Ride {
@@ -37,6 +38,7 @@ public final class Ride {
     static final String RUN = "K,run";
     public String route;             // name of the virtual route, or null
     public String place;             // last place on a virtual route, or null
+    public String course;            // id of the virtual route, or null
     public final List<Sample> samples = new ArrayList<>();
 
     // Summary
@@ -49,6 +51,14 @@ public final class Ride {
     }
 
     public static String routeLine(String name) { return "R," + name.replace('\n', ' '); }
+
+    public static String courseLine(String key) { return "C," + key.replace('\n', ' '); }
+
+    /** Was a lap of the route completed during this ride? Lap times are in seconds. */
+    public boolean finishedALap(Iterable<Long> lapTimes) {
+        for (long at : lapTimes) if (at >= startMs / 1000 - 5 && at <= endMs / 1000 + 5) return true;
+        return false;
+    }
 
     /** The title on Strava: the route, and the workout if it was more than a free ride. */
     public String title() {
@@ -91,6 +101,8 @@ public final class Ride {
                     r.run = true;
                 } else if (line.startsWith("R,")) {
                     if (line.length() > 2) r.route = line.substring(2);
+                } else if (line.startsWith("C,")) {
+                    if (line.length() > 2) r.course = line.substring(2);
                 } else if (line.startsWith("E,")) {
                     r.endMs = Long.parseLong(line.substring(2).trim());
                     r.finished = true;

@@ -2,7 +2,7 @@
 
     sudo python3 /opt/ride-server/ride_forget.py "their rider name, or their name on Strava"
 
-It shows what it found and asks before deleting. Covers both leaderboards, the lap summaries and the Strava sign-in.
+It shows what it found and asks before deleting. Covers both leaderboards, the lap summaries, the Strava sign-in and the ride record kept under it.
 The Pi keeps no Strava names, so it asks Strava who each sign-in belongs to. The trainer list has no names."""
 import json
 import os
@@ -55,8 +55,9 @@ def forget(who, state, strava, ask):
         first, full = str(a.get("firstname", "")), ("%s %s" % (a.get("firstname", ""), a.get("lastname", ""))).strip()
         if status == 200 and (same(first) or same(full)) and ask("Strava sign-in of %s. Delete?" % full):
             strava.call("/oauth/deauthorize", b"", h)
+            strava.history.remove(str(a.get("id")))
             strava.riders.pop(key, None); strava.save()
-            done.append("the Strava sign-in")
+            done.append("the Strava sign-in and ride record")
     return done
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
 Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the group leaderboard is in ride_board.py, the one everybody shares in ride_world.py (no group code),
-POST /forget is the app's "Delete my data".
+POST /forget is the app's "Delete my data". The ride record of riders who said yes is in ride_history.py.
 and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
@@ -32,6 +32,15 @@ FORGET = "/forget"
 trainers = ride_trainers.Log.load()
 world = ride_world.World.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
+
+
+def course(key):
+    """Is this one of the app's courses? The list is the leaderboard's, so a new course needs nothing done here."""
+    try: return bool(world.course(key))
+    except ride_world.Unknown: return False
+
+
+if strava: strava.history.known = course
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
 

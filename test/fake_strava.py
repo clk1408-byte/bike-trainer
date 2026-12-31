@@ -7,6 +7,9 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         if s.path == "/seen": return s.out(200, seen)
         if s.path.startswith("/mode?"): mode.update(urllib.parse.parse_qsl(s.path[6:])); return s.out(200, mode)
+        if s.path == "/api/v3/athlete":
+            if s.headers["Authorization"] != "Bearer pass2": return s.out(401, {"message": "Authorization Error"})
+            return s.out(200, {"id": int(mode.get("athlete", 42)), "firstname": "Ann"})
         if s.path == "/api/v3/uploads/9007199254740993":
             if s.headers["Authorization"] != "Bearer pass2": return s.out(401, {"message": "Authorization Error"})
             seen["checks"] += 1; return s.out(200, {"id_str": "9007199254740993", "error": None, "activity_id": 16000000001 if seen["checks"] > 1 else None})
@@ -18,7 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if s.path == "/api/v3/oauth/token":
             q = dict(urllib.parse.parse_qsl(b.decode())); seen["tokens"].append(q)
             if q["client_secret"] != "s3cret" * 5: return s.out(401, {})
-            if q["grant_type"] == "authorization_code": return s.out(200, {"access_token": "pass1", "refresh_token": "again1", "expires_at": 1000, "athlete": {"firstname": "Ann"}}) if q["code"] == "good" else s.out(400, {"message": "Bad Request"})
+            if q["grant_type"] == "authorization_code": return s.out(200, {"access_token": "pass1", "refresh_token": "again1", "expires_at": 1000, "athlete": {"id": int(mode.get("athlete", 42)), "firstname": "Ann"}}) if q["code"] == "good" else s.out(400, {"message": "Bad Request"})
             ok = q["refresh_token"] == ("again1" if len(seen["tokens"]) < 50 else "") and mode["refresh"] == "ok"
             return s.out(200, {"access_token": "pass2", "refresh_token": "again2", "expires_at": 4000000000}) if ok else s.out(400, {"message": "Bad Request"})
         if s.path == "/api/v3/uploads":

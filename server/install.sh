@@ -7,6 +7,7 @@ FROM=https://raw.githubusercontent.com/clk1408-byte/bike-trainer/main/server
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 curl -fsSL "$FROM/ride_server.py" -o "$T/ride_server.py"
 curl -fsSL "$FROM/ride_strava.py" -o "$T/ride_strava.py"
+curl -fsSL "$FROM/ride_history.py" -o "$T/ride_history.py"
 curl -fsSL "$FROM/ride_board.py" -o "$T/ride_board.py"
 curl -fsSL "$FROM/ride_trainers.py" -o "$T/ride_trainers.py"
 curl -fsSL "$FROM/ride_world.py" -o "$T/ride_world.py"
@@ -15,6 +16,7 @@ curl -fsSL "$FROM/courses.json" -o "$T/courses.json"
 curl -fsSL "$FROM/ride-server.service" -o "$T/ride-server.service"
 install -Dm644 "$T/ride_server.py" /opt/ride-server/ride_server.py
 install -Dm644 "$T/ride_strava.py" /opt/ride-server/ride_strava.py
+install -Dm644 "$T/ride_history.py" /opt/ride-server/ride_history.py
 install -Dm644 "$T/ride_board.py" /opt/ride-server/ride_board.py
 install -Dm644 "$T/ride_trainers.py" /opt/ride-server/ride_trainers.py
 install -Dm644 "$T/ride_world.py" /opt/ride-server/ride_world.py
