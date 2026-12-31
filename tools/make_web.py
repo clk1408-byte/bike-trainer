@@ -11,7 +11,7 @@ def sub(a, b):
 sub("<title>GPX Ride World</title>", '<title>GPX Ride World</title><link rel="manifest" href="manifest.json"><link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48"><link rel="icon" type="image/png" sizes="32x32" href="tab-32.png"><link rel="icon" type="image/png" sizes="96x96" href="tab-96.png"><link rel="icon" type="image/png" sizes="192x192" href="ride-192.png"><link rel="apple-touch-icon" href="ride-touch-180.png"><meta name="theme-color" content="#174a8c"><meta name="referrer" content="no-referrer">')
 sub("</style>", rd("web/ride.css") + "</style>")
 sub('</style></head><body class="app">', '</style></head><body class="app">\n' + rd("web/opening.html"))
-sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUILD='%s';\n" % hashlib.sha256((h + rd("web/core.js") + rd("web/ride.js")).encode()).hexdigest()[:6] + rd("web/core.js") + rd("web/ride.js") + '</script>\n<script src="three.min.js"></script>')
+sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUILD='%s';\n" % hashlib.sha256((h + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js")).encode()).hexdigest()[:6] + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js") + '</script>\n<script src="three.min.js"></script>')
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
 RIDES = sorted(f[:-5] for f in os.listdir(R + "tools/rides") if f.endswith(".json"))
@@ -19,6 +19,7 @@ UP = [k for k in RIDES if os.path.exists(R + W + k + "-up.json")]   # rides that
 files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
+shutil.copyfile(R + "android/assets/about.html", OUT + "about.html"); files.append("about.html")
 json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1a407e", "theme_color": "#174a8c",
            "icons": [{"src": "ride-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png"} for n in (192, 512)] + [{"src": "ride-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, open(OUT + "manifest.json", "w"), indent=1)
 art = sorted(os.listdir(R + "web/art"))   # icons and opening picture, from tools/make_art.py
@@ -32,5 +33,10 @@ def offline(out):
     app = {f: mark(f) for f in files if not any(f in v for v in rides.values())}; t = rd("web/sw.js"); a = "const APP = {}, RIDES = {},"; assert t.count(a) == 1
     open(out + "sw.js", "w", encoding="utf-8").write(t.replace(a, "const APP = %s, RIDES = %s," % (json.dumps(app), json.dumps(rides)))); return hashlib.sha256(json.dumps([app, rides]).encode()).hexdigest()[:12]
 v = offline(OUT)
+# the move to gpxrideworld.com, which Cloudflare serves from this folder: the page that receives a rider's things, and the sign
+# that the new address is live, which the old one is allowed to read
+shutil.copyfile(R + "web/move.html", OUT + "move.html")
+open(OUT + "moved.json", "w").write('{"app":"gpx-ride-world"}\n')
+open(OUT + "_headers", "w").write("/moved.json\n  Access-Control-Allow-Origin: https://clk1408-byte.github.io\n  Cache-Control: no-store\n")
 open(OUT + ".nojekyll", "w").close()
 print("docs: %d KB, version %s" % (sum(os.path.getsize(OUT + f) for f in files) // 1024, v))

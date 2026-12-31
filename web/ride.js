@@ -11,9 +11,11 @@ const App = (() => {
   // the Parkway was changed once and only its start moved: laps saved on the first course count on the second
   for (const k of ['parkway', 'run-parkway']) if (laps[k]) { laps[k + '.2'] = (laps[k + '.2'] || []).concat(laps[k]).sort((a, b) => b.kmh - a.kmh).slice(0, 10); delete laps[k]; write('laps', laps); }
 
+  const HOME = () => ['clk1408-byte.github.io', 'gpxrideworld.com'].includes(location.hostname); // the real page, not a test or a copy
+
   // ---- which trainers people have ridden: one line per ride, or per connection that failed, to the Pi. Never who (server/ride_trainers.py) ----
   const tlog = (() => {
-    const TO = window.__trainerLog || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
+    const TO = window.__trainerLog || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/trainer' : ''); // only the real page reports, never a test or a copy
     const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac/.test(ua) && navigator.maxTouchPoints > 1, mac = !ios && /Mac/.test(ua), android = /Android/.test(ua);
     const system = () => (ios ? 'iPhone or iPad' : mac ? 'Mac' : android ? 'Android' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'ChromeOS' : 'Linux') + ', ' + (/Bluefy/.test(ua) ? 'Bluefy' : /Edg/.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'another browser');
     /* the name a trainer sends, without an owner's name or a serial number */
@@ -271,7 +273,7 @@ const App = (() => {
     } };
 
   // ---- the leaderboard: your best laps are kept here. Everybody's is on the Pi (server/ride_world.py): every rider's best lap of every course goes there, the ones ridden before too, until they turn it off ----
-  const WORLD = window.__world || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
+  const WORLD = window.__world || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/world' : ''); // a test or a copy of the page has none
   const worldPost = b => fetch(WORLD, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(8000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' });
   const secret = () => { if (!cfg.worldId) { cfg.worldId = Array.from(rnd(16), b => b.toString(16).padStart(2, '0')).join(''); save(); } return cfg.worldId; }; // only this laptop and the Pi see it, so nobody else can change your row
   const onBoard = () => cfg.world !== 'no', publicName = () => cfg.name.trim() || 'Rider ' + (parseInt(secret().slice(0, 6), 16) % 900 + 100); // your own name, or a made-up one
@@ -328,8 +330,18 @@ const App = (() => {
   };
   lapLog.send();
 
+  /* "Delete my data": the leaderboard goes off first, so nothing is sent again while the Pi forgets this laptop */
+  async function forget() {
+    const was = cfg.world, to = [...new Set([WORLD && WORLD.replace(/\/world$/, '/forget'), cfg.group && cfg.group.replace(/\/r\/.*$/, '/forget')].filter(Boolean))];
+    cfg.world = 'no'; save(); write('lapout', {});
+    try {
+      for (const u of to) { const r = await fetch(u, { method: 'POST', body: JSON.stringify({ id: cfg.id || undefined, world: cfg.worldId || undefined, rider: cfg.rider || undefined }), headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(20000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' }); if (!r.ok) throw Error('answered ' + r.status); }
+    } catch (e) { note('forget: ' + e); cfg.world = was; save(); return false; }
+    cfg.worldLeave = false; cfg.worldSent = {}; cfg.rider = ''; save(); return true;
+  }
+
   // ---- Strava: the Pi holds the key and passes each ride on ----
-  const PI = window.__strava || (location.hostname === 'clk1408-byte.github.io' ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
+  const PI = window.__strava || (HOME() ? 'https://homepi.tail8d2acd.ts.net:8443/strava' : ''); // a copy of the page goes by the group link
   const strava = { info: null, note: '', busy: false,
     async ask(o) {
       const to = [PI, cfg.group && cfg.group.replace('/r/', '/strava/')].filter(Boolean); // the second is for a Pi not updated yet
@@ -341,7 +353,7 @@ const App = (() => {
     /* a laptop that never tried Strava has nothing to ask about */
     async look() { if (!PI && !cfg.group) { this.info = null; this.note = ''; return paintStrava(); } if (!cfg.rider) { this.info = { connected: false }; this.note = ''; return paintStrava(); } try { this.info = await this.ask({ do: 'info' }); this.note = ''; } catch (e) { this.info = null; this.note = e.message; } paintStrava(); },
     async connect() {
-      if (S.phase !== 'idle') return; try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
+      if (S.phase !== 'idle') return; if (window.movedTo) { this.note = 'Strava sign-in is now at ' + window.movedTo + '. Move there first (top of this page), then connect.'; return paintStrava(); } try { const i = await this.ask({ do: 'info' }), state = Array.from(rnd(12), b => b.toString(16).padStart(2, '0')).join(''); write('oauth', { state });
         location.assign('https://www.strava.com/oauth/authorize?' + new URLSearchParams({ client_id: i.client, response_type: 'code', redirect_uri: location.origin + location.pathname, approval_prompt: 'auto', scope: 'read,activity:write', state })); } catch (e) { this.note = e.message; paintStrava(); }
     },
     /* back from Strava's page: the address holds a one-time code */
@@ -359,7 +371,7 @@ const App = (() => {
       } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
     } };
   function paintStrava() {
-    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' + (i.name ? ' as ' + i.name : '') : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; showRides();
+    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; $id('s-st').hidden = on || !can; showRides();
   }
 
   let queued = false, trying = false; // Start was pressed before any world was loaded; "Try it" is waiting for a world to be chosen
@@ -376,9 +388,9 @@ const App = (() => {
    <p class="hint run">Press a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.</p><p class="hint ride">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint ride"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span id="s-look">Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
    <section><h2>You</h2><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label class="ride">Bike weight <input id="s-bike" type="number" step="0.1"></label><label class="ride">FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit">Choose Rider</button></div><label class="tick"><input type="checkbox" id="s-beeps"> Beep before each step change</label><label class="tick ride"><input type="checkbox" id="s-world"> Show my best laps to everybody on the leaderboard</label><p class="hint ride" id="s-as"></p></section>
    <section class="ride"><h2>Ride with friends</h2><p id="s-gs"></p><div id="s-out"><label>Invite link or server address <input id="s-link" placeholder="https://…" autocomplete="off" spellcheck="false"></label><button id="s-join">Join</button></div><div id="s-inn" hidden><button id="s-copy" class="main">Copy invite link</button><button id="s-leave">Leave group</button></div><p class="hint">Friends see your name, rider, route, place, speed and watts. Never your heart rate.</p></section>
-   <section><h2>Strava</h2><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section></div></div>
+   <section><h2>Strava</h2><div class="dev"><b>Your account</b><span id="s-sv"></span><button id="s-sc" class="main" hidden>Connect</button></div><p id="s-st" class="hint" hidden>You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava’s settings. The app tells you when deletion is done. <a href="about.html" target="_blank" rel="noopener">Privacy</a></p><p id="s-sa" class="hint" hidden><label class="tick"><input type="checkbox" id="s-au"> Send each ride to Strava when I finish (2 minutes or longer)</label></p></section></div></div>
    <section><h2>History</h2><p class="hint">Kept on this laptop. A ride goes to Strava only if you connect it above, or download the file and add it on <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava's upload page</a>.</p><ul id="s-rides"></ul></section>
-   <p class="hint"><button class="txt" id="s-up">Check for updates</button> <span id="s-upt" role="status"></span></p><p class="hint"><button class="txt" id="s-log">Send a problem report</button></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Frank Kenny Road: contains information licensed under the Open Government Licence – City of Ottawa. Ground, trees, buildings and crops: contains information licensed under the Open Government Licence – Canada (Natural Resources Canada; Agriculture and Agri-Food Canada); contains modified Copernicus Sentinel data 2024–2025. Roadside from Mapillary contributors’ photos, CC BY-SA 4.0. Mont-Tremblant, Chemin Duplessis: from the video “Ironman Mont Tremblant bike course - Lac Superieur section” by geodee, YouTube, CC BY. Death Road, Bolivia: ground from AW3D30 © JAXA and Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA, all rights reserved; land cover © ESA WorldCover 2021; tree heights Meta and World Resources Institute; satellite pictures INPE; drone pictures Javier Nuñez Villalba, OpenAerialMap (all CC BY 4.0); ride videos The Mad Walker and Solo World Traveler, YouTube, CC BY; photos PsamatheM, CC BY-SA 4.0.</p></div>`;
+   <p class="hint"><button class="txt" id="s-up">Check for updates</button> <span id="s-upt" role="status"></span></p><p class="hint"><button class="txt" id="s-log">Send a problem report</button></p><p class="hint"><a href="about.html" target="_blank" rel="noopener">About, privacy and credits</a> · <button class="txt" id="s-forget">Delete my data</button> <span id="s-forgot" role="status"></span></p><p class="hint" id="s-credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. All sources are listed under About, privacy and credits.</p></div>`;
 
   // ---- the workouts, drawn as on the phone ----
   const zone = p => p < 56 ? '#6b7785' : p < 76 ? '#3b82f6' : p < 88 ? '#2bb673' : p < 106 ? '#e0a81e' : p < 121 ? '#f07a2b' : '#e5484d';
@@ -497,6 +509,8 @@ const App = (() => {
     $id('s-world').checked = onBoard(); $id('s-world').onchange = e => { world.share(e.target.checked); shownAs(); }; $id('s-as').addEventListener('name', shownAs); shownAs();
     $id('s-au').checked = cfg.auto; $id('s-au').onchange = e => { cfg.auto = e.target.checked; save(); };
     $id('s-sc').onclick = async () => { if (!(strava.info && strava.info.connected)) return strava.connect(); try { await strava.ask({ do: 'disconnect' }); } catch (e) { say2(e.message); return; } strava.look(); };
+    $id('s-forget').onclick = async () => { const said = $id('s-forgot'); if (S.phase !== 'idle') return; if (!confirm("Delete your data from our server?\n\nIt takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this laptop stay.")) return;
+      said.textContent = 'Deleting…'; const ok = await forget(); said.textContent = ok ? 'Deleted.' : "Not deleted: the server can't be reached. Try again later, or write to " + ['hello', 'gpxrideworld.com'].join('@') + '.'; if (ok) { $id('s-world').checked = false; shownAs(); strava.look(); } };
     $id('s-leave').onclick = () => { cfg.group = ''; group.pals = []; group.status = ''; save(); showGroup(); strava.look(); };
     $id('s-copy').onclick = async () => { const t = location.origin + location.pathname + '#join=' + cfg.group; try { await navigator.clipboard.writeText(t); $id('s-copy').textContent = 'Copied. Send it to your friend.'; setTimeout(() => $id('s-copy').textContent = 'Copy invite link', 3500); } catch (e) { prompt('Copy this link:', t); } };
     $id('s-up').onclick = look; $id('s-nb').onclick = () => { if (S.phase === 'idle') location.reload(); };
@@ -593,6 +607,7 @@ const App = (() => {
         const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
         Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
           message: !ready() ? (S.run ? 'Treadmill' : 'Trainer') + ' disconnected. Reconnecting…' : S.phase === 'armed' ? (S.run ? 'Start the belt' : 'Start pedalling') : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : S.run ? 'Paused. Start the belt to continue.' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask, last: S.ask ? S.last : null, d: w.d, v: m ? w.v : 0, shelter: m ? w.shelter : 0, ahead: m ? ahead(now) : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
+        if (!h && S.plan.steps.length > 1) { const next = S.plan.steps[S.plan.indexAt(S.pos) + 1], on = S.plan.indexAt(S.pos) >= 0; Object.assign(j, { chart: S.plan.steps.map(p => [p.seconds, p.from, p.to, p.erg ? 1 : 0]), pos: S.pos, next: on && next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '' }); }
         if (S.track) { const t = S.track, [title, text] = t.text(w); j.track = { state: t.state, surge: t.surge, place: t.place, lane: w.lane, title, text, field: t.field.map(r => ({ id: r.id, name: r.name, d: r.d, v: S.phase === 'riding' ? r.v : 0, lane: r.lane })) }; }
         if (race()) j.finish = S.finishAt; if (S.ghost.state) { const g = S.ghost, [title, text] = g.text(w); j.ghost = { state: g.state, d: g.d(), v: g.v(), w: g.watts, left: g.left, won: g.won, title, text }; }
       }

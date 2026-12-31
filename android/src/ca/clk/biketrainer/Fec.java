@@ -80,13 +80,13 @@ final class Fec {
         for (int i = 0; i < 8; i++) d[i] = b[4 + i] & 0xFF;
         r.page = d[0];
         if (r.page == 0x19) {
-            if (d[2] != 0xFF) r.cadence = d[2];
+            if (d[2] <= Ble.TOP_CADENCE) r.cadence = d[2]; // 255: no value
             int w = d[5] | ((d[6] & 0x0F) << 8);
-            if (w != 0xFFF) r.watts = w;
+            if (w <= Ble.TOP_WATTS) r.watts = w; // 0xFFF: no value
             r.limit = d[7] & 0x03;
         } else if (r.page == 0x10) {
             int s = d[4] | (d[5] << 8);
-            if (s != 0xFFFF) r.kmh = s * 0.0036;
+            if (s * 0.0036 <= Ble.TOP_KMH) r.kmh = s * 0.0036; // 0xFFFF: no value
         } else if (r.page == 0x47) {
             r.lastCommand = d[1];
             r.commandStatus = d[3];

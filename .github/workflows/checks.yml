@@ -1,0 +1,21 @@
+name: Weekly checks
+# Dead links and code that looks unused. It only reports (see the run's summary) and changes nothing. A dead link makes the
+# run fail, so GitHub sends an email about it.
+on:
+  schedule:
+    - cron: '17 12 * * 1'   # Mondays, about 8 in the morning in Ottawa (7 in winter)
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/checks.yml', 'tools/check_links.py', 'tools/check_unused.py']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Code that looks unused
+        run: python3 tools/check_unused.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Dead links
+        run: set -o pipefail; python3 tools/check_links.py | tee -a "$GITHUB_STEP_SUMMARY"

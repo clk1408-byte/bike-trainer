@@ -72,7 +72,7 @@ final class WorldView extends WebView {
 
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (HOST.equals(r.getUrl().getHost())) return false;
-                try { // the OpenStreetMap credit opens in the browser
+                if ("https".equals(r.getUrl().getScheme())) try { // the OpenStreetMap credit opens in the browser; nothing but web pages
                     activity.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
                 } catch (ActivityNotFoundException ignored) { }
                 return true;
@@ -154,6 +154,13 @@ final class WorldView extends WebView {
                 j.put("step", hills ? "" : now == null ? "Complete" : now.label);
                 j.put("left", hills || now == null || s.plan.steps.size() == 1 ? "" : Ride.hms(now.start + now.seconds - s.pos));
                 j.put("canSkip", s.plan.steps.size() > 1);
+                if (!hills && s.plan.steps.size() > 1) { // the workout, for the world's small chart
+                    JSONArray chart = new JSONArray();
+                    for (Plan.Step p : s.plan.steps) chart.put(new JSONArray().put(p.seconds).put(p.from).put(p.to).put(p.erg() ? 1 : 0));
+                    int i = s.plan.indexAt(s.pos);
+                    Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
+                    j.put("chart", chart).put("pos", s.pos).put("next", after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + MainActivity.targetText(after, s.ftp));
+                }
                 j.put("level", hills ? "Hills " + Math.round(s.feel * 100) + "%"
                         : now != null && !now.erg() ? "Slope " + s.slope + "%" : Math.round(s.scale * 100) + "%");
                 j.put("paused", s.manualPause);

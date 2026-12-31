@@ -44,6 +44,24 @@ class Laps:
         return True
 
 
+def forget_lines(laps, who):
+    """Takes one rider's lap summaries out of both files."""
+    with laps.lock:
+        for p in (laps.path, laps.path + ".old") if laps.path else ():
+            try:
+                with open(p, encoding="utf-8") as f: lines = f.readlines()
+            except FileNotFoundError: continue
+            kept = []
+            for l in lines:
+                try:
+                    if json.loads(l).get("id") == who: continue
+                except (ValueError, AttributeError): pass
+                kept.append(l)
+            if len(kept) != len(lines):
+                with open(p + ".new", "w", encoding="utf-8") as f: f.writelines(kept)
+                os.replace(p + ".new", p)
+
+
 class Board:
     def __init__(self, path=None):
         self.path, self.lock, self.all = path, threading.Lock(), {}
@@ -71,6 +89,13 @@ class Board:
                 riders[r["id"]] = new
                 self.store()
             return True
+
+    def forget(self, who):
+        """Takes one rider off every group's board."""
+        with self.lock:
+            mine = [riders for routes in self.all.values() for riders in routes.values() if who in riders]
+            for riders in mine: del riders[who]
+            if mine: self.store()
 
     def top(self, code, key, me):
         with self.lock: l = sorted(self.all.get(code, {}).get(key, {}).items(), key=lambda q: -q[1]["kmh"])

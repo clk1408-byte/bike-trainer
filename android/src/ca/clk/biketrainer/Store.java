@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Settings and saved rides (all on the phone, nothing leaves it except Strava uploads you choose). */
+/** Settings and saved rides (all on the phone, nothing leaves it except what Settings says, such as rides sent to a connected Strava). */
 final class Store {
     private Store() {}
 

@@ -1,8 +1,8 @@
 # GPX Ride World
 
-A personal Android app for smart bike trainers. It talks to the trainer directly over Bluetooth. No account; the internet is used only for Strava, when you ask, for group rides you join, and to look for a new version of the app.
+A free, open-source app for riding and running real roads indoors, on a smart trainer or treadmill, on an Android phone or a laptop. It is free to use, with no ads and no account. It talks to the trainer directly over Bluetooth. What leaves your device, and how to delete it, is on the app's [About page](https://clk1408-byte.github.io/bike-trainer/docs/about.html).
 
-Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (written from the protocols, not yet tested on a real one).
+Trainers: Tacx (tested on a Neo 2T), and trainers with standard Bluetooth control (FTMS) or Wahoo's older control, such as the KICKR (tried on a real one). What else should work is on the About page.
 
 ERG workouts in % of FTP, a 20-minute FTP test, free ride, heart-rate strap, crash-safe recording, Strava upload.
 
@@ -27,11 +27,12 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
+- `tools/world_airfield.js`: the aviation museum, the airfield and biplanes past the far turning place of the parkway.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
 - `tools/world_farm.js`: open farm roads: paved shoulders, standing crops, ditches, fences, signs, the level crossing. What stands where is in `tools/rides/scenes/`.
 - `tools/world_ends.js`: the road and painted lines behind the start line and beyond the finish, so they don't stop at the rider. Drawn only: courses, lengths and leaderboards are unchanged.
 - `tools/world_traffic.js`: cars and trucks on Frank Kenny Road.
-- Mont-Tremblant 70.3 (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
+- Mont-Tremblant triathlon course (`tremblant.json`, `tremblant-map.json`): the 2026 course, about 89 km, with two turnarounds (`turns`) and stretches ridden both ways (`back`). `dem` holds real ground heights every 120 m, `levels` the height of each piece of water, `runs` the ski runs (invented lines down the real slope). Hydro poles, building colours, signs and guardrails are guesses.
 - Mont-Tremblant, Route 117 (`km` 13.8 to 18.1 and back at 49.8 to 54.0): two carriageways, rock cuts, guardrails, the exit and signs, from a scenery note (see `credits/tremblant.md`). `cliff` is a rock face, `barrier` a concrete wall; `fine` in the map file holds finer ground heights there.
 - Ride photos: `photo()` in `tools/world_app.js`. The app takes a few by itself and there is a Photo button. The laptop keeps them with the ride; the phone puts them in the gallery (Pictures/GPX Ride World). Strava doesn't let small apps upload photos, so adding them there is done by hand.
 - After a crash: the place on the route is written down with the ride (every second on the phone, every five on the laptop). Next time the app offers to continue there. A ride that was finished opens at the start line again.
@@ -43,7 +44,7 @@ https://clk1408-byte.github.io/bike-trainer/ in Chrome or Edge on a computer wit
 - Velodrome race (`Track.java`, the same in `web/core.js`; drawn by `tools/world_velodrome.js`): a 250 m banked track made in code, 30 laps against seven riders as strong as your FTP. The crowd cheers at the start, the surges, the bell and the finish only.
 - Sir George-Étienne Cartier Parkway, Ottawa (`parkway.json`): 14.9 km, out and back, as on a summer weekend when it is closed to cars. `tools/world_weekend.js` draws the cyclists, families, walkers, runners and inline skaters (they never slow the ride), and at both ends the sawhorses, signs and volunteers. A wide turn is `"w"` in `fine`; `apron` is the open pavement at the ends. What is measured and what is guessed: `credits/parkway.md`.
 - Amsterdam, Edam, Purmerend (`amsterdam.json`): 40.6 km through the canals, over the IJ, the Waterland meadows, the Markermeer dike, Volendam and Edam. `tools/world_dutch.js` draws it, `tools/world_dutch_life.js` its traffic and animals; `tools/netherlands/` makes its data, and `tools/dutch_kit.py` packs it. The scan file has one more block per square (`d`: streets, water, houses, bridges, boats). What is measured and what is guessed: `credits/amsterdam.md`.
-- Port de Pollença, Mallorca (`pollenca.json`): 34.7 km along the bay, through Alcúdia, up to the hermitage of La Victòria and back. `tools/world_mallorca.js` gives the town engine of `tools/world_dutch.js` its Mediterranean look (`dutch.med` in the ride file), the sea, the traffic and the brown delivery trucks this ride is about; `tools/mallorca/` makes its data. What is measured and what is guessed: `credits/pollenca.md`.
+- Port de Pollença, Mallorca (`pollenca.json`): 34.7 km along the bay, through Alcúdia, up to the hermitage of La Victòria and back. `tools/world_mallorca.js` gives the town engine of `tools/world_dutch.js` its Mediterranean look (`dutch.med` in the ride file), the sea, the traffic and the plain brown delivery trucks this ride is about; `tools/mallorca/` makes its data. What is measured and what is guessed: `credits/pollenca.md`.
 - Moraine Lake, Banff (`moraine.json`): 91 km from Castle Junction by the Bow Valley Parkway, the ski hill road, Lake Louise and Moraine Lake, and back. There is no laser scan of Banff: heights come from a 30 m model, trees from a canopy map. `tools/world_rockies.js` draws rock, snow, the blue lakes, the hotel and the canoes, a freight train by the river, and which vehicles drive where (only buses on Moraine Lake Road, as in real life). Its places are in `rocky` in the scene. What is measured and what is guessed: `credits/moraine.md`.
 - Mount Rushmore loop, South Dakota (`rushmore.json`): 40.5 km from Keystone by Hill City and Highway 244. `tools/world_rushmore.js` shows the carved mountain (`tools/rides/carvings/rushmore.json`, made by `tools/carving`) and turns the camera to it where it comes into view. `tools/usa/fetch_convert.py` turns the open US files into what `make_package.py` reads. Measured and guessed: `credits/rushmore.md`.
 - `tools/world_app.js`: the Options menu, the drafting sign, and riders going round each other.
@@ -86,6 +87,9 @@ A web page or a public app can't keep a Strava app's secret, so the Pi keeps it 
 
 ## Trainer list
 When a ride ends, finished or not, the app sends one anonymous line to the Pi: trainer model (serial number and owner's name removed), what it sent (watts, cadence, speed), whether it took resistance, minutes, dropouts, kind of device and app version. A connection that fails is reported too, with the step that failed. No names, and riders can turn it off in Settings. It works without joining a group. Read it on the Pi with `sudo cat /var/lib/private/ride-server/trainers.log`.
+
+## Licence
+The code is under the [GNU AGPL 3.0](LICENSE): use it and change it, and keep any version you share or run as a service open in the same way. It covers the code only. Sounds, map and height data, pictures and the likenesses of real people keep their own terms (see `credits/`).
 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).

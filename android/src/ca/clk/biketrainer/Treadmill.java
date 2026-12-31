@@ -17,13 +17,15 @@ final class Treadmill {
     /** A pod's speed in km/h as the runner has calibrated it (percent, 100 = as sent), or -1 when the message is too short. */
     static double podSpeed(byte[] b, int percent) {
         if (b == null || b.length < 4) return -1;
-        return ((b[1] & 0xFF) | (b[2] & 0xFF) << 8) / 256.0 * 3.6 * percent / 100;
+        double v = ((b[1] & 0xFF) | (b[2] & 0xFF) << 8) / 256.0 * 3.6 * percent / 100;
+        return v <= Ble.TOP_RUN_KMH ? v : -1;
     }
 
     /** The belt's speed in km/h, or -1 when this message doesn't carry it. Bit 0 of the flags: 0 means it does. */
     static double speed(byte[] b) {
         if (b == null || b.length < 4 || (b[0] & 1) != 0) return -1;
-        return ((b[2] & 0xFF) | (b[3] & 0xFF) << 8) / 100.0;
+        double v = ((b[2] & 0xFF) | (b[3] & 0xFF) << 8) / 100.0;
+        return v <= Ble.TOP_RUN_KMH ? v : -1;
     }
 
     /** Minutes and seconds for a kilometre, or a dash when hardly moving. */
