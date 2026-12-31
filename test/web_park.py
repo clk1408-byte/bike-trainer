@@ -35,6 +35,8 @@ with sync_playwright() as p:
     check(near["song"] and near["level"] > edge["level"] > 0, "a song by the quartet (%s), louder close by (%.2f, %.2f)" % (near["song"], edge["level"], near["level"]))
     away = g.evaluate(ride, 8500); check(not away["song"], "it ends once they are left behind")
     again = g.evaluate(ride, 9330); check(again["song"] and again["song"] != near["song"], "a different song the next time (%s)" % again["song"])
+    band = {"study": ["sax"], "sidewalk": ["vibes"], "spring": [], "backbay": ["guitar"]}
+    check(all(n["band"] == band.get(n["song"]) for n in (near, again)), "the band matches the song (%s, %s)" % (near["band"], again["band"]))
     check(not errors, "no page errors %s" % errors[:2])
     b.close()
 sys.exit(1 if bad else 0)

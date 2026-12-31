@@ -176,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='427a80';
+<script>window.LAPTOP=1;window.BUILD='0e3995';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -3522,7 +3522,8 @@ const PARK_SPOTS=[[1240,1,3.2,'hotdog'],[7210,-1,4,'bubbles'],[8010,1,3.2,'hotdo
 const parkTaken=(d,side)=>PARK_SPOTS.some(s=>s[1]===side&&Math.abs(d-s[0])<(s[3]==='disco'?22:13));
 /* on the water: the level and the places, inside the mapped outlines */
 const PARK_WATER={sail:{y:13.3,at:[[437,573],[415,580],[412,567],[412,599],[408,589],[403,571]]},row:{y:16.6,at:[[-81,412],[-87,350],[-103,275],[-114,317],[210,520],[231,522]]}};
-const PARK_SONGS=['saints','entertainer','infirmary','greensleeves'];
+/* one song a pass, in this order round and round; `lead` is who stands in front beside the piano, bass and drums (none: a trio) */
+const PARK_SONGS=[{name:'study',lead:'sax'},{name:'sidewalk',lead:'vibes'},{name:'spring',lead:null},{name:'backbay',lead:'guitar'}];
 
 const PARK_LIFE=kit=>{
   const{box,rod,ball,quad,at,land_,half,keep,solid,group}=kit,TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0];
@@ -3557,9 +3558,12 @@ const PARK_LIFE=kit=>{
     // the open case and what has been dropped in it
     box(g,.2,.02,1.45,.95,.08,.38,.2,'#3a2417');box(g,.2,.1,1.45,.85,.015,.3,.2,'#7c1f2b');for(let i=0;i<7;i++)box(g,.2+rr(-.3,.3),.115,1.45+rr(-.09,.09),.09,.006,.05,rr(0,3),any(['#9fbf8f','#d9c46a','#cfd2d6']));
     S.G.add(solid(g,false));
-    // the two who move to the music
-    const sax=new T.Group(),h=new Geo();person(h,0,0,0,'#23262c',{hands:1,wide:.13});rod(h,[0,1.62,.13],[0,1.45,.3],.018,gold,5);rod(h,[0,1.45,.3],[.02,.92,.36],.035,gold,7,.07);rod(h,[.02,.92,.36],[.04,.86,.5],.07,gold,7,.08);rod(h,[.04,.86,.5],[.05,1.08,.6],.08,gold,9,.14);ball(h,[0,1.78,0],[.17,.04,.17],'#3a2a20',8,4);rod(h,[0,1.78,0],[0,1.9,0],.11,'#3a2a20',8,.09);
-    sax.add(solid(h,false));sax.position.set(.15,0,.5);S.G.add(sax);turn.push(()=>{sax.rotation.x=Math.sin(t*2.6)*.09;sax.rotation.y=Math.sin(t*1.3)*.25});
+    // whoever stands in front changes with the song: a saxophone, a vibraphone or a guitar
+    const lead={},front=(name,draw,move)=>{const G=new T.Group(),h=new Geo();draw(h);G.add(solid(h,false));G.position.set(.15,0,.5);G.visible=false;S.G.add(G);lead[name]=G;turn.push(()=>{if(G.visible)move(G)})};
+    front('sax',h=>{person(h,0,0,0,'#23262c',{hands:1,wide:.13});rod(h,[0,1.62,.13],[0,1.45,.3],.018,gold,5);rod(h,[0,1.45,.3],[.02,.92,.36],.035,gold,7,.07);rod(h,[.02,.92,.36],[.04,.86,.5],.07,gold,7,.08);rod(h,[.04,.86,.5],[.05,1.08,.6],.08,gold,9,.14);ball(h,[0,1.78,0],[.17,.04,.17],'#3a2a20',8,4);rod(h,[0,1.78,0],[0,1.9,0],.11,'#3a2a20',8,.09)},G=>{G.rotation.x=Math.sin(t*2.6)*.09;G.rotation.y=Math.sin(t*1.3)*.25});
+    front('vibes',h=>{person(h,0,0,-.2,'#2f5f96',{hands:1,wide:.14});for(let i=0;i<13;i++){const x=-.6+i*.1,l=.46-i*.015;box(h,x,.9,.45,.075,.035,l,0,'#cfd6de');rod(h,[x,.45,.45],[x,.86,.45],.025,gold,4)}for(const x of[-.7,.7])for(const z of[.25,.65])rod(h,[x,0,z],[x,.9,z],.02,'#8f959c',3);for(const e of[-1,1]){rod(h,[e*.1,1.12,.14],[e*.28,.99,.42],.008,'#d9d6cd',3);ball(h,[e*.28,.99,.42],[.035,.035,.035],'#b3262c',5,3)}},G=>{G.position.y=Math.abs(Math.sin(t*5.8))*.025});
+    front('guitar',h=>{person(h,0,0,0,'#4f5b3a',{hands:1,wide:.14});ball(h,[-.12,1.0,.24],[.23,.2,.08],'#b5732f',10,6);ball(h,[.07,1.08,.24],[.17,.15,.07],'#b5732f',9,5);ball(h,[-.08,1.02,.32],[.06,.06,.015],'#2a1a10',8,4);rod(h,[.12,1.1,.27],[.62,1.36,.22],.025,'#3a2417',5);box(h,.66,1.35,.22,.13,.07,.04,0,'#1d1f22')},G=>{G.rotation.y=Math.sin(t*1.9)*.2;G.rotation.z=Math.sin(t*3.8)*.02});
+    spot.lead=lead;
     const bass=new T.Group(),k=new Geo();person(k,-.1,0,-.22,'#7a2f3a',{hands:1});ball(k,[.22,.62,.05],[.33,.45,.15],wood,9,6);ball(k,[.22,1.08,.05],[.25,.3,.13],wood,9,6);rod(k,[.22,1.3,.08],[.2,2.02,.08],.035,dark,5);ball(k,[.2,2.06,.08],[.06,.07,.06],wood,5,4);rod(k,[.22,.02,.05],[.22,.2,.05],.015,'#8f959c',3);rod(k,[.22,.6,.21],[.21,1.95,.12],.004,'#d9d6cd',3);
     bass.add(solid(k,false));bass.position.set(-.8,0,-.7);S.G.add(bass);turn.push(()=>{bass.rotation.z=Math.sin(t*2.6+1)*.035});
     keep(S.G,S.p[0],S.p[2],240);spot.quartet=S}
@@ -3609,18 +3613,21 @@ const PARK_LIFE=kit=>{
 
   /* ---- the quartet's songs: from where they stand, louder as you come near, one song a pass and never the same twice running ---- */
   const HEAR_AT=110;let songs=null,asked=false,playing=null,busy=false,rest=0,tick=0,level=0;
+  const after=()=>PARK_SONGS[(PARK_SONGS.findIndex(q=>q.name===store.get('parksong'))+1)%PARK_SONGS.length];let song=after();
+  /* the band in front of the rider is the one that plays the song */
+  const dress=()=>{if(spot.lead)for(const[n,G]of Object.entries(spot.lead))G.visible=n===song.lead};dress();
   const stop=()=>{if(!playing)return;const p=playing;playing=null;try{const c=p.ac.currentTime;p.g.gain.setTargetAtTime(0,c,.3);p.s.stop(c+1.5)}catch(e){}};
-  async function start(ac){busy=true;try{const last=store.get('parksong'),name=any(PARK_SONGS.filter(n=>n!==last)),bin=atob(songs[name]),b=new Uint8Array(bin.length);for(let i=0;i<b.length;i++)b[i]=bin.charCodeAt(i);
+  async function start(ac){busy=true;try{const name=song.name,bin=atob(songs[name]),b=new Uint8Array(bin.length);for(let i=0;i<b.length;i++)b[i]=bin.charCodeAt(i);
       const buf=await ac.decodeAudioData(b.buffer),s=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;s.buffer=buf;g.gain.value=0;s.connect(g);if(p){g.connect(p);p.connect(ac.destination)}else g.connect(ac.destination);
-      if(!gone){const me={s,g,p,ac,name};s.onended=()=>{if(playing===me){playing=null;rest=4}};s.start();playing=me;store.set('parksong',name)}}catch(e){rest=30}busy=false}
+      if(!gone){const me={s,g,p,ac,name};s.onended=()=>{if(playing===me){playing=null;rest=4;song=after();dress()}};s.start();playing=me;store.set('parksong',name)}}catch(e){rest=30}busy=false}
   let gone=false;
   function music(cam_,dt){const S=spot.quartet;if(!S||(tick+=dt)<.2)return;const w=tick;tick=0;rest-=w;const dx=S.p[0]-cam_.x,dz=S.p[2]-cam_.z,far=Math.hypot(dx,dz);
     if(far<260&&!asked){asked=true;fetch('central-park-music.json').then(r=>r.json()).then(j=>songs=j).catch(()=>asked=false)}
     const ac=far<HEAR_AT+20&&!document.hidden?PLACE.ac():null;level=ac?.5*Math.pow(clamp(1-far/HEAR_AT,0,1),1.6)*(SURPRISE.busy()?.3:1):0;
-    if(!ac){stop();rest=0;return}if(!playing){if(songs&&!busy&&rest<=0&&far<HEAR_AT)start(ac);return}
+    if(!ac){if(playing){stop();song=after();dress()}rest=0;return}if(!playing){if(songs&&!busy&&rest<=0&&far<HEAR_AT)start(ac);return}
     playing.g.gain.setTargetAtTime(level,ac.currentTime,.35);if(playing.p){const e=cam.matrixWorld.elements;playing.p.pan.setTargetAtTime(clamp((dx*e[0]+dz*e[2])/(far+4)*.7,-.7,.7),ac.currentTime,.3)}}
 
-  return{step(dt){t+=dt;const c=cam.position;for(const f of turn)f(c,dt);music(c,dt)},clear(){gone=true;stop()},now:()=>({song:playing&&playing.name,level,loaded:!!songs})};
+  return{step(dt){t+=dt;const c=cam.position;for(const f of turn)f(c,dt);music(c,dt)},clear(){gone=true;stop()},now:()=>({song:playing&&playing.name,level,loaded:!!songs,band:Object.keys(spot.lead||{}).filter(n=>spot.lead[n].visible)})};
 };
 /* ---------- Central Park, New York: one lap of the park drive on a sunny summer weekend, or in the fall or winter if the rider chooses.
    Horse carriages, dog walkers, people on the grass, squirrels, falling leaves, lamps and benches, signs, the landmarks seen from the drive
