@@ -102,6 +102,7 @@ public final class MainActivity extends Activity {
         handleStrava(getIntent());
         if (!hasPermissions()) requestPermissions(NEEDED, 1);
         showHome();
+        syncRecord();
         if (state == null && getIntent().getData() == null) splash();
     }
 
@@ -362,6 +363,18 @@ public final class MainActivity extends Activity {
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
         Runnable version = updateCard(col, false);
+
+        if (RideRecord.ask(this) && !riding()) { // connected before there was a record: nothing is sent until they answer
+            LinearLayout record = card(col, "New: keep a record of your rides?");
+            record.addView(text(RECORD, 14, DIM, false));
+            LinearLayout answer = hbox();
+            for (boolean yes : new boolean[]{true, false}) answer.addView(button(yes ? "Yes, keep it" : "No thanks", yes ? GREEN : GREY, v -> {
+                RideRecord.choose(this, yes);
+                syncRecord();
+                showHome();
+            }), weight(dp(4)));
+            record.addView(answer, matchWrap(dp(8)));
+        }
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
@@ -892,6 +905,7 @@ public final class MainActivity extends Activity {
 
     /** Once Strava is connected, a finished ride or run of 2 minutes or longer goes there without a tap, as on the laptop. */
     private void sendByItself(File f) {
+        syncRecord();
         if (RideService.demo || !Strava.ready(this) || !Store.prefs(this).getBoolean("strava_auto", true)) return;
         try {
             Ride r = Ride.load(f);
@@ -900,6 +914,14 @@ public final class MainActivity extends Activity {
             DiagLog.add("Strava: " + e);
         }
     }
+
+    private void syncRecord() {
+        RideRecord.sync(this, () -> runOnUiThread(() -> { if (screen == Screen.HOME && !riding() && RideRecord.ask(this)) showHome(); }));
+    }
+
+    private static final String RECORD = "Our server keeps, under your Strava ID, one line for each ride or run saved on this phone, earlier ones too: "
+            + "day, world, finished or not, distance, climbing, riding time, ride or run. Never heart rate, weight, power, location or time of day. "
+            + "Nobody else sees it. Disconnecting Strava keeps it for when you connect again. Switching this off while connected, or Delete my data, removes it.";
 
     private void upload(File f, Ride r) {
         if (!Strava.ready(this)) {
@@ -1196,7 +1218,7 @@ public final class MainActivity extends Activity {
 
     private void deleteData() {
         new AlertDialog.Builder(this).setTitle("Delete your data from our server?")
-                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this phone stay.")
+                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and ride record, and disconnects Strava. Rides and settings on this phone stay.")
                 .setPositiveButton("Delete", (x, y) -> new Thread(() -> {
                     String said = "Deleted.";
                     try { Board.forget(getApplicationContext()); }
@@ -1254,12 +1276,29 @@ public final class MainActivity extends Activity {
         auto.setChecked(p.getBoolean("strava_auto", true));
         auto.setOnCheckedChangeListener((b, yes) -> p.edit().putBoolean("strava_auto", yes).apply());
         strava.addView(auto, matchWrap(dp(8)));
+        if (!on || byServer) { // the record needs the sign-in through the ride server, which is how it knows who you are
+            Switch record = new Switch(this);
+            record.setText("Keep a record of my rides under my Strava ID");
+            record.setTextColor(TEXT);
+            record.setTextSize(16);
+            record.setChecked(on ? "yes".equals(RideRecord.choice(this)) : !"no".equals(RideRecord.choice(this)));
+            record.setOnCheckedChangeListener((b, yes) -> {
+                if (Strava.server(this).isEmpty()) { // not connected yet: taken as their answer when they connect
+                    if (yes) RideRecord.clear(this); else RideRecord.choose(this, false);
+                } else {
+                    RideRecord.choose(this, yes);
+                    syncRecord();
+                }
+            });
+            strava.addView(record, matchWrap(dp(8)));
+            strava.addView(text(RECORD, 13, DIM, false), matchWrap(dp(4)));
+        }
         // Your own Strava API app: only shown when you already use one, or ask for it
         LinearLayout own = vbox();
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
-                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
@@ -1289,12 +1328,15 @@ public final class MainActivity extends Activity {
             String failed = "";
             try { Strava.disconnect(getApplicationContext()); }
             catch (Exception e) { failed = e.getMessage(); }
+            if (failed.isEmpty() && "yes".equals(RideRecord.choice(this)))
+                failed = "Strava is disconnected. Your ride record is kept for when you connect again. Delete my data removes it.";
             final String msg = failed;
             runOnUiThread(() -> { if (!msg.isEmpty()) toast(msg); showSettings(); });
         }).start()), matchWrap(dp(8)));
     }
 
     private void connectStrava() {
+        if (!"no".equals(RideRecord.choice(this))) RideRecord.choose(this, true); // the switch above the button was on
         String server = getString(R.string.strava_server);
         toast("Opening Strava…");
         new Thread(() -> {
@@ -1428,7 +1470,7 @@ public final class MainActivity extends Activity {
             try { Strava.exchangeCode(getApplicationContext(), code, state); r = "Strava connected ✓"; }
             catch (Exception e) { r = "Strava connection failed: " + e.getMessage(); }
             final String msg = r;
-            runOnUiThread(() -> { toast(msg); showSettings(); });
+            runOnUiThread(() -> { toast(msg); syncRecord(); showSettings(); });
         }).start();
     }
 

@@ -377,6 +377,18 @@ const CORE = (() => {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return m[1] + '/r/' + Array.from(random(10), b => abc[b % 32]).join('');
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); const p = n => String(n).padStart(2, '0'); return (s >= 3600 ? Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + p(s % 60); };
-  return { MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  /* one saved ride as the ride record takes it (server/ride_history.py): day, world, whether a lap was finished during it,
+     metres, metres climbed, seconds, ride or run, and nothing else. laps: when laps were finished, in seconds */
+  function record(r, laps) {
+    const s = r.samples; if (!s || !s.length) return null;
+    const d = new Date(r.start), two = n => String(n).padStart(2, '0'), from = r.start / 1000 - 5, to = s[s.length - 1][0] / 1000 + 5;
+    let up = 0; // as on the phone: back to the start of the route is no climb
+    for (let i = 0; i < s.length; i++) { const h = s[i][8]; if (h === null || h === undefined) continue; const b = i && s[i - 1][8] !== null ? s[i - 1][8] : h; if (h > b && h - b <= 3 + .4 * (s[i][4] - s[i - 1][4])) up += h - b; }
+    const o = { date: d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()), done: laps.some(at => at >= from && at <= to), m: Math.round(s[s.length - 1][4]), up: Math.round(up), secs: s.length, run: !!r.run };
+    if (r.course) o.course = /^(own|pack)/.test(r.course) ? 'own' : r.course; // a route you added is never named
+    else if (r.course === undefined && r.name !== r.plan[0]) o.name = r.name; // saved before rides noted the world's id
+    return o;
+  }
+  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;
