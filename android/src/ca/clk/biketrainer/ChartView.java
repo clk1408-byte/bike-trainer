@@ -35,13 +35,14 @@ final class ChartView extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         double top = 120;
-        for (Plan.Step s : plan.steps) top = Math.max(top, Math.max(s.from, s.to) * 1.05);
+        for (Plan.Step s : plan.steps) top = Math.max(top, Math.max(Math.max(s.from, s.to), s.kind == Plan.RUN ? Plan.effort(s.run) : 0) * 1.05);
         paint.setStyle(Paint.Style.FILL);
         for (Plan.Step s : plan.steps) {
             float x0 = w * s.start / plan.total, x1 = w * (s.start + s.seconds) / plan.total;
             if (x1 - x0 > 3 * dp) x1 -= dp;
-            double a = s.erg() ? s.from : 100, b = s.erg() ? s.to : 100;
-            paint.setColor(s.erg() ? color(Math.max(a, b)) : 0xFF8B5CF6);
+            boolean run = s.kind == Plan.RUN;
+            double a = s.erg() ? s.from : run ? Plan.effort(s.run) : 100, b = s.erg() ? s.to : a;
+            paint.setColor(s.erg() || run ? color(Math.max(a, b)) : 0xFF8B5CF6);
             paint.setAlpha(now >= s.start + s.seconds ? 110 : 255);
             Path p = new Path();
             p.moveTo(x0, h);
