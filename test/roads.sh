@@ -4,7 +4,7 @@
 # the real addresses, ridden without internet, asked for without internet when it isn't there, and all of them fetched.
 set -uo pipefail
 cd "$(dirname "$0")/.."; mkdir -p shots; A=ca.clk.biketrainer; W=$(mktemp -d); bad=0
-FULL=213c0f6  # version 2.0 as first built, with all the rides inside
+FULL=213c0f6b7f229b6ce22f9384bb6656ac262c1817  # version 2.0 as first built, with all the rides inside
 say() { if [ "$1" = 0 ]; then echo "  ok    $2"; else echo "  WRONG $2"; bad=1; fi | tee -a shots/roads.txt; [ "$1" = 0 ] || bad=1; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 dump() { for i in 1 2 3 4 5; do adb shell rm -f /sdcard/u.xml; timeout 20 adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "hierarchy" && { adb shell cat /sdcard/u.xml; return 0; }; sleep 2; done; return 1; }
