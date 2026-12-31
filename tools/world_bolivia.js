@@ -41,6 +41,7 @@ const BOLIVIA=(()=>{
   const MIX={hwy:[['minibus',.26],['wagon',.16],['suv',.14],['pickup',.08],['moto',.04],['stake',.15],['box',.15],['bus',.02]],mid:[['suv',.35],['moto',.45],['wagon',.2]],low:[['moto',.27],['moto2',.15],['wagon',.23],['suv',.1],['pickup',.15],['minibus',.1]]};
   const pick=l=>{let q=Math.random();for(const[k,p]of l)if((q-=p)<0)return k;return l[0][0]};
   const BIG={stake:1,box:1,bus:1};
+  const HEARD={minibus:'van',van:'van',wagon:'car',suv:'car',pickup:'car',moto:'moto',moto2:'moto',stake:'truck',box:'truck',bus:'bus'}; // which recording each vehicle is (world_sound.js)
   const lane=(d,dir)=>old(d)?-dir*Math.max(.55,half(d)-1.15):dir*Math.min(1.85,half(d)-1.3);
   /* ---- stops: groups standing at the viewpoints, stalls and gates. [place, people, vehicles, side, what] ---- */
   const STOPS=[[16,12,3,-1,'tour'],[7735,3,0,1,'staff'],[14465,9,5,1,'stalls'],[19340,9,1,1,'tour'],[20199,6,4,1,'stalls'],[33265,12,3,-1,'tour'],[34421,6,0,-1,'tour'],[39167,7,0,-1,'tour'],[40560,7,1,-1,'tour'],[41702,5,0,-1,'tour'],[43627,4,0,-1,'tour'],[46380,3,0,-1,'tour'],[54806,5,1,-1,'locals'],[54925,3,0,-1,'tour'],[57703,7,1,-1,'tour'],[61150,12,4,-1,'end'],
@@ -181,5 +182,5 @@ const BOLIVIA=(()=>{
     const leafM=(t,s)=>LOOK.kit.leafy(t,s);return{3:{leaf:rib([...arch(9,.8,.17,.5,.2,.085,3,0),...arch(5,.8,.24,.3,.06,.07,2,.5)],[0,.55,0]),m:leafM(frond,.014),trunk:pole(.022,.016,.82)},4:{leaf:K.cards(umb),m:leafM(hand,.011),trunk:pole(.012,.006,.97)},7:{leaf:rib([...arch(6,.42,.5,.46,.34,.1,3,0),...arch(3,.45,.55,.2,.05,.085,2,.7)],[0,.3,0]),m:leafM(paddle,.03),trunk:pole(.035,.024,.5)}}}
   function plants(){const K=LOOK.kit.KIND;if(on()){if(!mine)mine=shapes();if(!theirs)theirs={3:K[3],4:K[4],7:K[7]};for(const i in mine)K[i]=mine[i]}else if(theirs){for(const i in theirs)K[i]=theirs[i];theirs=null}}
   const plantOf={11:[3,.5],12:[4,.42],15:[7,.48]};
-  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,/* who can be heard: everybody on the move */heard:()=>live.filter(a=>!a.stay&&kinds[a.k]).map(a=>({a,car:!!kinds[a.k].car,big:!!BIG[a.k],bike:a.k==='rider'||a.k==='guide',e:a.d-(st.real??st.d),o:a.o-FARM.ride(),v:a.v})),tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS};
+  return{on,air,hides,thick,plants,plantOf,lane:()=>FARM.ride(),step,clear,show,things,live:()=>live,/* who can be heard: everybody on the move */heard:()=>live.filter(a=>!a.stay&&kinds[a.k]).map(a=>({a,k:HEARD[a.k],car:!!kinds[a.k].car,big:!!BIG[a.k],bike:a.k==='rider'||a.k==='guide',e:a.d-(st.real??st.d),o:a.o-FARM.ride(),v:a.v})),tour,slip,add,info:()=>({slips,plan,live:live.length,full:n0,mist}),stops:STOPS,cars:()=>Object.keys(kinds||{}).filter(k=>kinds[k].car)};
 })();

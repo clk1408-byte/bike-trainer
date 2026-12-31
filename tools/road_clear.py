@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 POINTS = {"lamp": .25, "bollard": .15, "bench": .8, "bin": .35, "abri": 1.2, "rack": .8, "c": 1.0, "b": 1.0, "palm": .3, "umb": 1.2}
 LINES = {"wall": 2, "q": 3}   # numbers per point in the packed line, which is the last item
 EDGE, HOUSE = .15, .5   # free room beside the road; a house has shutters and balconies
+IN_LANE = .3   # a building with more than this part of it in a side road stands in the road (less is the map being a little out)
 
 
 class Road:
@@ -81,12 +82,37 @@ def clear(road, D, o, count):
     return D
 
 
+def houses(road, build, side):
+    """the list of buildings at the head of a ride's scan (Death Road): one that stands in a side road (given as [width, line]) is taken
+    away, one that reaches the road you ride is moved back. A roof on posts may span the road."""
+    from shapely.geometry import LineString, Polygon
+    lanes = [LineString(np.array(p).reshape(-1, 2)).buffer(w / 2, cap_style=2) for w, p in side if len(p) > 2]; out = []; count = {}
+    for b in build:
+        if b["use"] != "roof":
+            F = np.array(b["outline"], float); g = Polygon(F).buffer(0)
+            if any(g.intersection(l).area > IN_LANE * g.area for l in lanes):
+                count["taken out of a side road"] = count.get("taken out of a side road", 0) + 1; continue
+            moved = np.zeros(2)
+            for turn in range(6):
+                A = along(np.vstack([F, F[:1]]) + moved, .4); r, m = road.room(A); i = int(np.argmin(r))
+                if r[i] >= HOUSE: break
+                v = A[i] - m[i]; moved = moved + v / (np.hypot(*v) or 1) * (HOUSE - r[i] + .1)
+            if moved.any():
+                count["house moved"] = count.get("house moved", 0) + 1; b = dict(b, outline=np.round(F + moved, 2).tolist())
+                if b.get("ridge_line"): b["ridge_line"] = np.round(np.array(b["ridge_line"]) + moved, 2).tolist()
+        out.append(b)
+    return out, count
+
+
 pack = lambda D: gzip.compress(json.dumps(D, separators=(",", ":")).encode(), 9, mtime=0)
 
 
 def repair(ride, W):
     R = json.load(open(W + ride + ".json", encoding="utf-8")); road = Road(R["pts"], R["half"]); path = W + ride + "-scan.bin"; b = open(path, "rb").read()
     assert b[:4] == b"SCN1"; n = struct.unpack("<I", b[4:8])[0]; head = json.loads(gzip.decompress(b[8:8 + n])); pos = 8 + n; out = []; count = {}
+    if head.get("build"):
+        side = [(r[0], r[3]) for r in json.load(open(W + ride + "-map.json", encoding="utf-8"))["roads"]]
+        head["build"], n2 = houses(road, head["build"], side); count.update(n2)
     # the blocks lie in the order they were added: square by square, then the far ground
     for e in head["tiles"]:
         for g in ("g8", "g2", "g1", "t", "d"):
