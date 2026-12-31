@@ -1,6 +1,6 @@
 # Credits
 
-- **Map data:** © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright). Used in `tremblant-map.json` and to correct `tremblant.json`. Keep this credit visible in the app.
+- **Map data:** © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright). Used in `tremblant-map.json` and to correct `tremblant.json`. Credited on the About page (every credit goes there, nowhere else).
 - **Reference photos:** Mapillary, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No photo is included in this package. Photographer names are still missing: they are in the `photos.json` the downloader made.
 
 ## Photos the scenery notes came from

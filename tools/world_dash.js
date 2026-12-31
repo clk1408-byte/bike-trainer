@@ -16,7 +16,7 @@ let seeking=false;
 const run=on=>{st.on=on;$('go').textContent=on?'Pause':'Ride'};
 const watts=w=>{st.w=clamp(w,0,500);$('watts').value=st.w;$('wv').textContent=st.w};
 function seek(d){st.near=0;st.d=clamp(d,0,R.len);st.yaw=null;st.lean=0;st.k=null;say('');place(0);hud();App.seek(st.d)}
-function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMap?'real map':'invented');$('osm').hidden=!useMap;$('osm').textContent='Map data © OpenStreetMap contributors'+(MAP&&MAP.credit?'. '+MAP.credit:'')}
+function realMap(on){useMap=!!(MAP&&on);$('real').textContent='Scenery: '+(useMap?'real map':'invented')}
 let shown=''; // the ride whose road is on the screen; while another one loads, pick is already the new one
 function load(src,d){shown=pick;const mine=!!MAP;useMap=false;buildRoute(src);PLACES.setup(src);st.d=0;$('real').hidden=!mine;$('jump').hidden=!(mine&&src.home);
   if(mine){useMap=true;if(!MAP.ch){prepMap();MAP.spans=[];MAP.rails=new Set();let o=-1;for(let i=0;i<=R.n;i++){const k=i<R.n&&inBox(R.x[i],R.z[i]);if(k&&o<0)o=i;if(!k&&o>=0){MAP.spans.push([o*STEP,(i-1)*STEP]);o=-1}}

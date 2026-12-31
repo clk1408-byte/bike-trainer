@@ -1194,7 +1194,6 @@ public final class MainActivity extends Activity {
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). All sources are listed under About, privacy and credits.", 12, DIM, false), matchWrap(dp(16)));
     }
 
     /** About, privacy and credits: the same page as on the laptop, kept in the app. Links open in the browser. */
