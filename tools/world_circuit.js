@@ -8,7 +8,7 @@ const CIRCUIT=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const WALL=8.4,KEEP=520; // metres from the middle of the road to the walls; how far round the camera a piece is shown
   const on=()=>!!(R&&R.circuit&&R.scan);
-  let group=null,made=null,pieces=[],far=null,fans=null,life=[],flag=null,car=null,plan=null,clock=0,last=null,crowdOn=false,rung=false,done=false;
+  let group=null,made=null,pieces=[],far=null,fans=null,life=[],flag=null,car=null,plan=null,clock=0,last=null,crowdOn=false,rung=false,done=false,over=false;
   /* ---- places along the road: d metres along, o metres to the right of its middle ---- */
   const LAP=()=>R.circuit.lap,wrap=d=>((d%LAP())+LAP())%LAP();
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+SCAN.tilt(q,clamp(o,-6.4,6.4))+y,samp(R.z,q)+x/l*o]};
@@ -258,7 +258,7 @@ const CIRCUIT=(()=>{
     const c=at(-20,0);h.position.set(0,0,0);g.add(h,stick);g.position.set(p[0],p[1],p[2]);g.rotation.y=Math.atan2(c[0]-p[0],c[2]-p[2]);hogFlag=stick;return g}
 
   /* ---- build and run ---- */
-  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];life=[];fans=null;flag=null;hogFlag=null;car=null;clock=0;last=null;crowdOn=rung=done=false;
+  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];life=[];fans=null;flag=null;hogFlag=null;car=null;clock=0;last=null;crowdOn=rung=done=over=false;
     for(let a=0;a<LAP();a+=200)piece(a);line();pits();
     far={seats:[]};{const g=new Geo(),seats=far.seats;stand(g,STAND[0],STAND[1],-1,9,seats);stand(g,2990,3050,turnAt(3060)>0?1:-1,7,[]);stand(g,760,820,turnAt(800)>0?1:-1,6,[]);group.add(solid(g,false))}
     // a few people sunning themselves in the empty stand
@@ -267,14 +267,16 @@ const CIRCUIT=(()=>{
     plan={at:LAP()*rr(1.05,3.8),done:false}}
   function clear(){dropCar();if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];life=[];fans=null;flag=null;hogFlag=null}
   function step(dt){if(!on()){if(group)clear();return}if(made!==R)build();dt=Math.min(dt||0,.1);clock+=dt;const me=st.real??st.d,v=st.v||0;
-    if(last!==null&&Math.abs(me-last)>60){dropCar();rung=done=false}const before=last;last=me;
+    /* riding straight on over the line into another round: the party carries on behind for its 40 seconds */
+    if(last!==null&&Math.abs(me-last)>60){over=done&&last>R.len-80&&me<60;dropCar();rung=false;if(!over)done=false}
+    if(over&&(since>=40||me>600))over=done=false;const before=last;last=me;
     for(const p of pieces){const s=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<KEEP+100;for(const o of p.o)o.visible=s}
     beasts(dt,me);drive(dt,me,v);
     /* the last lap: once the line is well behind, the crowd turns out */
-    const final=me>R.len-LAP()+260;if(final!==crowdOn){crowdOn=final;if(final){if(!fans){fans=raceDay();fans.add(mascot());group.add(fans)}}}
-    if(fans)fans.visible=crowdOn&&R.len-me<750; // further back than that the finish is out of sight
+    const final=over||me>R.len-LAP()+260;if(final!==crowdOn){crowdOn=final;if(final){if(!fans){fans=raceDay();fans.add(mascot());group.add(fans)}}}
+    if(fans)fans.visible=crowdOn&&(over||R.len-me<750); // further back than that the finish is out of sight
     if(before!==null&&me-before<60){const bell=R.len-LAP()+8;if(before<bell&&me>=bell&&!rung){rung=true;hear('lastlap',.14)}}
-    if(!crowdOn||!fans.visible)return;finale(dt,R.len-me);
+    if(!crowdOn||!fans.visible)return;finale(dt,over?-me:R.len-me);
     if(hogFlag)hogFlag.rotation.z=Math.sin(clock*7)*.6}
   return{step,clear,on,busy:()=>!!car,/* where the racing car is, so that the others can keep out of its way */lane:()=>car&&car.g.parent?{d:car.d,o:car.o}:null,/* for the tests */get car(){return car},get plan(){return plan},get fans(){return fans},get done(){return done}};
 })();

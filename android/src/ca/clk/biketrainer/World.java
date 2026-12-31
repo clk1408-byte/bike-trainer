@@ -34,6 +34,8 @@ final class World {
     /** Another rider at the same place and speed on this road. */
     World twin() { World w = new World(key, name, height, limit, d); w.v = v; return w; }
 
+    boolean loop;                            // ends where it starts: riding goes straight on into the next lap
+
     /** Back to the start for another lap, still rolling. */
     void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; began = 0; whole = true; }
 

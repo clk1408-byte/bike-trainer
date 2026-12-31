@@ -174,7 +174,7 @@ final class WorldView extends WebView {
                     String[] p = back.split(",", 7);
                     j.put("key", p[6]).put("d", Double.parseDouble(p[0])).put("lap", Integer.parseInt(p[4])).put("v", 0).put("age", 0);
                 }
-                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain || s.lapAsk > 0).put("rolling", s.lapAsk > 0).put("last", s.askAgain || s.lapAsk > 0 ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
                 Track track = s.track;
@@ -224,6 +224,7 @@ final class WorldView extends WebView {
             try {
                 JSONObject j = new JSONObject(json);
                 w = new World(j.getString("key"), j.getString("name"), floats(j.getJSONArray("y")), floats(j.getJSONArray("vmax")), j.optDouble("d", 0));
+                w.loop = j.optBoolean("loop");
             } catch (Exception e) {
                 DiagLog.add("Route: " + e);
                 return;

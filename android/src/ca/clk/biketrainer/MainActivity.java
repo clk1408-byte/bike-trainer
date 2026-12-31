@@ -696,6 +696,7 @@ public final class MainActivity extends Activity {
         lp.height = dp(96);
         col.addView(chartBox, lp);
         final boolean[] asked = {false};
+        final AlertDialog[] question = {null};
         final ChartView[] chart = {null};
         final Plan[] shown = {null};
         final TextView next = text("", 16, DIM, false);
@@ -746,10 +747,13 @@ public final class MainActivity extends Activity {
                 chart[0] = new ChartView(this, s.plan);
                 chartBox.addView(chart[0]);
             }
-            if (!s.askAgain) asked[0] = false;
-            else if (!asked[0]) {
+            if (!s.askAgain && s.lapAsk == 0) { // on a loop the question goes away by itself
+                asked[0] = false;
+                if (question[0] != null) question[0].dismiss();
+                question[0] = null;
+            } else if (!asked[0]) {
                 asked[0] = true;
-                new AlertDialog.Builder(this).setTitle("You rode the whole route").setMessage("Ride it again?").setCancelable(false)
+                question[0] = new AlertDialog.Builder(this).setTitle("You rode the whole route").setMessage("Ride it again?").setCancelable(false)
                         .setPositiveButton("Yes, again", (d, x) -> s.again())
                         .setNegativeButton("No, finish", (d, x) -> RideService.send(this, RideService.FINISH)).show();
             }
