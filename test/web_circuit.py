@@ -15,12 +15,20 @@ RIDE = """()=>{const w=rideWorld,C=w.circuit,O=w.company,L=w.R.len,lap=w.R.circu
     if(c){if(Math.abs(c.d-d)<4)hit=Math.min(hit,Math.abs(c.o-my));for(const p of O.list())if(Math.abs(p.d-c.d)<2&&Math.abs(p.o-c.o)<1.4)through++}
     if(d<L-lap&&C.fans&&C.fans.visible)early++}
   w.st.d=w.st.real=L;C.step(.1);return{cars,first:first/lap,hit,through,early,crowd:!!(C.fans&&C.fans.visible),done:C.done}}"""
+# from the road surface straight up, right across the track, all round the lap: how low any bridge comes, and how many places one passes over
+BRIDGES = """()=>{const w=rideWorld,R=w.R,T=THREE,ray=new T.Raycaster(),lap=R.circuit.lap;let low=1e9,at=null,over=0;
+  for(let from=0;from<lap;from+=400){w.seek(from+200);w.place(.05);w.scan.flush();const decks=[];w.scene.traverse(o=>{if(o.userData.over){o.material.side=T.DoubleSide;decks.push(o)}});
+    for(let d=from;d<from+400&&d<lap;d+=2){const i=Math.round(d/5),nx=R.z[i]-R.z[i+1],nz=R.x[i+1]-R.x[i],n=Math.hypot(nx,nz)||1;let any=false;
+      for(const o of[-6,-3,0,3,6]){ray.set(new T.Vector3(R.x[i]+nx/n*o,R.y[i]-.3,R.z[i]+nz/n*o),new T.Vector3(0,1,0));const h=ray.intersectObjects(decks)[0];if(h){any=true;if(h.distance-.3<low){low=h.distance-.3;at=d}}}if(any)over++}}
+  return{low,at,over}}"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     g = b.new_page(viewport={"width": 960, "height": 540}); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
     g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'villeneuve'});localStorage['gpxride.state']=JSON.stringify({pick:'villeneuve',season:'summer'})")
     g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); g.evaluate("document.querySelector('#s-close')?.click()")
     check("five laps", g.evaluate("[rideWorld.R.circuit.laps,Math.round(rideWorld.R.len/rideWorld.R.circuit.lap)]") == [5, 5])
+    b_ = g.evaluate(BRIDGES); print(b_); check("the mapped bridges pass over the track", b_["over"] > 3, b_); check("and clear the riders", b_["low"] > 4, b_)
+    g.evaluate("()=>{rideWorld.seek(0);rideWorld.place(.05)}")
     r = g.evaluate(RIDE); print(r)
     check("the car comes by once", r["cars"] == 1, r); check("not on the first or last lap", 1 <= r["first"] < 4, r); check("never through the rider", r["hit"] > 2, r); check("nor through the others", r["through"] == 0, r)
     check("no crowd before the last lap", r["early"] == 0, r); check("a crowd and a finish at the end", r["crowd"] and r["done"], r)
