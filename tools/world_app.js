@@ -136,12 +136,12 @@ const APP=(()=>{
   function showPals(){const t=A.group&&!/^Connect/.test(A.group)?A.group:'';list.hidden=!t;if(list.textContent!==t)list.textContent=t}
   const INK=['#c2187a','#0b7a4b','#7a2fb0','#00798c','#9a4a00','#b3202a','#4a5a00','#3f51b5','#8e0f5b','#006064','#5d4037'],inks=new Map();
   const ink=id=>{if(!inks.has(id)){const used=new Set([...inks].filter(([k])=>pals.has(k)).map(([,c])=>c));inks.set(id,INK.find(c=>!used.has(c))||INK[0])}return inks.get(id)};
-  function marks(x,w,h){const l=[...pals].filter(([,p])=>p.f).map(([id,p])=>({X:clamp(p.d/R.len*w,1.5,w-1.5),n:p.f.name,c:ink(id),on:p.f.riding})).sort((a,b)=>a.X-b.X),rows=h>60?[[],[]]:[[]];
+  function marks(x,w,h){x.fillStyle='rgba(19,32,47,.35)';for(const d of A.dots||[])x.fillRect(clamp(d/R.len*w,1,w-1)-1,0,2,h);const l=[...pals].filter(([,p])=>p.f).map(([id,p])=>({X:clamp(p.d/R.len*w,1.5,w-1.5),n:p.f.name,c:ink(id),on:p.f.riding})).sort((a,b)=>a.X-b.X),rows=h>60?[[],[]]:[[]];
     for(const q of l){x.globalAlpha=q.on?1:.55;x.fillStyle=q.c;x.fillRect(q.X-1.5,0,3,h)}
     x.globalAlpha=1;const X=clamp(st.d/R.len*w,1.5,w-1.5);x.fillStyle='#13202f';x.fillRect(X-1.5,0,3,h);
     x.font='800 13px system-ui,sans-serif';x.textBaseline='top';x.lineJoin='round';x.lineWidth=4;x.strokeStyle='rgba(247,250,255,.94)';
     for(const q of l){const W=x.measureText(q.n).width,a=q.X+5+W>w?q.X-5-W:q.X+5,r=rows.findIndex(o=>o.every(([b,c])=>a>c+7||a+W<b-7));if(r<0)continue;rows[r].push([a,a+W]);x.strokeText(q.n,a,3+r*16);x.fillStyle=q.c;x.fillText(q.n,a,3+r*16)}}
-  function dots(x,at){for(const[id,p]of pals){if(!p.f)continue;const[a,b]=at(p.d);x.fillStyle=ink(id);x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(a,b,4.5,0,7);x.fill();x.stroke()}}
+  function dots(x,at){for(const d of A.dots||[]){const[a,b]=at(d);x.fillStyle='#5f6b78';x.beginPath();x.arc(a,b,3,0,7);x.fill()}for(const[id,p]of pals){if(!p.f)continue;const[a,b]=at(p.d);x.fillStyle=ink(id);x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(a,b,4.5,0,7);x.fill();x.stroke()}}
   /* before a ride, a tap on a friend's line takes you exactly there */
   $('seek').addEventListener('change',()=>{if(A.riding)return;const w=$('prof').clientWidth;let m=null;for(const[,p]of pals)if(p.f&&(!m||Math.abs(p.d-st.d)<Math.abs(m.d-st.d)))m=p;if(m&&Math.abs(m.d-st.d)/R.len*w<9)seek(m.d)});
   const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -166,9 +166,14 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     else $('stepline').hidden=true;
     workout(on);coach(on);
     if(A.photos!==undefined&&A.photos!==auto){auto=!!A.photos;paintAuto()}if(A.draft!==undefined)draft=!!A.draft;paintDraft();showZone();
-    showPals();del.hidden=on||!pick.startsWith('pack-');
+    showPals();showOpen(on);del.hidden=on||!pick.startsWith('pack-');
     const k=[on,!!A.step,!!A.next,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}
   }
+  /* open roads: a countdown for those waiting together at the start, and once, before anything is shared, the news that others will see you */
+  const meet=document.createElement('div');meet.id='meet';meet.hidden=true;meet.innerHTML='<b role="status"></b><button data-p="together" class="main">Start together</button>';document.body.append(meet);
+  const others=document.createElement('div');others.id='tellme';others.hidden=true;others.setAttribute('role','dialog');others.setAttribute('aria-labelledby','tellh');others.innerHTML='<b id="tellh">Others on this route can see you</b><span>They see your name, rider, place and speed while you ride. Never your watts or heart rate. You can change this on the home screen.</span><div><button data-p="unseen">Hide me</button><button data-p="seen" class="main">OK</button></div>';document.body.append(others);
+  meet.onclick=others.onclick=e=>{const p=e.target.dataset.p;if(p){App.press(p);setTimeout(poll,120)}};
+  function showOpen(on){others.hidden=!A.tell;const c=A.count,n=c===undefined?'':c>0?String(c):'Go!';meet.hidden=!on||!(A.together||n);const b=meet.firstChild;b.hidden=!n;if(b.textContent!==n)b.textContent=n;meet.lastChild.hidden=!A.together||!!n}
   /* between updates, roll on at the last known speed and close any gap gently */
   function step(dt){
     moments();if(!A.riding||A.d===undefined){st.v=0;return}

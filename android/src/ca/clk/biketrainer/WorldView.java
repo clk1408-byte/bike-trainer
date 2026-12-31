@@ -153,7 +153,16 @@ final class WorldView extends WebView {
             j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
                     .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
-            if (s != null && s.group != null) {
+            if (s != null && s.untold()) j.put("tell", true);
+            if (s != null && s.group != null && (s.group.live || !s.group.link.isEmpty())) {
+                if (s.group.live) {
+                    JSONArray dots = new JSONArray();
+                    for (double d : s.group.dots) dots.put(d);
+                    j.put("dots", dots);
+                    if (s.canStartTogether()) j.put("together", true);
+                    long left = s.group.goAt - System.currentTimeMillis();
+                    if (s.group.goAt > 0 && left > -3000) j.put("count", Math.max(0, (int) Math.ceil(left / 1000.0)));
+                }
                 JSONArray pals = new JSONArray();
                 for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
                         .put("d", p.d).put("v", p.v).put("lap", p.lap).put("w", p.watts).put("riding", p.riding).put("age", System.currentTimeMillis() - p.at));
