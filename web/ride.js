@@ -120,7 +120,7 @@ const App = (() => {
   function send(m) { const c = trainer.out; if (!c) return; trainer.chain = trainer.chain.then(async () => { if (trainer.out !== c) return; try { if (c.properties.write || !c.properties.writeWithoutResponse) await c.writeValueWithResponse(m); else await c.writeValueWithoutResponse(m); } catch (e) { note('send: ' + e); S.sent = ''; } }); }
 
   // ---- the ride ----
-  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
+  const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, lapAsk: 0, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const running = () => S.phase === 'idle' ? cfg.sport === 'run' : !!S.run, ready = () => S.demo || (running() ? mill.state === 'on' : trainer.state === 'on' && controlled), planOf = i => C.plan(...(cfg.sport === 'run' ? C.FREE_RUN : C.LIBRARY[i])), step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
   // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
   const race = () => !!(S.world && !S.run && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; S.track = !S.run && onTrack() ? C.track(cfg.ftp, Math.random) : null; }, onTrack = () => !!S.world && C.onTrack(S.world.key), ghostMay = () => hills() && !race() && !onTrack() && cfg.ghost && group.pals.length < 9 /* it takes a place on the group server */;
@@ -144,12 +144,12 @@ const App = (() => {
     if (!ready()) { connectBox(bare); return; }
     if (!bare && !S.route) { closeSetup(); queued = true; return; } // no world chosen yet: the page loads the last one, then the ride starts
     S.run = cfg.sport === 'run'; S.plan = planOf(cfg.plan); S.world = bare ? null : S.route; if (S.world) { S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d); }
-    Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup(); if (bare) showLive();
+    Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, lapAsk: 0, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup(); if (bare) showLive();
   }
   function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; if (S.world) S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { if (S.run) return; const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
-    if (S.phase === 'idle') return; tlog.end(); S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; awake(false); if (S.route) S.route.seek(0);
+    if (S.phase === 'idle') return; tlog.end(); S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; S.lapAsk = 0; awake(false); if (S.route) S.route.seek(0);
     const p = S.plan, x = S.samples, demo = S.demo; S.message = ''; if (demo) { if (!DEMO) S.demo = false; S.watts = S.cadence = S.hr = -1; openSetup('Practice ride finished. Practice rides are not saved.'); return; }
     if (x.length < 10) { await rides.clearActive(); openSetup('Nothing was recorded.'); return; }
     const name = S.world ? S.world.name : p.name, ride = { start: x[0][0], name, run: S.run, plan: [p.name, p.note, p.text], ftp: S.run ? 0 : cfg.ftp, samples: x, photos: S.photos, course: S.world ? S.world.key : '' }; let ok = true; try { await flush(); await rides.add(ride); await rides.clearActive(); } catch (e) { ok = false; note('save: ' + e); }
@@ -177,11 +177,12 @@ const App = (() => {
       S.tickAt = now; record(now, S.kmh, w && hills() ? +w.height().toFixed(2) : null); return;
     }
     if (!w) { control(); S.dist += Math.max(0, S.kmh) / 3.6 * dt; S.tickAt = now; record(now, Math.max(0, S.kmh), null); return; }
-    w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; const kmh = w.v * 3.6;
+    w.follow(cfg.draft && !race() ? ahead(now) : 0); control(); if (S.lapAsk > 0) S.lapAsk--; const from = w.d, was = w.finished(), speed = w.v; if (!w.began) w.began = now - Math.round(dt * 1000); w.ride(dt, S.watts, mass()); S.dist += w.d - from; let kmh = w.v * 3.6;
     const s0 = theirs(now); if (!s0) S.ghost.unfollow(); S.ghost.ftp = cfg.ftp; const news = s0 ? S.ghost.follow(w, dt, S.watts, s0.state, s0.left, soon(s0, now), s0.v, s0.w, hills()) : S.ghost.step(w, dt, S.watts, mass(), ghostMay(), onRoad(now)); if (news) { note('ghost ' + news + ' (' + S.ghost.watts + ' W)'); if (news === 'coming' || news === 'won') beep(1); }
     if (S.track) { const t = S.track.step(w, dt, mass(), hills(), cfg.draft); if (t) { note('track ' + t); if (t === 'gun') beep(1); } }
     if (!race() || w.clock < 120) S.finishAt = -1; else if (S.finishAt < 0 || S.moving % 10 === 0) { const rest = w.toFinish(Math.round(w.work / w.clock), mass()); S.finishAt = rest < 0 ? -1 : Math.round(Math.max(w.clock, (now - w.began) / 1000)) + rest; }
-    if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples.concat([[now, Math.max(0, S.watts), S.cadence, 0, 0, S.hr]])); if (hills()) { S.ask = true; pause(true); } else w.again(); }
+    if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples.concat([[now, Math.max(0, S.watts), S.cadence, 0, 0, S.hr]])); /* a route that ends where it starts: the next lap is already under way while we ask, for 30 s of riding */
+      if (hills() && w.loop && !S.track) { w.again(); w.v = speed; kmh = speed * 3.6; S.lapAsk = 30; } else if (hills()) { S.ask = true; pause(true); } else w.again(); }
     S.tickAt = now; record(now, kmh, hills() || S.ask ? +w.height().toFixed(2) : null);
   }
   /* one second of the ride goes into the recording */
@@ -248,7 +249,7 @@ const App = (() => {
   }
   function resume(b, world) {
     const last = b.samples[b.samples.length - 1]; S.demo = DEMO; S.run = !!b.head.run; S.plan = C.plan(...b.head.plan); S.world = world; if (world) world.restore(b.place); const pos = Math.min(last[7] + 1, S.plan.total);
-    Object.assign(S, { pos, scale: 1, slope: 1, feel: 1, dist: last[4], moving: b.samples.length, still: 0, step: S.plan.indexAt(pos), manual: false, ask: false, message: '', last: null, photos: b.photos, samples: b.samples, unsaved: [], sent: '', phase: 'paused', pausedAt: Date.now(), back: null }); newGhost();
+    Object.assign(S, { pos, scale: 1, slope: 1, feel: 1, dist: last[4], moving: b.samples.length, still: 0, step: S.plan.indexAt(pos), manual: false, ask: false, lapAsk: 0, message: '', last: null, photos: b.photos, samples: b.samples, unsaved: [], sent: '', phase: 'paused', pausedAt: Date.now(), back: null }); newGhost();
     if (world && world.finished()) { if (hills()) S.ask = S.manual = true; else world.again(); } S.erg.restart(); release(); awake(true); offerBack(); say2(''); closeSetup();
   }
   const when = t => new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -614,7 +615,7 @@ const App = (() => {
     if (p === 'start') start(); else if (p === 'finish' || p === 'done') finish(); else if (p === 'numbers') { if (S.demo && S.world && S.phase !== 'idle') leavePractice(false); else openSetup(''); } else if (p === 'worlds') { if (S.phase === 'idle') openWorlds(); else if (S.demo) leavePractice(true); } else if (p === 'easier' || p === 'harder') { if (S.phase !== 'idle') change(p === 'harder' ? 1 : -1); }
     else if (p === 'pause') { if (S.ask) return; if (S.manual) S.manual = false; else if (S.phase === 'riding' || S.phase === 'paused') pause(true); }
     else if (p === 'skip') { const s = step(); if (s && S.phase !== 'idle' && S.plan.steps.length > 1) S.pos = s.start + s.seconds; }
-    else if (p === 'again') { if (S.ask) { S.ask = false; S.world.again(); S.tickAt = Date.now(); S.manual = false; } }
+    else if (p === 'again') { if (S.lapAsk) S.lapAsk = 0; else if (S.ask) { S.ask = false; S.world.again(); S.tickAt = Date.now(); S.manual = false; } }
     else if (p === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { }); }
   }
   // a background thread keeps the second hand going when another window is in front
@@ -628,7 +629,7 @@ const App = (() => {
       if (on) {
         const s = step(), m = S.phase === 'riding', h = hills(), w = S.world;
         Object.assign(j, { moving: m, hills: h, time: S.moving, dist: S.dist, target: s && !s.erg ? 0 : target(), step: h ? '' : s ? s.label : 'Complete', left: h || !s || S.plan.steps.length === 1 ? '' : C.hms(s.start + s.seconds - S.pos), canSkip: S.plan.steps.length > 1, level: h ? 'Hills ' + Math.round(S.feel * 100) + '%' : s && !s.erg ? 'Slope ' + S.slope + '%' : Math.round(S.scale * 100) + '%', paused: S.manual,
-          message: !ready() ? (S.run ? 'Treadmill' : 'Trainer') + ' disconnected. Reconnecting…' : S.phase === 'armed' ? (S.run ? 'Start the belt' : 'Start pedalling') : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : S.run ? 'Paused. Start the belt to continue.' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask, last: S.ask ? S.last : null, d: w.d, v: m ? w.v : 0, shelter: m ? w.shelter : 0, ahead: m ? ahead(now) : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
+          message: !ready() ? (S.run ? 'Treadmill' : 'Trainer') + ' disconnected. Reconnecting…' : S.phase === 'armed' ? (S.run ? 'Start the belt' : 'Start pedalling') : S.phase === 'paused' ? (S.ask ? '' : S.manual ? 'Paused' : S.run ? 'Paused. Start the belt to continue.' : 'Paused. Pedal to continue.') : S.erg.backedOff ? 'Load reduced. Spin up and it will come back.' : S.message, key: w.key, lap: w.laps, ask: S.ask || S.lapAsk > 0, rolling: S.lapAsk > 0, last: S.ask || S.lapAsk > 0 ? S.last : null, d: w.d, v: m ? w.v : 0, shelter: m ? w.shelter : 0, ahead: m ? ahead(now) : 0, age: m ? Math.min(1500, now - S.tickAt) : 0 });
         if (!h && S.plan.steps.length > 1) { const next = S.plan.steps[S.plan.indexAt(S.pos) + 1], on = S.plan.indexAt(S.pos) >= 0; Object.assign(j, { chart: S.plan.steps.map(p => [p.seconds, p.from, p.to, p.erg ? 1 : 0]), pos: S.pos, next: on && next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '' }); }
         if (S.track) { const t = S.track, [title, text] = t.text(w); j.track = { state: t.state, surge: t.surge, place: t.place, lane: w.lane, title, text, field: t.field.map(r => ({ id: r.id, name: r.name, d: r.d, v: S.phase === 'riding' ? r.v : 0, lane: r.lane })) }; }
         if (race()) j.finish = S.finishAt; if (S.ghost.state) { const g = S.ghost, [title, text] = g.text(w); j.ghost = { state: g.state, d: g.d(), v: g.v(), w: g.watts, left: g.left, won: g.won, title, text }; }
@@ -638,7 +639,7 @@ const App = (() => {
     /* a world was picked; "same" when it is the one already on the screen */
     chosen(same) { if (!trying) return; trying = false; if (same && S.route) start(); else { S.route = null; queued = true; } },
     press, covered: () => !panel.hidden || !live.hidden /* the home page or the numbers: nothing to draw behind them */, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, before, saved: k => S.back && S.back.place && S.back.place[6] === k ? S.back.place[0] : 0, // otherwise at the start line
-    route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },
+    route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); S.route.loop = !!j.loop; } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },
     option(k, on) { if (['draft', 'photos', 'race', 'ghost'].includes(k)) { cfg[k] = !!on; save(); } },
     board(key) { board.look(key); },
     join() { world.share(true); if (S.route) board.look(S.route.key); },
