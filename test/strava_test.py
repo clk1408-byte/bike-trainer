@@ -30,6 +30,16 @@ try:
     c = http.client.HTTPConnection("127.0.0.1", P, timeout=5); c.putrequest("POST", "/strava/GOODGROUP2"); c.putheader("Content-Length", "9000000"); c.endheaders(); check("too large", c.getresponse().status == 413)
     j = json.load(open(f)); k = list(j)[0]; j[k]["expires"] = 0; j[k]["refresh"] = "old"; p.kill(); p.wait(); json.dump(j, open(f, "w")); p = start(**S); s, r = post({"do": "check", "rider": A, "upload": "5"}); check("permission ended", s == 502 and "again" in r["error"] and not post({"do": "info", "rider": A})[1]["connected"], r)
     post({"do": "connect", "rider": A, "code": "good"}); check("delete my data ends it at Strava", post({"do": "forget", "rider": A}) == (200, {"connected": False}) and json.load(open(f)) == {})
+    post({"do": "connect", "rider": A, "code": "good"}); check("no Strava name on the Pi", "Ann" not in open(f).read())
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../server"); import ride_strava, ride_forget, tempfile, time as tm
+    ride_strava.SITE = "http://127.0.0.1:%d" % F
+    d = tempfile.mkdtemp(); s = ride_strava.Strava({"id": "1", "secret": "s3cret" * 5, "group": "G"}, d)
+    s.riders = {"k": {"access": "a", "refresh": "gone", "expires": 0, "checked": int(tm.time())}}
+    s.sweep(); check("checked this week: left alone", "k" in s.riders)
+    s.sweep(tm.time() + 8 * 86400); check("removed inside Strava: deleted", s.riders == {})
+    with open(d + "/world.json", "w") as w: json.dump({"courses": {"c": {"x": {"name": "Sam"}, "y": {"name": "Kim"}}}}, w)
+    with open(d + "/laps.log", "w") as w: w.write('{"id": "1", "name": "Sam"}\n{"id": "2", "name": "Kim"}\n')
+    check("deleted by name on request", len(ride_forget.forget("sam", d, None, lambda q: True)) == 2 and "Sam" not in open(d + "/world.json").read() + open(d + "/laps.log").read() and "Kim" in open(d + "/laps.log").read())
     post({"do": "connect", "rider": A, "code": "good"}); check("disconnects", post({"do": "disconnect", "rider": A}) == (200, {"connected": False}) and json.load(open(f)) == {})
     for _ in range(31): s, j = post({"do": "connect", "rider": B, "code": "bad"}, None)
     check("too many sign-ins", "Too many" in j["error"], j)
