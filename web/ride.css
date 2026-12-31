@@ -29,6 +29,7 @@
 #workout ul{list-style:none;margin:0;padding:0}#workout li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;white-space:pre}#workout li.in{padding-left:18px}#workout li.x{color:#9aa3ab;font-weight:800}
 #live .in{max-width:900px;min-height:100%;box-sizing:border-box;margin:auto;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;text-align:center}
 #l-state{margin:0;color:#ff9c5a;font-weight:800}#l-state.on{color:#8dbdf5}#l-step{margin:2px 0;font-size:28px;font-weight:800}#live .big{display:grid;grid-template-columns:1fr 1fr}#live .big span{display:grid}#live .big b{font-size:clamp(56px,13vh,120px);line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}#live small{color:#9aa3ab;font-size:15px}
+#l-cue{margin:4px 0 0;font-size:clamp(30px,6vh,52px);line-height:1.15;font-weight:800;color:#ffb02e;min-height:1.2em}#l-cue.ok{color:#4ade80}#l-next.soon{color:#fff;font-size:24px;font-weight:800}#wk-pace label{display:block;margin:8px 0}#wk-pace input{width:8em}#wk-pace .warn{color:#ff9c5a}
 #l-chart .chart{height:clamp(70px,14vh,130px);margin-top:8px}#l-next{margin:6px 0 0;color:#9aa3ab;min-height:1.4em}#l-msg{color:#ff9c5a;font-weight:800;min-height:1.4em;margin:8px 0}
 #live .acts{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:6px}#live .acts button{flex:1;max-width:200px;min-height:50px}#live button.stop{background:#c73a40}#l-level{min-width:120px;font-weight:800}
 @media(min-width:761px){#pals{font-size:19px}}

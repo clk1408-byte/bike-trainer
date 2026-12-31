@@ -85,22 +85,24 @@ const CORE = (() => {
   const heartRate = b => { if (!b || b.length < 2 || (b[0] & 6) === 4 || (b[0] & 1 && b.length < 3)) return -1; const v = b[0] & 1 ? b[1] | b[2] << 8 : b[1]; return v > 0 && v < 255 ? v : -1; };
 
   // ---- workouts ----
+  /* a step of a run: walk, easy, steady, tempo, fast or hill. The number is only how tall and what colour it is drawn */
+  const EFFORT = { w: 50, e: 70, s: 82, t: 95, f: 115, h: 100 }, RUN_WORD = { w: 'Walk', e: 'Easy', s: 'Steady', t: 'Tempo', f: 'Fast', h: 'Hill' };
   function plan(name, note, text) {
     const steps = []; let total = 0;
     const add = (t, repeats) => {
       let pos = 0;
-      for (const m of t.matchAll(/(\d+)x\(([^()]*)\)|(\d+):(\d\d)@(free|test|(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)/g)) {
+      for (const m of t.matchAll(/(\d+)x\(([^()]*)\)|(\d+):(\d\d)@(free|test|([westfh])(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?|(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?)/g)) {
         if (t.slice(pos, m.index).trim()) throw Error("Can't read: " + t.slice(pos, m.index));
         pos = m.index + m[0].length;
         if (m[1]) { const n = +m[1]; if (!repeats || n < 1 || n > 60) throw Error('Bad repeat'); for (let i = 0; i < n; i++) add(m[2], false); }
-        else { const s = { seconds: m[3] * 60 + +m[4], erg: m[5] !== 'free' && m[5] !== 'test', test: m[5] === 'test', from: 0, to: 0 }; if (s.seconds < 5) throw Error('Step too short'); if (s.erg) { s.from = +m[6]; s.to = m[7] === undefined ? s.from : +m[7]; } steps.push(s); }
+        else { const s = { seconds: m[3] * 60 + +m[4], erg: m[5] !== 'free' && m[5] !== 'test' && !m[6], test: m[5] === 'test', run: m[6] || '', from: 0, to: 0 }; if (s.seconds < 5) throw Error('Step too short'); if (s.erg) { s.from = +m[9]; s.to = m[10] === undefined ? s.from : +m[10]; } else if (s.run) { s.kmh = +m[7]; s.incline = +(m[8] || 0); s.effort = EFFORT[s.run]; if (s.kmh < 2 || s.kmh > 25 || s.incline > 15) throw Error('Target out of range'); } steps.push(s); }
       }
       if (t.slice(pos).trim()) throw Error("Can't read: " + t.slice(pos));
     };
     add(text.trim(), true); if (!steps.length) throw Error('Empty workout');
     steps.forEach((s, i) => {
       s.start = total; total += s.seconds; const first = !i, last = i === steps.length - 1, p = Math.max(s.from, s.to);
-      s.label = s.test ? 'FTP test' : !s.erg ? (first && last ? 'Free ride' : 'Hard effort') : first && !last && p < 76 ? 'Warm-up' : last && !first && p <= 60 ? 'Cool-down'
+      s.label = s.run ? (first && !last ? 'Warm-up' : last && !first ? 'Cool-down' : RUN_WORD[s.run]) : s.test ? 'FTP test' : !s.erg ? (first && last ? 'Free ride' : 'Hard effort') : first && !last && p < 76 ? 'Warm-up' : last && !first && p <= 60 ? 'Cool-down'
         : p < 56 ? 'Recovery' : p < 76 ? 'Endurance' : p < 88 ? 'Tempo' : p < 95 ? 'Sweet spot' : p < 106 ? 'Threshold' : p < 121 ? 'VO2 max' : 'Sprint';
     });
     const indexAt = t => steps.findIndex(s => t < s.start + s.seconds);
@@ -125,6 +127,35 @@ const CORE = (() => {
 
   /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
   const FREE_RUN = ['Free run', 'The app records your run.', '180:00@free'];
+  /* guided runs (Plan.java): the screen says how fast to set the treadmill, and you set it. Speeds are shares of your 5 km pace */
+  const RUNS = [
+    ['Easy run', 'Relaxed running. You should be able to talk.', '5:00@W 20:00@e 5:00@W'],
+    ['Run/walk', 'For beginners: one minute of easy running, one minute of walking, ten times.', '5:00@w 10x(1:00@e 1:00@w) 5:00@w'],
+    ['2-minute repeats', 'Six fast blocks of 2 minutes, with 2 minutes easy after each.', '10:00@W 6x(2:00@f 2:00@e) 6:00@W'],
+    ['Tempo', '20 minutes comfortably hard.', '10:00@W 20:00@t 5:00@W'],
+    ['Rolling hills', 'Six 2-minute hills at 5% incline, with 2 minutes flat after each. You slow down on the hills so the effort stays steady.', '10:00@W 6x(2:00@h 2:00@e) 6:00@W'],
+    ['Pyramid', 'Fast for 1, 2, 3, 2 and 1 minutes, with easy running between.', '10:00@W 1:00@f 2:00@e 2:00@f 2:00@e 3:00@f 2:00@e 2:00@f 2:00@e 1:00@f 5:00@W'],
+    ['Build-up run', 'Ten minutes easy, ten steady, ten at tempo.', '10:00@e 10:00@s 10:00@t 5:00@W']
+  ];
+  /* v: your 5 km speed in km/h. nudge: steps of 2% up or down. W in the list above is the warm-up jog */
+  function runPlans(v, nudge) {
+    const k = 1 + (nudge || 0) * .02, at = x => (Math.round(Math.max(2, Math.min(25, x * k)) * 10) / 10).toFixed(1);
+    const step = { w: 'w' + at(Math.min(5.5, v * .5)), W: 'e' + at(v * .72), e: 'e' + at(v * .79), s: 's' + at(v * .86), t: 't' + at(v * .92), f: 'f' + at(v), h: 'h' + at(v * .75) + '/5' };
+    return RUNS.map(([name, note, text]) => [name, note, text.replace(/@([wWestfh])/g, (m, c) => '@' + step[c])]);
+  }
+  /* your 5 km speed from a recent 5 km time ("25:00") or else a comfortable running speed in km/h; 0 when neither reads */
+  function runSpeed(time, easy) {
+    const m = String(time).trim().match(/^(\d{1,2})(?::([0-5]\d))?$/); if (m) { const s = m[1] * 60 + +(m[2] || 0); return s >= 13 * 60 && s <= 75 * 60 ? 18000 / s : 0; }
+    const e = parseFloat(String(easy).replace(',', '.')); return !String(time).trim() && e >= 4 && e <= 18 ? e / .79 : 0;
+  }
+  const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  /* what the screen says during a guided run; null otherwise. kmh: your speed now */
+  function coach(p, pos, kmh) {
+    const i = p.indexAt(pos), s = p.steps[i]; if (!s || !s.run) return null;
+    const hills = p.steps.some(x => x.incline > 0), n = p.steps[i + 1], left = s.start + s.seconds - pos, off = kmh - s.kmh;
+    const what = n && n.kmh.toFixed(1) + ' km/h' + (hills ? ', incline ' + n.incline + '%' : '') + ' for ' + clock(n.seconds), soon = !!n && left <= 10;
+    return { target: s.kmh.toFixed(1), you: Math.max(0, kmh).toFixed(1), say: kmh < .3 ? '' : Math.abs(off) < .35 ? 'On target' : off < 0 ? 'Speed up' : 'Slow down', incline: hills ? 'Incline ' + s.incline + '%' : '', soon, next: !n ? 'Last step' : (soon ? 'In ' + left + ' s: ' : 'Next: ') + what };
+  }
   // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
   const running = v => v <= TOP_RUN_KMH ? v : -1;
   const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : running((b[2] | b[3] << 8) / 100), podSpeed = (b, percent) => b.length < 4 ? -1 : running((b[1] | b[2] << 8) / 256 * 3.6 * percent / 100);
@@ -391,6 +422,6 @@ const CORE = (() => {
     else if (r.course === undefined && r.name !== r.plan[0]) o.name = r.name; // saved before rides noted the world's id
     return o;
   }
-  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

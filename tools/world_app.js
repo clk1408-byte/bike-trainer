@@ -16,6 +16,10 @@ const APP=(()=>{
       wk.innerHTML='<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+c.map(([secs,from,to,erg])=>{const a=X(t),b=X(t+=secs)-2;return'<path d="M'+a+' 100V'+Y(erg?from:100)+'L'+b+' '+Y(erg?to:100)+'V100Z" fill="'+(erg?zoneInk(Math.max(from,to)):'#8b5cf6')+'"/>'}).join('')+'<rect class="done" x="0" y="0" height="100"/><rect class="at" y="0" width="4" height="100"/></svg>'}
     const x=X(Math.min(A.pos,total));wk.querySelector('.done').setAttribute('width',x);wk.querySelector('.at').setAttribute('x',Math.min(996,Math.max(0,x-2)));
   }
+  /* a guided run: the speed to set the treadmill to, large, beside your own, and what comes next */
+  const co=document.createElement('div');co.id='coach';co.hidden=true;co.setAttribute('role','status');co.innerHTML='<div><span><b></b><small>set, km/h</small></span><span><b></b><small>you, km/h</small></span></div><p></p><p></p>';document.body.append(co);
+  function coach(on){const c=on&&A.coach;co.hidden=!c;document.body.classList.toggle('coached',!!c);if(!c)return;const[t,y]=co.querySelectorAll('b'),[s,n]=co.querySelectorAll('p'),put=(e,v)=>{if(e.textContent!==v)e.textContent=v};
+    put(t,c.target);put(y,c.you);put(s,[c.say,c.incline].filter(Boolean).join(' · '));s.className=c.say==='On target'?'ok':'';put(n,c.next);n.className=c.soon?'soon':''}
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
@@ -157,9 +161,9 @@ const APP=(()=>{
       if(A.run){const s=st.v>.3?Math.round(1000/st.v):0;$('aw').textContent=s?(s/60|0)+':'+String(s%60).padStart(2,'0'):'–';$('at').textContent='pace'}
       $('nw').querySelector('small').textContent=A.run?'/km':'W';$('ac').parentNode.hidden=!!A.run;for(const e of keys.querySelectorAll('[data-p=easier],[data-p=harder],#level'))e.hidden=!!A.run;
 $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:'–';
-      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;const now=A.step+(A.left?', '+A.left+' left':''),then=A.next||'',l=$('stepline');if(l.dataset.t!==now+then){l.dataset.t=now+then;l.textContent=now;if(then){const n=document.createElement('span');n.textContent=then;l.append(n)}}}
+      $('nc').textContent=time(A.time|0);$('stepline').hidden=!A.step;const now=A.step+(A.left?', '+A.left+' left':''),then=A.coach?'':A.next||'',l=$('stepline');if(l.dataset.t!==now+then){l.dataset.t=now+then;l.textContent=now;if(then){const n=document.createElement('span');n.textContent=then;l.append(n)}}}
     else $('stepline').hidden=true;
-    workout(on);
+    workout(on);coach(on);
     if(A.photos!==undefined&&A.photos!==auto){auto=!!A.photos;paintAuto()}if(A.draft!==undefined)draft=!!A.draft;paintDraft();showZone();
     showPals();del.hidden=on||!pick.startsWith('pack-');
     const k=[on,!!A.step,!!A.next,A.canSkip,innerWidth,!!A.group,(A.pals||[]).length].join();if(k!==shown){shown=k;setTimeout(size,0)}

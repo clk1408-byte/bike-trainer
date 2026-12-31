@@ -450,6 +450,7 @@ public final class MainActivity extends Activity {
         h.setPadding(0, dp(20), 0, 0);
         col.addView(h);
         if (!run) for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
+        else for (Plan w : runs()) col.addView(workoutRow(w), matchWrap(dp(8)));
         col.addView(workoutRow(run ? Plan.freeRun() : Plan.freeRide()), matchWrap(dp(8)));
         if (run) col.addView(text("You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.", 15, DIM, false), matchWrap(dp(8)));
 
@@ -520,7 +521,43 @@ public final class MainActivity extends Activity {
 
     // ---- WORKOUT ----
 
+    /** The guided runs, at your pace (a 25 minute 5 km until you have said). */
+    private java.util.List<Plan> runs() {
+        float v = Store.prefs(this).getFloat("run5k", 0);
+        return Plan.runLibrary(v > 0 ? v : 12, Store.prefs(this).getInt("run_nudge", 0));
+    }
+
+    /** A guided run needs your pace before it can say a speed. */
+    private void askPace(Runnable then) {
+        EditText time = number(""), easy = number("");
+        time.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
+        time.setHint("25:00");
+        easy.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        easy.setHint("9.5");
+        LinearLayout box = vbox();
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(text("Your speeds are worked out from this.", 14, DIM, false));
+        box.addView(text("A recent 5 km time (minutes:seconds)", 15, TEXT, false), matchWrap(dp(10)));
+        box.addView(time);
+        box.addView(text("Or a comfortable running speed (km/h)", 15, TEXT, false), matchWrap(dp(10)));
+        box.addView(easy);
+        new AlertDialog.Builder(this).setTitle("How fast do you run?").setView(box).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, x) -> {
+                    double v = Plan.runSpeed(time.getText().toString(), easy.getText().toString());
+                    if (v == 0) { toast("Enter a time such as 25:00, or a speed between 4 and 18 km/h."); askPace(then); return; }
+                    Store.prefs(this).edit().putFloat("run5k", (float) v).putInt("run_nudge", 0).apply();
+                    then.run();
+                }).show();
+    }
+
+    private Plan runNamed(String name) {
+        for (Plan p : runs()) if (p.name.equals(name)) return p;
+        return Plan.freeRun();
+    }
+
     private void showWorkout(Plan w) {
+        boolean guided = w.steps.get(0).kind == Plan.RUN;
+        if (guided && Store.prefs(this).getFloat("run5k", 0) == 0) { askPace(() -> showWorkout(runNamed(w.name))); return; }
         LinearLayout col = page(Screen.WORKOUT);
         int ftp = Store.ftp(this);
         col.addView(text(w.name, 26, TEXT, true));
@@ -532,6 +569,17 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = matchWrap(dp(16));
             lp.height = dp(110);
             col.addView(new ChartView(this, w), lp);
+        }
+        if (guided) {
+            col.addView(text("You set the treadmill. The screen tells you when to speed up or slow down.", 15, DIM, false), matchWrap(dp(8)));
+            LinearLayout pace = hbox();
+            for (int by : new int[]{-1, 1}) pace.addView(button(by < 0 ? "All slower" : "All faster", GREY, v -> {
+                SharedPreferences p = Store.prefs(this);
+                p.edit().putInt("run_nudge", Math.max(-10, Math.min(10, p.getInt("run_nudge", 0) + by))).apply();
+                showWorkout(runNamed(w.name));
+            }), weight(dp(4)));
+            col.addView(pace, matchWrap(dp(8)));
+            col.addView(button("Change my pace", GREY, v -> askPace(() -> showWorkout(runNamed(w.name)))), matchWrap(dp(8)));
         }
         final TextView msg = text("", 15, ORANGE, false);
         msg.setPadding(0, dp(12), 0, 0);
@@ -572,7 +620,7 @@ public final class MainActivity extends Activity {
     }
 
     private static boolean same(Plan.Step a, Plan.Step b) {
-        return a.seconds == b.seconds && a.kind == b.kind && a.from == b.from && a.to == b.to;
+        return a.seconds == b.seconds && a.kind == b.kind && a.from == b.from && a.to == b.to && a.run == b.run && a.kmh == b.kmh;
     }
 
     private View stepRow(Plan.Step s, int ftp, boolean indent) {
@@ -584,6 +632,7 @@ public final class MainActivity extends Activity {
     }
 
     static String targetText(Plan.Step s, int ftp) {
+        if (s.kind == Plan.RUN) return s.kmh + " km/h" + (s.incline > 0 ? ", " + Math.round(s.incline) + "%" : "");
         if (s.kind == Plan.TEST) return "all out";
         if (s.kind == Plan.FREE) return "ERG off";
         long a = Math.round(ftp > 0 ? s.from * ftp / 100 : s.from), b = Math.round(ftp > 0 ? s.to * ftp / 100 : s.to);
@@ -739,6 +788,9 @@ public final class MainActivity extends Activity {
         final AlertDialog[] question = {null};
         final ChartView[] chart = {null};
         final Plan[] shown = {null};
+        final TextView cue = text("", 30, ORANGE, true);
+        cue.setGravity(Gravity.CENTER);
+        col.addView(cue, matchWrap(dp(4)));
         final TextView next = text("", 16, DIM, false);
         next.setPadding(0, dp(8), 0, 0);
         col.addView(next);
@@ -834,6 +886,20 @@ public final class MainActivity extends Activity {
             }
             adjust.setVisibility(s.run ? View.GONE : View.VISIBLE);
             msg.setText(m);
+            // a guided run: the speed to set, large, beside your own
+            Plan.Coach c = s.run ? s.plan.coach(s.pos, s.kmh) : null;
+            cue.setVisibility(c == null ? View.GONE : View.VISIBLE);
+            next.setTextColor(c != null && c.soon ? TEXT : DIM);
+            if (c != null) {
+                step.setText(now.label + " · " + Ride.hms(now.start + now.seconds - s.pos) + " left");
+                power.setText(c.target);
+                powerSub.setText("set the treadmill to, km/h");
+                left.setText(c.you);
+                leftSub.setText("your speed, km/h");
+                cue.setText(c.say.isEmpty() ? c.incline : c.incline.isEmpty() ? c.say : c.say + " · " + c.incline);
+                cue.setTextColor(c.say.equals("On target") ? GREEN : ORANGE);
+                next.setText(c.next);
+            }
         };
         updater.run();
     }
