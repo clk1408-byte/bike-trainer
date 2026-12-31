@@ -1,0 +1,29 @@
+{
+ "ride": "villeneuve",
+ "name": "Circuit Gilles Villeneuve",
+ "version": 1,
+ "length_km": 21.8,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "race circuit on an island",
+ "season": "summer",
+ "line": {
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Canada",
+  "ground": "HRDEM 1 m lidar (Natural Resources Canada), Copernicus GLO-30 far away",
+  "map": "OpenStreetMap",
+  "houses": "Overture Maps (OpenStreetMap)",
+  "trees": "Meta and WRI canopy height, about 1 m; the laser surface first",
+  "satellite": "Sentinel-2, ESA WorldCover 2021",
+  "photos": "none",
+  "height_datum": "CGVD2013"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {}
+}
