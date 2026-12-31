@@ -176,7 +176,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='05d501';
+<script>window.LAPTOP=1;window.BUILD='eab194';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -303,7 +303,7 @@ const CORE = (() => {
   ];
 
   /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
-  const FREE_RUN = ['Free run', 'The app records your run. Set speed and incline on the treadmill itself.', '180:00@free'];
+  const FREE_RUN = ['Free run', 'The app records your run.', '180:00@free'];
   // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
   const running = v => v <= TOP_RUN_KMH ? v : -1;
   const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : running((b[2] | b[3] << 8) / 100), podSpeed = (b, percent) => b.length < 4 ? -1 : running((b[1] | b[2] << 8) / 256 * 3.6 * percent / 100);
@@ -944,7 +944,7 @@ const App = (() => {
    <p id="s-nobt" class="warn" hidden></p>
    <div class="cols"><div class="main-col">
    <button id="s-worlds"><span class="pics" aria-hidden="true"><img src="pic-moraine.jpg" alt=""><img src="pic-tremblant.jpg" alt=""><img src="pic-pollenca.jpg" alt=""><img src="pic-amsterdam-home.jpg" alt=""></span><span class="txt2"><b id="s-h1"></b><span id="s-h2"></span></span><span class="go2">Choose a world &rarr;</span></button>
-   <section id="s-now"><h2>Your ride is still going</h2><p class="hint">The worlds and workouts are back when you finish.</p><div><button id="s-go" class="main">Back to your ride</button> <button id="s-end">Finish and save</button></div></section><div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div></div></div>
+   <section id="s-now"><h2>Your ride is still going</h2><p class="hint">The worlds and workouts are back when you finish.</p><div><button id="s-go" class="main">Back to your ride</button> <button id="s-end">Finish and save</button></div></section><div id="s-work"><h2>Workouts</h2><p class="hint" id="s-wh"></p><div id="s-wl"></div><p class="hint run">You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.</p></div></div>
    <div class="side"><section><h2>Connect</h2><div class="seg" role="group" aria-label="Sport"><button type="button" id="s-ride">Cycling</button><button type="button" id="s-run">Running</button></div><div class="dev run"><b id="s-mn">Treadmill or foot pod</b><span id="s-m"></span><button id="s-mb" class="main">Connect</button></div><div class="run" id="s-pod"><p id="s-cal"></p><button id="s-slower">Slower</button> <button id="s-faster">Faster</button><p class="hint">If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only.</p></div><div class="dev ride"><b>Trainer</b><span id="s-t"></span><button id="s-tb" class="main">Connect</button></div><div class="dev"><b>Chest strap</b><span id="s-h"></span><button id="s-hb">Connect</button></div>
    <p class="hint run">Press a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.</p><p class="hint ride">Pedal a few turns to wake the trainer, and wear the strap. Close other cycling apps first. <button class="txt" id="s-any">My trainer isn't in the list</button></p><p class="hint ride"><label class="tick"><input type="checkbox" id="s-tell"> Report which trainer worked. No name: only its model, what it sent and your kind of device.</label></p><div class="dev"><b>Just looking?</b><span id="s-look">Ride the roads without a trainer. Nothing is saved.</span><button id="s-demo">Try it</button></div></section>
    <section><h2>You</h2><label>Name <input id="s-name" maxlength="20" placeholder="Shown to your friends" autocomplete="off"></label><label>Weight <span class="kg"><input id="s-kg" type="number" step="0.5" aria-label="Weight"><span class="seg" role="group" aria-label="Weight unit"><button type="button" id="s-ukg">kg</button><button type="button" id="s-ulb">lbs</button></span></span></label><label class="ride">Bike weight <input id="s-bike" type="number" step="0.1"></label><label class="ride">FTP in watts <input id="s-w" type="number" min="60" max="500"></label><div id="s-rider"><img alt="" id="s-face"><span id="s-kitn"></span><button id="s-kit">Choose Rider</button></div><label class="tick"><input type="checkbox" id="s-beeps"> Beep before each step change</label><label class="tick ride"><input type="checkbox" id="s-world"> Show my best laps to everybody on the leaderboard</label><p class="hint ride" id="s-as"></p></section>
@@ -5397,9 +5397,10 @@ const PICKER=(()=>{
     q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
-    const rows=LIST.filter(l=>!(run&&l[0]==='velodrome')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
+    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
-    for(const x of rows.sort((a,b)=>key[sort](a)-key[sort](b))){
+    const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
+    for(const x of rows.sort((a,b)=>top(a)-top(b)||key[sort](a)-key[sort](b))){
       const c=el('button','card');c.dataset.k=x.k;c.setAttribute('aria-current',x.k===$('pick').value);
       const img=el('img');img.src='pic-'+x.k+'.jpg';img.alt='';img.loading='lazy';
       const b=el('span','b');b.append(el('b','',x.name),el('small','',x.place));
@@ -5408,7 +5409,7 @@ const PICKER=(()=>{
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
-      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill. Choose Running first, on the '+(window.LAPTOP?'home page.':'first screen.');box.scrollTo(0,0);return}go(x.k)};
+      c.onclick=()=>go(x.k);
       g.append(c)}
     // a route you brought in yourself (a .gpx or a ride pack) has no picture or figures, only its name
     for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}}

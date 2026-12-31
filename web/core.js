@@ -124,7 +124,7 @@ const CORE = (() => {
   ];
 
   /* on a treadmill there is one thing to do: run. The belt itself sets speed and incline */
-  const FREE_RUN = ['Free run', 'The app records your run. Set speed and incline on the treadmill itself.', '180:00@free'];
+  const FREE_RUN = ['Free run', 'The app records your run.', '180:00@free'];
   // ---- a treadmill, or a foot pod or watch that broadcasts running speed (Treadmill.java). The app only listens. km/h, or -1 ----
   const running = v => v <= TOP_RUN_KMH ? v : -1;
   const beltSpeed = b => b.length < 4 || b[0] & 1 ? -1 : running((b[2] | b[3] << 8) / 100), podSpeed = (b, percent) => b.length < 4 ? -1 : running((b[1] | b[2] << 8) / 256 * 3.6 * percent / 100);

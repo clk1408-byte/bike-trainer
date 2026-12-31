@@ -405,7 +405,7 @@ public final class MainActivity extends Activity {
         if (run) group.setVisibility(View.GONE);
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
-        virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
+        virtual.addView(text(run ? "Run a real route in 3D. Your treadmill sets the speed." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
         virtual.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
@@ -414,6 +414,7 @@ public final class MainActivity extends Activity {
         col.addView(h);
         if (!run) for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
         col.addView(workoutRow(run ? Plan.freeRun() : Plan.freeRide()), matchWrap(dp(8)));
+        if (run) col.addView(text("You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.", 15, DIM, false), matchWrap(dp(8)));
 
         LinearLayout row = hbox();
         row.addView(button("History", GREY, v -> showHistory()), weight(dp(4)));
