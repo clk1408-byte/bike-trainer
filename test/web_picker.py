@@ -38,6 +38,7 @@ with sync_playwright() as p:
     if out: g.screenshot(path=out + "/picker-phone.png")
     g.click("#w-back"); check("phone: Back goes home", g.evaluate("__pressed") == ["numbers"]); g.wait_for_timeout(700); check("phone: stays closed", not g.is_visible("#worlds"))
     g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" in card(g, "parkway"), cards(g))
+    srcs = g.eval_on_selector_all("#worlds img", "a=>a.map(i=>i.getAttribute('src'))"); check("running: a runner in the pictures", sorted(s for s in srcs if s.startswith("pic-run-")) == sorted("pic-run-%s.jpg" % k for k in ("amsterdam", "bolivia", "bolivia-up", "frank-kenny", "parkway", "tremblant", "villeneuve")), srcs); check("running: the pictures load", g.evaluate(pictures))
     for v in ("time", "climb", "level"): g.click('#w-sort [data-v="%s"]' % v); check("running: the track is first, sorted by " + v, cards(g)[0] == "athens" and len(cards(g)) == 12, cards(g))
     g.evaluate("__a.riding=true"); g.wait_for_selector("#worlds", state="hidden", timeout=30000); check("closes when a ride starts", True); check("no page errors on the phone", not g.bad, g.bad); g.context.close()
     # no world is loaded, drawn or heard until one is chosen (__defer: as outside the tests)
