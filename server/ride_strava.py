@@ -6,7 +6,9 @@ A device reaches only the sign-in saved under its own secret, and Strava's passe
 Older apps send /strava/<group code>, which only takes the group given at setup.
 Kept on disk: each rider's Strava permission. A ride sent to Strava only passes through.
 For a rider who says yes, also their Strava ID and a short record of their rides (ride_history.py), deleted on "history_off",
-on "Delete my data", and when their last device disconnects or the app is removed in Strava.
+on "Delete my data", and when the app is removed in Strava. Disconnecting keeps the record for next time: the sign-in is
+then marked "off", which no upload or record request can use. It stays so the weekly check still notices if the app is
+removed in Strava (Strava's API policy 7.4 then wants the rider's data gone), and so "Delete my data" still works.
 Once a week each permission is tried, and one the rider has taken away inside Strava is deleted (sweep)."""
 import base64
 import binascii
@@ -97,17 +99,26 @@ class Strava:
     def renew(self, key, g):
         """A new pass for the same rider."""
         old = self.riders[key]
-        self.riders[key] = dict(g, athlete=old["athlete"]) if "athlete" in old else g
+        self.riders[key] = dict(g, **{k: old[k] for k in ("athlete", "off") if k in old})
         self.save()
 
     def drop(self, key):
-        """Forgets one sign-in. With the last one of a rider goes their ride record."""
+        """For a sign-in Strava has ended. With the last one of a rider goes their ride record."""
         with self.lock:
             r = self.riders.get(key)
             if r is None: return
             a = r.get("athlete")
             if a and not any(o.get("athlete") == a for k, o in self.riders.items() if k != key): self.history.remove(a)
             del self.riders[key]; self.save()
+
+    def disconnect(self, key):
+        """The rider stops this device. A ride record waits for them; without one, nothing is kept."""
+        with self.lock:
+            r = self.riders.get(key)
+            if r is None: return
+            if "athlete" in r and self.history.has(r["athlete"]): r["off"] = True
+            else: del self.riders[key]
+            self.save()
 
     def athlete(self, key):
         """The Strava ID behind a sign-in: the proof that a device may touch that rider's record."""
@@ -137,7 +148,9 @@ class Strava:
     def handle(self, j):
         if not isinstance(j, dict) or not re.fullmatch(r"[0-9a-f]{32}", str(j.get("rider"))): raise ValueError("rider")
         key, do = hashlib.sha256(j["rider"].encode()).hexdigest(), j.get("do")
-        if do == "info": return {"client": self.config["id"], "connected": key in self.riders, "name": "", "history": True}
+        off = self.riders.get(key, {}).get("off", False)
+        if off and do in ("upload", "check", "history", "history_off"): raise Problem("Connect Strava first.")
+        if do == "info": return {"client": self.config["id"], "connected": key in self.riders and not off, "name": "", "history": True}
         if do == "connect":
             with self.lock:
                 if key not in self.riders and len(self.riders) >= RIDERS: raise Problem("The Pi has no room for another sign-in.")
@@ -150,23 +163,29 @@ class Strava:
             with self.lock:
                 a = who.get("id")
                 if a and self.history.has(a): g["athlete"] = a
-                if self.riders.get(key, {}).get("athlete") not in (None, a): self.drop(key)  # this device moved to another account
+                old = self.riders.get(key, {})
+                was = old.get("athlete")
+                if was not in (None, a) and self.history.has(was) and not any(r.get("athlete") == was for k, r in self.riders.items() if k != key):
+                    self.riders["kept-" + was] = dict(old, off=True)  # this device moved to another account: the old record waits too
+                self.riders.pop("kept-" + a, None) if a else None
                 self.riders[key] = g; self.save()
             return {"connected": True, "name": who.get("name", "")}  # the device may show it; the Pi doesn't keep it
         if do == "forget":  # "Delete my data": Strava is told to end the permission too, not only forgotten here
             with self.lock:
                 if key in self.riders:
+                    a = None
                     try:
                         a = self.athlete(key)
                         if self.call("/oauth/deauthorize", b"", self.token(key))[0] not in (200, 401): raise Problem("Strava isn't answering properly. Try again later.")
-                        self.history.remove(a)  # Strava has now ended every device's sign-in for this account
-                        for k in [k for k, r in self.riders.items() if r.get("athlete") == a]: del self.riders[k]
-                    except Problem as e:
+                    except Problem:
                         if key in self.riders: raise  # Strava or the network is down: try again later
+                    if a:  # asked for: the record goes, and Strava has ended every device's sign-in for this account
+                        self.history.remove(a)
+                        for k in [k for k, r in self.riders.items() if r.get("athlete") == a]: del self.riders[k]
                     self.riders.pop(key, None); self.save()
             return {"connected": False}
         if do == "disconnect":
-            self.drop(key)
+            self.disconnect(key)
             return {"connected": False}
         if do == "history": return {"saved": self.history.add(self.athlete(key), j.get("rides"))}
         if do == "history_off":

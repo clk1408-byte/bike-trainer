@@ -29,6 +29,6 @@ try:
         g.evaluate("const s=JSON.parse(localStorage.getItem('biketrainer.settings'));delete s.history;localStorage.setItem('biketrainer.settings',JSON.stringify(s))"); g.reload(); g.wait_for_selector("#s-ask", state="visible", timeout=120000); g.wait_for_timeout(1000); check("someone already connected is asked first", not record(0)); g.locator("#s-ask").screenshot(path=out + "/web_record_ask.png")
         g.click("#s-an"); g.wait_for_timeout(1000); check("no thanks: nothing sent", not g.is_visible("#s-ask") and not record(0))
         g.evaluate("const s=JSON.parse(localStorage.getItem('biketrainer.settings'));delete s.history;localStorage.setItem('biketrainer.settings',JSON.stringify(s))"); g.reload(); g.wait_for_selector("#s-ask", state="visible", timeout=120000); g.click("#s-ay"); record(2); check("yes: earlier rides are added", g.is_checked("#s-rc"))
-        g.click("#s-sc"); g.wait_for_function("document.getElementById('s-sv').textContent==='Not connected'"); record(0); check("no errors", not errs, errs); b.close()
+        g.click("#s-sc"); g.wait_for_function("document.getElementById('s-sv').textContent==='Not connected'"); record(2); check("disconnecting keeps the record, and says so", "is kept" in g.inner_text("#s-msg")); check("no errors", not errs, errs); b.close()
     print("Laptop and Strava: %d checks passed" % n)
 finally: gs.kill(); fake.kill()

@@ -921,7 +921,7 @@ public final class MainActivity extends Activity {
 
     private static final String RECORD = "Our server keeps, under your Strava ID, one line for each ride or run saved on this phone, earlier ones too: "
             + "day, world, finished or not, distance, climbing, riding time, ride or run. Never heart rate, weight, power, location or time of day. "
-            + "Nobody else sees it. Switching it off, disconnecting your last device or Delete my data removes it.";
+            + "Nobody else sees it. Disconnecting Strava keeps it for when you connect again. Switching this off while connected, or Delete my data, removes it.";
 
     private void upload(File f, Ride r) {
         if (!Strava.ready(this)) {
@@ -1298,7 +1298,7 @@ public final class MainActivity extends Activity {
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
-                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
@@ -1328,6 +1328,8 @@ public final class MainActivity extends Activity {
             String failed = "";
             try { Strava.disconnect(getApplicationContext()); }
             catch (Exception e) { failed = e.getMessage(); }
+            if (failed.isEmpty() && "yes".equals(RideRecord.choice(this)))
+                failed = "Strava is disconnected. Your ride record is kept for when you connect again. Delete my data removes it.";
             final String msg = failed;
             runOnUiThread(() -> { if (!msg.isEmpty()) toast(msg); showSettings(); });
         }).start()), matchWrap(dp(8)));
