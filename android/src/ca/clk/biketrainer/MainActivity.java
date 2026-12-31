@@ -68,6 +68,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 @SuppressLint({"MissingPermission", "SetTextI18n"})
@@ -1125,6 +1126,33 @@ public final class MainActivity extends Activity {
 
     // ---- SETTINGS ----
 
+    /** How many of the rides are on the phone, and one button to fetch the rest before a trip. */
+    private Runnable ridesCard(LinearLayout col) {
+        Roads roads = WorldView.roads(this);
+        LinearLayout c = card(col, "Rides on this phone");
+        TextView now = text("", 15, DIM, false);
+        c.addView(now);
+        Button b = button("", GREEN, v -> {
+            if (roads.downloadingAll()) roads.stopAll();
+            else if (riding()) toast("Finish your ride first.");
+            else roads.downloadAll();
+            if (updater != null) updater.run();
+        });
+        c.addView(b, matchWrap(dp(10)));
+        return () -> {
+            Map<String, Long> wanted = roads.wanted();
+            long bytes = 0;
+            for (long n : wanted.values()) bytes += n;
+            boolean busy = roads.downloadingAll();
+            String why = roads.problem();
+            now.setText((wanted.isEmpty() ? "All rides are on this phone and work without internet."
+                    : (roads.count() - wanted.size()) + " of " + roads.count() + " downloaded rides are here. The others are downloaded when you choose them.")
+                    + (busy || wanted.isEmpty() || why.isEmpty() ? "" : why.equals("space") ? "\nNot enough free space." : "\nThe download stopped. Check that the phone is online."));
+            b.setText(busy ? "Stop (" + Math.round(bytes / 1e6) + " MB to go)" : "Download all rides (" + Math.round(bytes / 1e6) + " MB)");
+            b.setVisibility(wanted.isEmpty() ? View.GONE : View.VISIBLE);
+        };
+    }
+
     private void showSettings() {
         LinearLayout col = page(Screen.SETTINGS);
         col.addView(text("Settings", 28, TEXT, true));
@@ -1210,7 +1238,8 @@ public final class MainActivity extends Activity {
         LinearLayout about = card(col, "About and your data");
         about.addView(button("About, privacy and credits", GREY, v -> showAbout()));
         about.addView(button("Delete my data", GREY, v -> deleteData()), matchWrap(dp(8)));
-        updater = updateCard(col, true);
+        Runnable rides = ridesCard(col), newer = updateCard(col, true);
+        updater = () -> { rides.run(); newer.run(); };
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
     }
