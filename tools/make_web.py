@@ -16,7 +16,8 @@ sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreferen
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
 RIDES = sorted(f[:-5] for f in os.listdir(R + "tools/rides") if f.endswith(".json"))
 UP = [k for k in RIDES if os.path.exists(R + W + k + "-up.json")]   # rides that can also be ridden the other way, from the same files
-files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
+MUSIC = [k for k in RIDES if os.path.exists(R + W + k + "-music.json")]   # songs played at a place on the ride
+files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + [k + "-music.json" for k in MUSIC] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
 shutil.copyfile(R + "android/assets/about.html", OUT + "about.html"); files.append("about.html")
@@ -29,6 +30,7 @@ files += ["index.html", "manifest.json"] + art
 def offline(out):
     """sw.js: which files belong to the app and which to each ride, each with a fingerprint"""
     mark = lambda f: hashlib.sha256(open(out + f, "rb").read()).hexdigest()[:12]; rides = {k: {k + e: mark(k + e) for e in (".json", "-map.json", "-scan.bin")} for k in RIDES}
+    for k in MUSIC: rides[k][k + "-music.json"] = mark(k + "-music.json")
     for k in UP: rides[k + "-up"] = {k + "-up.json": mark(k + "-up.json"), **rides[k]}
     app = {f: mark(f) for f in files if not any(f in v for v in rides.values())}; t = rd("web/sw.js"); a = "const APP = {}, RIDES = {},"; assert t.count(a) == 1
     open(out + "sw.js", "w", encoding="utf-8").write(t.replace(a, "const APP = %s, RIDES = %s," % (json.dumps(app), json.dumps(rides)))); return hashlib.sha256(json.dumps([app, rides]).encode()).hexdigest()[:12]

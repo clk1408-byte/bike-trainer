@@ -13,7 +13,7 @@ def check(ok, what):
     if not ok: bad.append(what)
 with sync_playwright() as p:
     exe = os.environ.get("CHROME")
-    b = p.chromium.launch(executable_path=exe, args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    b = p.chromium.launch(executable_path=exe, args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
     g = b.new_page(viewport={"width": 640, "height": 360}); errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
     g.add_init_script("window.__hold=1;localStorage['biketrainer.settings']=JSON.stringify({key:'central-park'});localStorage['gpxride.state']=JSON.stringify({pick:'central-park'})")
     g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&rideWorld.R.park", timeout=170000); g.wait_for_timeout(8000)
@@ -28,6 +28,13 @@ with sync_playwright() as p:
     check(near["cab"] > 0, "yellow cabs on the streets (%d)" % near["cab"])
     check(near["buggy"] > 0 and near["moved"] > 0, "horse carriages on the southern part, moving")
     check(near["hit"] == 0, "no carriage or pedicab is ridden through (%d steps)" % near["hit"])
+    # the quartet: silent far off, a song as you come by, louder when close, and another song the next time round
+    ride = """async d=>{const W=rideWorld;W.seek(d);for(let i=0;i<60;i++){W.app.step(.05);W.place(.05);await new Promise(r=>setTimeout(r,50))}const n=W.park.life.now();return n}"""
+    far = g.evaluate(ride, 8500); check(not far["song"] and not far["level"], "no music far from the quartet")
+    edge = g.evaluate(ride, 9250); g.wait_for_timeout(1500); near = g.evaluate(ride, 9330)
+    check(near["song"] and near["level"] > edge["level"] > 0, "a song by the quartet (%s), louder close by (%.2f, %.2f)" % (near["song"], edge["level"], near["level"]))
+    away = g.evaluate(ride, 8500); check(not away["song"], "it ends once they are left behind")
+    again = g.evaluate(ride, 9330); check(again["song"] and again["song"] != near["song"], "a different song the next time (%s)" % again["song"])
     check(not errors, "no page errors %s" % errors[:2])
     b.close()
 sys.exit(1 if bad else 0)

@@ -25,3 +25,6 @@ knowledge. No photo or texture is copied into the app.
 
 In `tools/world_park.js`, from the map and general knowledge: landmarks, bridges, carriages, pedicabs, cabs, signs, lamps and benches.
 Their shapes, sizes and colours are guesses, and so are the lanes of the drive. No company or brand is shown.
+
+In `tools/world_park_life.js`, also by hand: the quartet, dancers, boats, wedding party, food carts and bubbles. The quartet's
+songs are credited in `credits/sounds.md`.

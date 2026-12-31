@@ -7,7 +7,7 @@ const PARK=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const KEEP=330; // how far round the camera a piece of the roadside is shown
   const on=()=>!!(R&&R.park&&R.scan);
-  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,sinceHoof=0,cycleCabs=[],flock=null;
+  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,life=null,sinceHoof=0,cycleCabs=[],flock=null;
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+y,samp(R.z,q)+x/l*o]};
   const half=d=>SCAN.half(clamp(d,0,R.len));
   /* on the ground beside the road, not on the road's own level */
@@ -34,8 +34,8 @@ const PARK=(()=>{
   function piece(a){const g=new Geo(),b=Math.min(R.len,a+200);
     for(let d=a;d<b;d+=3){const e=Math.min(b,d+3);/* from the left: walkers and runners, then a slow and a fast lane for bikes, as on the real drive */
       const line=(o,d0,d1)=>quad(g,at(d0,o-.06,.028),at(d1,o-.06,.028),at(d1,o+.06,.028),at(d0,o+.06,.028),'#e9e7df',1),w=half(d)-.15;line(-2,d,e);line(-w,d,e);line(w,d,e);if((d-a)%9<3)line(1,d,e)}
-    for(let d=a+15;d<b;d+=45){const s=(d/45|0)%2?1:-1,p=land_(d,s*(half(d)+1.6));if(!crowded(p,d,9))lamp(g,p)}
-    for(let d=a+40;d<b;d+=70){const s=(d/70|0)%3?1:-1,p=land_(d,s*(half(d)+2.4)),c=at(d,0);if(!crowded(p,d,10))bench(g,p,Math.atan2(c[0]-p[0],c[2]-p[2]))}
+    for(let d=a+15;d<b;d+=45){const s=(d/45|0)%2?1:-1,p=land_(d,s*(half(d)+1.6));if(!crowded(p,d,9)&&!parkTaken(d,s))lamp(g,p)}
+    for(let d=a+40;d<b;d+=70){const s=(d/70|0)%3?1:-1,p=land_(d,s*(half(d)+2.4)),c=at(d,0);if(!crowded(p,d,10)&&!parkTaken(d,s))bench(g,p,Math.atan2(c[0]-p[0],c[2]-p[2]))}
     const c=at((a+b)/2,0);keep(solid(g,false),c[0],c[2])}
   function signs(){for(const[d,text]of R.park.signs){const p=land_(d,half(d)+2.1),q=at(Math.max(0,d-14),0),yaw=Math.atan2(q[0]-p[0],q[2]-p[2]),G=new T.Group(),g=new Geo();
       for(const u of[-1,1])rod(g,[u*1.05,0,-.04],[u*1.05,2.6,-.04],.05,'#22262a',4);G.add(solid(g,false));const m=sign(text);m.position.y=2.2;G.add(m);G.position.set(...p);G.rotation.y=yaw;keep(G,p[0],p[2],260)}}
@@ -142,7 +142,7 @@ const PARK=(()=>{
   const PAL=()=>[any([4,5,6,7,8,9,10,11,12,3,0,14]),any([0,1,15,2,30,31]),any([16,17,18,18,19]),any([20,21,22,23,4,5,9])],COAT=()=>{const c=any([30,31,20,4]);return[c,c,c,c]};
   const mx=new T.Matrix4(),qt=new T.Quaternion(),up=new T.Vector3(0,1,0),sc=new T.Vector3(),ps=new T.Vector3();
   const place=(m,i,p,yaw,s=1)=>m.setMatrixAt(i,mx.compose(ps.set(p[0],p[1],p[2]),qt.setFromAxisAngle(up,yaw),sc.set(s,s,s)));
-  function strollers(){const list=[];for(let d=120;d<R.len-80;d+=rr(110,210)){const s=Math.random()<.5?1:-1,o=s*(half(d)+rr(2.6,5));if(crowded(at(d,o),d,10))continue;list.push({d,o,dir:Math.random()<.5?1:-1,v:rr(.8,1.3),dogs:Math.random()<.2?3:1,pal:PAL()})}
+  function strollers(){const list=[];for(let d=120;d<R.len-80;d+=rr(110,210)){const s=Math.random()<.5?1:-1,o=s*(half(d)+rr(2.6,5));if(crowded(at(d,o),d,10)||parkTaken(d,s))continue;list.push({d,o,dir:Math.random()<.5?1:-1,v:rr(.8,1.3),dogs:Math.random()<.2?3:1,pal:PAL()})}
     if(!list.length)return;const dogs=[];for(const w of list)for(let k=0;k<w.dogs;k++)dogs.push({w,x:(k-(w.dogs-1)/2)*.55,z:rr(.9,1.4),s:rr(.7,1.15),pal:COAT()});
     const men=bodies(W.walker(0,{long:1}),list),pups=bodies(W.dog(0),dogs),lead=new T.BufferGeometry();lead.setAttribute('position',new T.BufferAttribute(new Float32Array(dogs.length*6),3));const leads=new T.LineSegments(lead,new T.LineBasicMaterial({color:0x30343a}));leads.frustumCulled=false;group.add(men,pups,leads);walkers={list,dogs,men,pups,leads}}
   function stroll(dt,me){const w=walkers;if(!w||!w.list)return;const{list,dogs,men,pups,leads}=w,line=leads.geometry.attributes.position;
@@ -162,7 +162,7 @@ const PARK=(()=>{
 
   /* ---- squirrels that dart about, and leaves coming down ---- */
   function squirrel(){const g=new Geo(),f=any(['#7d7a74','#6f6a63','#4a4038']);ball(g,[0,.13,0],[.07,.09,.13],f);ball(g,[0,.24,.11],[.055,.055,.065],f);for(const s of[-1,1])ball(g,[s*.03,.3,.1],[.012,.025,.012],f,5,3);ball(g,[0,.2,-.17],[.05,.13,.07],f);ball(g,[0,.33,-.15],[.045,.08,.07],f);const G=new T.Group();G.add(solid(g,false));G.scale.setScalar(1.4);return G}
-  function scamper(){for(let d=90;d<R.len-50;d+=rr(120,260)){const s=Math.random()<.5?1:-1,m=squirrel();group.add(m);squirrels.push({m,d,s,o:half(d)+rr(.7,2),go:0,t:rr(0,9)})}}
+  function scamper(){for(let d=90;d<R.len-50;d+=rr(120,260)){const s=Math.random()<.5?1:-1;if(parkTaken(d,s))continue;const m=squirrel();group.add(m);squirrels.push({m,d,s,o:half(d)+rr(.7,2),go:0,t:rr(0,9)})}}
   function dart(dt,me){for(const q of squirrels){const e=q.d-me;q.m.visible=e>-20&&e<110;if(!q.m.visible){if(e<-20)q.go=0;continue}q.t+=dt;if(!q.go&&e<32&&e>14&&(st.v||0)>1)q.go=1;const run=q.go===1;if(run){q.o+=4.5*dt;if(q.o>half(q.d)+7)q.go=2}
       const p=land_(q.d,q.s*q.o),n=land_(q.d,q.s*(q.o+1));p[1]+=run?Math.abs(Math.sin(q.t*14))*.09:0;q.m.position.set(...p);q.m.rotation.y=Math.atan2(n[0]-p[0],n[2]-p[2])+(run?0:Math.sin(q.t*.8))}}
   const LEAF=['#c8481f','#e0921f','#d9b422','#a83222','#b86a1c'];
@@ -199,12 +199,12 @@ const PARK=(()=>{
 
   /* ---- build and run ---- */
   function build(){made=R;group=new T.Group();scene.add(group);pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];cycleCabs=[];clock=0;last=null;
-    for(let a=0;a<R.len;a+=200)piece(a);city();signs();landmarks();picnics();carriages();pedicabs();strollers();traffic();scamper();fall();
+    for(let a=0;a<R.len;a+=200)piece(a);city();signs();landmarks();picnics();carriages();pedicabs();strollers();traffic();scamper();fall();life=PARK_LIFE({box,rod,ball,quad,at,land_,half,keep,solid,group});
     flock={at:R.len*rr(.15,.9),t:0,done:false};hawk={at:R.len*rr(.12,.9),t:0,done:false};balloons={at:R.len*rr(.2,.85),t:0,done:false}}
-  function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];leaves=null;hawk=balloons=null;cycleCabs=[];flock=null}
+  function clear(){if(life){life.clear();life=null}if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];buggies=[];walkers=[];cabs=[];squirrels=[];leaves=null;hawk=balloons=null;cycleCabs=[];flock=null}
   function step(dt){if(!on()){if(group)clear();return}if(made!==R)build();dt=Math.min(dt||0,.1);clock+=dt;const me=st.real??st.d;
     if(last!==null&&Math.abs(me-last)>60){for(const b of buggies)if(Math.abs(b.d-me)<25)b.d=me+rr(60,120)}last=me;
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;
-    roll(dt,me);pedal(dt,me);stroll(dt,me);drive(dt);dart(dt,me);drift(dt,me);surprises(me,dt)}
-  return{step,clear,on,lane,crowd,/* for the tests */get buggies(){return buggies},get pedicabs(){return cycleCabs},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
+    roll(dt,me);pedal(dt,me);stroll(dt,me);drive(dt);dart(dt,me);drift(dt,me);surprises(me,dt);life.step(dt)}
+  return{get life(){return life},step,clear,on,lane,crowd,/* for the tests */get buggies(){return buggies},get pedicabs(){return cycleCabs},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
 })();
