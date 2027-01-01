@@ -54,6 +54,10 @@ tap Done; tap "FTP test 20 min"; shot 7-ftp
 tap Start; for i in 1 2 3 4 5 6 7 8; do press skip; done; sleep 8; shot 8-free
 press finish; sleep 3
 tap Done; tap Settings; shot 9-settings
+# Strava's own "Connect with Strava" button: scrolls until it is on the screen
+for i in 1 2 3 4 5 6 7 8; do dump | grep -q 'content-desc="Connect with Strava"' && break; adb shell input swipe 500 1700 500 1100 400; sleep 1; done
+dump | grep -q 'content-desc="Connect with Strava"' || echo "MISSING: Connect with Strava (Settings)" | tee -a shots/result.txt
+shot 9b-settings-strava
 tap Back; tap History; shot 10-history
 tap Back; tap Join; shot 18-group
 # Virtual ride. The emulator draws 3D in software, so give it time.
