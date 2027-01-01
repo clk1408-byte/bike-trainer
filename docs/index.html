@@ -191,7 +191,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='007d25';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='0f3755';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -6514,7 +6514,7 @@ const TOUR=(()=>{
   const ROOM=120,LET=4; // how far past its place a view may still start; seconds to come back when cut short
   let show=store.get('landmarks')!==false,done=false,t=-1,cut=-1,was='',riding=false,lift=0,turned=null,LONG=20,spot=null,shot=null,kept=null,wide=false;
   const but=document.createElement('button');but.id='landmarks';const say=()=>{but.textContent='Landmark views: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('landmarks',show);if(!show)end();say()};
-  const here=()=>R&&(!MAP||useMap)&&(pick!=='athens'||R.stadium)&&SPOTS[pick];
+  const here=()=>R&&(R.stadium?SPOTS.athens:(!MAP||useMap)&&pick!=='athens'&&SPOTS[pick]);
   /* something that wants the rider's eyes: Silvio or another challenger, or a workout step about to change */
   const secs=s=>String(s||'').split(':').reduce((a,b)=>a*60+ +b,0),wanted=(A,soon)=>!!A.ghost||SURPRISE.busy()||soon&&!!A.left&&secs(A.left)<LONG+6;
   const end=()=>{if(t>=0&&cut<0)cut=t};
