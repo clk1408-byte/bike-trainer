@@ -25,7 +25,7 @@ const TOUR=(()=>{
     'frank-kenny':{at:12000,shot:vista(0,{dist:750,dy:-30,go:160,up:105}),fog:[900,5000]},
     tremblant:{long:26,at:1500,shot:vista(135,{dist:1300,dy:20,go:220,up:110}),fog:[1200,7000]}};
   const ROOM=120,LET=4; // how far past its place a view may still start; seconds to come back when cut short
-  let show=store.get('landmarks')!==false,done=false,t=-1,cut=-1,was='',riding=false,lift=0,turned=null,LONG=20,spot=null,shot=null,kept=null,wide=false;
+  let show=store.get('landmarks')!==false,done=false,t=-1,cut=-1,was='',riding=false,lift=0,turned=null,LONG=20,spot=null,shot=null,from=0,kept=null,wide=false;
   const but=document.createElement('button');but.id='landmarks';const say=()=>{but.textContent='Landmark views: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('landmarks',show);if(!show)end();say()};
   const here=()=>R&&(R.stadium?SPOTS.athens:(!MAP||useMap)&&pick!=='athens'&&SPOTS[pick]);
   /* something that wants the rider's eyes: Silvio or another challenger, or a workout step about to change */
@@ -43,8 +43,8 @@ const TOUR=(()=>{
   const clear=eye=>{const[X,Y,Z]=shot.far(.3);let h=25;for(let s=.2;s<.86;s+=.05)h=Math.max(h,(ground(mix(eye.x,X,s),mix(eye.z,Z,s))+30-mix(eye.y,Y,s))/Math.sin(Math.PI*s));return Math.min(h,260)};
   function fly(eye,look,dt){
     const p=here();but.hidden=!p;const A=APP.now(),on=!!A.riding;if(on&&!riding)reset();riding=on;
-    if(t<0){if(!p||!show||done||st.v<1||A.paused||p.when&&!p.when()||st.d<p.at||st.d>p.at+(p.room||ROOM))return lens(0);LONG=p.long||20;if(wanted(A,true)||!(shot=p.shot(eye)))return lens(0);spot=p;t=0;cut=-1;turned=null;done=true;was=A.step||'';lift=p.pull?0:clear(eye);kept=[scene.fog.near,scene.fog.far,cam.far,cam.near]}
-    t+=dt;if(t>=LONG||p!==spot||cut>=0&&t>=cut+LET){stop();return lens(0)}
+    if(t<0){if(!p||!show||done||st.v<1||A.paused||p.when&&!p.when()||st.d<p.at||st.d>p.at+(p.room||ROOM))return lens(0);LONG=p.long||20;if(wanted(A,true)||!(shot=p.shot(eye)))return lens(0);spot=p;from=st.d;t=0;cut=-1;turned=null;done=true;was=A.step||'';lift=p.pull?0:clear(eye);kept=[scene.fog.near,scene.fog.far,cam.far,cam.near]}
+    t+=dt;if(t>=LONG||p!==spot||Math.abs(st.d-from-320)>380|| /* moved along the road by hand */ cut>=0&&t>=cut+LET){stop();return lens(0)}
     if((A.step||'')!==was||wanted(A,false))end();
     /* it turns toward the landmark first and then goes; on the way back it goes first and turns to the road last */
     const k=LONG/20,back=cut<0?1:1-ease(cut,cut+LET,t),w=ease(.5*k,9*k,t)*(1-ease(11*k,19.5*k,t))*back,wt=ease(0,7*k,t)*(1-ease(12*k,LONG,t))*back,u=ease(0,LONG,t);
