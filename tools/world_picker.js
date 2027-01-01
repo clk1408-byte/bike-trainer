@@ -3,12 +3,13 @@
 const PICKER=(()=>{
   const WORD=['','Easy','Moderate','Hard','Very hard','Extreme'],COL=['','#6fd08c','#6fd08c','#f0c454','#f29a4a','#ee6a5f'];
   // ride, name, place, difficulty 1-5 (0: running only), one line
-  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
+  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['central-park','Central Park','New York, USA',2,'One lap of the park drive on a summer weekend.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
     ['amsterdam','Amsterdam, Edam, Purmerend','Netherlands',2,'Canals, meadows and harbour villages.'],['velodrome','Velodrome race','Indoor track',3,'30 laps against seven riders matched to your FTP.'],
     ['bolivia','Death Road','Bolivia',2,'A long descent on gravel beside the drop.'],['champlain','Champlain Lookout','Gatineau Park, Canada',2,'A short forest climb to the lookout.'],
     ['pollenca','Port de Pollença','Mallorca, Spain',3,'Seafront, bay road and a climb to La Victoria.'],['rushmore','Mount Rushmore loop','South Dakota, USA',4,'Rolling hills with four familiar faces.'],
     ['tremblant','Mont-Tremblant triathlon course','Quebec, Canada',4,'The full 90 km bike course.'],['moraine','Moraine Lake','Banff, Canada',5,'Mountain road past Lake Louise to Moraine Lake.'],
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only.']];
+  const ON_FOOT=['parkway','frank-kenny','villeneuve','tremblant','amsterdam','bolivia','bolivia-up']; // pictures with a rider up close have a second one with a runner
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
   box.innerHTML='<div class="in"><header><h2>Choose a world</h2><button id="w-back">Back</button></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
   document.body.append(box);
@@ -29,18 +30,19 @@ const PICKER=(()=>{
     q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
-    const rows=LIST.filter(l=>!(run&&l[0]==='velodrome')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
+    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
-    for(const x of rows.sort((a,b)=>key[sort](a)-key[sort](b))){
+    const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
+    for(const x of rows.sort((a,b)=>top(a)-top(b)||key[sort](a)-key[sort](b))){
       const c=el('button','card');c.dataset.k=x.k;c.setAttribute('aria-current',x.k===$('pick').value);
-      const img=el('img');img.src='pic-'+x.k+'.jpg';img.alt='';img.loading='lazy';
+      const img=el('img');img.src='pic-'+(run&&ON_FOOT.includes(x.k)?'run-':'')+x.k+'.jpg';img.alt='';img.loading='lazy';
       const b=el('span','b');b.append(el('b','',x.name),el('small','',x.place));
       if(x.level){const d=el('span','d');for(let i=1;i<6;i++){const s=el('i');if(i<=x.level)s.style.background=COL[x.level];d.append(s)}d.append(el('span','',WORD[x.level]));b.append(d)}
       b.append(el('span','l',x.line));
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
-      c.onclick=()=>{if(x.k==='athens'&&!run){q('#w-note').textContent='The stadium track is for running, with a treadmill. Choose Running first, on the '+(window.LAPTOP?'home page.':'first screen.');box.scrollTo(0,0);return}go(x.k)};
+      c.onclick=()=>go(x.k);
       g.append(c)}
     // a route you brought in yourself (a .gpx or a ride pack) has no picture or figures, only its name
     for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}}

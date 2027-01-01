@@ -30,6 +30,11 @@ public final class WebCross {
             o.add("read " + hex(b) + " " + (x == null ? "null" : x.watts + "," + x.cadence + "," + x.kmh) + " " + (y == null ? "null" : y.watts + "," + y.cadence + "," + y.kmh) + " " + Ble.heartRate(b));
         }
         for (Plan p : Plan.library()) { StringBuilder s = new StringBuilder("plan " + p.name + "|" + p.total); for (int t = 0; t < p.total; t += 97) s.append("|").append(p.steps.get(p.indexAt(t)).label).append(",").append(p.percentAt(t)); o.add(s.toString()); }
+        for (double v : new double[]{8, 12, 16.3}) for (int nudge : new int[]{0, -3}) for (Plan p : Plan.runLibrary(v, nudge)) {
+            StringBuilder s = new StringBuilder("run " + v + " " + nudge + "|" + p.text + "|" + p.total);
+            for (int t = 0; t < p.total; t += 53) { Plan.Coach c = p.coach(t, v * .8); s.append("|").append(p.steps.get(p.indexAt(t)).label).append(",").append(c.target).append(",").append(c.you).append(",").append(c.say).append(",").append(c.incline).append(",").append(c.next); }
+            o.add(s.toString());
+        }
         Erg e = new Erg();
         StringBuilder s = new StringBuilder("erg ");
         for (int i = 0; i < 300; i++) { int c = i % 90 < 50 ? 85 : 20 + i % 40; s.append(c).append(",").append(e.next(200, c)).append(e.backedOff ? "b " : " "); if (i == 200) e.restart(); }
@@ -102,6 +107,12 @@ public final class WebCross {
             Path d = Paths.get(a[0]);
             Files.write(d.resolve("cross" + k + ".csv"), j, StandardCharsets.UTF_8);
             Files.write(d.resolve("cross" + k + ".fit"), FitWriter.encode(Ride.parse(j), -18000));
+        }
+        for (int i = 0; i < 60; i++) { // a friend's wheel: rolled on to the same moment as your own place, in and out of the slipstream
+            World f = new World("k", "n", new float[50], new float[50], 0);
+            f.d = 100; f.v = i % 7 * 1.5; f.shelter = i % 2 * .2;
+            double d = 90 + i * 37 % 230 / 10.0, v = i % 11, age = i % 9 * .5 - .5, mine = i % 5 * .9;
+            o.add("wheel " + f.v + " " + f.shelter + " " + d + " " + v + " " + age + " " + mine + " " + f.wheel(d, v, age, mine));
         }
         Files.write(Paths.get(a[0], "cross.txt"), o, StandardCharsets.UTF_8);
     }

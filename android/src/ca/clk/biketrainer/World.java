@@ -34,6 +34,8 @@ final class World {
     /** Another rider at the same place and speed on this road. */
     World twin() { World w = new World(key, name, height, limit, d); w.v = v; return w; }
 
+    boolean loop;                            // ends where it starts: riding goes straight on into the next lap
+
     /** Back to the start for another lap, still rolling. */
     void again() { d = 0; v = 4; shelter = 0; laps++; clock = work = 0; began = 0; whole = true; }
 
@@ -94,6 +96,16 @@ final class World {
     static double shelter(double gap) {
         if (!(gap > .5) || gap >= ZONE) return 0;
         return gap <= 3 ? MAX_SHELTER : MAX_SHELTER * (ZONE - gap) / (ZONE - 3);
+    }
+
+    /**
+     * Metres to a friend's wheel ahead of you, 0 when they aren't ahead. d and v are theirs, age is how old that is, mine how
+     * long ago your own position was moved on (seconds): both are rolled on to the same moment, or the one in front looks behind.
+     * It takes 2 m to get into a slipstream and half a metre to stay in it, so side by side it doesn't flicker.
+     */
+    double wheel(double theirD, double theirV, double age, double mine) {
+        double gap = theirD + theirV * Math.max(0, Math.min(3, age)) - d - v * Math.max(0, Math.min(3, mine));
+        return gap > (shelter > 0 ? .5 : 2) && gap < 60 ? gap : 0;
     }
 
     /** Eases into and out of the shelter over a few seconds; call once a second. */

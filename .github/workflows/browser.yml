@@ -3,7 +3,7 @@ name: Browser tests
 on:
   workflow_dispatch:
   push:
-    paths: ['docs/**', 'web/**', 'tools/**', 'test/**', 'server/**', 'android/assets/**', '.github/workflows/browser.yml']
+    paths: ['docs/**', 'web/**', 'tools/**', 'test/**', 'server/**', 'live/**', 'android/assets/**', '.github/workflows/browser.yml']
 permissions:
   contents: read
 concurrency:

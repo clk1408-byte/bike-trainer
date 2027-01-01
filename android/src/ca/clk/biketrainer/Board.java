@@ -159,6 +159,7 @@ final class Board {
             if (!group.isEmpty()) to.add(group.replaceAll("/r/.*$", "/forget"));
             for (String u : to) GroupRide.post(u, b.toString());
             Strava.forget(c);
+            RideRecord.clear(c);
         } catch (Exception e) {
             p.edit().putString("world", was).apply();
             throw e;

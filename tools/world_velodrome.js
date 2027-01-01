@@ -93,7 +93,7 @@ const VELO=(()=>{
     writeSigns(a.name)}
   const eye=new T.Vector3(),look=new T.Vector3();
   function place(dt){pos=st.d;const d=st.d,u=A.riding&&A.track?A.track.lane||0:0,v=st.v||0;st.u=(st.u||0)+(u-(st.u||0))*Math.min(1,dt*4);const U=st.u,q=at(d);
-    set(bike,d,U,A.riding?v:0);wheels.forEach(w=>w.rotation.z=-st.wheel);APP.self();
+    set(bike,d,U,A.riding?v:0);wheels.forEach(w=>w.rotation.z=-st.wheel);APP.self(dt);
     if(st.view===1){eye.set(...on(d,U,1.62));look.set(...on(d+8,U,1.1))}
     else if(st.view===2){eye.set(...off(d-16,-6,12));look.set(...on(d+4,U,.5))}
     else{eye.set(...on(d-4.6,U+1.5,3.1));look.set(...on(d+7,U,.4))}

@@ -122,13 +122,17 @@ vec3 w=mix(deep,sk,min(f,.56));float t=s+.035*sin(wt*.55+q.x*.021+q.y*.017)+a*.1
     if(fresh){next=rnd(150,500);for(let i=0;i<5*wantC;i++)add(me+rnd(60,380),Math.random()<.6?-1:1,'c'+(Math.random()*3|0))}
     const n=veh.length;if(n<8*wantC&&Math.random()<dt*.34*wantC){const dir=Math.random()<.55?-1:1,far=Math.min(me+430,s[1]-30);if(dir<0?far-me>210:me-s[0]>150)add(dir<0?far:me-rnd(110,150),dir,Math.random()<.05&&SCAN.half(me)>3.2?'bus':'c'+(Math.random()*3|0))}
     next-=Math.max(0,v*dt);if(next<=0){const dir=Math.random()<.62?-1:1,far=Math.min(me+440,s[1]-30);if((dir<0?far-me>220:me-s[0]>160)&&add(dir<0?far:me-120,dir,Math.random()<.6?'t0':'t1')){next=rnd(1150,1900);met++}}
-    const folk=DUTCH.folk();for(const q of veh){let top=calm(q.d)*q.f,o=place(q.dir,q.d);const h=SCAN.half(q.d),left=q.seg[1]-q.d;if(q.dir>0&&left<260){top=Math.min(top,Math.max(0,(left-45)*.14));if(left<150||left<260&&q.v<3)o=h+2.6}
-      for(const r of veh)if(r!==q&&r.dir===q.dir){const g=(r.d-q.d)*q.dir-r.len-q.len;if(g>-2&&g<34&&(r.d-q.d)*q.dir>0)top=Math.min(top,Math.max(0,r.v+(g-6)*.4))}
+    const folk=DUTCH.folk();for(const q of veh){let top=calm(q.d)*q.f,o=place(q.dir,q.d);const h=SCAN.half(q.d),left=q.seg[1]-q.d,by=q.d-me;
+      // a car that is ahead of the rider gets away from them: held to its own slow pace it was caught, sped up, slowed again and hung there. Whatever is in its way still comes first
+      if(q.dir>0&&by>-6&&by<120)top=Math.max(top,v+2.5);if(q.dir>0&&left<260){top=Math.min(top,Math.max(0,(left-45)*.14));if(left<150||left<260&&q.v<3)o=h+2.6}
+      let stop=1e9;for(const r of veh)if(r!==q&&r.dir===q.dir){const a=(r.d-q.d)*q.dir,g=a-r.len-q.len;if((a>0||!a&&veh.indexOf(r)<veh.indexOf(q))&&g<34){if(Math.abs(r.o-q.o)<2.2)stop=Math.min(stop,Math.max(0,g-.5));top=Math.min(top,Math.max(0,r.v+(g-6)*.4))}}
       // round whoever rides in front: out to the left when nothing comes the other way, and behind them until then
       let near=1e9,sv=0;const see=(d,vv)=>{const g=(d-q.d)*q.dir;if(g>-7&&g<42&&g<near){near=g;sv=vv}};if(q.dir>0)see(me,v);for(const p of folk)if(!p.walk&&p.dir===q.dir)see(p.d,p.v);if(near<1e9){const wide=oneway(q.d)||h>4.4&&SCAN.half(q.d+q.dir*100)>4.4,meet=q.dir<0&&me<q.d+6&&q.d-me<170&&!wide,two=!wide&&q.dir>0&&me>q.d-2&&folk.some(p=>!p.walk&&p.dir>0&&p.d>me&&p.d-me<35),free=!meet&&!two&&(wide||!veh.some(r=>r.dir!==q.dir&&(r.d-q.d)*q.dir>-4&&(r.d-q.d)*q.dir<16+q.v*7));if(free||near<1&&!meet)o=q.dir*(oneway(q.d)?-h*.45:h>4.4?.75:h>3.6?.1:-h*.32);else top=Math.min(top,Math.max(sv*.98,(near-9)*.6))}
       // beside the rider: go on past and stay well to the left until clear
-      const by=q.d-me;if(q.dir>0&&by>-6&&by<16&&left>260){o=Math.min(o,oneway(q.d)?-h*.45:h>4.4?.75:h>3.6?.1:-h*.36);if(by>-3)top=Math.max(top,v+2.5)}
-      q.v+=clamp(top-q.v,-5*dt,(by>-6&&by<16?4:1.8)*dt);q.d+=q.dir*q.v*dt;q.o+=clamp((o-q.o)*Math.min(1,dt*1.5),-1.6*dt,1.6*dt)}
+      if(q.dir>0&&by>-6&&by<16&&left>260)o=Math.min(o,oneway(q.d)?-h*.45:h>4.4?.75:h>3.6?.1:-h*.36);
+      // and whoever comes the other way moves over to their own edge for a car that is out passing
+      if(q.dir<0)for(const r of veh){const a=q.d-r.d;if(r.dir>0&&a>-8&&a<120&&r.o-o<2)o=Math.max(Math.min(o,r.o-2),-h-.5)}
+      q.v+=clamp(top-q.v,-5*dt,(by>-6&&by<16?4:1.8)*dt);q.d+=q.dir*Math.min(stop,Math.max(0,q.v)*dt);q.o+=clamp((o-q.o)*Math.min(1,dt*1.5),-1.6*dt,1.6*dt)}
     veh=veh.filter(q=>q.d>q.seg[0]+6&&q.d<q.seg[1]-4&&Math.abs(q.d-me)<480&&!(q.dir>0&&q.d<me-190)&&!(q.dir<0&&q.d<me-150));
     for(const k in mv)mv[k].count=0;for(const q of veh){const w=D0().span(q.d,q.o),yaw=w[2]+(q.dir>0?0:Math.PI);if(q.yaw===null)q.yaw=yaw;let e=yaw-q.yaw;e-=Math.round(e/TAU)*TAU;q.yaw+=e*Math.min(1,dt*6);q.x=w[0];q.z=w[1];put(mv[q.k],w[0],samp(R.y,q.d)+.02,w[1],q.yaw,-Math.atan(slope(q.d))*q.dir,0,1,q.c||C('#ffffff'))}}
   /* kite surfers off the long beach, and the yellow seaplane that lives in the bay */

@@ -53,6 +53,7 @@ public final class RideService extends Service implements GattLink.Listener {
     double kmh, distM;
     World world;                     // the virtual route, when one is in use
     boolean askAgain;                // the route is done: ride it again?
+    int lapAsk;                      // the same question on a loop, while the next lap is under way: seconds of riding left to show it
     double feel = 1;                 // share of the route's gradient sent to the trainer
     long tickAt;                     // when the position was last moved on
     int movingS;
@@ -148,10 +149,7 @@ public final class RideService extends Service implements GattLink.Listener {
         boolean was = treadmill;
         treadmill = Store.running(this);
         if (was != treadmill) { watts = cadence = -1; kmh = 0; controlFailed = false; message = ""; }
-        if (treadmill) { // no group while running
-            if (group != null) group.close();
-            group = null;
-        } else group = GroupRide.of(this, group);
+        group = GroupRide.of(this, group); // runners are only counted
         if (demo) {
             if (trainer != null) { trainer.close(); trainer = null; }
             if (strap != null) { strap.close(); strap = null; }
@@ -301,6 +299,7 @@ public final class RideService extends Service implements GattLink.Listener {
         nextPlan = null;
         world = nextWorld;
         askAgain = false;
+        lapAsk = 0;
         nextWorld = null;
         run = Store.running(this);
         if (!ready()) { message = run ? "The treadmill isn't connected yet" : "The trainer isn't connected yet"; return; }
@@ -364,7 +363,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** The ghost comes on free rides, alone or with your group. There it takes a place on the server. */
     private boolean ghostMay() {
-        return hills() && !race() && track == null && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.pals.size() < 9);
+        return hills() && !race() && track == null && Store.prefs(this).getBoolean("ghost", true) && (group == null || group.live || group.pals.size() < 9);
     }
 
     private static double soon(GroupRide.Pal p, long now) { return p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0); }
@@ -372,7 +371,7 @@ public final class RideService extends Service implements GattLink.Listener {
     /** Friends on this road: where they are now, and their watts. */
     private double[][] onRoad(long now) {
         java.util.List<double[]> l = new java.util.ArrayList<>();
-        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key)) l.add(new double[]{soon(p, now), p.watts});
+        if (group != null) for (GroupRide.Pal p : group.pals) if (p.riding && p.key.equals(world.key) && (!p.open || Math.abs(p.d - world.d) < 500)) l.add(new double[]{soon(p, now), p.open /* watts are never shared: your own stand in */ ? Math.max(0, watts) : p.watts});
         return l.toArray(new double[0][]);
     }
 
@@ -389,6 +388,7 @@ public final class RideService extends Service implements GattLink.Listener {
 
     /** Another lap of the route. */
     void again() {
+        if (lapAsk > 0) { lapAsk = 0; return; } // already riding it
         if (!askAgain) return;
         askAgain = false;
         world.again();
@@ -448,6 +448,7 @@ public final class RideService extends Service implements GattLink.Listener {
         phase = Phase.IDLE;
         back = null;
         askAgain = false;
+        lapAsk = 0;
         manualPause = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         justFinished = practice ? null : Store.finishJournal(this);
@@ -516,6 +517,7 @@ public final class RideService extends Service implements GattLink.Listener {
         world = w;
         newTrack();
         write(Ride.routeLine(w.name));
+        write(Ride.courseLine(w.key));
         if (w.finished()) { // stopped while it asked about another lap
             if (hills()) { askAgain = true; manualPause = true; } else w.again();
         }
@@ -547,7 +549,7 @@ public final class RideService extends Service implements GattLink.Listener {
                 if (!practice) journal = new FileOutputStream(Store.activeJournal(this), false);
                 write(Ride.header(now, ftp, plan));
                 if (run) write(Ride.RUN);
-                if (world != null) write(Ride.routeLine(world.name));
+                if (world != null) { write(Ride.routeLine(world.name)); write(Ride.courseLine(world.key)); }
             } catch (IOException e) {
                 message = "Couldn't save to the phone's storage";
             }
@@ -581,22 +583,54 @@ public final class RideService extends Service implements GattLink.Listener {
         if (group == null || world == null) return best;
         for (GroupRide.Pal p : group.pals) {
             if (!p.riding || p.v < 2 || !p.key.equals(world.key)) continue;
-            double gap = p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000.0) - world.d;
-            if (gap > .5 && gap < 60 && (best == 0 || gap < best)) best = gap;
+            double gap = world.wheel(p.d, p.v, (now - p.at) / 1000.0, (now - tickAt) / 1000.0);
+            if (gap > 0 && (best == 0 || gap < best)) best = gap;
         }
         return best;
     }
 
-    /** What the others in the group see: nothing personal beyond the name you typed. */
+    /** On a bicycle, on a road everybody has, on a real trainer: a route of your own stays private. */
+    private boolean shared() {
+        return phase != Phase.IDLE && world != null && !run && !demo && !practice && !world.key.startsWith("pack-") && !world.key.startsWith("own");
+    }
+
+    /** Before anything is shared, the rider is told once (in the road view). */
+    boolean untold() {
+        return Store.prefs(this).getBoolean("visible", true) && !Store.prefs(this).getBoolean("told_open", false) && shared();
+    }
+
+    /** Somebody is waiting where you are, before either of you has set off. */
+    boolean canStartTogether() {
+        if (group == null || !group.live || phase != Phase.ARMED || world == null) return false;
+        for (GroupRide.Pal p : group.pals) if (!p.riding && Math.abs(p.d - world.d) < 50) return true;
+        return false;
+    }
+
+    /** What the others see: nothing personal beyond the name you typed. */
     private void tellGroup() {
         if (group == null) return;
         World w = phase == Phase.IDLE ? preview : world;
+        boolean visible = Store.prefs(this).getBoolean("visible", true), ride = phase == Phase.RIDING;
         try {
-            group.mine = new JSONObject().put("id", GroupRide.id(this)).put("name", Store.prefs(this).getString("rider_name", "Rider"))
-                    .put("kit", Store.kit(this)).put("key", w == null ? "" : w.key).put("d", w == null ? 0 : Math.round(w.d * 10) / 10.0)
-                    .put("v", phase == Phase.RIDING && w != null ? Math.round(w.v * 100) / 100.0 : 0).put("lap", w == null ? 0 : w.laps)
-                    .put("w", phase == Phase.RIDING ? Math.max(0, watts) : 0).put("riding", phase == Phase.RIDING);
-            boolean ours = phase == Phase.RIDING && world != null && ghost.state != Ghost.REST && !ghost.guest && onRoad(System.currentTimeMillis()).length > 0;
+            String name = Store.prefs(this).getString("rider_name", "Rider"), kit = Store.kit(this);
+            double d = w == null ? 0 : Math.round(w.d * 10) / 10.0, v = ride && w != null ? Math.round(w.v * 100) / 100.0 : 0;
+            group.mineAt = tickAt;
+            // the group's own server, as before; not for runners, and not for those who hide
+            group.mine = run || Store.running(this) || !visible ? null : new JSONObject().put("id", GroupRide.id(this)).put("name", name)
+                    .put("kit", kit).put("key", w == null ? "" : w.key).put("d", d).put("v", v).put("lap", w == null ? 0 : w.laps)
+                    .put("w", ride ? Math.max(0, watts) : 0).put("riding", ride);
+            boolean mineGhost = ride && ghost.state != Ghost.REST && !ghost.guest && world != null;
+            JSONObject open = null;
+            if (phase != Phase.IDLE && !demo && !practice && !untold()) {
+                if (visible && shared()) {
+                    open = new JSONObject().put("id", GroupRide.id(this)).put("name", name).put("kit", kit).put("key", w.key)
+                            .put("d", d).put("v", v).put("lap", w.laps).put("w", ride && watts > 0 ? 1 : 0).put("riding", ride);
+                    if (mineGhost) open.put("ghost", new JSONObject().put("d", Math.round(ghost.d() * 10) / 10.0).put("v", Math.round(ghost.v() * 100) / 100.0)
+                            .put("state", ghost.state).put("left", (int) Math.max(0, Math.ceil(ghost.left))).put("w", ghost.watts));
+                } else open = new JSONObject().put("here", true); // counted, not seen
+            }
+            group.open = open;
+            boolean ours = mineGhost && onRoad(System.currentTimeMillis()).length > 0;
             group.myGhost = !ours ? null : new JSONObject().put("id", GroupRide.ghostId(GroupRide.id(this))).put("name", "Silvio")
                     .put("kit", "ghost." + ghost.state + "." + (int) Math.max(0, Math.ceil(ghost.left))).put("key", world.key).put("d", Math.round(ghost.d() * 10) / 10.0)
                     .put("v", Math.round(ghost.v() * 100) / 100.0).put("lap", world.laps).put("w", ghost.watts).put("riding", true);
@@ -607,7 +641,7 @@ public final class RideService extends Service implements GattLink.Listener {
         int i = plan.indexAt(pos);
         if (i != lastStep) {
             if (lastStep >= 0) beep(true);
-            if (i < 0) message = "Workout complete. Spin easy, then tap Finish.";
+            if (i < 0) message = run ? "Workout complete. Slow the belt down, then tap Finish." : "Workout complete. Spin easy, then tap Finish.";
             lastStep = i;
         }
         if (world != null) world.follow(Store.prefs(this).getBoolean("draft", true) && !race() ? ahead(now) : 0);
@@ -616,6 +650,8 @@ public final class RideService extends Service implements GattLink.Listener {
             double from = world.d;
             if (world.began == 0) world.began = now - Math.round(dt * 1000);
             boolean done = world.finished();
+            double speed = world.v;
+            if (lapAsk > 0) lapAsk--;
             if (run) world.run(dt, kmh);
             else world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
@@ -636,7 +672,13 @@ public final class RideService extends Service implements GattLink.Listener {
                 Ride.Sample end = new Ride.Sample(); // this second is not in the journal yet
                 end.t = now; end.watts = Math.max(0, watts); end.cadence = cadence; end.hr = hr;
                 Board.lap(this, world, end);
-                if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
+                if (hills() && !run && world.loop && track == null) { // the next lap is already under way while we ask
+                    world.again();
+                    world.v = speed;
+                    kmhShown = speed * 3.6;
+                    lapAsk = 30;
+                    DiagLog.add("Lap " + (world.laps + 1));
+                } else if (hills() && !run) { askAgain = true; pause(true); } // a runner is on a moving belt: just go on
                 else world.again(); // the workout isn't over, so keep the scenery going
             }
         } else {
@@ -657,6 +699,7 @@ public final class RideService extends Service implements GattLink.Listener {
         if (st != null && plan.steps.size() > 1) {
             int left = st.start + st.seconds - pos;
             if (left <= 3 && left >= 1) beep(false);
+            else if (left == 10 && st.kind == Plan.RUN && st != plan.steps.get(plan.steps.size() - 1)) beep(true);
         }
     }
 

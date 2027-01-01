@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """Group rides: passes riders' positions between phones and laptops. Positions are never written to disk.
 Strava uploads, when set up, are in ride_strava.py (open to anyone with the app), the group leaderboard is in ride_board.py, the one everybody shares in ride_world.py (no group code),
-POST /forget is the app's "Delete my data".
+POST /forget is the app's "Delete my data". The ride record of riders who said yes is in ride_history.py.
 and the list of trainers people have ridden with is in ride_trainers.py (no group code, nothing about who).
 
 Each phone sends its place once a second:  POST /r/<group code>  {"id","name","kit","key","d","v","lap","w","riding"}
 and gets the others back:                  {"riders":[{... , "age": seconds}]}
 Only someone who knows a group's code can see or join it. Python 3 standard library only.
 Listens on this computer only; put it on the internet with "tailscale funnel --bg --https=8443 8097" (see README)."""
+import hmac
 import json
 import math
 import re
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ride_board
@@ -29,9 +31,19 @@ board = ride_board.Board.load()
 summaries = ride_board.Laps.load()
 SUMMARY = re.compile(r"/lap/([A-Z0-9]{8,16})")
 FORGET = "/forget"
+HOOK = "/strava-hook"
 trainers = ride_trainers.Log.load()
 world = ride_world.World.load()
 strava, uploads = ride_strava.Strava.load(), threading.BoundedSemaphore(4)
+
+
+def course(key):
+    """Is this one of the app's courses? The list is the leaderboard's, so a new course needs nothing done here."""
+    try: return bool(world.course(key))
+    except ride_world.Unknown: return False
+
+
+if strava: strava.history.known = course
 groups, lock = {}, threading.Lock()  # code -> {rider id: (time, rider)}
 
 
@@ -83,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == HOOK: return self.hook_check(dict(urllib.parse.parse_qsl(url.query)))
         self.answer(200 if self.path == "/" else 404, {"ride server": "running"} if self.path == "/" else {"error": "not found"})
 
     def do_OPTIONS(self):
@@ -92,7 +106,25 @@ class Handler(BaseHTTPRequestHandler):
                      ("Access-Control-Allow-Private-Network", "true"), ("Access-Control-Max-Age", "86400"), ("Content-Length", "0")): self.send_header(k, v)
         self.end_headers()
 
+    def hook_check(self, q):
+        """Strava proving the address is ours when the notices are registered."""
+        if not strava or q.get("hub.mode") != "subscribe" or not hmac.compare_digest(q.get("hub.verify_token", ""), ride_strava.hook_token(strava.config["secret"])):
+            return self.answer(403, {"error": "not allowed"})
+        self.answer(200, {"hub.challenge": q.get("hub.challenge", "")})
+
+    def hook(self):
+        """Strava's notice. Answered at once; it is confirmed and acted on afterwards."""
+        try:
+            n = int(self.headers.get("Content-Length", ""))
+            if not 0 < n <= 2000: return self.answer(413, {"error": "too large"})
+            event = json.loads(self.rfile.read(n))
+            if strava: strava.notice(event)
+            self.answer(200, {})
+        except (ValueError, TypeError, OverflowError, RecursionError): self.answer(400, {"error": "bad request"})
+        except OSError: self.answer(500, {"error": "The Pi couldn't save it."})
+
     def do_POST(self):
+        if self.path == HOOK: return self.hook()
         if self.path == ride_trainers.PATH: return self.trainer()
         if self.path == ride_world.PATH: return self.everybody()
         if self.path == FORGET: return self.forget()
@@ -187,18 +219,19 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass  # group codes are secrets, so requests aren't logged
 
 
-def check_strava():
-    """Every few hours, for whoever hasn't been checked for a week."""
+def settle_strava():
+    """Acts on Strava's notices as they come; one Strava couldn't confirm is tried again."""
     while True:
-        try: strava.sweep()
-        except Exception as e: print("Strava check failed:", type(e).__name__, flush=True)
-        time.sleep(6 * 3600)
+        strava.wake.clear()
+        try: strava.process()
+        except Exception as e: print("Strava notice failed:", type(e).__name__, flush=True)
+        strava.wake.wait(ride_strava.AGAIN)
 
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
     s = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     s.daemon_threads = True
-    if strava: threading.Thread(target=check_strava, daemon=True).start()
+    if strava: threading.Thread(target=settle_strava, daemon=True).start()
     print("Ride server on port %d" % port, flush=True)
     s.serve_forever()
