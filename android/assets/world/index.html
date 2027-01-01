@@ -3063,11 +3063,13 @@ const PALM=(()=>{
     {const[x,z]=M.burj,yaw=-.6,c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e=0)=>[x+u*c+e*s,v,z-u*s+e*c],N=16,f=i=>{const q=i/N;return[-22+60*Math.sin(Math.min(1,q*1.08)*Math.PI*.62)*(1-q*q*.75),q*280]};
       for(let i=0;i<N;i++){const[a,h0]=f(i),[b,h1]=f(i+1);for(const e of[-14,14])quad(g,P(-22,h0,e*(1-i/N*.7)),P(a,h0,e*(1-i/N*.7)),P(b,h1,e*(1-(i+1)/N*.7)),P(-22,h1,e*(1-(i+1)/N*.7)),'#eef0f2',1);quad(g,P(a,h0,14*(1-i/N*.7)),P(a,h0,-14*(1-i/N*.7)),P(b,h1,-14*(1-(i+1)/N*.7)),P(b,h1,14*(1-(i+1)/N*.7)),'#dde3ea',.95)}
       rod(g,P(-24,0),P(-24,321),3.5,'#e9ecef',6,.6);box(g,...P(6,212),46,6,18,yaw,'#d9dde2')}
-    {const[x,z]=M.khalifa;let v=0;for(const[r,h]of[[38,150],[31,130],[24,110],[17,100],[11,90],[6,90],[2.5,90],[1,68]]){rod(g,[x,v,z],[x,v+h,z],r,'#b9c6d2',6,r*.82);v+=h}}
     {const[x,z]=M.wheel,r=125,cy=140,ux=.94,uz=.34,P=a=>[x+Math.cos(a)*r*ux,cy+Math.sin(a)*r,z+Math.cos(a)*r*uz];for(let i=0;i<48;i++){const a=i/48*TAU,b=(i+1)/48*TAU;rod(g,P(a),P(b),2.6,'#e4e7ea',4);if(i%2===0)rod(g,[x,cy,z],P(a),.6,'#d5d9dd',3)}for(const w of[-1,1])rod(g,[x+w*55*ux,0,z+w*55*uz],[x,cy,z],5,'#e4e7ea',6,3)}
     {const[x,z]=M.ptower;box(g,x,1,z,42,222,30,.9,'#aebfca');box(g,x,223,z,32,9,24,.9,'#c9d3da');for(let v=12;v<220;v+=9)box(g,x,v,z,43,1.6,31,.9,'#dfe5e8')}
     for(const[h,x,z,w,d,yaw]of R.palm.sky){const col=any(['#a8b4bf','#b9bfc4','#9fadbb','#c4bfb6','#b2bcc2']);box(g,x,0,z,w,h*.94,d,-yaw,col);box(g,x,h*.94,z,w*.6,h*.06,d*.6,-yaw,col)}
-    const m=g.mesh(false);group.add(m)}
+    const m=g.mesh(false);group.add(m);
+    // the tallest tower, far beyond the haze: only a faint outline, as if it could just be made out
+    {const k=new Geo(),[x,z]=M.khalifa;let v=0;for(const[r,h]of[[55,150],[45,130],[36,110],[27,100],[20,90],[14,90],[9,90],[5,68]]){rod(k,[x,v,z],[x,v+h,z],r,'#ffffff',6,r*.8);v+=h}
+      const t=k.mesh(false);t.material=new T.MeshBasicMaterial({color:'#6f6a7c',transparent:true,opacity:.26,fog:false,depthWrite:false});group.add(t)}}
 
   /* ---- a few cars and taxis on Crescent Road ---- */
   function traffic(){cars=[];for(let i=0;i<10;i++){const g=new Geo(),taxi=i%3===0,body=taxi?'#f0efe9':any(['#f2f2ee','#1e2226','#8f969c','#f2f2ee','#6d7278']),roof=taxi?any(['#b8322c','#2f7d46','#d99a1e','#d9668c','#6d4a9c']):body;
