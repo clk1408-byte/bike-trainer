@@ -8,8 +8,8 @@ p = json.load(open(draft)); r, m = p["route"], p["map"]
 ov, _, E0, N0 = pickle.load(open(ovf, "rb")); X = json.load(open(mapf))
 shift = np.array([E0 - X["E0"], X["N0"] - N0], float)
 line = np.array([q[:2] for q in r["pts"]], float)
-STONE = [0xc9bfae, 0xb9a58c, 0xd6cfc0, 0xa89c8c, 0xc8a98a, 0xb7b4ad, 0xe0d8c8, 0x9c8f86, 0xbfa58f, 0xcfc4ae]
-GLASS = [0x7d97ab, 0x6f8894, 0x8fa4b4, 0x5f7688, 0x93a9a8, 0x76879c]
+STONE = [0xd8dadc, 0xe6e4de, 0xc9bfae, 0xb9a58c, 0xd6cfc0, 0xa89c8c, 0xc8a98a, 0xb7b4ad, 0xe0d8c8, 0x9c8f86, 0xbfa58f, 0xcfc4ae]
+GLASS = [0x8fb4d2, 0x5d6f80, 0x9fc0d8, 0x4a3f3c, 0x6e98b0, 0x394654, 0xb4c8d4]
 # the towers people know by sight: colour and whether it reads as glass. No names or logos are drawn
 NAMED = {"Torre Mayor": (0x6e8f9e, 1), "Torre BBVA": (0xb47a52, 1), "Torre Reforma": (0x8d8578, 0), "Chapultepec Uno": (0x7f93a6, 1),
          "Torre Libertad": (0x93a8b8, 1), "HSBC": (0x6d7f8c, 1), "Bolsa Mexicana de Valores": (0x5e7f92, 1), "Estela de Luz": (0xd9d4c4, 0)}
@@ -35,6 +35,7 @@ for kind in ("building", "building_part"):
             look = next((v for at, v in named_at if np.hypot(*(ring.mean(0) - at)) < 45 and hh > 40), NAMED.get(b["name"]))
             glass = look[1] if look else int(hh > 55 or (hh > 25 and seed % 3 == 0))
             col = look[0] if look else (GLASS if glass else STONE)[seed % (len(GLASS) if glass else len(STONE))]
+            if np.hypot(*(c - [-370, 625])) < 40 and hh > 12: glass, col = 1, 0x2f7d68
             rows.append([round(hh, 1), round(float(b.get("min_height") or 0), 1), col, glass, 0, 0, "1" * len(q), 1] + [round(float(v), 1) for v in q.ravel()])
 print("buildings", len(rows))
 m["build"] = []; m.pop("life", None); m["water"] = []   # no cars: the avenue is closed to them

@@ -4,7 +4,7 @@
 const MEXICO=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const on=()=>!!(R&&R.mex&&R.scan);
-  let group=null,made=null,pieces=[],runs=[],lamps=[],clock=0;
+  let group=null,made=null,pieces=[],runs={},clock=0;
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+y,samp(R.z,q)+x/l*o,Math.atan2(x,z)]};
   const H=(x,z)=>SCAN.height(x,z);
   const xyz=p=>p.length>3?[p[0],p[1],p[2]]:p,quad=(g,a,b,c,d,col,k=1)=>g.quad(xyz(a),xyz(b),xyz(c),xyz(d),C(col),k);
@@ -23,7 +23,7 @@ const MEXICO=(()=>{
   /* ---- the Angel of Independence: round terraces, the square plinth with its bronze figures, marble statues, the lion led by a child,
      the column with its garlands, and the gilded Victory holding out a laurel crown, a broken chain in the other hand. It faces the old centre ---- */
   function angel(){const[x,z]=R.mex.angel,y=H(x,z),f=at(0,0),yaw=Math.atan2(f[0]-x,f[2]-z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e)=>[x+u*c+e*s,y+v,z-u*s+e*c],g=new Geo(),g2=new Geo();
-    const stone='#cfc3ab',pale='#e6dfcf',marble='#f1ede2',bronze='#4f5c4a',gold='#f0b82c',goldL='#ffd45a';
+    const stone='#b7a992',pale='#d8ceba',marble='#f3f0e8',bronze='#3c3f36',gold='#eeb422',goldL='#ffd04a',shaft='#a89a86',shade='#8a7d6b';
     const disc=(r,h0,h1,col,n=40)=>{rod(g,[x,y+h0,z],[x,y+h1,z],r,col,n);for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU;g.tri(x,y+h1,z,x+Math.cos(a)*r,y+h1,z+Math.sin(a)*r,x+Math.cos(b)*r,y+h1,z+Math.sin(b)*r,C(col),1)}};
     disc(33,-1,.3,'#b9b2a2');disc(30,.3,.55,'#5f8a44');disc(21,.55,1.1,stone);disc(18,1.1,1.6,pale);disc(15,1.6,2.1,stone);
     for(let i=0;i<150;i++){const a=rr(0,TAU),r=rr(22,29);ball(g,[x+Math.cos(a)*r,y+.65,z+Math.sin(a)*r],[.5,.3,.5],any(['#c8362c','#e88a1a','#e8c22a','#b33a7a','#f2efe6','#4f7a38']),5,3)}
@@ -32,17 +32,25 @@ const MEXICO=(()=>{
     bx(0,2.1,0,14,.9,14,stone);bx(0,3,0,12,.5,12,pale);bx(0,3.5,0,9,3.6,9,stone);bx(0,7.1,0,9.8,.5,9.8,pale);bx(0,7.6,0,6.4,2.6,6.4,stone);bx(0,10.2,0,7,.4,7,pale);bx(0,10.6,0,5,1.2,5,stone);
     // inscription panel on the front, and four bronze figures seated at the corners
     bx(0,4.3,4.55,4.6,1.8,.12,pale);bx(0,4.6,4.63,3.9,1.2,.06,'#b9a77f');
-    for(const u of[-1,1])for(const e of[-1,1]){bx(u*4.9,3.5,e*4.9,2.4,1.5,2.4,pale);const p=P(u*4.9,5,e*4.9),q=yaw+Math.atan2(u,e);box(g,p[0],p[1],p[2],1.1,.6,1.2,q,bronze);figure(g,p[0],p[1]+.3,p[2],2.3,q,bronze,u>0)}
+    for(const u of[-1,1])for(const e of[-1,1]){bx(u*5.4,3.5,e*5.4,2.8,1.8,2.8,pale);const p=P(u*5.4,5.3,e*5.4),q=yaw+Math.atan2(u,e);box(g,p[0],p[1],p[2],1.1,.6,1.2,q,bronze);figure(g,p[0],p[1]+.3,p[2],3,q,bronze,u>0)}
     // marble: the father of the country in the middle of the front, others at the sides
+    // the broad steps facing the avenue, and the four square pylons with urns at their ends
+    for(let i=0;i<9;i++)bx(0,.3+i*.2,33-i*1.5,34-i*1.2,.22,1.6,i%2?pale:stone);
+    for(const u of[-19,19])for(const e of[30,14]){bx(u,.3,e,3.2,1,3.2,stone);bx(u,1.3,e,2.4,3.4,2.4,pale);bx(u,4.7,e,2.9,.4,2.9,stone);const p=P(u,5.1,e);rod(g,p,[p[0],p[1]+.5,p[2]],.35,shade,8,.75);ball(g,[p[0],p[1]+.9,p[2]],[.7,.5,.7],shade,8,4)}
+    // the white marble group crowded round the foot of the column
+    for(let i=0;i<14;i++){const a=i/14*TAU,rr_=i%2?2.9:2.2,p=P(Math.sin(a)*rr_,i%2?11.7:12.7,Math.cos(a)*rr_);figure(g,p[0],p[1],p[2],i%2?2.5:2.9,yaw+a,marble,i%3===0)}
+    {const p=P(0,13.6,3);figure(g,p[0],p[1],p[2],3.6,yaw,marble,true);rod(g,[p[0],p[1]+2,p[2]],P(1.6,19.2,3.4),.06,shade,4);quad(g,P(1.6,19.2,3.4),P(3.1,18.7,3.4),P(2.9,17.5,3.4),P(1.45,17.9,3.4),marble,1)}
     const front=P(0,7.6,3.9);figure(g,front[0],front[1],front[2],3.2,yaw,marble,true);
     for(const u of[-3.7,3.7])for(const e of[-2.6,2.6]){const p=P(u,7.6,e);figure(g,p[0],p[1],p[2],2.2,yaw+(u>0?1.2:-1.2),marble,false)}
     // the lion and the child, at the foot of the front
-    const lion='#6a5c3a';{const L=(u,v,e)=>P(u,v,6.3+e);ball(g,L(0,3.9,0),[1.25,.6,.6],lion);ball(g,L(1.15,4.5,0),[.62,.68,.62],lion);ball(g,L(1.55,4.4,0),[.3,.28,.32],lion);for(const u of[-.8,.8])for(const e of[-.3,.3])rod(g,L(u,3.5,e),L(u,3.0,e),.18,lion,5);figure(g,...L(2.5,3,0),1.6,yaw,marble,true)}
+    const lion='#33352e';{const L=(u,v,e)=>P(u*1.45,3+(v-3)*1.45,6.6+e*1.45),m='#56593f';
+      rod(g,L(-1.2,3.9,0),L(.1,3.95,0),.62,lion,10,.7);rod(g,L(.1,3.95,0),L(.85,4.15,0),.7,lion,10,.6);ball(g,L(1.05,4.45,0),[.75,.85,.75],m,10,7);ball(g,L(1.3,4.5,.3),[.46,.48,.46],lion);ball(g,L(1.5,4.36,.62),[.24,.2,.24],lion,6,4);
+      for(const u of[-1,.6])for(const e of[-.32,.32]){rod(g,L(u,3.8,e),L(u+.12,3,e),.2,lion,6,.13);ball(g,L(u+.22,3.05,e),[.24,.14,.24],lion,6,3)}rod(g,L(-1.2,4.1,0),L(-1.75,3.7,.1),.09,lion,5);rod(g,L(-1.75,3.7,.1),L(-1.6,3.05,.3),.09,lion,5,.14);figure(g,...L(2.5,3,0),1.6,yaw,marble,true)}
     // the column: base mouldings, a fluted shaft with garlanded bands, a Corinthian capital
-    disc(2.9,11.8,12.6,pale,24);disc(2.5,12.6,13.2,stone,24);rod(g,[x,y+13.2,z],[x,y+33,z],2.0,'#d8cdb4',24,1.65);
-    for(let i=0;i<24;i++){const a=i/24*TAU;rod(g,[x+Math.cos(a)*2.01,y+13.4,z+Math.sin(a)*2.01],[x+Math.cos(a)*1.66,y+32.8,z+Math.sin(a)*1.66],.07,'#b5a98e',3)}
-    for(const h of[17.5,23,28.5]){const r=2.05-(h-13)*.0175;rod(g,[x,y+h,z],[x,y+h+.55,z],r+.14,'#a99a78',24);for(let i=0;i<14;i++){const a=i/14*TAU;ball(g,[x+Math.cos(a)*(r+.2),y+h-.15-(i%2)*.2,z+Math.sin(a)*(r+.2)],[.26,.2,.26],'#a99a78',6,4)}}
-    rod(g,[x,y+33,z],[x,y+35.3,z],1.7,'#c9b989',20,2.5);for(let i=0;i<16;i++){const a=i/16*TAU;ball(g,[x+Math.cos(a)*2.05,y+34.1,z+Math.sin(a)*2.05],[.3,.8,.3],'#b8a670',5,4)}
+    disc(2.9,11.8,12.6,pale,24);disc(2.5,12.6,13.2,stone,24);rod(g,[x,y+13.2,z],[x,y+33,z],1.65,shaft,24,1.35);
+    for(let i=0;i<24;i++){const a=i/24*TAU;rod(g,[x+Math.cos(a)*1.66,y+13.4,z+Math.sin(a)*1.66],[x+Math.cos(a)*1.36,y+32.8,z+Math.sin(a)*1.36],.07,shade,3)}
+    for(const h of[17.5,23,28.5]){const r=1.68-(h-13)*.0155;rod(g,[x,y+h,z],[x,y+h+.55,z],r+.14,'#a99a78',24);for(let i=0;i<14;i++){const a=i/14*TAU;ball(g,[x+Math.cos(a)*(r+.2),y+h-.15-(i%2)*.2,z+Math.sin(a)*(r+.2)],[.26,.2,.26],'#a99a78',6,4)}}
+    rod(g,[x,y+33,z],[x,y+35.3,z],1.4,shaft,20,2.35);for(let i=0;i<16;i++){const a=i/16*TAU;ball(g,[x+Math.cos(a)*1.8,y+34.1,z+Math.sin(a)*1.8],[.3,.8,.3],shade,5,4)}
     box(g,x,y+35.3,z,5.2,.6,5.2,yaw,pale);box(g,x,y+35.9,z,3.4,.9,3.4,yaw,stone);
     for(const u of[-1,1])for(const e of[-1,1]){const p=P(u*2.2,35.9,e*2.2);ball(g,[p[0],p[1]+.55,p[2]],[.4,.55,.4],bronze);for(const w of[-1,1])quad(g,[p[0],p[1]+.8,p[2]],[p[0]+w*c*.9,p[1]+1.5,p[2]-w*s*.9],[p[0]+w*c*.75,p[1]+.8,p[2]-w*s*.75],[p[0],p[1]+.35,p[2]],bronze)}
     rod(g,[x,y+36.8,z],[x,y+37.6,z],1.25,pale,16,.95);ball(g2,P(0,38.1,0),[.85,.7,.85],gold,12,7);
@@ -57,14 +65,19 @@ const MEXICO=(()=>{
     for(let i=0;i<10;i++){const a=(i/9-.5)*2.4,p=(r,h)=>P(Math.sin(a)*r,h,-Math.cos(a)*r*.9);quad(g2,p(.35,G0+3.3),p(.95,G0+1.5),P(Math.sin(a+.3)*.95,G0+1.4,-Math.cos(a+.3)*.85),P(Math.sin(a+.3)*.35,G0+3.3,-Math.cos(a+.3)*.3),gold,i%2?.85:1.1)}
     const m=solid(g,true);keep(m,x,z,1500);const gm=g2.mesh(true);gm.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x5a3c00});keep(gm,x,z,1500)}
 
-  /* ---- the Diana fountain: a round basin, jets, a stone pedestal and the archer drawing her bow to the sky ---- */
-  function diana(){const[x,z]=R.mex.diana,y=H(x,z),g=new Geo(),br='#3f5448',st='#d3c8b2';
-    rod(g,[x,y-.5,z],[x,y+.8,z],10,st,28);rod(g,[x,y+.8,z],[x,y+.82,z],9.3,'#5d93a5',28);for(let i=0;i<28;i++){const a=i/28*TAU,b=(i+1)/28*TAU;g.tri(x,y+.83,z,x+Math.cos(a)*9.3,y+.83,z+Math.sin(a)*9.3,x+Math.cos(b)*9.3,y+.83,z+Math.sin(b)*9.3,C('#5d93a5'),1)}
-    for(let i=0;i<20;i++){const a=i/20*TAU,px=x+Math.cos(a)*7.5,pz=z+Math.sin(a)*7.5;for(let j=0;j<5;j++){const p=k=>[x+Math.cos(a)*(7.5-k*.7),y+.8+Math.sin(k/5*Math.PI)*2.2,z+Math.sin(a)*(7.5-k*.7)];rod(g,p(j),p(j+1),.06,'#e8f4f8',3,.04)}}
-    rod(g,[x,y,z],[x,y+2.6,z],2.6,st,16,2.1);rod(g,[x,y+2.6,z],[x,y+6.2,z],1.3,st,8,1.0);rod(g,[x,y+6.2,z],[x,y+6.7,z],1.5,st,8);
-    const P=(u,v,e)=>[x+u,y+6.7+v,z+e];rod(g,P(-.15,0,.1),P(-.12,1.2,0),.12,br,6,.19);rod(g,P(.6,0,-.5),P(.5,.25,.2),.1,br,6,.14);rod(g,P(.5,.25,.2),P(.12,1.2,0),.14,br,6,.2);rod(g,P(0,1.15,0),P(0,2.2,.05),.3,br,8,.34);ball(g,P(0,2.62,.08),[.2,.25,.2],br);
-    rod(g,P(-.3,2.1,0),P(-1.05,2.55,0),.09,br,5,.06);rod(g,P(.3,2.1,0),P(.5,1.85,0),.09,br,5);rod(g,P(.5,1.85,0),P(-.1,2.15,0),.07,br,5);
-    for(let i=0;i<10;i++){const p=k=>{const a=(k/10-.5)*2.4;return P(-1.05-Math.cos(a)*.35+.35+Math.sin(a)*.6,2.55+Math.sin(a)*.95,0)};rod(g,p(i),p(i+1),.035,br,4)}
+  /* ---- the Diana fountain: a dark eight-sided basin with planting round it, two bowls, falling water, and on a tall stone the
+     bronze archer on her toes, the bow held high ---- */
+  function diana(){const[x,z]=R.mex.diana,y=H(x,z),g=new Geo(),br='#262b28',dark='#2e3134',mid='#575b5c',water='#dcecf2';
+    const disc=(r,h0,h1,col,n,r2=r)=>{rod(g,[x,y+h0,z],[x,y+h1,z],r,col,n,r2);for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU;g.tri(x,y+h1,z,x+Math.cos(a)*r2,y+h1,z+Math.sin(a)*r2,x+Math.cos(b)*r2,y+h1,z+Math.sin(b)*r2,C(col),1)}};
+    disc(20,-.4,.05,'#66646a',32);disc(13,0,.5,'#8d8a83',24);
+    for(let i=0;i<90;i++){const a=i/90*TAU,r=11.6+(i%3)*.4,p=[x+Math.cos(a)*r,y+.5,z+Math.sin(a)*r];for(let k=0;k<5;k++)rod(g,p,[p[0]+rr(-.5,.5),p[1]+rr(.5,1.1),p[2]+rr(-.5,.5)],.07,'#4d6b34',3,.01)}
+    disc(10.2,.3,1.9,dark,8);disc(9.5,1.9,1.93,'#4d7f92',8);disc(2.6,1.9,2.9,mid,8);disc(1.8,2.9,3.6,dark,8,4.4);disc(4.2,3.6,3.62,'#6f9fb0',16);disc(1.2,3.6,5,mid,8);disc(1,5,5.5,dark,10,2.9);disc(2.8,5.5,5.52,'#6f9fb0',16);
+    disc(1.15,5.5,8.6,dark,8,.95);disc(1.3,8.6,9,mid,8);
+    for(const[r0,h,r1,h1,n]of[[2.85,5.4,3.5,3.7,34],[4.35,3.5,5.4,2,48],[1.1,7.4,1.9,5.6,16]])for(let i=0;i<n;i++){const a=i/n*TAU;rod(g,[x+Math.cos(a)*r0,y+h,z+Math.sin(a)*r0],[x+Math.cos(a)*r1,y+h1,z+Math.sin(a)*r1],.05,water,3,.02)}
+    const f=at(0,0),yaw=Math.atan2(f[0]-x,f[2]-z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e=0)=>[x+u*c+e*s,y+9+v,z-u*s+e*c];
+    rod(g,P(0,0),P(.05,1.35),.11,br,6,.2);rod(g,P(.7,.55,-.4),P(.45,.7),.09,br,6,.13);rod(g,P(.45,.7),P(.08,1.35),.13,br,6,.2);rod(g,P(.05,1.3),P(.12,2.3),.24,br,8,.28);ball(g,P(.14,2.68),[.2,.24,.2],br);ball(g,P(.3,2.55,-.1),[.16,.4,.16],br);
+    rod(g,P(-.1,2.2),P(-.75,3.1),.085,br,5,.055);rod(g,P(.35,2.15),P(.65,1.95,.1),.085,br,5);rod(g,P(.65,1.95,.1),P(.2,2.4,.15),.065,br,5);
+    for(let i=0;i<12;i++){const p=k=>{const a=(k/12-.5)*2.5;return P(-.75-Math.cos(a)*.55+.55+Math.sin(a)*.15,3.1+Math.sin(a)*1.15)};rod(g,p(i),p(i+1),.035,br,4)}
     keep(solid(g,true),x,z,700)}
 
   /* ---- bronze statues on stone pedestals, and the modern sculptures, where the map has them ---- */
@@ -95,24 +108,52 @@ const MEXICO=(()=>{
   function ring(){const g=new Geo(),[x,z]=R.mex.angel,r=ringR(),y=H(x,z),p=(a,q)=>{const px=x+Math.cos(a)*q,pz=z+Math.sin(a)*q;return[px,H(px,pz)+.07,pz]};
     for(let i=0;i<96;i++){const a=i/96*TAU,b=(i+1)/96*TAU;quad(g,p(a,r-HALF),p(b,r-HALF),p(b,r+HALF),p(a,r+HALF),'#66646a');quad(g,p(a,34),p(b,34),p(b,r-HALF),p(a,r-HALF),'#bdb6a6');if(i%2)quad(g,p(a,r-.08),p(b,r-.08),p(b,r+.08),p(a,r+.08),'#e9e7df')}
     keep(solid(g,false),x,z,1200)}
-  function jacaranda(g,p){const h=rr(4.5,6.5);rod(g,p,[p[0]+rr(-.3,.3),p[1]+h*.6,p[2]+rr(-.3,.3)],.2,'#5a4636',6,.12);for(let i=0;i<19;i++){const a=rr(0,TAU),e=Math.sqrt(Math.random())*1.9,r=rr(.6,1.05);ball(g,[p[0]+Math.cos(a)*e,p[1]+h*.68+rr(.2,2.1)-e*.35,p[2]+Math.sin(a)*e],[r,r*.85,r],any(['#8d6fc4','#9c7fd0','#8a6cc0','#a98ed8','#b49ae0','#9478cc']),6,4)}}
-  function lamp(g,p,yaw,banner){const k='#232826';rod(g,p,[p[0],p[1]+.6,p[2]],.18,k,6,.11);rod(g,[p[0],p[1]+.6,p[2]],[p[0],p[1]+5,p[2]],.08,k,5);ball(g,[p[0],p[1]+5.3,p[2]],[.28,.32,.28],'#f1ead2',7,4);
-    if(banner){const c=Math.cos(yaw),s=Math.sin(yaw),P=(u,y)=>[p[0]+u*c,p[1]+y,p[2]-u*s];quad(g,P(.12,4.4),P(.95,4.4),P(.95,2.6),P(.12,2.6),banner,1)}}
-  function avenue(){for(let a=0;a<R.len;a+=120){const g=new Geo(),b=Math.min(R.len,a+120);
+  /* a few tree shapes, used over and over: shade trees, jacarandas in bloom and palms */
+  const leaf=new T.IcosahedronGeometry(1,0);
+  function tree(kind){const g=new Geo(),cols=kind==='jac'?['#8a6cc8','#9d80d6','#7c60b8','#aa92e0']:['#4d7d33','#61943d','#719f44','#467030'];
+    if(kind==='palm'){rod(g,[0,0,0],[.2,8,0],.22,'#7b6a54',5,.14);for(let i=0;i<9;i++){const a=i/9*TAU,c=Math.cos(a),s=Math.sin(a);quad(g,[.2,8,0],[.2+c*1.4-s*.35,8.7,s*1.4+c*.35],[.2+c*2.9,7.4,s*2.9],[.2+c*1.4+s*.35,8.7,s*1.4-c*.35],i%2?'#4f7a33':'#5f8c3a',1)}return solid(g,false).geometry}
+    rod(g,[0,0,0],[.15,3.4,0],.22,'#54443a',5,.14);for(const[u,e]of[[-1.3,.4],[1.2,-.6],[.2,1.3]])rod(g,[.1,2.8,0],[u,5,e],.1,'#54443a',3,.06);
+    const p=leaf.attributes.position;for(const[u,v,e,r]of[[0,6.7,0,1.6],[-1.9,5.7,.5,1.15],[1.8,5.5,-.8,1.2],[.3,5.4,1.9,1.1],[-.5,5.8,-1.8,1.1],[1.1,7.5,.8,1],[-1.1,7.4,-.4,1.05],[-1.3,6.5,1.3,1.05],[1.5,6.6,.9,1.1],[.8,6.4,-1.5,1.1],[-1.4,6.2,-1,1],[0,8,-.2,.9]])for(let i=0;i<p.count;i+=3){const q=j=>[u+p.getX(i+j)*r+Math.sin((i+j)*7.1)*.12,v+p.getY(i+j)*r*.85,e+p.getZ(i+j)*r];g.tri(...q(0),...q(1),...q(2),C(cols[(i/3+(r*20|0))%4]),.98+.25*(p.getY(i)+1)/2)}
+    return solid(g,false).geometry}
+  function trees(){const spots={green:[],jac:[],palm:[]};
+    for(let d=4;d<R.len;d+=6.5)for(const[o,step]of[[HALF+3.2,0],[HALF+10,3],[EAST-HALF-3.2,1],[EAST-HALF-10,4]]){const p=at(d+step,o+rr(-.8,.8));p[1]=H(p[0],p[2])-.1;if(inRing(p,7)||nearDiana(p,21))continue;const q=Math.random();spots[q<.2?'jac':q<.24?'palm':'green'].push([p,rr(.85,1.25),rr(0,TAU)])}
+    const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+    for(const k in spots){const cells=new Map();for(const t of spots[k]){const key=Math.floor(t[0][0]/120)+','+Math.floor(t[0][2]/120);(cells.get(key)||cells.set(key,[]).get(key)).push(t)}const geo=tree(k);
+      for(const l of cells.values()){const m=new T.InstancedMesh(geo,mat,l.length);l.forEach(([p,s,yaw],i)=>put(m,i,p,yaw,s));m.frustumCulled=false;keep(m,l[0][0][0],l[0][0][2],430)}}}
+  /* the tall grey lamp post with its long curved arm out over the road */
+  function lamp(g,p,yaw,side){const k='#9aa0a4',c=Math.cos(yaw)*side,s=-Math.sin(yaw)*side,P=(u,y)=>[p[0]+u*c,p[1]+y,p[2]+u*s];rod(g,p,[p[0],p[1]+9,p[2]],.13,k,6,.08);
+    for(const[h,l]of[[8.2,3.2],[6.4,2]]){let a=P(0,h);for(let i=1;i<=5;i++){const t=i/5*Math.PI/2,b=P(Math.sin(t)*l*.2+i/5*l*.8,h+Math.sin(t)*1.1);rod(g,a,b,.05,k,4);a=b}box(g,...P(l+.3,h+1.02),.75,.14,.34,yaw,'#6f7579')}}
+  function avenue(){const grid=(d,o)=>{const p=at(d,o);p[1]=H(p[0],p[2]);return p};
+    for(let a=0;a<R.len;a+=120){const g=new Geo(),b=Math.min(R.len,a+120);
       for(let d=a;d<b;d+=3){const e=Math.min(b,d+3),flat=(p,y)=>[p[0],H(p[0],p[2])+y,p[2]];
         for(const o of[-HALF+.25,HALF-.25])quad(g,at(d,o-.07,.03),at(e,o-.07,.03),at(e,o+.07,.03),at(d,o+.07,.03),'#eeece4');
         if(d%9<3)for(const o of[-2,2])quad(g,at(d,o-.06,.03),at(e,o-.06,.03),at(e,o+.06,.03),at(d,o+.06,.03),'#eeece4');
-        const m=at(d,-7.6);if(inRing(m,4)||nearDiana(m))continue;
-        // the other carriageway and the median with its kerbs, grass and flowers
+        const m=at(d,-7.6);if(inRing(m,4)||nearDiana(m,20))continue;
         const q=(d_,o,y)=>flat(at(d_,o),y);
         quad(g,q(d,EAST-HALF,.06),q(e,EAST-HALF,.06),q(e,EAST+HALF,.06),q(d,EAST+HALF,.06),'#66646a');if(d%9<3)for(const o of[EAST-2,EAST+2])quad(g,q(d,o-.06,.09),q(e,o-.06,.09),q(e,o+.06,.09),q(d,o+.06,.09),'#eeece4');
-        quad(g,q(d,-8.6,.2),q(e,-8.6,.2),q(e,-6.4,.2),q(d,-6.4,.2),'#5c8a3e');for(const o of[-8.6,-6.4])quad(g,q(d,o,.02),q(e,o,.02),q(e,o,.24),q(d,o,.24),'#cfc9ba');
-        if((d/3|0)%3===0)for(let i=0;i<4;i++){const p=q(d+rr(0,3),-7.5+rr(-.7,.7),.3);ball(g,p,[.22,.16,.22],any(['#c8362c','#e88a1a','#e8c22a','#b33a7a']),5,3)}}
-      for(let d=a+8;d<b;d+=17){for(const o of[HALF+3,EAST-HALF-3]){const p=at(d,o+rr(-.5,.5));p[1]=H(p[0],p[2]);if(!inRing(p,6)&&!nearDiana(p))jacaranda(g,p)}}
-      for(let d=a+2;d<b;d+=28){const p=at(d,-7.5),q=at(d,HALF+1.2);p[1]=H(p[0],p[2]);q[1]=H(q[0],q[2]);if(!inRing(p,3)&&!nearDiana(p))lamp(g,p,p[3],any(['#c9347c','#1e8a5a','#e2771d']));if(!nearDiana(q))lamp(g,q,q[3],0)}
-      // the carved stone benches of the avenue
-      for(let d=a+22;d<b;d+=34){const p=at(d,HALF+2),yaw=p[3];p[1]=H(p[0],p[2]);if(inRing(p,2)||nearDiana(p))continue;box(g,p[0],p[1]+.3,p[2],.7,.22,2.6,yaw,'#cbbf9f');for(const e of[-1,1])box(g,p[0]+Math.sin(yaw)*e,p[1],p[2]+Math.cos(yaw)*e,.75,.35,.35,yaw,'#b8ab8a')}
-      const c=at((a+b)/2,0);keep(solid(g,false),c[0],c[2],520)}}
+        quad(g,q(d,-9,.14),q(e,-9,.14),q(e,-6,.14),q(d,-6,.14),'#c9c5ba')}
+      // the middle strip: triangle planters of pale concrete, point to side by turns, with grass in them
+      for(let d=a,i=a/3|0;d<b;d+=3,i++){const m=at(d,-7.5);if(inRing(m,9)||nearDiana(m,22))continue;const s=i%2?1:-1,A=grid(d+.15,-7.5-1.35*s),B=grid(d+2.95,-7.5-1.35*s),Cc=grid(d+1.55,-7.5+1.35*s),mid=[0,1,2].map(k=>(A[k]+B[k]+Cc[k])/3),T_=[A,B,Cc],up=(p,y)=>[p[0],p[1]+y,p[2]],inn=p=>[0,1,2].map(k=>mix(p[k],mid[k],.3));
+        for(let j=0;j<3;j++){const u=T_[j],v=T_[(j+1)%3],ui=inn(u),vi=inn(v);quad(g,up(u,0),up(v,0),up(v,.5),up(u,.5),'#a9a59b',.9);quad(g,up(u,.5),up(v,.5),up(vi,.5),up(ui,.5),'#d8d4c9');quad(g,up(ui,.5),up(vi,.5),up(vi,.3),up(ui,.3),'#b5b1a6')}
+        g.tri(...up(inn(A),.45),...up(inn(B),.45),...up(inn(Cc),.45),C(i%5?'#4c7a33':'#5f8a3a'),1);for(let k=0;k<14;k++){const p=[0,1,2].map(j=>mix(mid[j],inn(T_[k%3])[j],rr(0,.9)));rod(g,up(p,.4),up(p,rr(.65,.9)),.16,k%2?'#578a36':'#3f6a2c',3,.01)}}
+      for(let d=a+2;d<b;d+=30){for(const[o,side,skew]of[[HALF+1.4,1,0],[EAST-HALF-1.4,-1,15]]){const p=grid(d+skew,o);if(!inRing(p,3)&&!nearDiana(p,21))lamp(g,p,at(d+skew,0)[3],side)}}
+      // carved stone benches, and the green-roofed stalls on the pavement
+      for(let d=a+22;d<b;d+=34){const p=grid(d,HALF+2),yaw=p[3];if(inRing(p,2)||nearDiana(p,21))continue;box(g,p[0],p[1]+.3,p[2],.7,.22,2.6,yaw,'#cbbf9f');for(const e of[-1,1])box(g,p[0]+Math.sin(yaw)*e,p[1],p[2]+Math.cos(yaw)*e,.75,.35,.35,yaw,'#b8ab8a')}
+      for(let d=a+75;d<b;d+=190){const p=grid(d,HALF+6.5);if(inRing(p,8)||nearDiana(p,24))continue;box(g,p[0],p[1],p[2],1.8,2.3,3,p[3],'#2f3a34');box(g,p[0],p[1]+2.3,p[2],2.8,.2,4,p[3],'#2f8a55')}
+      const c=at((a+b)/2,0);keep(solid(g,false),c[0],c[2],520)}
+    trees();crossings();signs();tents()}
+  function crossings(){const g=new Geo();let first=-1,last=-1;for(let d=0;d<R.len;d+=2)if(inRing(at(d,0),3)){if(first<0)first=d;last=d}if(first<0)return;
+    for(const d of[first-9,last+5])for(const mid of[0,EAST])for(let o=-HALF+.5;o<HALF-.4;o+=1.1){const q=(dd,oo)=>{const p=at(dd,oo);return[p[0],mid?H(p[0],p[2])+.1:p[1]+.035,p[2]]};quad(g,q(d,mid+o),q(d+4,mid+o),q(d+4,mid+o+.55),q(d,mid+o+.55),'#e9e7df')}
+    keep(solid(g,false),R.mex.angel[0],R.mex.angel[1],800)}
+  /* green direction boards on posts, as on the avenue; the street names are the mapped ones */
+  function signs(){const board=t=>{const map=LOOK.kit.paint(512,96,(x,w,h)=>{x.fillStyle='#12804a';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='700 54px Arial,sans-serif';x.fillText(t,w/2,h/2+3,w-40)});return new T.MeshLambertMaterial({map,emissive:0x222222})};
+    let first=0;for(let d=0;d<R.len;d+=2)if(inRing(at(d,0),3)){first=d;break}
+    for(const[d,lines]of[[first-85,['\u2191 EJE 3 PONIENTE','R\u00cdO T\u00cdBER \u2192','\u2191 EJE 2 PONIENTE']],[first+190,['\u2191 CHAPULTEPEC','R\u00cdO MISISIPI \u2192']]]){if(d<10||d>R.len-10)continue;const p=at(d,HALF+1),q=at(d-12,0),yaw=Math.atan2(q[0]-p[0],q[2]-p[2]),G=new T.Group(),g=new Geo();p[1]=H(p[0],p[2]);rod(g,[1.9,0,-.08],[1.9,7.4,-.08],.11,'#9aa0a4',6);rod(g,[-1.9,6.9,-.08],[1.9,6.9,-.08],.06,'#9aa0a4',4);G.add(solid(g,false));
+      lines.forEach((t,i)=>{const m=new T.Mesh(new T.PlaneGeometry(3.6,.68),board(t));m.position.set(-.1,6.5-i*.74,0);G.add(m)});G.position.set(p[0],p[1],p[2]);G.rotation.y=yaw;keep(G,p[0],p[2],260)}}
+  /* the white tents of a Sunday round the edge of the circle */
+  function tents(){const g=new Geo(),[x,z]=R.mex.angel,r=ringR()+HALF+3.5;for(const a0 of[.5,1,3.6,4.1,5.4])for(let k=0;k<3;k++){const a=a0+k*.09,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,y=H(px,pz),yaw=-a+Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e)=>[px+u*c+e*s,y+v,pz-u*s+e*c];
+      for(const u of[-1.6,1.6])for(const e of[-1.6,1.6])rod(g,P(u,0,e),P(u,2.3,e),.04,'#d8dcdc',4);const t=P(0,3.4,0),q=[P(-1.7,2.3,-1.7),P(1.7,2.3,-1.7),P(1.7,2.3,1.7),P(-1.7,2.3,1.7)];for(let i=0;i<4;i++)g.tri(...q[i],...q[(i+1)%4],...t,C('#f5f5f1'),i%2?.86:1)}
+    keep(solid(g,false),x,z,600)}
 
   /* ---- police at the side streets and along the way, their cars, barriers and cones; volunteers in green vests ---- */
   function bodies(make,list){const geo=make.geo(),n=list.length,Pa=new Float32Array(n*4),A=new Float32Array(n*4),m=new T.InstancedMesh(geo,W.mat,Math.max(1,n));list.forEach((p,i)=>{Pa.set(p.pal,i*4);A[i*4]=p.run||0});
@@ -134,21 +175,51 @@ const MEXICO=(()=>{
     if(first>0){const car=at(first-6,HALF+4.2);policeCar(g,car[0],car[2],car[3]);for(const o of[HALF+1.2,HALF+2.3]){const p=at(first-2,o);F(p[0],p[2],...[at(first-30,0)[0],at(first-30,0)[2]],'police')}for(let i=0;i<9;i++){const p=at(first-12+i*2.4,HALF+.35);cone(g,p[0],p[2])}for(let i=-3;i<=3;i++){const p=at(first+4+i*2.2,HALF+2.6);barrier(g,p[0],p[2],p[3]+Math.PI/2)}}
     group.add(solid(g,true));const G=new T.Group(),m=bodies(W.stander(1),stand);stand.forEach((q,i)=>put(m,i,q.p,q.yaw));G.add(m);group.add(G)}
 
-  /* ---- people the road's own crowd doesn't cover: those on the other carriageway, round the far side of the Angel, and on its steps ---- */
-  function others(){const[ax,az]=R.mex.angel,r=ringR(),kinds=[['city',W.cyclist(0,1,0,6),46,3.8,6,6.4],['road',W.cyclist(0,1,1,5),18,6.5,9,8.8],['walk',W.walker(0,{long:1,hat:1}),34,1,1.5,0],['run',W.walker(0,{run:1}),16,2.5,3.3,0],['skate',W.walker(0,{skate:1,long:0}),10,3.5,5,0],['kid',W.cyclist(0,.7,0,9),10,2.6,3.6,7.6]];
-    const pal=k=>[any([4,5,6,7,8,9,10,11,12,3,0,14]),k==='road'?any([0,15,1]):any([0,1,15,2,30,31]),any([16,17,18,18,19]),any([4,0,5,6,9,3,20,21,22])];
-    for(const[k,body,n,v0,v1,f]of kinds){const list=[];for(let i=0;i<n;i++){const around=i<n*.22,v=rr(v0,v1),walking=!f;list.push({around,s:rr(0,around?TAU:R.len),v,o:around?r+(walking?rr(3,5.5):rr(-4,3)):walking&&Math.random()<.5?-7.5+(Math.random()<.5?-13:13):EAST+rr(-4.6,4.6),f:f||(k==='run'?v*2.05+2.8:k==='skate'?2.6+v*.35:v*4.5),pal:pal(k),run:rr(0,TAU)})}
-      const m=bodies(body,list);m.castShadow=false;group.add(m);runs.push({m,list,k})}
+  /* ---- the Sunday crowd: people on both carriageways, all round the circle, on the Angel's steps and on the pavements.
+     Near the camera they are full figures; further off, a simple shape each, so that there can be many hundreds ---- */
+  const NEAR=30,CAP=70;
+  function simple(rides){const g=new Geo(),put3=(a,b,r,col,n=3,r2=r)=>rod(g,a,b,r,col,n,r2),skin='#b98560',legs='#23262c',white=[1,1,1];
+    const tint=(a,b,r,n,r2)=>{const i=g.c.length;put3(a,b,r,'#ffffff',n,r2);for(let k=i;k<g.c.length;k++)g.c[k]=Math.min(1,g.c[k]*1.05)};
+    const shirtFrom=()=>g.p.length/3;let s0,s1;
+    if(rides){for(const z of[-.52,.52])for(let i=0;i<8;i++){const a=i/8*TAU,b=(i+1)/8*TAU;put3([0,.34+Math.cos(a)*.33,z+Math.sin(a)*.33],[0,.34+Math.cos(b)*.33,z+Math.sin(b)*.33],.03,'#17181a')}
+      put3([0,.34,-.52],[0,.72,-.1],.025,'#3a3d42');put3([0,.72,-.1],[0,.75,.36],.025,'#3a3d42');put3([0,.75,.36],[0,.34,.52],.025,'#3a3d42');for(const x of[-.09,.09]){put3([x,.92,-.2],[x,.62,.08],.07,legs);put3([x,.62,.08],[x,.28,-.04],.055,skin)}
+      s0=shirtFrom();tint([0,.92,-.2],[0,1.38,.1],.15,4,.18);s1=shirtFrom();ball(g,[0,1.57,.18],[.12,.13,.12],skin,5,3);ball(g,[0,1.66,.18],[.13,.08,.14],'#2a2a2e',5,2);put3([-.17,1.3,.08],[-.2,.95,.42],.04,skin);put3([.17,1.3,.08],[.2,.95,.42],.04,skin)}
+    else{for(const x of[-.09,.09])put3([x,0,x*2],[x,.9,0],.065,legs);s0=shirtFrom();tint([0,.88,0],[0,1.46,0],.17,5,.2);s1=shirtFrom();ball(g,[0,1.65,0],[.12,.13,.12],skin,5,3);ball(g,[0,1.72,-.02],[.13,.08,.13],'#2a1d16',5,2);for(const x of[-.23,.23])put3([x,1.4,0],[x*1.1,.85,0],.045,skin)}
+    const geo=solid(g,false).geometry,own=new Float32Array(geo.attributes.position.count);own.fill(1,s0,s1);geo.setAttribute('shirt',new T.BufferAttribute(own,1));return geo}
+  let farMat=null;
+  function farPaint(){if(farMat)return farMat;farMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});farMat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float shirt;attribute vec3 tone;').replace('#include <color_vertex>','#include <color_vertex>\nif(shirt>.5)vColor.rgb=tone;')};farMat.customProgramCacheKey=()=>'mexfar';return farMat}
+  const SHIRT=['#c8202c','#1f5fc0','#e8e8e4','#17181c','#e8c020','#2f8f4a','#e26a1c','#8a4fb0','#e9589a','#2ab0c0','#9a9ea4','#f2f2ee','#1b2a5a'];
+  function others(){const[ax,az]=R.mex.angel,r=ringR(),crowd=[];
+    const pal=k=>[any([4,5,6,7,8,9,10,11,12,3,0,14]),any([0,1,15,2,30,31]),any([16,17,18,18,19]),any([4,0,5,6,9,3,20,21,22])];
+    const who=()=>{const q=Math.random();return q<.62?['city',rr(2.8,6)]:q<.72?['road',rr(6,8.5)]:q<.88?['walk',rr(.9,1.5)]:q<.94?['run',rr(2.4,3.3)]:['kid',rr(2.4,3.4)]};
+    const add=o=>{const[k,v]=o.still?[o.still,0]:who();crowd.push({k,v,pal:pal(k),run:rr(0,TAU),spin:0,tone:C(any(SHIRT)),size:k==='kid'?.72:rr(.93,1.07),...o})};
+    for(let i=0;i<430;i++)add({way:'east',s:rr(0,R.len),o:EAST+rr(-5.2,5.2)});
+    for(let i=0;i<240;i++)add({way:'mine',s:rr(0,R.len),o:Math.random()<.65?rr(-5.4,.2):rr(3.9,5.6)});
+    for(let i=0;i<320;i++)add({way:'ring',s:rr(0,TAU),o:r+rr(-6,5.5)});
+    for(let i=0;i<130;i++){const side=Math.random()<.5;add({way:'kerb',s:rr(0,R.len),o:side?HALF+rr(1.6,6):EAST-HALF-rr(1.6,6),dir:Math.random()<.5?1:-1,k0:1})}
+    for(const p of crowd)if(p.k0){p.k='walk';p.v=rr(.7,1.3)}
     // sitting and standing about on the steps of the Angel
-    const sit=[],st_=[];for(let i=0;i<46;i++){const a=rr(0,TAU),ri=any([31.6,20.2,17.2]),x=ax+Math.cos(a)*ri,z=az+Math.sin(a)*ri,y=H(ax,az)+(ri>30?.3:ri>19?1.1:1.6);const q={p:[x,y,z],yaw:Math.atan2(x-ax,z-az)+rr(-.5,.5),pal:pal('walk'),run:0};(ri<31&&i%2?sit:st_).push(q)}
-    for(const[b,l,dy]of[[W.sitter(0),sit,-.05],[W.stander(0),st_,0]]){const m=bodies(b,l);l.forEach((q,i)=>put(m,i,[q.p[0],q.p[1]+dy,q.p[2]],q.yaw));group.add(m)}}
-  function move(dt){const[ax,az]=R.mex.angel;for(const{m,list}of runs){const run=m.userData.run,pal=m.geometry.attributes.iPal;let n=0;list.forEach(p=>{let x,z,yaw,y;
-        if(p.around){p.s=(p.s+p.v*dt/p.o)%TAU;const a=-p.s;x=ax+Math.cos(a)*p.o;z=az+Math.sin(a)*p.o;yaw=Math.atan2(Math.sin(a),-Math.cos(a));y=H(x,z)+.08}
-        else{p.s-=p.v*dt;if(p.s<0)p.s+=R.len;const q=at(p.s,p.o);x=q[0];z=q[2];yaw=q[3]+Math.PI;y=H(x,z)+.08}
-        const hide=!p.around&&(inRing([x,0,z],3)||nearDiana([x,0,z],11)),far=Math.hypot(x-cam.position.x,z-cam.position.z)>190;p.run=(p.run+dt*p.f)%TAU;p.spin=((p.spin||0)+dt*p.v/.34)%TAU;if(hide||far)return;run.array[n*4]=p.run;run.array[n*4+1]=p.spin;pal.array.set(p.pal,n*4);put(m,n++,[x,y,z],yaw)});m.count=n;m.instanceMatrix.needsUpdate=true;run.needsUpdate=true;pal.needsUpdate=true}}
+    for(let i=0;i<120;i++){const a=rr(0,TAU),ri=any([31.6,26,20.2,17.2]),x=ax+Math.cos(a)*ri,z=az+Math.sin(a)*ri,y=H(ax,az)+(ri>30?.3:ri>21?.55:ri>19?1.1:1.6);add({way:'still',still:'walk',p:[x,y,z],yaw:Math.atan2(x-ax,z-az)+rr(-1.5,1.5)})}
+    const kit={city:W.cyclist(0,1,0,6),road:W.cyclist(0,1,1,5),kid:W.cyclist(0,1,0,9),walk:W.walker(0,{long:1}),run:W.walker(0,{run:1})},full={};
+    for(const k in kit){const m=bodies(kit[k],Array.from({length:CAP},()=>({pal:[0,0,16,0]})));m.castShadow=false;m.count=0;group.add(m);full[k]=m}
+    const far={};for(const[k,rides]of[['bike',true],['foot',false]]){const geo=simple(rides),n=crowd.length,m=new T.InstancedMesh(geo,farPaint(),n),tone=new T.InstancedBufferAttribute(new Float32Array(n*3),3);tone.setUsage(T.DynamicDrawUsage);geo.setAttribute('tone',tone);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;group.add(m);far[k]=m}
+    runs={crowd,full,far}}
+  function move(dt){if(!runs.crowd)return;const{crowd,full,far}=runs,[ax,az]=R.mex.angel,n={},f={bike:0,foot:0},me=st.real??st.d;for(const k in full)n[k]=0;
+    for(const p of crowd){let x,z,yaw,y;
+      if(p.way==='still'){[x,y,z]=p.p;yaw=p.yaw}
+      else if(p.way==='ring'){p.s=(p.s+p.v*dt/p.o)%TAU;const a=-p.s;x=ax+Math.cos(a)*p.o;z=az+Math.sin(a)*p.o;yaw=Math.atan2(Math.sin(a),-Math.cos(a));y=H(x,z)+.08}
+      else{const dir=p.way==='mine'?1:p.way==='east'?-1:p.dir;p.s=(p.s+dir*p.v*dt+R.len)%R.len;const q=at(p.s,p.o);x=q[0];z=q[2];yaw=q[3]+(dir>0?0:Math.PI);y=p.way==='mine'?q[1]+.02:H(x,z)+.08;
+        if(inRing([x,0,z],p.way==='kerb'?8:3)||nearDiana([x,0,z],p.way==='kerb'?20:13))continue}
+      const dx=x-cam.position.x,dz=z-cam.position.z,d2=dx*dx+dz*dz;if(d2>240*240)continue;
+      if(p.way==='mine'&&Math.abs(p.s-me)<7&&Math.abs(p.o-2.2)<1.6)continue; // never through the rider
+      if(p.v){p.run=(p.run+dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:6.8))%TAU;p.spin=(p.spin+dt*p.v/.34)%TAU}
+      const m=full[p.k];if(d2<NEAR*NEAR&&n[p.k]<CAP){const i=n[p.k]++;m.geometry.attributes.iPal.array.set(p.pal,i*4);m.userData.run.array.set([p.run,p.spin,0,0],i*4);put(m,i,[x,y,z],yaw,p.size)}
+      else{const k=p.k==='walk'||p.k==='run'?'foot':'bike',s=far[k],i=f[k]++;s.geometry.attributes.tone.array.set([p.tone.r,p.tone.g,p.tone.b],i*3);put(s,i,[x,y,z],yaw,p.size)}}
+    for(const k in full){const m=full[k];m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=m.userData.run.needsUpdate=m.geometry.attributes.iPal.needsUpdate=true}
+    for(const k in far){const m=far[k];m.count=f[k];m.instanceMatrix.needsUpdate=m.geometry.attributes.tone.needsUpdate=true}}
 
-  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];runs=[];clock=0;city();ring();avenue();angel();diana();statues();officials();others()}
-  function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];runs=[]}
+  function build(){made=R;group=new T.Group();scene.add(group);pieces=[];runs={};clock=0;city();ring();avenue();angel();diana();statues();officials();others()}
+  function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];runs={}}
   function step(dt){if(!on()){if(group)clear();return}if(made!==R)build();dt=Math.min(dt||0,.1);clock+=dt;
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;move(dt)}
   return{step,clear,on};
