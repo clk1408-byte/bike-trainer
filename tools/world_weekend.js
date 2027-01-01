@@ -86,6 +86,8 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   function fill(){people=[];const me=mine(),n=(mode==='busy'?.65:.3)*(R.mex?1.6:1),L=H(),put=(k,s,dir,o,v,x={})=>{const bike='road city kid tow'.includes(k),p={k,s:clamp(s,2,L-2),dir,o,o0:o,v,top:v,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,turn:0,k1:1,size:k==='dog'?rnd(.75,1.15):k==='kid'?rnd(.88,1.12):rnd(.94,1.05),
         pal:[pick(k==='road'||k==='run'?JERSEY:TOPS),k==='dog'?pick([30,31,20,4]):pick(k==='road'?[0,0,15,1]:LEGS),pick([16,17,18,18,19]),bike||k==='skate'?pick(HATS):pick([20,21,22,23,20,4,5])],ph:rnd(0,TAU),...x};if(p.s-me[0]<16&&p.s-me[0]>-16)p.s=clamp(p.s+36*Math.sign(p.s-me[0]||1),2,L-2);people.push(p);return p},
       each=(per,f)=>{for(let i=Math.round(per*L/1000*n);i>0;i--)f(rnd(0,L),Math.random()<.5?1:-1)};
+    if(R.palm){ // the boardwalk early on a hot morning: a few runners and walkers, each on their own side of the deck
+      each(4,(s,d)=>put('run',s,d,rnd(1.6,2.4),rnd(2.4,3.4)));each(.8,(s,d)=>{const v=rnd(2.4,3);put('run',s,d,1.7,v);put('run',s-d*.3,d,2.5,v)});each(2,(s,d)=>put(Math.random()<.5?'walk':'walk2',s,d,rnd(2,2.6),rnd(1.15,1.45)));return}
     each(9,(s,d)=>put('city',s,d,rnd(1.9,3),rnd(4.4,6.2)));
     each(6,(s,d)=>put('road',s,d,rnd(1,1.9),rnd(7.2,9.6)));
     each(1.2,(s,d)=>{const v=rnd(7.5,9),n=3+Math.random()*3|0,c=pick(JERSEY);for(let i=0;i<n;i++){const p=put('road',s-d*(i>>1)*2.7,d,i%2?1:1.9,v);if(Math.random()<.6)p.pal[0]=c}});
