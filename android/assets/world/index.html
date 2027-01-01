@@ -3132,30 +3132,36 @@ const PARIS=(()=>{
   const season=P=>({...P,top:'#4f8fd6',low:'#cfe2f2',sun:'#fff0cc',sky:'#c4dcf4',gnd:'#9c917c',si:1.35,hill:'#a9bccb'});
 
   /* ---- the Eiffel Tower: four curving legs of lattice, the great arches, three platforms and the mast ---- */
-  function tower(){const[x,z]=R.paris.marks.tower,g=new Geo(),y0=H(x,z)-.3,iron='#8a6a4f',dark='#745840',pale='#9c7c60';
+  function tower(){const[x,z]=R.paris.marks.tower,g=new Geo(),S=Sheet(),y0=H(x,z)-.3,iron='#735844',dark='#5f4838',pale='#87684f',IRON=C('#6a503e'),TRIM=C('#87684f');
+    /* a panel of painted ironwork or openings, nu by nv times across and up */
+    const panel=(a,b,c,d,kind,nu=1,nv=1,col=IRON)=>S.quad(a,b,c,d,col,1,[[0,0,kind],[nu,0,kind],[nu,nv,kind],[0,nv,kind]]);
     const yaw=-.76,c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e)=>[x+u*c+e*s,y0+v,z-u*s+e*c];
     // half the width of the tower, and the width of one leg, at each height
     const HW=[[0,62.5],[14,54],[28,46],[42,39.5],[57,34],[72,28.5],[88,24],[101,21],[115,18.5],[135,15],[155,12.4],[180,10],[205,8.2],[235,6.6],[260,5.4],[276,5]];
     const hw=v=>{let i=1;while(i<HW.length-1&&HW[i][0]<v)i++;const[a,p]=HW[i-1],[b,q]=HW[i];return p+(q-p)*clamp((v-a)/(b-a),0,1)},lw=v=>v<57?25-v/57*10:15-(v-57)/58*5;
     const leg=(levels)=>{for(const su of[-1,1])for(const se of[-1,1])for(let i=0;i+1<levels.length;i++){const a=levels[i],b=levels[i+1],ring=v=>{const o=hw(v),n=o-lw(v);return[P(su*o,v,se*o),P(su*n,v,se*o),P(su*n,v,se*n),P(su*o,v,se*n)]},A=ring(a),B=ring(b),r=a<57?.95:.7;
-      for(let k=0;k<4;k++){const j=(k+1)%4;rod(g,A[k],B[k],r,iron);rod(g,A[k],B[j],r*.38,dark,3);rod(g,A[j],B[k],r*.38,dark,3);rod(g,B[k],B[j],r*.45,pale,3)}}};
+      for(let k=0;k<4;k++){const j=(k+1)%4;rod(g,A[k],B[k],r,iron);panel(A[k],A[j],B[j],B[k],9);rod(g,B[k],B[j],r*.45,pale,3)}}};
     leg([0,11,22,33,44,51,57]);leg([57,68,79,90,101,115]);
     // above the second floor the four legs are one shaft
     const LV=[115,127,139,151,163,176,189,202,215,228,240,252,264,276];
     for(let i=0;i+1<LV.length;i++){const ring=v=>{const o=hw(v);return[P(-o,v,-o),P(o,v,-o),P(o,v,o),P(-o,v,o)]},A=ring(LV[i]),B=ring(LV[i+1]);for(let k=0;k<4;k++){const j=(k+1)%4,m=v=>[(v[k][0]+v[j][0])/2,(v[k][1]+v[j][1])/2,(v[k][2]+v[j][2])/2];
-        rod(g,A[k],B[k],.62,iron);rod(g,A[k],m(B),.22,dark,3);rod(g,A[j],m(B),.22,dark,3);rod(g,B[k],B[j],.28,pale,3)}}
-    // the platforms: a deep frieze, a row of little arches under it and a rail
-    for(const[v,o,h]of[[57,36.5,6.5],[115,21,4.5],[276,8.5,6]]){const cc=P(0,v-1,0);box(g,cc[0],cc[1],cc[2],o*2,h*.55,o*2,yaw,iron);const t=P(0,v-1+h*.55,0);box(g,t[0],t[1],t[2],o*1.9,h*.45,o*1.9,yaw,dark);
-      for(let k=-o;k<=o+.1;k+=o/9)for(const[a,b]of[[k,o],[k,-o],[o,k],[-o,k]])rod(g,P(a*1.02,v-1,b*1.02),P(a*1.02,v+h+.6,b*1.02),.18,pale,3);
-      for(const[a,b,d,e]of[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])rod(g,P(a*o*1.03,v+h+.6,b*o*1.03),P(d*o*1.03,v+h+.6,e*o*1.03),.3,pale,3)}
+        rod(g,A[k],B[k],.62,iron);panel(A[k],m(A),m(B),B[k],9);panel(m(A),A[j],B[j],m(B),9);rod(g,B[k],B[j],.28,pale,3)}}
+    // the platforms: the deck, its frieze of little arches, the gallery above with its windows, and the railings
+    for(const[v,o,h]of[[57,36.5,6.5],[115,21,4.5],[276,8.5,3]]){const sq=(w,y)=>[P(-w,y,-w),P(w,y,-w),P(w,y,w),P(-w,y,w)],band=(w0,y0_,w1,y1_,kind,n,col)=>{const A=sq(w0,y0_),B=sq(w1,y1_);for(let k=0;k<4;k++){const j=(k+1)%4;panel(A[k],A[j],B[j],B[k],kind,n,1,col)}},n=Math.round(o*2/3.4);
+      const cc=P(0,v-1,0);box(g,cc[0],cc[1]+h*.45,cc[2],o*2,h*.12,o*2,yaw,iron);const t=P(0,v-1+h*.57,0);box(g,t[0],t[1],t[2],o*1.72,h*.43,o*1.72,yaw,dark);
+      band(o,v-1,o*1.01,v-1+h*.45,10,n,TRIM);band(o*.87,v-1+h*.57,o*.87,v+h,10,n*2,IRON);
+      for(const[w,y]of[[o*1.04,v-1+h*.57],[o*.9,v+h]]){const A=sq(w,y),B=sq(w,y+1.3);for(let k=0;k<4;k++){const j=(k+1)%4;S.quad(A[k],A[j],B[j],B[k],TRIM,1,[[0,0,6],[w*2,0,6],[w*2,1,6],[0,1,6]]);rod(g,B[k],B[j],.16,pale,3)}}}
     // the great arch on each of the four sides, hanging between the legs under the first floor
     for(let side=0;side<4;side++){const Q=(u,v)=>{const o=hw(v)+.2,k=[[u,o],[o,-u],[-u,-o],[-o,u]][side];return P(k[0],v,k[1])},N=22,arc=(t,r)=>{const a=Math.PI*(t/N);return[-Math.cos(a)*r,9+Math.sin(a)*(r-1)]};
-      for(let i=0;i<N;i++){const[a,b]=arc(i,37),[d,e]=arc(i+1,37),[f,h]=arc(i,41),[j,k]=arc(i+1,41);rod(g,Q(a,b),Q(d,e),.7,iron);rod(g,Q(f,Math.min(h,51)),Q(j,Math.min(k,51)),.55,iron);rod(g,Q(a,b),Q(f,Math.min(h,51)),.28,pale,3);rod(g,Q(a,b),Q(j,Math.min(k,51)),.22,dark,3);if(i%2===0&&h<50)rod(g,Q(f,h),Q(f,52),.25,pale,3)}}
-    // the top: the lantern and the mast
-    {const t=P(0,282,0);box(g,t[0],t[1],t[2],10,9,10,yaw,iron);rod(g,P(0,291,0),P(0,300,0),4,dark,8,2);rod(g,P(0,300,0),P(0,330,0),1.1,'#b9b3aa',6,.25)}
+      for(let i=0;i<N;i++){const[a,b]=arc(i,37),[d,e]=arc(i+1,37),[f,h]=arc(i,41),[j,k]=arc(i+1,41);rod(g,Q(a,b),Q(d,e),.7,iron);rod(g,Q(f,Math.min(h,51)),Q(j,Math.min(k,51)),.55,iron);panel(Q(a,b),Q(d,e),Q(j,Math.min(k,51)),Q(f,Math.min(h,51)),9,1,1,TRIM);rod(g,Q(a,b),Q(f,Math.min(h,51)),.28,pale,3);if(h<50||k<50)panel(Q(f,Math.min(h,51)),Q(j,Math.min(k,51)),Q(j,51),Q(f,51),9,1,Math.max(1,Math.round((51-h)/5)));if(i%2===0&&h<50)rod(g,Q(f,h),Q(f,52),.25,pale,3)}}
+    // the top: the glazed cabin, the small deck over it, the little dome, and the mast with its aerials
+    {const round=(r,y)=>Array.from({length:8},(_,i)=>P(Math.cos(i*TAU/8)*r,y,Math.sin(i*TAU/8)*r)),wall=(r0,y0_,r1,y1_,kind,n,col)=>{const A=round(r0,y0_),B=round(r1,y1_);for(let k=0;k<8;k++){const j=(k+1)%8;panel(A[k],A[j],B[j],B[k],kind,n,1,col)}};
+      wall(6.4,280,6.4,286,10,2,IRON);wall(7.4,286,7.4,286.9,10,6,TRIM);wall(4.4,287,4.4,292,10,2,IRON);wall(5,292,2.4,296,9,1,IRON);
+      rod(g,P(0,286,0),P(0,287,0),7.4,dark,8);rod(g,P(0,292,0),P(0,300,0),2.4,dark,8,1.4);rod(g,P(0,300,0),P(0,314,0),1.3,iron,6,.9);rod(g,P(0,314,0),P(0,330,0),.55,'#b9b3aa',6,.25);
+      for(const[v,r]of[[302,3],[306,2.4],[311,2],[317,1.4],[322,1.1]]){rod(g,P(-r,v,0),P(r,v,0),.18,'#c9c4bc',3);rod(g,P(0,v,-r),P(0,v,r),.18,'#c9c4bc',3);for(const e of[-r,r]){rod(g,P(e,v-.8,0),P(e,v+1,0),.2,'#d8d4cc',3);rod(g,P(0,v-.8,e),P(0,v+1,e),.2,'#d8d4cc',3)}}}
     // the stone feet
     for(const su of[-1,1])for(const se of[-1,1]){const p=P(su*50,0,se*50);box(g,p[0],p[1],p[2],27,4,27,yaw,'#cbbd9f')}
-    const m=solid(g,false);group.add(m)}
+    group.add(solid(g,false),S.mesh())}
 
   /* ---- the palace at the top of the slope: two long curved wings in pale stone, reaching toward the river, a tall pavilion at the head of each ---- */
   function palace(){const[x,z]=R.paris.marks.chaillot,[tx,tz]=R.paris.marks.tower,g=new Geo(),l=Math.hypot(tx-x,tz-z),ux=(tx-x)/l,uz=(tz-z)/l,y=H(x,z)-1.5,stone='#e6dcc0',trim='#f3ecd8',glass='#5b6670';
@@ -3383,6 +3389,14 @@ const PARIS=(()=>{
           float u=fract(vWin.x/.16),bar=max(step(u,.22),max(step(.9,vWin.y),step(vWin.y,.1)));
           bar=max(bar,step(abs(length(vec2(fract(vWin.x/.64)-.5,(vWin.y-.5)*1.4))-.34),.05));
           if(bar<.5&&h21(floor(gl_FragCoord.xy))>.25*(1.-fine))discard;}
+        else if(k>9.5){ /* a row of round-headed openings in the iron */
+          vec2 c=fract(vWin.xy);float x=abs(c.x-.5),open_=max(step(x,.3)*step(.14,c.y)*step(c.y,.6),step(length(vec2(x,c.y-.6)),.3)*step(.6,c.y));
+          diffuseColor.rgb*=mix(1.,.45,open_*mid);diffuseColor.rgb*=1.+.35*step(.92,c.y)*fine;}
+        else if(k>8.5){ /* open ironwork: a great cross in each panel, small ones within, seen through between */
+          vec2 c=fract(vWin.xy),d=fract(vWin.xy*3.);
+          float big=max(step(abs(c.x-c.y),.06),step(abs(c.x+c.y-1.),.06)),edge=max(step(min(c.x,1.-c.x),.045),step(min(c.y,1.-c.y),.055)),
+            small=max(step(abs(d.x-d.y),.1),step(abs(d.x+d.y-1.),.1)),bar=max(max(big,edge),small*fine);
+          if(bar<.5&&(fine>.5||h21(floor(gl_FragCoord.xy))>.34*(1.-fine)))discard;}
         else if(k>7.5){ /* a stone balustrade: fat little pillars between a rail and a plinth */
           float u=fract(vWin.x/.45),wide=.13+.19*sin(3.1416*clamp((vWin.y-.16)/.5,0.,1.))*step(vWin.y,.66)+.02;
           float solid_=max(step(abs(u-.5),wide),max(step(.82,vWin.y),step(vWin.y,.16)));
