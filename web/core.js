@@ -270,6 +270,36 @@ const CORE = (() => {
     return g;
   }
 
+  // ---- the runner's challenger, Christian: about once an hour a little faster than you were running, for a minute or two. Kept as the metres between you, so a 400 m track works too (Chaser.java) ----
+  function chaser(dice, warmUp) {
+    let wait = warmUp, ran = 0, recent = 0, said = 0;
+    const c = { state: REST, kmh: 0, gap: 0 /* metres ahead of you; below nought: behind */, v: 0, left: 0, won: false,
+      cancel() { if (c.state === REST) return; if (c.state === RACE) wait = 3600; if (c.state === COMING) wait = 600; c.state = REST; },
+      d(w) { const at = w.d + c.gap; return w.loop ? at - Math.floor(at / w.length) * w.length : clamp(at, 0, w.length); }, laps: w => w.loop ? Math.floor((w.d + c.gap) / w.length) : 0,
+      /* once a second, after the run itself; tells what begins: 'coming', 'race', 'won', 'lost' or '' */
+      step(w, sec, allowed) {
+        const you = w.v; ran += you * sec; if (you > 0) recent = recent === 0 ? you : recent + (you - recent) * Math.min(1, sec / 20); wait -= sec;
+        if (!allowed || !w.loop && w.finished()) { c.cancel(); return ''; }
+        if (c.state === REST) { // warmed up, jogging or faster and not slowing down, and with room to finish before the end
+          if (wait > 0 || ran < 300 || recent < 1.9 || you < recent * .92 || !w.loop && (w.d < 50 || w.length - w.d < 700)) return '';
+          c.state = COMING; c.kmh = Math.min(25, Math.round((recent * 3.6 + .4 + .4 * dice()) * 10) / 10); /* a button press or a few */ c.left = Math.round(60 + 60 * dice()); c.gap = -20; c.v = you; c.won = false; return 'coming';
+        }
+        const pace = c.kmh / 3.6;
+        if (c.state === COMING) { c.v = Math.max(you, pace) + clamp(-c.gap * .15, .4, 1.8); c.gap += (c.v - you) * sec; if (c.gap < -.5) return ''; if (c.gap < 5) c.gap = 0; c.v = pace; c.state = RACE; return 'race'; }
+        c.left -= sec;
+        if (c.state === RACE) { c.v = pace; c.gap += (c.v - you) * sec; if (c.left > 0 && c.gap < 40 && c.gap > -60) return ''; c.won = c.gap <= 1; c.state = LEAVING; c.left = c.won ? 25 : 60; said = 10; wait = 3600 + 600 * dice(); /* about one visit an hour */ return c.won ? 'won' : 'lost'; }
+        said -= sec; c.v = c.won ? Math.max(0, you - .8) : Math.min(you + 2, Math.max(you, c.v) + .2 * sec); // beaten, he drops back; otherwise he picks up speed and is gone
+        c.gap += (c.v - you) * sec; if (c.left <= 0) c.cancel(); return '';
+      },
+      text() {
+        const speed = c.kmh.toFixed(1) + ' km/h';
+        if (c.state === COMING) return ['Christian is behind you', 'Get ready: ' + speed + ' for ' + hms(c.left)];
+        if (c.state === RACE) { const m = Math.round(-c.gap); return ['Beat Christian', speed + ' · ' + hms(Math.ceil(c.left)) + ' left · ' + (m === 0 ? 'side by side' : m > 0 ? 'you lead by ' + m + ' m' : -m + ' m behind')]; }
+        return c.state === LEAVING && c.won && said > 0 ? ['You beat Christian!', 'Christian will be back.'] : ['', '']; // when he won, nothing: he just runs away
+      } };
+    return c;
+  }
+
   // ---- the race on the velodrome: seven rivals as strong as your FTP says you are (Track.java) ----
   const ROLLING = 0, RACING = 1, DONE = 2, WHEEL = 2.3, FIELD = ['Kenji', 'Lucia', 'Jonas', 'Priya', 'Tomas', 'Ingrid', 'Mateo'], FORM = [1.04, 1, .97, .94, .91, .88, .84];
   const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
@@ -422,6 +452,6 @@ const CORE = (() => {
     else if (r.course === undefined && r.name !== r.plan[0]) o.name = r.name; // saved before rides noted the world's id
     return o;
   }
-  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, chaser, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

@@ -6,6 +6,8 @@
 #setup section,#s-work{background:#18222f;border-radius:14px;padding:16px 18px;margin:0 0 14px}
 #setup button,#live button,#workout button,#join button,#ride button,#report button{background:#2b394b;color:#fff;font-weight:600}#setup button.main,#live button.main,#workout button.main,#join button.main{background:#2f7de1;font-weight:800}#setup button.txt{min-height:0;background:none;padding:0 2px;text-decoration:underline;color:#8dbdf5}
 #setup button[hidden],#live button[hidden]{display:none}
+#setup .dev button.sv{grid-row:3;grid-column:1/-1;justify-self:start;margin-top:8px;min-height:0;padding:0;border:0;background:none;line-height:0}#setup button.sv img{display:block;height:48px;width:auto}
+#setup a.sv-link,#photos a.sv-link{color:#fc5200;font-weight:700;text-decoration:underline}
 #setup .run,#setup.running .ride{display:none}#setup.running .run{display:block}#setup.running .dev.run{display:grid}#setup.running .run[hidden]{display:none}#setup .dev.run{display:none}#setup.running .dev.run{display:grid}#setup .side .seg{margin-bottom:6px}#setup .side .seg button{flex:1;min-height:44px}#live [hidden]{display:none!important}
 /* the way into the worlds: the whole picture card is one button */
 #setup #s-worlds{display:block;width:100%;padding:0;margin:0 0 14px;border-radius:14px;overflow:hidden;text-align:left;position:relative;background:#18222f;border:3px solid #2f7de1}#setup #s-worlds:hover,#setup #s-worlds:focus-visible{border-color:#8dbdf5;filter:brightness(1.08)}

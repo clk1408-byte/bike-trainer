@@ -8,6 +8,8 @@
   // nothing about riders is logged
   "observability": { "enabled": false },
   "routes": [{ "pattern": "live.gpxrideworld.com", "custom_domain": true }],
+  // new sockets and counts from one address, a minute
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1408001", "simple": { "limit": 120, "period": 60 } }],
   "durable_objects": { "bindings": [{ "name": "ROADS", "class_name": "Roads" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Roads"] }]
 }

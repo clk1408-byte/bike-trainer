@@ -9,3 +9,8 @@ s = re.sub(r"/\*@ ([\w.]+) \*/\n?(?=/\*@|</)", part, rd("world_page.html"))
 left = {f for f in os.listdir(H) if re.fullmatch(r"world_\w+\.(js|css)", f)} - set(used); assert not left and "/*@" not in s, "not in the page: %s" % sorted(left)
 assert "http" not in re.sub(r"https://www\.openstreetmap\.org/copyright", "", s), "the page must work without internet"
 open(H + "../android/assets/world/index.html", "w", encoding="utf-8").write(s); print("World page:", len(s) // 1024, "KB from", len(used), "parts")
+# the phone shows what a ride earned on its own summary screen, in a small page of its own with the same rules and medals
+card = ('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:transparent}.bcard{margin:0!important}</style><body><script>'
+        + rd("world_picker_data.js") + rd("world_badges.js")
+        + "BADGES.load().then(l=>{const c=BADGES.card(l);if(c){document.body.append(c);App.shown()}})</script>")
+open(H + "../android/assets/world/badges.html", "w", encoding="utf-8").write(card)

@@ -22,7 +22,10 @@ if [ -n "${UPDATE_FROM:-}" ]; then
   sed 's#<application#<application android:usesCleartextTraffic="true"#' AndroidManifest.xml > $MANIFEST
 fi
 "$BT/aapt2" compile --dir $RES -o build/res.zip
-"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest $MANIFEST -A assets build/res.zip \
+# The app carries one ride. The others are downloaded when they are chosen: take them out of a copy of the assets.
+cp -r assets build/assets
+python3 pack_rides.py build/assets "${GITHUB_SHA:-$(git rev-parse HEAD)}" ${RIDES_FROM:-}
+"$BT/aapt2" link -o build/base.apk -I "$JAR" --manifest $MANIFEST -A build/assets build/res.zip \
   --java build/gen --auto-add-overlay \
   --min-sdk-version 33 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
@@ -49,7 +52,7 @@ trap 'rm -f "$PWD/build/private.p12"' EXIT
 NEW=(--ks build/private.p12 --ks-pass env:BIKETRAINER_KEYSTORE_PASS)
 "$BT/apksigner" rotate --out build/lineage --old-signer "${OLD[@]}" \
   --set-shared-uid false --set-permission false --set-auth false --set-rollback false --new-signer "${NEW[@]}"
-"$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage build/lineage \
+"$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage build/lineage --v4-signing-enabled false \
   --out ../apk/BikeTrainer.apk build/aligned.apk
 "$BT/apksigner" verify ../apk/BikeTrainer.apk
 # Phones from Android 13 on (all this app supports) must see the new key as the signer, not the retired one.

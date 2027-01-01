@@ -2,7 +2,7 @@
 """Makes tools/world_samples.js and the table in credits/sounds.md: the real recordings in the app, cut short, mono, as small mp3s written into the page.
 Usage: tools/make_samples.py <folder>     the folder holds the Freesound preview files named <sound number>.mp3; what is missing is fetched.
 Needs ffmpeg and numpy."""
-import base64, os, re, subprocess, sys, time, urllib.request
+import base64, os, subprocess, sys, time, urllib.request
 import numpy as np
 R = 32000
 D = sys.argv[1]

@@ -1,0 +1,8 @@
+// The website's Worker ("bike-trainer"), which serves docs/ at gpxrideworld.com. Cloudflare's deploy command gives the name,
+// the folder and the date. Without these two lines every deploy turns the workers.dev address back on.
+// The custom domain is set in the Cloudflare dashboard. The open-roads server has its own file in live/.
+{
+  "name": "bike-trainer",
+  "workers_dev": false,
+  "preview_urls": false
+}
