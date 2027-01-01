@@ -117,6 +117,7 @@ try:
     count = "http://127.0.0.1:%d/online" % LIVEPORT
     codes = [get(count, **{"CF-Connecting-IP": "203.0.113.7"})[0] for _ in range(150)]
     check("asking is limited", codes[:100] == [200] * 100 and 429 in codes, (codes.count(200), codes.count(429)))
+    check("nor passed on to the Pi", get("http://127.0.0.1:%d/strava-hook" % LIVEPORT, **{"CF-Connecting-IP": "203.0.113.7"})[0] == 429)
     check("another address is not held up", get(count, **{"CF-Connecting-IP": "203.0.113.8"})[0] == 200)
     js = """
 const url = 'ws://127.0.0.1:%d/live', wait = ms => new Promise(k => setTimeout(k, ms));
