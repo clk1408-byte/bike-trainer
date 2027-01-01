@@ -23,7 +23,7 @@ try:
             except Exception: r.abort()
         c.route("https://ride.example.ts.net/**", pi)
         g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.add_init_script("window.__hold=1;window.__watts=650")
-        g.goto("http://127.0.0.1:%d/" % srv.server_port, wait_until="commit"); g.wait_for_selector("#opening", timeout=60000); check("title", g.get_attribute("#opening img", "src") == "splash-name.webp" and g.title() == "GPX Ride World"); g.screenshot(path=out + "/x-title.png")
+        g.goto("http://127.0.0.1:%d/" % srv.server_port, wait_until="commit"); g.wait_for_selector("#opening", timeout=60000); check("title", g.get_attribute("#opening img", "src") == "splash-name.webp" and g.title().startswith("GPX Ride World") and g.get_attribute("link[rel=canonical]", "href") == "https://gpxrideworld.com/"); g.screenshot(path=out + "/x-title.png")
         g.wait_for_function("window.rideWorld&&rideWorld.R&&!document.getElementById('opening')", timeout=180000); draw = "()=>{for(let i=0;i<20;i++)rideWorld.place(.05);rideWorld.render()}"
         g.click("#s-close"); g.click("#lb"); g.wait_for_function("document.getElementById('board').innerText.includes('first place is free')", timeout=10000)
         check("on by default, under a made-up name", re.search(r"Your laps show as Rider \d{3}\.", g.inner_text("#board")) and g.locator("#board .join").count() == 0, g.inner_text("#board")); g.screenshot(path=out + "/x-empty.png"); g.keyboard.press("Escape"); check("board closes", not g.is_visible("#board"))

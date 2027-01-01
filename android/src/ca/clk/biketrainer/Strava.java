@@ -68,7 +68,7 @@ final class Strava {
     static void exchangeCode(Context c, String code, String state) throws IOException {
         SharedPreferences p = Store.prefs(c);
         String want = p.getString("strava_state", ""), group = p.getString("strava_pending", "");
-        if (want.isEmpty() || !want.equals(state)) throw new IOException("That sign-in is out of date. Tap Connect Strava again.");
+        if (want.isEmpty() || !want.equals(state)) throw new IOException("That sign-in is out of date. Tap Connect with Strava again.");
         p.edit().remove("strava_state").remove("strava_pending").apply();
         if (!group.isEmpty()) {
             ask(c, group, json("do", "connect", "code", code));
