@@ -59,14 +59,14 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-proxy-server"]); bad = []
         def rider(name, query="", watts=0, choose=True):
-            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=%d;window.__live='%s'" % (watts, WS)); c.add_init_script(PAGE_CLOCK)
+            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script("try{if(!localStorage['biketrainer.settings'])localStorage['biketrainer.settings']='{\"mine\":true}'}catch(e){}"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=%d;window.__live='%s'" % (watts, WS)); c.add_init_script(PAGE_CLOCK)
             g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/%s" % (srv.server_port, query)); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
-            g.fill("#s-name", name); g.press("#s-name", "Tab")
+            g.click("#s-set"); g.fill("#s-name", name); g.press("#s-name", "Tab"); g.click("#s-back2")
             if choose:
                 g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
                 g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", "parkway"); g.wait_for_function("document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('parkway')", timeout=180000); g.wait_for_timeout(500); g.evaluate("rideWorld.seek(3000)")
             return g
-        eye = rider("Eye", choose=False); check("home page: the group is gone", eye.is_visible("#s-open") and not eye.is_visible("#s-grp")); check("nobody on, nothing said", not eye.is_visible("#s-online") and online() == 0)
+        eye = rider("Eye", choose=False); eye.click("#s-set"); check("home page: the group is gone", eye.is_visible("#s-open") and not eye.is_visible("#s-grp")); eye.click("#s-back2"); check("nobody on, nothing said", not eye.is_visible("#s-online") and online() == 0)
         ann, bob = rider("Ann", "?ghost"), rider("Bob")
         for g in (ann, bob): g.click("[data-p=start]")
         for g in (ann, bob): until(g, "a.tell===true", 20000)

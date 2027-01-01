@@ -96,6 +96,8 @@ body.app{-webkit-user-select:none;user-select:none}
 #meet{position:fixed;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:10px;justify-items:center}#meet b{font-size:64px;font-weight:800;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.7)}#meet button{min-height:54px;padding:0 24px;background:#174a8c;color:#fff;font-weight:800}
 #tellme{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:14px;padding:20px 22px;font-size:17px;text-align:center;width:min(400px,90vw);display:grid;gap:8px;box-shadow:0 8px 40px rgba(0,0,0,.3);z-index:5}#tellme b{font-size:21px;font-weight:800}#tellme div{display:flex;gap:10px;margin-top:8px}#tellme button{flex:1;min-height:54px;background:#dfe8f4;font-weight:800}#tellme .main{background:#174a8c;color:#fff}
 #meet[hidden],#meet [hidden],#tellme[hidden]{display:none}
+
+#worlds .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}#worlds #w-try{margin-left:auto;font-weight:700}#worlds #w-try[aria-pressed=true]{background:#2f7de1;color:#fff}
 </style></head><body class="app">
 <canvas id="view" style="visibility:hidden" aria-label="3D view of the ride"></canvas>
 <div id="top">
@@ -127,6 +129,7 @@ body.app{-webkit-user-select:none;user-select:none}
 </div>
 <script src="three.min.js"></script>
 <script>
+let PRACTICE=false; // "Try it": a plain ride, with none of the surprises
 {
 const $=i=>document.getElementById(i),T=window.THREE;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -1167,7 +1170,7 @@ const WILD=(()=>{
     const go=me-plan.me;plan.me=me;plan.t=t;if(go>0&&go<200)plan.left-=go;if(!plan.done&&plan.left<0&&st.v>2&&!live.length&&!ROCKIES.near(me+150,90)&&start('bear'))plan.done=true}
   function step(dt){if(pick!=='champlain'&&!R?.rocky||!R||!useMap){if(live.length)clear();return}if(!dt)return;dt=Math.min(dt,.1);const me=st.real??st.d;
     if(st.v>1&&!live.length&&(wait-=dt)<0){const x=rr(0,1),k=R.rocky?x<.28?'squirrel':x<.6?'elk':x<.84?'sheep':'deer':x<.4?'squirrel':x<.62?'fox':x<.9?'deer':'wolf';wait=k!==last&&start(k)?R.rocky?rr(240,540):rr(330,780):6}
-    if(R.rocky)bear(me);
+    if(R.rocky&&!PRACTICE)bear(me);
     for(const q of live){const gap=q.d-me,out=q.s*-Math.PI/2; // out: straight away from the road on its own side
       let v=0,run=0,down=q.act==='graze'?1:0,look=0,go=null;
       if(q.act==='graze'||q.act==='cross'){if(gap<62){down=0;look=clamp(-q.s*.9,-.9,.9)}else look=0;if(q.act==='graze'&&gap<27&&!'elk bull ram ewe'.includes(q.kind))q.mode='flee';if(q.act==='cross'&&gap<(q.kind==='bear'?clamp(st.v*4.2,30,62):48)&&q.mode==='calm')q.mode='over'}
@@ -2346,7 +2349,7 @@ const CIRCUIT=(()=>{
     return{k,set(vol,side){g.gain.setTargetAtTime(vol/SAMPLES.rms[k],c.currentTime,.05);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),c.currentTime,.1)},end(){g.gain.setTargetAtTime(0,c.currentTime,.3);try{s.stop(c.currentTime+1.5)}catch(e){}}}}
   function drive(dt,me,v){if(!plan)return;if(!car){
       /* once a ride, at a moment nobody can know, somewhere in laps two to four (so never at the race finish) */
-      if(!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3,heard:null};car.g.visible=false;group.add(car.g)}return}
+      if(!PRACTICE&&!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3,heard:null};car.g.visible=false;group.add(car.g)}return}
     car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);car.v+=clamp(want-car.v,-22*dt,13*dt);car.d+=car.v*dt;
     const mine=APP.where().o,side=mine>0?-3.3:3.3;car.o+=clamp(side-car.o,-3*dt,3*dt);
     car.g.visible=car.d>0&&gap>-60;if(car.g.visible){const q=wrap(car.d),p=at(q,car.o),h=head(q);car.g.position.set(p[0],p[1]+.02,p[2]);car.g.rotation.set(-Math.atan(slope(q)),h,0,'YXZ');for(const w of car.g.userData.wheels)w.rotation.x+=car.v*dt/.35}
@@ -5098,7 +5101,7 @@ const SURPRISE=(()=>{
   /* the start and the finish, where the crowds are, and other busy places are left alone; should it get crowded all the same, the shadows go first */
   const crowded=q=>{if(q.bare||ren.info.render.triangles<330000&&ren.info.render.calls<255)return;q.bare=true;for(const g of[q.g,q.extra])if(g)g.traverse(o=>{if(o.isMesh)o.castShadow=false})};
   /* with every picture, after the rider and the camera have their place */
-  function step(dt){if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
+  function step(dt){if(PRACTICE){if(now)clear();rest=FIRST;return}if(R!==ride){ride=R;rest=FIRST;owed=false;lastD=null;clear()}if(!R)return;const me=st.d,v=st.v||0;if(lastD!==null&&Math.abs(me-lastD)>60){clear();rest=Math.max(rest,60)}lastD=me;if(!dt)return;dt=Math.min(dt,.1);
     if(!now){if(!APP.on()){rest=FIRST;owed=false;return}if(v<1.5||document.hidden)return;if(!owed&&!chance(dt))return;owed=true;if((again-=dt)>0)return;const i=ren.info.render;if(RIVAL.here()||CIRCUIT.busy()||CARVE.near(me)||me<300||me>R.len-1500||i.triangles>290000||i.calls>225||!start()){again=rr(3,20);return}owed=false;again=0;rest=GAP;return}
   const q=now;if(q.todo.length){q.todo.shift()();return}if(!q.ready)return;
     if(!q.shown){q.shown=true;scene.add(q.g);if(q.extra)scene.add(q.extra);if(q.sound)q.sound.play()}q.t+=dt;if(q.t>KIND[q.k].long||!KIND[q.k].go(q,q.t,dt,me,v)){clear();return}crowded(q);if(q.sound)q.sound.set(q.vol,q.side,q.far)}
@@ -5394,7 +5397,7 @@ const VISITOR=(()=>{
   function start(){if(!body)body=make();const m=me();g={d:Math.max(1,m-24),v:(st.v||0)+2.5,o:FARM.ride()-1,cr:0,roll:0,t:0,past:0,look:0,wave:0,bye:false};scene.add(body.g);done=true;bell()}
   /* he waits for a free road: nothing coming from behind, no train at a crossing and no other surprise */
   const free=m=>!SURPRISE.busy()&&!RIVAL.here()&&!HILLS.list().cars.some(c=>c.dir===1&&c.k!=='bike'&&c.d>m-260&&c.d<m+60)&&!HILLS.list().crossings.some(c=>c.d>m-40&&c.d<m+220);
-  function step(dt){const l=spans();if(!l){if(g)clear();return}const m=me();if(ride!==R||m<300&&last>=300){ride=R;done=false;due=null;clear()}last=m;
+  function step(dt){const l=spans();if(!l||PRACTICE){if(g)clear();return}const m=me();if(ride!==R||m<300&&last>=300){ride=R;done=false;due=null;clear()}last=m;
     if(due===null){let q=Math.random()*l.reduce((s,a)=>s+a[1]-a[0],0);for(const[a,b]of l){if(q<b-a){due=a+q;break}q-=b-a}}
     if(g&&Math.abs(g.d-m)>420)clear();if(!dt)return;dt=Math.min(dt,.1);
     if(!g){if(!done&&m>=due&&(st.v||0)>2&&l.some(([a,b])=>m>=a&&m<b+800)&&free(m))start();if(!g)return}
@@ -5749,9 +5752,9 @@ const PICKER=(()=>{
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only.']];
   const ON_FOOT=['parkway','frank-kenny','villeneuve','tremblant','amsterdam','bolivia','bolivia-up']; // pictures with a rider up close have a second one with a runner
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
-  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><span class="top"><button id="w-badges">Badges</button><button id="w-back">Back</button></span></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
+  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><span class="top"><button id="w-badges">Badges</button><button id="w-back">Back</button></span></header><p id="w-note"></p><div class="bar"><div class="chips" id="w-sort"><span>Sort</span></div><button id="w-try" aria-pressed="false"></button></div><div class="g"></div></div>';
   document.body.append(box);
-  const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false; // left: the phone went back from the picker to its home screen
+  const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false,tryOne=false,tapped=0; // tryOne: the next ride is a practice one; left: the phone went back from the picker to its home screen
   /* every sound the page makes, so the picker can stop them all. Each part wakes its own again with the next picture */
   const sounds=[],Sound=window.AudioContext||window.webkitAudioContext;if(Sound)window.AudioContext=class extends Sound{constructor(...a){super(...a);sounds.push(this)}};
   /* a steady share of FTP that can be held for as long as the ride lasts: [minutes, share] */
@@ -5763,13 +5766,18 @@ const PICKER=(()=>{
   const clock=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
   const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const chips=(at,list,now,pick)=>{const p=q(at);for(const b of[...p.querySelectorAll('button')])b.remove();for(const[v,label]of list){const b=el('button','',label);b.dataset.v=v;b.setAttribute('aria-pressed',v===now);b.onclick=()=>{pick(v);draw();q(at+' [data-v="'+v+'"]').focus({preventScroll:true})};p.append(b)}};
+  const paintTry=()=>{const b=q('#w-try');b.textContent=tryOne?'✓ Trying without a '+(run?'treadmill':'trainer'):'Try it without a '+(run?'treadmill':'trainer');b.setAttribute('aria-pressed',tryOne);q('h2').textContent=tryOne?'Try it: choose a world':'Choose a world'};
+  q('#w-try').onclick=()=>{tryOne=!tryOne;tapped=Date.now();App.press(tryOne?'try':'real');paintTry()};
+  /* the phone may not be able to (no permission, a ride of your own unfinished): the button follows what it says */
+  const sync=on=>{if(Date.now()-tapped>1500&&on!==tryOne){tryOne=on;paintTry()}};
   function draw(){
+    paintTry();
     const unset=!(me.ftp>0)||window.LAPTOP&&me.ftp===200;
-    q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
+    const easy=me.easy>0?me.easy:2100;q('#w-note').textContent=run?'Times are for a comfortable 5 km of '+Math.floor(easy/60)+':'+String(easy%60).padStart(2,'0')+'.'+(me.easySet?'':' Set yours in Settings to make them fit.'):'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
     const need=JSON.parse(App.toDownload&&App.toDownload()||'{}'); // the phone app: what isn't on it yet
-    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
+    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:!r?1e6:run?Math.round((r.km+r.up*.008)*easy/300):time(r)}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
     const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
     for(const x of rows.sort((a,b)=>top(a)-top(b)||key[sort](a)-key[sort](b))){
@@ -5780,7 +5788,7 @@ const PICKER=(()=>{
       b.append(el('span','l',x.line));
       if(need[x.k])b.append(el('span','l get','Download once: '+need[x.k]+' MB'));
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
-      const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
+      const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
       c.onclick=()=>go(x.k);
       g.append(c)}
@@ -5790,12 +5798,12 @@ const PICKER=(()=>{
   q('#w-badges').onclick=()=>BADGES.open(run,draw);
   q('#w-badges').insertAdjacentHTML('afterbegin',BADGES.medal('shine','★','gold',22));
   function go(k){close();const s=$('pick'),same=s.value===k&&!!R;if(App.chosen)App.chosen(same);if(!same){s.value=k;s.dispatchEvent(new Event('change'))}}
-  function open(who,running){BADGES.close();me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
+  function open(who,running,trying){BADGES.close();me=who||{};run=!!running;tryOne=!!trying;tapped=0;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
   function close(){box.hidden=true;left=false;BADGES.close()}
   q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden&&!BADGES.up()){close();e.stopImmediatePropagation()}},true);
   window.worlds={open,close,sounds};
-  return{open,close,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
+  return{open,close,sync,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
 })();
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
@@ -5866,7 +5874,7 @@ const APP=(()=>{
   function showBoard(){if(lb.hidden)return;const b=A.board&&A.board.key===rkey()?A.board:{top:[],note:'Loading…'},s=JSON.stringify(b)+R.name;if(s===lbs)return;lbs=s;
     lb.innerHTML='<div class="mh"><b>'+esc(R.name)+'</b><button>Close</button></div><p>'+esc(b.note||(b.shared?'Everybody’s top ten, by average speed':'Your ten best laps on this '+(window.LAPTOP?'laptop':'phone')))+'</p>'
       +(b.top.length?'<table><thead><tr><th></th><th>Rider</th><th>km/h</th><th>Time</th><th>Watts</th><th>Date</th></tr></thead><tbody>'+b.top.map((r,i)=>'<tr'+(r.me&&b.shared?' class="me"':'')+'><td>'+esc(r.place||i+1)+'</td><td>'+esc(r.name)+'</td><td><b>'+(+r.kmh).toFixed(1)+'</b></td><td>'+time(r.secs|0)+'</td><td>'+(r.w|0)+'</td><td>'+day(r.at)+'</td></tr>').join('')+'</tbody></table>':b.note?'':'<p>Nobody has finished this route yet. The first place is free.</p>')
-      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+'</p>'+(b.as?'<p class="s">Your laps show as '+esc(b.as)+'. Change the name or turn it off '+(window.LAPTOP?'under You on the home page':'in Settings')+'.</p>':'')+(b.join&&App.join?'<p>Your laps aren’t on it yet. <button class="join">Add my laps</button></p>':'')}
+      +'<p class="s">Ride the whole route, start to finish, to get on it. The clock keeps running while you pause. Practice rides don\'t count.'+'</p>'+(b.as?'<p class="s">Your laps show as '+esc(b.as)+'. Change the name or turn it off '+(window.LAPTOP?'in Settings on the home page':'in Settings')+'.</p>':'')+(b.join&&App.join?'<p>Your laps aren’t on it yet. <button class="join">Add my laps</button></p>':'')}
   const openBoard=on=>{lb.hidden=!on;if(on){lbs='';if(App.board)App.board(rkey());showBoard();setTimeout(()=>{poll();const b=lb.querySelector('button');if(b)b.focus()},150)}else $('lb').focus({preventScroll:true})};
   $('lb').onclick=()=>openBoard(true);lb.onclick=e=>{if(e.target.className==='join'){App.join();setTimeout(poll,120)}else if(e.target.tagName==='BUTTON')openBoard(false)};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!lb.hidden){openBoard(false);e.stopImmediatePropagation()}},true);
@@ -5949,7 +5957,7 @@ const APP=(()=>{
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();RIVAL.update(A,R?rkey():'',time);VELO.update(A,at);STADIUM.update(A);track.hidden=track.disabled=!A.run;{const v=$('pick').querySelector('[value=velodrome]');v.hidden=v.disabled=!!A.run}
     if(!A.run&&!A.riding&&pick==='athens'&&R&&!loadingRide&&!leaving){leaving=true;choose('champlain').catch(e=>console.warn(e)).finally(()=>leaving=false)}
     if(A.run&&!A.riding&&pick==='velodrome'&&R&&!loadingRide&&!leaving){leaving=true;choose('champlain').catch(e=>console.warn(e)).finally(()=>leaving=false)}
-    if(A.riding)PICKER.close();else if(A.choose>asked){asked=A.choose;PICKER.open(A.me,A.run);if(A.badges>badges){badges=A.badges;BADGES.open(A.run)}}
+    PRACTICE=!!A.practice;if(PICKER.up())PICKER.sync(PRACTICE);if(A.riding)PICKER.close();else if(A.choose>asked){asked=A.choose;PICKER.open(A.me,A.run,A.practice);if(A.badges>badges){badges=A.badges;BADGES.open(A.run)}}
     /* a world chosen in the picker loads itself; this is for going to the road, or a ride, without having chosen: the last one */
     if(wait){if(R||loadingRide)wait=false;else if(!PICKER.up()&&(A.riding||!A.setup&&!A.choose)){wait=false;$('pick').dispatchEvent(new Event('change'))}}
     const on=!!A.riding;if(rode&&!on&&R){seek(0);const s=LOOK.speed;if(s.n)console.log('This ride: '+s.mean.toFixed(0)+' frames a second on average, lowest '+s.low.toFixed(0)+', detail '+s.level+' of '+s.of)}if(on&&!rode)LOOK.speed.reset();showSpeed();rode=on;document.body.classList.toggle('riding',on);

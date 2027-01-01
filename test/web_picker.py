@@ -26,7 +26,7 @@ with sync_playwright() as p:
     g.click("#s-worlds"); check("opens from the setup page", g.is_visible("#worlds") and not g.is_visible("#setup")); k = cards(g); check("every world but the running track", len(k) == 15 and k[0] == "dubai" and "athens" not in k, k)
     check("every picture", g.evaluate(pictures)); check("no power buttons", g.locator("#w-power").count() == 0); check("times from FTP, and says how to fit them", "FTP of 200 W" in g.inner_text("#w-note") and "Set your own" in g.inner_text("#w-note"), g.inner_text("#w-note")); t = card(g, "moraine"); check("figures", "90.9 km" in t and "1203 m" in t and " h " in t, t)
     if out: g.screenshot(path=out + "/picker-laptop.png")
-    g.click("#w-back"); slow = t; g.fill("#s-w", "320"); g.locator("#s-w").blur(); g.click("#s-worlds"); check("more FTP, less time", slow != card(g, "moraine") and "FTP of 320 W" in g.inner_text("#w-note") and "Set your own" not in g.inner_text("#w-note"), slow)
+    g.click("#w-back"); slow = t; g.click("#s-set"); g.fill("#s-w", "320"); g.locator("#s-w").blur(); g.click("#s-back2"); g.click("#s-worlds"); check("more FTP, less time", slow != card(g, "moraine") and "FTP of 320 W" in g.inner_text("#w-note") and "Set your own" not in g.inner_text("#w-note"), slow)
     g.click('#w-sort [data-v="time"]'); check("shortest first", cards(g)[0] == "velodrome", cards(g)); g.click('#w-sort [data-v="climb"]'); check("flattest first", cards(g)[0] == "velodrome" and cards(g)[-1] == "bolivia-up", cards(g))
     g.keyboard.press("Escape"); check("Escape closes it", not g.is_visible("#worlds")); g.evaluate("document.querySelector('#keys [data-p=numbers]').click()"); g.click("#s-worlds")
     g.click('#worlds .card[data-k="champlain"]' if g.evaluate("rideWorld.app.key()") != "champlain" else '#worlds .card[data-k="parkway"]'); want = g.evaluate("document.getElementById('pick').value")
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     g = open_(APP, PHONE, 390, 844); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("phone: opens from Choose a route", len(cards(g)) == 15 and "athens" not in cards(g)); check("phone: pictures", g.evaluate(pictures)); check("phone: fits", g.evaluate("document.getElementById('worlds').scrollWidth") <= 390)
     if out: g.screenshot(path=out + "/picker-phone.png")
     g.click("#w-back"); check("phone: Back goes home", g.evaluate("__pressed") == ["numbers"]); g.wait_for_timeout(700); check("phone: stays closed", not g.is_visible("#worlds"))
-    g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" in card(g, "parkway"), cards(g))
+    g.evaluate("()=>{__a.choose=2;__a.run=true}"); g.wait_for_selector("#worlds", state="visible", timeout=30000); check("running: no velodrome, own pace", "velodrome" not in cards(g) and "your pace" not in card(g, "parkway") and "comfortable 5 km of 35:00" in g.inner_text("#w-note"), cards(g))
     srcs = g.eval_on_selector_all("#worlds img", "a=>a.map(i=>i.getAttribute('src'))"); check("running: a runner in the pictures", sorted(s for s in srcs if s.startswith("pic-run-")) == sorted("pic-run-%s.jpg" % k for k in ("amsterdam", "bolivia", "bolivia-up", "frank-kenny", "parkway", "tremblant", "villeneuve")), srcs); check("running: the pictures load", g.evaluate(pictures))
     for v in ("time", "climb", "level"): g.click('#w-sort [data-v="%s"]' % v); check("running: the track is first, sorted by " + v, cards(g)[0] == "athens" and len(cards(g)) == 15, cards(g))
     g.evaluate("__a.riding=true"); g.wait_for_selector("#worlds", state="hidden", timeout=30000); check("closes when a ride starts", True); check("no page errors on the phone", not g.bad, g.bad); g.context.close()
@@ -62,8 +62,8 @@ with sync_playwright() as p:
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); check("no way to an empty road", not g.is_visible("#s-close")); g.keyboard.press("Escape"); g.wait_for_timeout(1000); check("and Escape loads nothing", g.is_visible("#setup") and none(g), rides(g)); g.context.close()
     # Try it: a world to choose first, then a practice ride on it; Back and Home lead to the current pages
     g = fresh(WEB, "window.__hold=1;window.__defer=1", 1100, 800); riding = "JSON.parse(App.state()).riding"
-    g.click("#s-demo"); g.wait_for_selector("#worlds", state="visible"); check("try it: asks which world", none(g), rides(g)); g.click("#w-back"); check("try it: Back from the picker is the home page", g.is_visible("#s-worlds") and not state(g)["demo"])
-    g.click("#s-demo"); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); g.wait_for_function(riding, timeout=90000); check("try it: rides the chosen world", only(g, "parkway") and state(g)["demo"], rides(g))
+    g.click("#s-worlds"); g.click("#w-try"); g.wait_for_selector("#worlds", state="visible"); check("try it: asks which world", none(g), rides(g)); g.click("#w-back"); check("try it: Back from the picker is the home page", g.is_visible("#s-worlds") and not state(g)["demo"])
+    g.click("#s-worlds"); g.click("#w-try"); g.click('#worlds .card[data-k="parkway"]'); loaded(g, "parkway"); g.wait_for_function(riding, timeout=90000); check("try it: rides the chosen world", only(g, "parkway") and state(g)["demo"], rides(g))
     g.click("#kw", force=True); g.wait_for_selector("#worlds", state="visible"); check("try it: Back offers the worlds again", not state(g)["riding"])
     g.click('#worlds [aria-current="true"]'); g.wait_for_function(riding, timeout=60000); check("try it: the same world again", True)
     g.wait_for_selector("#keys button.go[data-p=numbers]", state="visible"); g.click("#keys button.go[data-p=numbers]", force=True); g.wait_for_selector("#setup", state="visible"); check("try it: Home ends it, on the full home page", g.is_visible("#s-worlds") and g.is_visible("#s-work") and not g.is_visible("#s-now") and not state(g)["demo"])
@@ -72,8 +72,8 @@ with sync_playwright() as p:
     g = fresh(APP, PHONE + ";window.__defer=1;__a.choose=0;__a.key='parkway'", 390, 844); loaded(g, "parkway"); check("an unfinished ride still opens its world", not g.is_visible("#worlds") and only(g, "parkway"), rides(g)); g.context.close()
     # a browser with no Bluetooth
     NO = "window.__hold=1;window.__popup=1;Object.defineProperty(navigator,'bluetooth',{value:undefined});Object.defineProperty(navigator,'userAgent',{get:()=>'%s'})"
-    for ua, want, not_ in (("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", "Opera", "Bluefy"),
-                           ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Bluefy", "Opera"),
+    for ua, want, not_ in (("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", "Microsoft Edge", "Bluefy"),
+                           ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Bluefy", "Edge"),
                            ("Mozilla/5.0 (Android 14; Mobile; rv:126.0) Gecko/126.0 Firefox/126.0", "Google Chrome", "Edge")):
         g = open_(WEB + "#join=abc", NO % ua, 390, 844); check("pop-up", g.is_visible("#nobt")); t = g.inner_text("#nobt"); check("right advice", want in t and not_ not in t, t)
         if out: g.screenshot(path=out + "/popup.png")

@@ -395,23 +395,16 @@ public final class MainActivity extends Activity {
         endPractice();
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
-        col.addView(text("GPX Ride World", 28, TEXT, true));
+        TextView name = text("GPX Ride World", 28, TEXT, true);
+        android.graphics.drawable.Drawable bolt = getDrawable(R.drawable.bolt);
+        bolt.setBounds(0, 0, dp(22), dp(28));
+        name.setCompoundDrawablesRelative(null, null, bolt, null);
+        name.setCompoundDrawablePadding(dp(6));
+        col.addView(name, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         final TextView online = text("", 15, TEXT, true);
         online.setVisibility(View.GONE);
         col.addView(online);
         Runnable version = updateCard(col, false);
-
-        if (RideRecord.ask(this) && !riding()) { // connected before there was a record: nothing is sent until they answer
-            LinearLayout record = card(col, "New: keep a record of your rides?");
-            record.addView(text(RECORD, 14, DIM, false));
-            LinearLayout answer = hbox();
-            for (boolean yes : new boolean[]{true, false}) answer.addView(button(yes ? "Yes, keep it" : "No thanks", yes ? GREEN : GREY, v -> {
-                RideRecord.choose(this, yes);
-                syncRecord();
-                showHome();
-            }), weight(dp(4)));
-            record.addView(answer, matchWrap(dp(8)));
-        }
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
@@ -439,42 +432,28 @@ public final class MainActivity extends Activity {
             devices.addView(text("If the pace here differs from the treadmill's, adjust it. A pod or watch gives speed only: the app can't read the incline.", 13, DIM, false));
         }
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
+        devices.addView(button("Trouble connecting?", GREY, v -> connectHelp()), matchWrap(dp(8)));
 
-        int ftp = Store.ftp(this);
-        LinearLayout test = card(col, "FTP");
-        TextView value = text(ftp > 0 ? ftp + " W" : "Not set", 16, TEXT, true);
-        test.addView(deviceRow("Your FTP sets every target", value, ftp > 0 ? "Change" : "Set", v -> askFtp(null)));
-        test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
-        if (run) test.setVisibility(View.GONE);
-
-        LinearLayout group = card(col, "Riding with others");
-        final TextView groupNow = text("", 15, DIM, false);
-        String link = p.getString("group", "");
-        CheckBox seen = new CheckBox(this);
-        seen.setText("Let others on my route see me");
-        seen.setTextColor(TEXT);
-        seen.setChecked(p.getBoolean("visible", true));
-        seen.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("visible", on).putBoolean("told_open", true).apply());
-        group.addView(seen);
-        group.addView(text("Everyone riding the same route sees each other, on the road and on the map: your name, rider, place and speed. Never your watts or heart rate. Only while you ride. To meet friends, pick a route and a time. Turned off, you are still counted among the athletes online, as a number and nothing else.", 13, DIM, false));
-        if (!link.isEmpty()) {
-            group.addView(groupNow);
-            group.addView(text("Your old group is still used when this can't be reached.", 13, DIM, false));
-            group.addView(button("Leave the old group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showHome(); }), matchWrap(dp(8)));
+        // Strava: connected or not, and the button. What is sent is chosen in Settings
+        LinearLayout sc = card(col, "Strava");
+        boolean linked = Strava.connected(this);
+        sc.addView(text(linked ? "Connected" : "Not connected", 16, linked ? GREEN : DIM, true));
+        if (linked) { if (p.getBoolean("strava_auto", true)) sc.addView(text("Rides of 2 minutes or longer are sent to Strava when you finish. Change that in Settings.", 13, DIM, false)); }
+        else {
+            sc.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Once connected, rides of 2 minutes or longer are sent when you finish; you can turn that off in Settings.", 13, DIM, false), matchWrap(dp(4)));
+            sc.addView(connectButton(v -> connectStrava()), connectSize());
         }
-
-        if (run) group.setVisibility(View.GONE);
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
         virtual.addView(text(run ? "Run a real route in 3D. Your treadmill sets the speed." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
-        virtual.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);
         col.addView(h);
         if (!run) for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
         else for (Plan w : runs()) col.addView(workoutRow(w), matchWrap(dp(8)));
+        if (!run) col.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
         col.addView(workoutRow(run ? Plan.freeRun() : Plan.freeRide()), matchWrap(dp(8)));
         if (run) col.addView(text("You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.", 15, DIM, false), matchWrap(dp(8)));
 
@@ -489,9 +468,6 @@ public final class MainActivity extends Activity {
             if (run && pod != (Store.pod(this) && p.contains("treadmill_addr")) && s != null && s.ready()) { handler.post(this::showHome); return; }
             trainer.setText(s != null && RideService.demo ? "Simulated trainer"
                     : status(Store.machine(this), s == null ? null : s.trainer, s == null ? null : run ? (s.kmh > .3 ? Treadmill.pace(s.kmh) + " /km" : null) : s.watts > 0 ? s.watts + " W" : null));
-            StringBuilder who = new StringBuilder();
-            if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
-            groupNow.setText(who.length() > 0 ? "Here now: " + who : s == null || s.group == null ? "" : s.group.status);
             GroupRide.count();
             online.setText("Athletes online: " + GroupRide.online);
             online.setVisibility(GroupRide.online > 0 ? View.VISIBLE : View.GONE);
@@ -528,6 +504,143 @@ public final class MainActivity extends Activity {
         String name = p.getString(key + "_name", "");
         if (link != null && link.state == GattLink.READY) return "Connected" + (extra == null ? "" : " · " + extra) + "\n" + name;
         return "Looking for it…\n" + name;
+    }
+
+    private static final int DEFAULT_FTP = 200;
+
+    /** Whether weight and FTP are the rider's own: said so, or saved by an earlier version, or ridden with. */
+    private boolean confirmed() {
+        SharedPreferences p = Store.prefs(this);
+        return p.getBoolean("mine", false) || p.contains("weight") || p.contains("ftp") || p.contains("bike_kg") || !Store.rides(this).isEmpty();
+    }
+
+    /** Before the first real ride: weight, bike and FTP, already filled in, so that one tap accepts them. */
+    private void askYou(Runnable then) {
+        SharedPreferences p = Store.prefs(this);
+        final boolean[] lb = {p.getBoolean("lbs", false)};
+        final EditText kg = number(""), bike = number(""), ftp = number(String.valueOf(DEFAULT_FTP));
+        for (EditText e : new EditText[]{kg, bike}) e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        final TextView units = text("", 14, DIM, false);
+        Runnable paint = () -> {
+            kg.setText(String.valueOf(lb[0] ? Math.round(Store.riderKg(this) * LB) : Store.riderKg(this)));
+            bike.setText(oneDecimal(lb[0] ? Store.bikeKg(this) * LB : Store.bikeKg(this)));
+            units.setText(lb[0] ? "Weights in lbs" : "Weights in kg");
+        };
+        paint.run();
+        LinearLayout box = vbox();
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(text("These set your speed on the road and your workout targets. Keep them if you are not sure; you can change them in Settings.", 14, DIM, false));
+        box.addView(field("Your weight", kg));
+        box.addView(field("Bike weight", bike));
+        box.addView(units);
+        box.addView(button("Switch kg / lbs", GREY, v -> { lb[0] = !lb[0]; p.edit().putBoolean("lbs", lb[0]).apply(); paint.run(); }), matchWrap(dp(4)));
+        box.addView(field("FTP in watts", ftp));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        new AlertDialog.Builder(this).setTitle("About you").setView(scroll).setNegativeButton("Cancel", null)
+                .setPositiveButton("Use these", (d, x) -> {
+                    double k = parseDouble(kg.getText().toString()), b = parseDouble(bike.getText().toString());
+                    if (lb[0]) { k /= LB; b /= LB; }
+                    int w = parseInt(ftp.getText().toString(), 0);
+                    SharedPreferences.Editor e = p.edit().putBoolean("mine", true).putInt("ftp", w >= 60 && w <= 500 ? w : DEFAULT_FTP);
+                    if (k >= 30 && k <= 200) e.putInt("weight", (int) Math.round(k));
+                    if (b >= 3.99 && b <= 30.01 && Math.abs(b - Store.bikeKg(this)) >= .05) e.putFloat("bike_kg", (float) b);
+                    e.apply();
+                    then.run();
+                }).show();
+    }
+
+    /** What to try when a trainer, treadmill, foot pod or strap won't connect. */
+    private void connectHelp() {
+        new AlertDialog.Builder(this).setTitle("Trouble connecting?").setMessage(
+                "Trainer\nPedal a few turns to wake it. Close other cycling apps (Tacx, Wahoo, Zwift, Rouvy): a trainer talks to one app at a time.\n\n"
+                + "Treadmill\nPress a button on the treadmill console to wake it, and close other treadmill apps. The app only reads it: you set speed and incline yourself.\n\n"
+                + "Foot pod or running watch\nMove your foot to wake a pod, or turn on the watch's heart rate and pace broadcast. It gives speed only.\n\n"
+                + "Chest strap\nWet the contacts and put it on so it wakes up. Keep a watch that is also paired to it away.\n\n"
+                + "Still stuck?\nTurn Bluetooth off and on, then try again. Or send a problem report from Settings.")
+                .setPositiveButton("Close", null).show();
+    }
+
+    private EditText easyInput(int secs) {
+        EditText e = number(secs / 60 + ":" + String.format(Locale.US, "%02d", secs % 60));
+        e.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
+        return e;
+    }
+
+    /** Saves the comfortable 5 km, and the guided runs' pace with it unless a race time was given for them. */
+    private boolean setEasy(String typed) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})(?::([0-5]\\d))?").matcher(typed.trim());
+        int s = m.matches() ? Integer.parseInt(m.group(1)) * 60 + (m.group(2) == null ? 0 : Integer.parseInt(m.group(2))) : 0;
+        if (s < 1000 || s > 4500) return false;
+        SharedPreferences p = Store.prefs(this);
+        SharedPreferences.Editor e = p.edit().putInt("easy5k", s);
+        if (p.getFloat("run5k", 0) == 0 || p.getBoolean("run5k_easy", false)) e.putFloat("run5k", (float) (18000.0 / s / .79)).putBoolean("run5k_easy", true).putInt("run_nudge", 0);
+        e.apply();
+        return true;
+    }
+
+    /** Before the first run in a world: the one thing that says how long it will take, already filled in. */
+    private void askRunner(Runnable then) {
+        EditText easy = easyInput(Store.EASY_5K);
+        LinearLayout box = vbox();
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(text("How long would 5 km take you at a pace you could chat at? Keep 35:00 if you are not sure; you can change it in Settings.", 14, DIM, false));
+        box.addView(field("Comfortable 5 km", easy));
+        new AlertDialog.Builder(this).setTitle("About your running").setView(box).setNegativeButton("Cancel", null)
+                .setPositiveButton("Use this", (d, x) -> {
+                    if (!setEasy(easy.getText().toString())) { toast("Enter a time between 17:00 and 75:00."); askRunner(then); return; }
+                    then.run();
+                }).show();
+    }
+
+    // ---- your rider, on the bike or on foot: the same ten as on the website ----
+
+    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Onyx"}, {"sunny", "Sunny"},
+            {"forest", "Forest"}, {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}};
+
+    /** A runner wears their rider's colours until they pick others. */
+    private String worn(boolean onFoot) {
+        String k = Store.prefs(this).getString("runner", "");
+        return onFoot && !k.isEmpty() ? k : Store.kit(this);
+    }
+
+    private android.widget.ImageView face(boolean onFoot, String kit) {
+        try (java.io.InputStream in = getAssets().open("world/riders/" + (onFoot ? "run-" : "") + kit + ".jpg")) {
+            android.widget.ImageView v = new android.widget.ImageView(this);
+            v.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
+            return v;
+        } catch (java.io.IOException e) {
+            DiagLog.add("Rider picture: " + e);
+            return null;
+        }
+    }
+
+    private void chooseRider(boolean onFoot) {
+        LinearLayout box = vbox();
+        box.setPadding(dp(16), dp(8), dp(16), 0);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle(onFoot ? "Choose your runner" : "Choose your rider")
+                .setView(scroll).setNegativeButton("Close", null).create();
+        for (String[] r : RIDERS) {
+            LinearLayout row = hbox();
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(rounded(r[0].equals(worn(onFoot)) ? GREEN : CARD));
+            row.setPadding(dp(8), dp(8), dp(8), dp(8));
+            android.widget.ImageView v = face(onFoot, r[0]);
+            if (v != null) row.addView(v, new LinearLayout.LayoutParams(dp(88), dp(88)));
+            TextView name = text(r[1], 17, TEXT, true);
+            name.setPadding(dp(14), 0, 0, 0);
+            row.addView(name);
+            row.setOnClickListener(x -> {
+                Store.prefs(this).edit().putString(onFoot ? "runner" : "kit", r[0]).apply();
+                if (world != null) { world.destroy(); world = null; } // drawn again in the new colours
+                d.dismiss();
+                showSettings();
+            });
+            box.addView(row, matchWrap(dp(6)));
+        }
+        d.show();
     }
 
     private void askFtp(Runnable then) {
@@ -572,7 +685,10 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("Save", (d, x) -> {
                     double v = Plan.runSpeed(time.getText().toString(), easy.getText().toString());
                     if (v == 0) { toast("Enter a time such as 25:00, or a speed between 4 and 18 km/h."); askPace(then); return; }
-                    Store.prefs(this).edit().putFloat("run5k", (float) v).putInt("run_nudge", 0).apply();
+                    SharedPreferences p = Store.prefs(this);
+                    SharedPreferences.Editor e = p.edit().putFloat("run5k", (float) v).putBoolean("run5k_easy", false).putInt("run_nudge", 0);
+                    if (!p.contains("easy5k") && time.getText().toString().trim().isEmpty()) e.putInt("easy5k", (int) Math.round(18000 / (v * .79)));
+                    e.apply();
                     then.run();
                 }).show();
     }
@@ -597,6 +713,15 @@ public final class MainActivity extends Activity {
             lp.height = dp(110);
             col.addView(new ChartView(this, w), lp);
         }
+        if (w.steps.size() > 1) {
+            Switch beeps = new Switch(this);
+            beeps.setText("Beep before each step change");
+            beeps.setTextColor(TEXT);
+            beeps.setTextSize(16);
+            beeps.setChecked(Store.prefs(this).getBoolean("beeps", true));
+            beeps.setOnCheckedChangeListener((b, on) -> Store.prefs(this).edit().putBoolean("beeps", on).apply());
+            col.addView(beeps, matchWrap(dp(8)));
+        }
         if (guided) {
             col.addView(text("You set the treadmill. The screen tells you when to speed up or slow down.", 15, DIM, false), matchWrap(dp(8)));
             LinearLayout pace = hbox();
@@ -613,6 +738,7 @@ public final class MainActivity extends Activity {
         col.addView(msg);
         Button go = button("Start", GREEN, v -> {
             boolean run = Store.running(this);
+            if (!run && !confirmed()) { askYou(() -> showWorkout(w)); return; }
             if (!run && Store.ftp(this) == 0) { askFtp(() -> showWorkout(w)); return; }
             RideService s = RideService.instance;
             Runnable ride = () -> { RideService.nextPlan = w; RideService.send(this, RideService.START); showLive(); };
@@ -695,6 +821,16 @@ public final class MainActivity extends Activity {
     void worldPress(String what) {
         RideService s = RideService.instance;
         if (what.equals("numbers")) { if (riding()) leaveWorld(null); else showHome(); return; } // the road view's "Back" before a ride
+        if (what.equals("try")) { // "Try it" in the world picker
+            if (riding() || world == null) return;
+            if (Store.activeJournal(this).exists()) { toast("Finish your own ride first."); return; }
+            if (!hasPermissions()) { requestPermissions(NEEDED, 1); return; }
+            RideService.practice = RideService.demo = true;
+            RideService.send(this, RideService.CONNECT);
+            world.tryNextPick();
+            return;
+        }
+        if (what.equals("real")) { if (!riding()) endPractice(); return; }
         if (what.equals("worlds")) { // the practice ride's "Back": end it, and offer the worlds again
             if (!RideService.practice) return;
             Runnable others = () -> { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); };
@@ -706,6 +842,8 @@ public final class MainActivity extends Activity {
             if (world.route == null) { toast("The route is still loading."); return; }
             boolean run = Store.running(this);
             if (s == null || !s.ready()) { connectBox(run, () -> worldPress("start"), this::startWorld); return; }
+            if (!run && !RideService.practice && !confirmed()) { askYou(() -> worldPress("start")); return; }
+            if (run && !RideService.practice && !Store.prefs(this).contains("easy5k") && !Store.prefs(this).contains("run5k")) { askRunner(() -> worldPress("start")); return; }
             if (!run && !RideService.practice && Store.ftp(this) == 0) { askFtp(this::showWorld); return; }
             startWorld();
             return;
@@ -1163,14 +1301,10 @@ public final class MainActivity extends Activity {
         col.addView(text("Settings", 28, TEXT, true));
         SharedPreferences p = Store.prefs(this);
 
-        LinearLayout ride = card(col, "Riding");
-        Switch beeps = new Switch(this);
-        beeps.setText("Beep before each step change");
-        beeps.setTextColor(TEXT);
-        beeps.setTextSize(16);
-        beeps.setChecked(p.getBoolean("beeps", true));
-        beeps.setOnCheckedChangeListener((b, on) -> p.edit().putBoolean("beeps", on).apply());
-        ride.addView(beeps);
+        LinearLayout ride = card(col, "You");
+        if (!confirmed()) ride.addView(text("Weight, bike weight and FTP are starting values until you change them.", 13, DIM, false));
+        int ftp = Store.ftp(this);
+        ride.addView(deviceRow("FTP: your targets are set from it", text(ftp > 0 ? ftp + " W" : DEFAULT_FTP + " W (default)", 16, TEXT, true), "Change", v -> askFtp(this::showSettings)));
         final boolean[] lb = {p.getBoolean("lbs", false)};
         EditText kg = input("", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText bike = input("", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -1203,9 +1337,41 @@ public final class MainActivity extends Activity {
             if (!(bikeKg >= 3.99 && bikeKg <= 30.01)) { toast(lb[0] ? "Enter a bike weight between 9 and 66 lbs." : "Enter a bike weight between 4 and 30 kg."); return; }
             SharedPreferences.Editor e = p.edit().putInt("weight", n);
             if (Math.abs(bikeKg - Store.bikeKg(this)) >= .05) e.putFloat("bike_kg", (float) bikeKg); // no rounding when it wasn't touched
-            e.apply();
+            e.putBoolean("mine", true).apply();
             toast("Saved");
         }), matchWrap(dp(8)));
+
+        LinearLayout group = card(col, "Riding with others");
+        final TextView groupNow = text("", 15, DIM, false);
+        String link = p.getString("group", "");
+        CheckBox seen = new CheckBox(this);
+        seen.setText("Let others on my route see me");
+        seen.setTextColor(TEXT);
+        seen.setChecked(p.getBoolean("visible", true));
+        seen.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("visible", on).putBoolean("told_open", true).apply());
+        group.addView(seen);
+        group.addView(text("Everyone riding the same route sees each other, on the road and on the map: your name, rider, place and speed. Never your watts or heart rate. Only while you ride. To meet friends, pick a route and a time. Turned off, you are still counted among the athletes online, as a number and nothing else.", 13, DIM, false));
+        if (!link.isEmpty()) {
+            group.addView(groupNow);
+            group.addView(text("Your old group is still used when this can't be reached.", 13, DIM, false));
+            group.addView(button("Leave the old group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showSettings(); }), matchWrap(dp(8)));
+        }
+
+        if (Store.running(this)) { // a runner's time comes from their own pace: no weights or FTP here
+            for (int i = 1; i < ride.getChildCount(); i++) ride.getChildAt(i).setVisibility(View.GONE);
+            ride.addView(text("Comfortable 5 km time: at a pace you could chat at. It sets the time shown for each run.", 14, DIM, false));
+            EditText easy = easyInput(Store.easy5k(this));
+            ride.addView(field("Minutes:seconds", easy));
+            ride.addView(button("Save time", GREY, v -> toast(setEasy(easy.getText().toString()) ? "Saved" : "Enter a time between 17:00 and 75:00.")), matchWrap(dp(8)));
+        }
+
+        final boolean onFoot = Store.running(this);
+        LinearLayout me = hbox();
+        me.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView face = face(onFoot, worn(onFoot));
+        if (face != null) me.addView(face, new LinearLayout.LayoutParams(dp(72), dp(72)));
+        me.addView(button(onFoot ? "Choose Runner" : "Choose Rider", GREY, v -> chooseRider(onFoot)), weight(dp(8)));
+        ride.addView(me, matchWrap(dp(10)));
 
         Switch tell = new Switch(this);
         tell.setText("Report which trainer worked");
@@ -1244,7 +1410,14 @@ public final class MainActivity extends Activity {
         about.addView(button("About, privacy and credits", GREY, v -> showAbout()));
         about.addView(button("Delete my data", GREY, v -> deleteData()), matchWrap(dp(8)));
         Runnable rides = ridesCard(col), newer = updateCard(col, true);
-        updater = () -> { rides.run(); newer.run(); };
+        updater = () -> {
+            rides.run();
+            newer.run();
+            RideService s = RideService.instance;
+            StringBuilder who = new StringBuilder();
+            if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
+            groupNow.setText(who.length() > 0 ? "Here now: " + who : s == null || s.group == null ? "" : s.group.status);
+        };
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
     }
@@ -1316,6 +1489,18 @@ public final class MainActivity extends Activity {
     }
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
+        if (RideRecord.ask(this) && !riding()) { // connected before there was a record: nothing is sent until they answer
+            LinearLayout record = card(col, "New: keep a record of your rides?");
+            record.addView(text(RECORD, 14, DIM, false));
+            LinearLayout answer = hbox();
+            for (boolean yes : new boolean[]{true, false}) answer.addView(button(yes ? "Yes, keep it" : "No thanks", yes ? GREEN : GREY, v -> {
+                RideRecord.choose(this, yes);
+                syncRecord();
+                showSettings();
+            }), weight(dp(4)));
+            record.addView(answer, matchWrap(dp(8)));
+        }
+
         LinearLayout strava = card(col, "Strava");
         p.edit().remove("strava_athlete").apply(); // older versions kept the name; Strava allows seven days
         boolean on = Strava.connected(this), byServer = !Strava.server(this).isEmpty();
@@ -1328,7 +1513,7 @@ public final class MainActivity extends Activity {
         auto.setChecked(p.getBoolean("strava_auto", true));
         auto.setOnCheckedChangeListener((b, yes) -> p.edit().putBoolean("strava_auto", yes).apply());
         strava.addView(auto, matchWrap(dp(8)));
-        if (!on || byServer) { // the record needs the sign-in through the ride server, which is how it knows who you are
+        if (on ? byServer : !RideRecord.choice(this).isEmpty()) { // the record needs the sign-in through the ride server, which is how it knows who you are
             Switch record = new Switch(this);
             record.setText("Keep a record of my rides under my Strava ID");
             record.setTextColor(TEXT);
@@ -1388,8 +1573,16 @@ public final class MainActivity extends Activity {
         }).start()), matchWrap(dp(8)));
     }
 
+    /** Whether the ride record is wanted is asked once, before the first sign-in; an earlier answer stays as it was. */
     private void connectStrava() {
-        if (!"no".equals(RideRecord.choice(this))) RideRecord.choose(this, true); // the switch above the button was on
+        if (!RideRecord.choice(this).isEmpty()) { signIn(); return; }
+        new AlertDialog.Builder(this).setTitle("Keep a record of your rides?").setMessage(RECORD + " You can change your answer in Settings.")
+                .setPositiveButton("Yes, keep it", (d, x) -> { RideRecord.choose(this, true); signIn(); })
+                .setNegativeButton("No thanks", (d, x) -> { RideRecord.choose(this, false); signIn(); })
+                .show();
+    }
+
+    private void signIn() {
         String server = getString(R.string.strava_server);
         toast("Opening Strava…");
         new Thread(() -> {

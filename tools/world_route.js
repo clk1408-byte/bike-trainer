@@ -1,3 +1,4 @@
+let PRACTICE=false; // "Try it": a plain ride, with none of the surprises
 {
 const $=i=>document.getElementById(i),T=window.THREE;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};

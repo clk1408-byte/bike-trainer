@@ -45,6 +45,11 @@ jobs:
           name: screens
           path: shots
           retention-days: 30
+      - name: TEMPORARY pictures to the branch
+        if: always() && github.ref == 'refs/heads/claude/project-thread-uwwoue'
+        run: |
+          mkdir -p phone-shots && cp shots/1-home.png shots/1b-home-lower.png shots/9-settings.png shots/22-try-choose.png shots/26-connect-box.png shots/2-workout.png shots/result.txt phone-shots/ 2>/dev/null || true
+          git add -f phone-shots && git -c user.name=bike-trainer-bot -c user.email=bike-trainer-bot@users.noreply.github.com commit -qm "TEMPORARY phone pictures" && git pull -q --rebase origin claude/project-thread-uwwoue && git push -q origin HEAD:claude/project-thread-uwwoue
       - name: Save pictures
         if: always() && github.ref == 'refs/heads/main'
         run: |
