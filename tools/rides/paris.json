@@ -1,0 +1,29 @@
+{
+ "ride": "paris",
+ "name": "Paris along the Seine",
+ "version": 1,
+ "length_km": 18.3,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "the banks of the Seine on a sunny car-free Sunday",
+ "season": "summer",
+ "line": {
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "France",
+  "ground": "level with the way beside it; the Chaillot hill by hand; heights from a recorded run",
+  "map": "OpenStreetMap, through Overture Maps",
+  "houses": "Overture Maps; heights from the mapped floors",
+  "trees": "plane trees placed by rule",
+  "satellite": "none",
+  "photos": "looked at only, none in the app",
+  "height_datum": "sea level"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {}
+}

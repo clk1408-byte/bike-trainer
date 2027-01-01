@@ -1,0 +1,238 @@
+"""Paris along the Seine: a recorded run, closed along the river -> the app's ride files.
+python3 tools/paris/build.py tools/paris/run.csv OVERTURE.pkl DRAFT_TOOLS_DIR OUT_DIR   (tools/ on PYTHONPATH)
+run.csv: lat, lon, height above the sea, a point about every 150 m. OVERTURE.pkl: made by tools/paris/fetch.py.
+Positions in the output are metres (x east, z south). Heights are above the river."""
+import json, math, pickle, random, sys, zlib
+import numpy as np, cv2, shapely
+from shapely.ops import unary_union, transform
+from scipy.spatial import cKDTree
+from scipy.ndimage import uniform_filter1d, gaussian_filter
+SRC, OV, DRAFT, OUT = sys.argv[1:5]
+sys.path.insert(0, DRAFT); import geo, pack
+
+RIVER = 27.0   # the Seine, metres above the sea
+G = np.loadtxt(SRC, delimiter=",")
+fr = geo.Frame(G[0, 0], G[0, 1]); rnd = random.Random(83)
+def xz(la, lo): return np.asarray(fr.xz(np.asarray(la, float), np.asarray(lo, float)))
+def at1(la, lo): return xz([la], [lo])[0]
+ov = pickle.load(open(OV, "rb"))
+def metres(w): return transform(lambda x, y: tuple(xz(y, x).T), shapely.from_wkb(w))
+def dense(q, step):
+    D = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s = np.arange(0, D[-1], step)
+    return np.c_[np.interp(s, D, q[:, 0]), np.interp(s, D, q[:, 1])], s
+
+# ---- the line: the run's points, drawn onto the mapped streets where one runs the same way close by
+roads = []
+for r in ov["road"]:
+    if r["subtype"] == "road": roads.append((r, metres(r["wkb"])))
+seg_a, seg_b = [], []
+for r, g in roads:
+    if r["class"] not in ("trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "pedestrian"): continue
+    if "tunnel" in str(r.get("road_flags")): continue
+    q = np.array(g.coords)
+    seg_a.extend(q[:-1]); seg_b.extend(q[1:])
+A, B = np.array(seg_a), np.array(seg_b); V = B - A; L2 = (V ** 2).sum(1) + 1e-9
+mid = cKDTree((A + B) / 2)
+g = xz(G[:, 0], G[:, 1]); gd = np.r_[0, np.cumsum(np.hypot(*np.diff(g, axis=0).T))]
+s = np.arange(0, gd[-1], 5.0); P = np.c_[np.interp(s, gd, g[:, 0]), np.interp(s, gd, g[:, 1])]
+alt = np.interp(s, gd, G[:, 2]); n = len(P)
+off = np.zeros_like(P); hit = np.zeros(n, bool)
+for i, p in enumerate(P):
+    d = P[(i + 4) % n] - P[i - 4]; d /= np.linalg.norm(d) + 1e-9
+    c = mid.query_ball_point(p, 120)
+    if not c: continue
+    a, v = A[c], V[c]; u = np.clip(((p - a) * v).sum(1) / L2[c], 0, 1); q = a + v * u[:, None]
+    dist = np.hypot(*(q - p).T); cos = np.abs(v @ d) / np.sqrt(L2[c]); ok = (dist < 14) & (cos > .9)
+    if ok.any(): j = np.where(ok)[0][np.argmin(dist[ok])]; off[i] = q[j] - p; hit[i] = True
+for c in (0, 1):
+    w = np.flatnonzero(hit); off[:, c] = uniform_filter1d(np.interp(np.arange(n), w, off[w, c]), 15, mode="wrap")
+Q = P + off
+for _ in range(3): Q = np.c_[uniform_filter1d(Q[:, 0], 5, mode="wrap"), uniform_filter1d(Q[:, 1], 5, mode="wrap")]
+C, D = dense(np.r_[Q, Q[:1]], 5.0); n = len(C); L = float(D[-1])
+H = uniform_filter1d(np.interp(D, np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))], alt), 25, mode="wrap") - RIVER
+H = np.maximum(H, 3.5)
+onT = cKDTree(C)
+print("length %.0f m, on mapped streets %d%%" % (L, 100 * hit.mean()))
+
+# ---- the river and its basins
+water = []
+for r in ov["water"]:
+    if r["subtype"] not in ("river", "water", "canal"): continue
+    q = metres(r["wkb"])
+    if q.geom_type in ("Polygon", "MultiPolygon") and q.area > 1500 and q.distance(shapely.LineString(C[::10])) < 1500: water.append(q)
+river = unary_union(water).buffer(0)
+polys = list(river.geoms) if river.geom_type == "MultiPolygon" else [river]
+lo = C.min(0) - 2000; hi = C.max(0) + 2000
+def mask(res, geoms):
+    m = np.zeros((int((hi[1] - lo[1]) / res) + 2, int((hi[0] - lo[0]) / res) + 2), np.uint8)
+    for q in geoms:
+        cv2.fillPoly(m, [np.round((np.array(q.exterior.coords) - lo) / res).astype(np.int32)], 1)
+        for h in q.interiors: cv2.fillPoly(m, [np.round((np.array(h.coords) - lo) / res).astype(np.int32)], 0)
+    return m
+WS = 3.0; wet = mask(WS, polys)
+def look(m, res, X, Z):
+    i = np.clip(((X - lo[0]) / res).astype(int), 0, m.shape[1] - 1); j = np.clip(((Z - lo[1]) / res).astype(int), 0, m.shape[0] - 1); return m[j, i] > 0
+
+# ---- the land: level with the way beside it, and the Chaillot hill at Trocadero
+CS = 20.0
+gx = np.arange(lo[0], hi[0] + CS, CS); gz = np.arange(lo[1], hi[1] + CS, CS); GX, GZ = np.meshgrid(gx, gz)
+_, k = onT.query(np.c_[GX.ravel(), GZ.ravel()], k=1); land = gaussian_filter(H[np.minimum(k, n - 1)].reshape(GX.shape), 4)
+hill = at1(48.86300, 2.28700)
+land = np.maximum(land, 7 + 27 * np.clip((430 - np.hypot(GX - hill[0], GZ - hill[1])) / 230, 0, 1))
+def land_at(X, Z):
+    i = np.clip((X - lo[0]) / CS, 0, len(gx) - 1.001); j = np.clip((Z - lo[1]) / CS, 0, len(gz) - 1.001); a = i.astype(int); b = j.astype(int); u = i - a; v = j - b
+    return (land[b, a] * (1 - u) + land[b, a + 1] * u) * (1 - v) + (land[b + 1, a] * (1 - u) + land[b + 1, a + 1] * u) * v
+class Ground:
+    fine = []
+    def grid(s, x0, z0, nx, nz, step):
+        X, Z = np.meshgrid(x0 + np.arange(nx) * step, z0 + np.arange(nz) * step); return np.where(look(wet, WS, X, Z), -1.5, land_at(X, Z)).astype("f4")
+    def above(s, *a): return None
+class Cover:
+    def grid(s, x0, z0, nx, nz, step):
+        X, Z = np.meshgrid(x0 + np.arange(nx) * step, z0 + np.arange(nz) * step); return np.where(look(wet, WS, X, Z), 80, 50).astype("u1")
+onbr = look(wet, WS, C[:, 0], C[:, 1])
+br = [(float(D[a]), float(D[b - 1])) for a, b in np.flatnonzero(np.diff(np.r_[0, onbr.astype(np.int8), 0])).reshape(-1, 2) if D[b - 1] - D[a] > 30]
+print("the way crosses the water at", [(round(a), round(b)) for a, b in br])
+plain = pack.terrain
+def terrain(ground, rd, wet_, x0, z0, m, step):
+    h, d = plain(ground, rd, wet_, x0, z0, m, step)
+    X, Z = np.meshgrid(x0 + np.arange(m) * step, z0 + np.arange(m) * step)
+    return np.where(look(wet, WS, X, Z), -1.5, h), d   # the water stays level right up to the quay walls, and under the bridges
+pack.terrain = terrain
+
+# ---- the draft tool writes the ground; the line, its height and width are ours
+class Line: lap = C; laps = 1
+class Ctx:
+    route = Line(); data = {"elevation": Ground(), "landcover": Cover()}; credits = []; name = "Paris along the Seine"
+    def note(s, t): print(t)
+    sources = []
+pack.course = lambda ctx, osm: (C, H, np.full(n, 7.0), [{"bridge": "yes"} if onbr[i] else {} for i in range(n)], [""] * n, True, "ours")
+class Osm:
+    def __init__(s, ctx): s.ways, s.points, s.nodes = [], [], {}
+    def lines(s, f): return []
+    def areas(s, f): return []
+pack.Osm = Osm
+pack.extras = lambda ctx, osm, road_, C_, D_, tags, names: ({"signs": [], "decks": [[round(a, 1), round(b, 1)] for a, b in br]}, [])
+pack.life = lambda ctx, osm, road_, C_, D_, W_, tags, loop: ({}, {})
+ride, mp, scan, summary, _ = pack.build(Ctx(), tree_room=0)
+
+def flat(q): return [round(float(v), 1) for v in np.asarray(q).ravel()]
+# ---- the quay walls: the water's edge, with the land's height at each corner
+walls = []
+edge = river.buffer(-9.0)   # the walls stand a little out in the water, hiding the slope of the ground behind them
+for q in (edge.geoms if edge.geom_type == "MultiPolygon" else [edge]):
+    for ring in [shapely.geometry.polygon.orient(q).exterior, *shapely.geometry.polygon.orient(q).interiors]:
+        p = np.array(shapely.segmentize(ring.simplify(2.5), 25).coords); d, j = onT.query(p)
+        run = []
+        top = np.where(d < 60, np.minimum(land_at(p[:, 0], p[:, 1]), H[np.minimum(j, n - 1)]), land_at(p[:, 0], p[:, 1]))
+        for i in range(len(p)):
+            if d[i] < 900: run += [round(float(p[i, 0]), 1), round(float(p[i, 1]), 1), round(float(top[i]), 2)]
+            if (d[i] >= 900 or i == len(p) - 1) and run:
+                if len(run) > 3: walls.append(run)
+                run = []
+
+# ---- the bridges: the named ones, from where their carriageways cross the water
+by = {}
+for r, g_ in roads:
+    nm = r["name"] or ""
+    if nm.startswith(("Pont", "Passerelle")) and g_.intersects(river): by.setdefault(nm.split(" - ")[0], []).append(np.array(g_.coords))
+bridges = []
+for nm, l in by.items():
+    q = np.concatenate([dense(x, 3.0)[0] for x in l if len(x) > 1 and np.hypot(*np.diff(x, axis=0).T).sum() > 3])
+    c = q.mean(0); u = np.linalg.svd(q - c)[2][0]; v = np.array([-u[1], u[0]])
+    t = np.arange(((q - c) @ u).min() - 60, ((q - c) @ u).max() + 60, 2.0); side = float(np.median((q - c) @ v))
+    over = look(wet, WS, *(c + t[:, None] * u + side * v).T)
+    if not over.any() or onT.query(c)[0] > 1600: continue
+    t0, t1 = t[over].min() - 4, t[over].max() + 4
+    a, b = c + u * t0 + v * side, c + u * t1 + v * side
+    wid = float(np.clip(np.percentile((q - c) @ v, 97) - np.percentile((q - c) @ v, 3) + 5, 9, 36))
+    kind = "birhakeim" if "Bir" in nm else "foot" if nm.startswith("Passerelle") or "Arts" in nm else "alexandre" if "Alexandre" in nm else "stone"
+    mine = onT.query(c + np.linspace(t0, t1, 12)[:, None] * u + side * v)[0].max() < 25   # the way itself goes over it
+    bridges.append([kind, int(mine)] + flat([a, b]) + [round(wid, 1), round(float(land_at(*a)), 1), round(float(land_at(*b)), 1)])
+    print("  bridge", nm, kind, round(float(np.hypot(*(b - a)))), "m", "(ridden)" if mine else "")
+
+# ---- the buildings at their mapped places
+tower = at1(48.858370, 2.294481); chaillot = at1(48.86225, 2.28790)   # the parvis between the two wings, drawn by hand
+STONE = [0xe6dcc4, 0xddd0b4, 0xeae3d2, 0xd8c9aa, 0xe2d6bd, 0xcfc4ac]; ZINC = [0x7d858d, 0x6f7780, 0x8a9096, 0x666d77]
+blocks = []
+parents = {q.get("building_id") for q in ov["part"]}
+for b in ov["building"]:
+    if b["id"] in parents: pass
+    q = metres(b["wkb"])
+    if q.geom_type == "MultiPolygon": q = max(q.geoms, key=lambda x: x.area)
+    p = np.array(q.exterior.coords)[:-1]; c = p.mean(0); area = q.area
+    if len(p) < 3 or np.hypot(*(c - tower)) < 95 or np.hypot(*(c - chaillot)) < 150: continue   # those are drawn by hand in tools/world_paris.js
+    d = onT.query(p)[0].min()
+    h = b.get("height") or ((b.get("num_floors") or 0) * 3.1 + 2 if b.get("num_floors") else None)
+    if d < 5.5 or d > 1400 and not (h and h > 45): continue
+    if area < 60 or look(wet, WS, c[0], c[1]) and area < 400: continue
+    seed = zlib.crc32(b["id"].encode())
+    h = h or (3.5 + seed % 2 if area < 120 else 16 + seed % 6)
+    if d > 130:   # farther off: one simple shape each, the big ones only
+        if area < (260 if d < 500 else 900) and h < 45: continue
+        p = cv2.boxPoints(cv2.minAreaRect(p.astype(np.float32))).astype(float)
+    else:
+        p = np.array(q.simplify(1.6).exterior.coords)[:-1]
+        if len(p) > 20: p = p[:: len(p) // 20 + 1]
+    if len(p) < 3: continue
+    x, y = p.T
+    if np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)) < 0: p = p[::-1]
+    modern = h > 40
+    roof = int(11 < h < 30 and area > 90 and np.hypot(*(c - chaillot)) > 230)   # the slate roofs of the old streets
+    col = [0x9db2c2, 0xb9bfc2, 0x8fa0ae][seed % 3] if modern else STONE[seed % len(STONE)]
+    blocks.append([round(float(h), 1), col, ZINC[seed % 4] if roof else 0xb9b2a4, 3 if d <= 130 else 1, roof] + flat(p))
+
+# ---- parks and gardens
+green = []
+for r in ov["green"]:
+    if r["class"] not in ("park", "garden", "grass", "village_green", "recreation_ground", "meadow") and r["subtype"] not in ("park",): continue
+    q = metres(r["wkb"])
+    for p in (q.geoms if q.geom_type == "MultiPolygon" else [q] if q.geom_type == "Polygon" else []):
+        if p.area < 150 or onT.query(np.array(p.exterior.coords))[0].min() > 500: continue
+        p = p.simplify(2.0).difference(river)
+        for p_ in (p.geoms if p.geom_type == "MultiPolygon" else [p]):
+            if p_.geom_type == "Polygon" and p_.area > 120: green.append([flat(np.array(x.coords)[:-1]) for x in [p_.exterior, *p_.interiors] if len(x.coords) > 3])
+
+# ---- plane trees: rows along both sides of the way, and dotted through the parks
+built = np.zeros((int(hi[1] - lo[1]) + 2, int(hi[0] - lo[0]) + 2), np.uint8)
+for r_ in blocks: cv2.fillPoly(built, [np.round(np.array(r_[5:]).reshape(-1, 2) - lo).astype(np.int32)], 1); cv2.polylines(built, [np.round(np.array(r_[5:]).reshape(-1, 2) - lo).astype(np.int32)], True, 1, 5)
+for r, g_ in roads:
+    if r["class"] in ("trunk", "primary", "secondary", "tertiary", "residential", "pedestrian") and "tunnel" not in str(r.get("road_flags")):
+        cv2.polylines(built, [np.round(np.array(g_.coords) - lo).astype(np.int32)], False, 1, 8)
+clear = [(tower, 100), (at1(48.86005, 2.29215), 40), (at1(48.86100, 2.28990), 70), (chaillot, 140), (at1(48.85925, 2.29310), 14)]
+trees = []
+def plant(q, k=0):
+    if look(built, 1.0, q[0], q[1]) or look(wet, WS, q[0], q[1]) or onT.query(q)[0] < 7 or any(np.hypot(*(q - c)) < r for c, r in clear): return
+    t = np.hypot(*(q - tower))   # the tower stands clear of the trees: a thin row by the quay, open ground behind
+    if t < 650 and (onT.query(q)[0] > 11 or rnd.random() < .4): return
+    trees.extend([round(float(q[0]), 1), round(float(q[1]), 1), k])
+for i in range(0, n, 2):
+    if onbr[i]: continue
+    t = C[(i + 2) % n] - C[i - 2]; t = t / (np.linalg.norm(t) or 1); right = np.array([-t[1], t[0]])
+    for o in (-8.5, 8.5, -15, 15):
+        if abs(o) > 10 and i % 4: continue
+        plant(C[i] + right * (o + rnd.uniform(-.6, .6)) + t * rnd.uniform(-1, 1))
+for g_ in green:
+    q = np.array(g_[0]).reshape(-1, 2); poly = shapely.Polygon(q)
+    if not poly.is_valid or onT.query(q)[0].min() > 220: continue
+    x0, z0, x1, z1 = poly.bounds
+    for x in np.arange(x0 + 4, x1, 16.0):
+        for z in np.arange(z0 + 4, z1, 16.0):
+            p = np.array([x + rnd.uniform(-2, 2), z + rnd.uniform(-2, 2)])
+            if poly.contains(shapely.Point(p)) and onT.query(p)[0] < 250: plant(p, 1)
+
+marks = {k: flat(at1(*v)) for k, v in {"tower": (48.858370, 2.294481), "fountain": (48.86100, 2.28990), "chaillot": (48.86225, 2.28790), "carousel": (48.85925, 2.29310)}.items()}
+ride.update(name="Paris along the Seine", theme="the banks of the Seine on a sunny car-free Sunday", season="summer", version=1,
+            road={"edge": [[0, round(L + 10, 1), "none"]], "centre": [[0, round(L + 10, 1), "none"]], "gaps": []},
+            half=[500] * len(ride["pts"]), lane=1.5, weekend={"ends": []},
+            fine=[[round(L - .1, 1), round(L - .1, 1)], [round(L - 4, 1), round(L, 1)]],   # where the people on the way turn round
+            paris={"walls": walls, "bridges": bridges, "blocks": blocks, "green": green, "trees": trees, "marks": marks,
+                   "over": [[round(a), round(b)] for a, b in br]})
+ride["props"] = {"signs": [], "bare": [], "decks": [[round(a, 1), round(b, 1)] for a, b in br], "rails": [], "wires": []}
+mp["build"], mp["roads"], mp["areas"], mp["names"] = [], [], [], []
+mp.pop("life", None)
+mp["credit"] = "Map data: OpenStreetMap contributors, ODbL. Buildings, water and streets: Overture Maps Foundation, ODbL."
+open(OUT + "/paris-scan.bin", "wb").write(scan); ride["scan"] = "paris-scan.bin"
+for name, o in (("paris.json", ride), ("paris-map.json", mp)):
+    open(OUT + "/" + name, "w").write(json.dumps(o, ensure_ascii=False, separators=(",", ":")))
+print("buildings %d, walls %d, bridges %d, green %d, trees %d, scan %.1f MB" % (len(blocks), len(walls), len(bridges), len(green), len(trees) // 3, len(scan) / 1e6))
