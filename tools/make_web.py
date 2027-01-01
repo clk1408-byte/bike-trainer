@@ -14,6 +14,18 @@ sub('</style></head><body class="app">', '</style></head><body class="app">\n' +
 VERSION = rd("android/version.txt").strip()
 PAGE = hashlib.sha256((VERSION + h + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js")).encode()).hexdigest()[:6]
 sub('<script src="three.min.js"></script>', "<script>window.LAPTOP=1;window.BUILD='%s';window.VERSION='%s';\n" % (PAGE, VERSION) + rd("web/core.js") + rd("web/ride.js") + rd("web/move.js") + '</script>\n<script src="three.min.js"></script>')
+# what search engines and shared links show. After PAGE, so that a change of wording is not a new version of the app. SITE is the
+# main address: the old one (GitHub Pages) serves these same files, and this points search engines to the new one without
+# moving anybody, whose saved rides are at the old address
+SITE = "https://gpxrideworld.com/"
+TITLE = "GPX Ride World: free indoor cycling and running on real routes around the world"
+ABOUT = "Ride and run real routes indoors with a smart trainer or treadmill, on a laptop or Android phone. A free community app, never for sale. No ads, no account."
+def head(url, title, text):
+    meta = (("property", "og:type", "website"), ("property", "og:site_name", "GPX Ride World"), ("property", "og:url", url), ("property", "og:title", title),
+            ("property", "og:description", text), ("property", "og:image", SITE + "share.jpg"), ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
+            ("property", "og:image:alt", "GPX Ride World: pictures of rides in Amsterdam, Mallorca, Banff and Bolivia"), ("name", "twitter:card", "summary_large_image"))
+    return '<meta name="description" content="%s"><link rel="canonical" href="%s">' % (text, url) + "".join('<meta %s="%s" content="%s">' % m for m in meta)
+sub("<title>GPX Ride World</title>", "<title>%s</title>" % TITLE + head(SITE, TITLE, ABOUT))
 sub("new T.WebGLRenderer({canvas:$('view')", "new T.WebGLRenderer({powerPreference:'high-performance',canvas:$('view')")
 open(OUT + "index.html", "w", encoding="utf-8").write(h)
 RIDES = sorted(f[:-5] for f in os.listdir(R + "tools/rides") if f.endswith(".json"))
@@ -22,7 +34,8 @@ MUSIC = [k for k in RIDES if os.path.exists(R + W + k + "-music.json")]   # song
 files = ["three.min.js"] + sorted(f for f in os.listdir(R + W) if f.startswith("pic-")) + [k + e for k in RIDES for e in (".json", "-map.json", "-scan.bin")] + [k + "-up.json" for k in UP] + [k + "-music.json" for k in MUSIC] + ["riders/" + f for f in sorted(os.listdir(R + W + "riders"))]
 os.makedirs(OUT + "riders", exist_ok=True)
 for f in files: shutil.copyfile(R + W + f, OUT + f)
-shutil.copyfile(R + "android/assets/about.html", OUT + "about.html"); files.append("about.html")
+about = rd("android/assets/about.html"); assert about.count("<title>About GPX Ride World</title>") == 1
+open(OUT + "about.html", "w", encoding="utf-8").write(about.replace("</title>", "</title>" + head(SITE + "about", "About GPX Ride World", "What GPX Ride World works with, your privacy, deleting your data, and sources and credits."), 1)); files.append("about.html")
 json.dump({"name": "GPX Ride World", "short_name": "Ride World", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#1a407e", "theme_color": "#174a8c",
            "icons": [{"src": "ride-%d.png" % n, "sizes": "%dx%d" % (n, n), "type": "image/png"} for n in (192, 512)] + [{"src": "ride-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, open(OUT + "manifest.json", "w"), indent=1)
 art = sorted(os.listdir(R + "web/art"))   # icons and opening picture, from tools/make_art.py
@@ -44,8 +57,14 @@ except (OSError, ValueError): had = None
 if had != PAGE: open(OUT + "build.json", "w").write(json.dumps({"page": PAGE, "build": None}) + "\n")
 # the move to gpxrideworld.com, which Cloudflare serves from this folder: the page that receives a rider's things, and the sign
 # that the new address is live, which the old one is allowed to read
-shutil.copyfile(R + "web/move.html", OUT + "move.html")
+move = rd("web/move.html"); assert move.count("<title>") == 1
+open(OUT + "move.html", "w", encoding="utf-8").write(move.replace("<title>", '<meta name="robots" content="noindex"><title>'))
 open(OUT + "moved.json", "w").write('{"app":"gpx-ride-world"}\n')
 open(OUT + "_headers", "w").write("/moved.json\n  Access-Control-Allow-Origin: https://clk1408-byte.github.io\n  Cache-Control: no-store\n")
 open(OUT + ".nojekyll", "w").close()
+# for search engines (not part of the offline copy). Cloudflare serves about.html as /about.
+shutil.copyfile(R + "tools/share.jpg", OUT + "share.jpg")
+open(OUT + "robots.txt", "w").write("User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n" % SITE)
+open(OUT + "sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                     + "".join("<url><loc>%s</loc></url>\n" % (SITE + p) for p in ("", "about")) + "</urlset>\n")
 print("docs: %d KB, version %s" % (sum(os.path.getsize(OUT + f) for f in files) // 1024, v))
