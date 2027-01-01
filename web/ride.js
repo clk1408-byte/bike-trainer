@@ -543,12 +543,13 @@ const App = (() => {
 
   // ---- the summary of a ride, as on the phone ----
   // after a ride it heads the home page; from History it opens in a window over it, so the page stays where it was
+  let freshRide = 0;
   function summary(r, pop) {
     const e = pop ? document.createElement('dialog') : $id('s-sum'), m = C.summary(r.samples), p = C.plan(...r.plan), hr = m.avgHr > 0 ? m.avgHr + ' (max ' + m.maxHr + ')' : '–';
     e.innerHTML = '<header><div><h2></h2><p class="hint"></p></div><button>Close</button></header>' + (p.steps.length > 1 ? chart(p, -1, r.samples.reduce((t, s) => { if (s[7] >= 0 && s[7] < p.total) t[s[7]] = s[1]; return t; }, Array(p.total).fill(0)), r.ftp) : '') + '<div class="tiles"></div>';
     e.querySelector('h2').textContent = r.name; e.querySelector('.hint').textContent = when(r.start) + (r.plan[0] !== r.name ? ' · ' + r.plan[0] : ''); e.querySelector('button').onclick = () => pop ? e.close() : e.hidden = true;
     for (const [n, v] of r.run ? [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average pace (/km)', C.pace(m.distM / m.movingS * 3.6)], ['Heart rate', hr]] : [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average power (W)', m.avgWatts], ['Normalized (W)', m.normWatts], ['Max power (W)', m.maxWatts], ['Work (kJ)', m.kj], ['Cadence (rpm)', m.avgCadence > 0 ? m.avgCadence : '–'], ['Heart rate', hr]]) { const s = document.createElement('span'), b = document.createElement('b'), l = document.createElement('small'); b.textContent = v; l.textContent = n; s.append(b, l); e.querySelector('.tiles').append(s); }
-    if (!pop) { e.hidden = false; return; }
+    if (!pop) { e.hidden = false; freshRide = r.start; App.rides().then(l => { const c = window.badges.card(JSON.parse(l), () => window.badges.open(r.run)); if (c && !e.hidden && e.isConnected) e.append(c); }).catch(x => note('badges: ' + x.message)); return; }
     e.id = 'ride'; e.setAttribute('aria-label', r.name); e.addEventListener('close', () => e.remove()); document.body.append(e); e.showModal();
   }
 
@@ -674,7 +675,7 @@ const App = (() => {
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if ($id('join') || $id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('join') || $id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('badges') && !$id('badges').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
@@ -708,6 +709,7 @@ const App = (() => {
       return JSON.stringify(j);
     },
     /* a world was picked; "same" when it is the one already on the screen */
+    async rides() { const at = Object.values(read('laps')).flat().concat(read('laplog').list || []).map(l => l.at); return JSON.stringify((await rides.all()).map(x => { const o = C.record(x, at); if (o && x.start === freshRide) o.fresh = true; return o; }).filter(Boolean)); },
     chosen(same) { if (!trying) return; trying = false; if (same && S.route) start(); else { S.route = null; queued = true; } },
     press, covered: () => !panel.hidden || !live.hidden /* the home page or the numbers: nothing to draw behind them */, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, before, saved: k => S.back && S.back.place && S.back.place[6] === k ? S.back.place[0] : 0, // otherwise at the start line
     route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); S.route.loop = !!j.loop; } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },

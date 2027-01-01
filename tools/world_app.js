@@ -1,6 +1,6 @@
 /* ---------- Inside the Android app: RideService owns the ride, this page draws it ---------- */
 const APP=(()=>{
-  let A={},at=0,shown='',rode=false,asked=0,wait=false; // wait: no world yet, none has been chosen
+  let A={},at=0,shown='',rode=false,asked=0,badges=0,wait=false; // wait: no world yet, none has been chosen
   const keys=document.createElement('div');keys.id='keys';
   keys.innerHTML=(window.LAPTOP?'<button data-p="worlds" class="pre">Back</button>':'')+'<button data-p="worlds" class="go" id="kw" hidden>Back</button><button data-p="numbers" class="pre">'+(window.LAPTOP?'Home':'Back')+'</button><button data-p="start" class="pre main">Start ride</button><button id="lb" class="pre">Leaderboard</button>'
     +'<button data-p="easier" class="go">Easier</button><span id="level" class="go"></span><button data-p="harder" class="go">Harder</button>'
@@ -150,7 +150,7 @@ const APP=(()=>{
     try{A=JSON.parse(App.state())}catch(e){return}at=performance.now();RIVAL.update(A,R?rkey():'',time);VELO.update(A,at);STADIUM.update(A);track.hidden=track.disabled=!A.run;{const v=$('pick').querySelector('[value=velodrome]');v.hidden=v.disabled=!!A.run}
     if(!A.run&&!A.riding&&pick==='athens'&&R&&!loadingRide&&!leaving){leaving=true;choose('champlain').catch(e=>console.warn(e)).finally(()=>leaving=false)}
     if(A.run&&!A.riding&&pick==='velodrome'&&R&&!loadingRide&&!leaving){leaving=true;choose('champlain').catch(e=>console.warn(e)).finally(()=>leaving=false)}
-    if(A.riding)PICKER.close();else if(A.choose>asked){asked=A.choose;PICKER.open(A.me,A.run)}
+    if(A.riding)PICKER.close();else if(A.choose>asked){asked=A.choose;PICKER.open(A.me,A.run);if(A.badges>badges){badges=A.badges;BADGES.open(A.run)}}
     /* a world chosen in the picker loads itself; this is for going to the road, or a ride, without having chosen: the last one */
     if(wait){if(R||loadingRide)wait=false;else if(!PICKER.up()&&(A.riding||!A.setup&&!A.choose)){wait=false;$('pick').dispatchEvent(new Event('change'))}}
     const on=!!A.riding;if(rode&&!on&&R){seek(0);const s=LOOK.speed;if(s.n)console.log('This ride: '+s.mean.toFixed(0)+' frames a second on average, lowest '+s.low.toFixed(0)+', detail '+s.level+' of '+s.of)}if(on&&!rode)LOOK.speed.reset();showSpeed();rode=on;document.body.classList.toggle('riding',on);

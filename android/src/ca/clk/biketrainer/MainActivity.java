@@ -992,6 +992,14 @@ public final class MainActivity extends Activity {
             tiles(col, "Cadence (rpm)", r.avgCadence > 0 ? r.avgCadence + "" : "–", "Heart rate", beat);
         }
 
+        if (fresh && !RideService.demo) { // what this ride earned, if anything
+            final LinearLayout won = vbox();
+            col.addView(won, matchWrap(dp(12)));
+            won.addView(new BadgeCard(this, f.getName(), () -> {
+                if (won.getChildCount() == 1) won.addView(button("See all badges", GREY, v -> { showWorld(); world.showBadges(); }), matchWrap(dp(8)));
+            }), matchWrap(0));
+        }
+
         LinearLayout strava = card(col, "Strava");
         final long id = meta.optLong("strava_id", 0);
         final TextView st = text("", 15, DIM, false);

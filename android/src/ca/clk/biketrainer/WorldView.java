@@ -42,12 +42,13 @@ import java.util.Map;
 @SuppressLint({"SetJavaScriptEnabled", "ViewConstructor"})
 final class WorldView extends WebView {
     static final int PICK_FILE = 7;
-    private static final String HOST = "ride.invalid"; // never leaves the phone: every request is answered below
+    static final String HOST = "ride.invalid"; // never leaves the phone: every request is answered below
 
     private final MainActivity activity;
     World route;                          // the route shown, ready for Start
     private volatile String state = "{}";
     private int asked;                    // how often the world picker was asked for
+    private int badges;                   // and the badge page, over it
     private ValueCallback<Uri[]> picking;
     private boolean dead;
 
@@ -137,6 +138,9 @@ final class WorldView extends WebView {
     /** "Choose a route": the page opens its picker of worlds. */
     void chooseWorld() { asked++; refresh(); }
 
+    /** "See all badges": the picker, with the badge page open over it. */
+    void showBadges() { badges++; chooseWorld(); }
+
     /** "Try it": the same picker, and the ride starts on the world picked. */
     void tryOut() { trying = true; tryNext = false; chooseWorld(); }
 
@@ -150,7 +154,7 @@ final class WorldView extends WebView {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             boolean run = riding ? s.run : Store.running(getContext());
             j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
-            j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
+            j.put("badges", badges).put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
                     .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("pacers", Store.prefs(getContext()).getBoolean("pacer", true)).put("board", Board.now);
             if (s != null && s.untold()) j.put("tell", true);
@@ -233,6 +237,8 @@ final class WorldView extends WebView {
     /** Called by the page, on a background thread. */
     private final class Bridge {
         @JavascriptInterface public String state() { return state; }
+
+        @JavascriptInterface public String rides() { return RideRecord.forBadges(getContext(), null); }
 
         @JavascriptInterface public void press(String what) { ui(() -> activity.worldPress(what)); }
 

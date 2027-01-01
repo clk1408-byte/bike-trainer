@@ -11,7 +11,7 @@ const PICKER=(()=>{
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only.']];
   const ON_FOOT=['parkway','frank-kenny','villeneuve','tremblant','amsterdam','bolivia','bolivia-up']; // pictures with a rider up close have a second one with a runner
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
-  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><button id="w-back">Back</button></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
+  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><span class="top"><button id="w-badges">Badges</button><button id="w-back">Back</button></span></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
   document.body.append(box);
   const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false; // left: the phone went back from the picker to its home screen
   /* every sound the page makes, so the picker can stop them all. Each part wakes its own again with the next picture */
@@ -47,12 +47,15 @@ const PICKER=(()=>{
       c.onclick=()=>go(x.k);
       g.append(c)}
     // a route you brought in yourself (a .gpx or a ride pack) has no picture or figures, only its name
-    for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}}
+    for(const o of $('pick').options){const k=o.value;if(k!=='own'&&!k.startsWith('pack-'))continue;const c=el('button','card'),b=el('span','b');c.dataset.k=k;c.setAttribute('aria-current',k===$('pick').value);b.append(el('b','',o.textContent),el('small','','Your own route'));c.append(b);c.onclick=()=>go(k);g.append(c)}
+    BADGES.mark(g,run)}
+  q('#w-badges').onclick=()=>BADGES.open(run,draw);
+  q('#w-badges').insertAdjacentHTML('afterbegin',BADGES.medal('shine','★','gold',22));
   function go(k){close();const s=$('pick'),same=s.value===k&&!!R;if(App.chosen)App.chosen(same);if(!same){s.value=k;s.dispatchEvent(new Event('change'))}}
-  function open(who,running){me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
-  function close(){box.hidden=true;left=false}
+  function open(who,running){BADGES.close();me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
+  function close(){box.hidden=true;left=false;BADGES.close()}
   q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden){close();e.stopImmediatePropagation()}},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden&&!BADGES.up()){close();e.stopImmediatePropagation()}},true);
   window.worlds={open,close,sounds};
   return{open,close,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
 })();
