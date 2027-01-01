@@ -6,14 +6,14 @@
    On unless switched off: Options, "Sound of the place". Who is near comes from world_hear.js ---------- */
 const PLACE=(()=>{
   /* random numbers of its own: whether the sound is on must not change what happens on the road */
-  let seed=Date.now()>>>0;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};let ac=null,N=null,show=(store.get('placesound')??store.get('carsound'))!==false,tick=0,quiet=1,bird=12,drip=8,horn=90,call=6,ding=0,lately=null;const met=new WeakMap(),roll=new WeakMap(); /* who has made its sound already; who coasts */
+  let seed=Date.now()>>>0;const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};let ac=null,N=null,show=(store.get('placesound')??store.get('carsound'))!==false,tick=0,quiet=1,bird=12,drip=8,horn=90,call=6,ding=0,lately=null,hoof=0,toot=20,wail=100;const met=new WeakMap(),roll=new WeakMap(); /* who has made its sound already; who coasts */
   /* the instruments. ctx may also be an offline one, for the test */
   function make(ctx){const rate=ctx.sampleRate,buf=(sec,fn)=>{const b=ctx.createBuffer(1,rate*sec|0,rate),x=b.getChannelData(0);fn(x);return b},F=(type,f,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q||.7;return n},G=v=>{const n=ctx.createGain();n.gain.value=v;return n},chain=(...l)=>{l.reduce((a,b)=>(a.connect(b),b));return l[l.length-1]};
     const hiss=buf(5,x=>{for(let i=0;i<x.length;i++)x[i]=rnd()*2-1}),
       /* an engine, stroke by stroke: 24 a second, no two quite alike */
       strokes=buf(2,x=>{const n=x.length;for(let k=0;k<48;k++){const at=(k/24+(rnd()-.5)*.003)*rate|0,a=(k%6===0?1:.72)*(.85+.3*rnd());for(const[f,ring,v]of[[72,.03,1],[155,.022,.8],[330,.012,.55],[640,.007,.32],[1180,.004,.14]]){const l=rate*ring*5|0,q=f*(.97+.06*rnd());for(let j=0;j<l;j++)x[(at+j+n)%n]+=.4*a*v*Math.exp(-j/rate/ring)*Math.sin(6.28318*q*j/rate)}}});
     const src=b=>{const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.start(0,rnd()*2);return s},out=G(0),lim=ctx.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=8;chain(out,lim,ctx.destination);
-    const n=src(hiss),water=G(0),wpan=ctx.createStereoPanner?ctx.createStereoPanner():G(1),live=G(1),tyre=G(0),Pan=()=>ctx.createStereoPanner?ctx.createStereoPanner():G(1),motor=src(strokes),engine=G(0),epan=Pan(),free=G(0),fpan=Pan(),run=G(0),rpan=Pan(),train=G(0),tpan=Pan();chain(run,rpan,out);chain(train,tpan,out);tyre.connect(out);chain(motor,F('lowpass',1500),engine,epan,out);chain(free,fpan,out);
+    const n=src(hiss),water=G(0),wpan=ctx.createStereoPanner?ctx.createStereoPanner():G(1),live=G(1),tyre=G(0),Pan=()=>ctx.createStereoPanner?ctx.createStereoPanner():G(1),motor=src(strokes),engine=G(0),epan=Pan(),free=G(0),fpan=Pan(),run=G(0),rpan=Pan(),train=G(0),tpan=Pan(),stroll=G(0),spanner=Pan();chain(stroll,spanner,out);chain(run,rpan,out);chain(train,tpan,out);tyre.connect(out);chain(motor,F('lowpass',1500),engine,epan,out);chain(free,fpan,out);
     /* a recording, once it is unpacked */
     const when=f=>SAMPLES.done?f():SAMPLES.ready.then(f),
       /* one that goes round and round into `to`; `avg` is how loud it is when `to` is turned right up to 1 */
@@ -21,6 +21,13 @@ const PLACE=(()=>{
       /* two freewheels for fast bikes and one for slow ones, all turning, one of them heard */
       wheels=['wheel1','wheel2','wheelSlow'].map((k,i)=>loop(k,free,.0709,i?0:1)),
       feet=[loop('feetRoad',run,.062),loop('feetDirt',run,.062,0)],
+      /* walkers' steps: single footfalls cut out of the runner's recording and set down at a walking pace */
+      walking=when(()=>{const b=SAMPLES.buf.feetRoad;if(!b)return;const x=b.getChannelData(0),R_=b.sampleRate,w=R_*.01|0,env=[];for(let i=0;i+w<x.length;i+=w){let m=0;for(let j=i;j<i+w;j++)m=Math.max(m,Math.abs(x[j]));env.push(m)}
+        const hits=[];for(const[v,i]of env.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0])){if(i>1&&i<env.length-18&&hits.every(h=>Math.abs(h[1]-i)>25))hits.push([v,i]);if(hits.length===8)break}if(!hits.length)return;
+        const loop_=ctx.createBuffer(1,R_*.56*hits.length|0,R_),y=loop_.getChannelData(0),L=R_*.17|0;hits.forEach(([v,i],n)=>{const from=(i-1)*w,to=(n*.56+(rnd()-.5)*.03+.03)*R_|0;for(let j=0;j<L&&to+j<y.length;j++)y[to+j]+=x[from+j]/v*Math.min(1,j/(R_*.008))*Math.min(1,(L-j)/(R_*.07))});
+        const s=ctx.createBufferSource();s.buffer=loop_;s.loop=true;chain(s,F('lowpass',2600),stroll);s.start(0,rnd()*2)}),
+      /* a hoof on the road: a short hollow knock */
+      knock=buf(.09,x=>{for(let i=0;i<x.length;i++)x[i]=(rnd()*2-1)*Math.exp(-i/(rate*.012))}),
       /* once: how loud its loudest moment is to be, where from, and `skip` seconds into it */
       play=(name,t,level,pan,to,skip=0)=>{const h={};when(()=>{const b=SAMPLES.buf[name];if(!b)return;const s=ctx.createBufferSource(),g=G(level/SAMPLES.rms[name]),p=Pan();if(p.pan)p.pan.value=clamp(pan,-.8,.8);s.buffer=b;chain(s,g,p,to||out);s.start(t,skip);
         /* for one that stays where it is: f times as loud as at the start, and where it is heard from now */
@@ -41,6 +48,15 @@ const PLACE=(()=>{
       /* a vehicle coming by: `skip` seconds into its recording, `k` how near it passes */
       pass(name,t,k,p,skip){play(name,t,BY[name]*k,p,out,skip)},
       bell(t,v,p){play('bell',t,v*.362,p)},clang(t,v,p){play('tram',t,v*.245,p)},whistle(t,v,p){play('freight',t,v,p)},
+      stroll,spanner,
+      hoof(t,v,p,k){const s=ctx.createBufferSource(),q=Pan(),g=G(v*4.5);s.buffer=knock;s.playbackRate.value=k;if(q.pan)q.pan.value=p;chain(s,F('bandpass',820,5),g,q,live);s.start(t)},
+      /* a car's horn out on a city street: the truck's horn, higher and cut short, as far off and muffled as the street is */
+      beep(t,h,len){const b=SAMPLES.done&&SAMPLES.buf.horn;if(!b)return;const s=ctx.createBufferSource(),l=F('lowpass',h.cut,.5),g=G(0),q=Pan(),v=h.gain/SAMPLES.rms.horn;s.buffer=b;s.playbackRate.value=1.28;if(q.pan)q.pan.value=h.pan;chain(s,l,g,q,live);
+        g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.setValueAtTime(v,t+len);g.gain.linearRampToValueAtTime(0,t+len+.06);s.start(t,.46);s.stop(t+len+.1)},
+      /* a siren out on the streets, made here: it wails up and down for `len` seconds. set() says how loud, which side and how muffled, as it goes along */
+      siren(t,len){const o=ctx.createOscillator(),l=F('lowpass',1500,.6),fade=G(0),g=G(0),q=Pan(),e=ctx.createDelay(1),back=G(.3);o.type='triangle';for(let a=0;a<len;a+=4.4){o.frequency.setValueAtTime(620,t+a);o.frequency.exponentialRampToValueAtTime(1300,t+a+2);o.frequency.exponentialRampToValueAtTime(620,t+a+4.4)}
+        fade.gain.setValueAtTime(0,t);fade.gain.linearRampToValueAtTime(1,t+4);fade.gain.setValueAtTime(1,t+len-4);fade.gain.linearRampToValueAtTime(0,t+len);chain(o,l,fade,g,q,live);e.delayTime.value=.41;chain(g,e,back,q);o.start(t);o.stop(t+len+.1);
+        return{end:t+len,set(h,now){g.gain.setTargetAtTime(h.gain,now,.3);l.frequency.setTargetAtTime(h.cut,now,.3);if(q.pan)q.pan.setTargetAtTime(h.pan,now,.3)}}},
       honk(t,v){play('horn',t,v*.77,0)},drop(t){play('drip',t,.007,rnd()*1.6-.8,live)},
       /* a sound from a place: gain, side, dullness and pitch can be changed while it plays. `echo`: the far side of a valley gives a little of it back. Null until the recordings are unpacked */
       place(t,name,h,echo){const b=SAMPLES.done&&SAMPLES.buf[name];if(!b)return null;const s=ctx.createBufferSource(),l=F('lowpass',h.cut,.5),g=G(h.gain/SAMPLES.rms[name]),p=Pan();if(p.pan)p.pan.value=h.pan;s.buffer=b;s.playbackRate.value=h.rate||1;chain(s,l,g,p,live);
@@ -113,6 +129,26 @@ const PLACE=(()=>{
   /* is it time for a sound from a place, and which? Montreal: one at a time, and a long quiet after it; none while the racing car is by or at the finish */
   function due(i,w,m,hush){if(R.circuit){if(hush||(bird-=w)>=0)return null;const s=spot(),q=s&&island(i,s.not);bird=q?45+rnd()*45:8;if(q)s.heard(q.name);return q}
     if((bird-=w*m.birds)>=0)return null;const q=birdAt(i);bird=q?25+rnd()*50:8;return q&&q.name?q:null}
+  /* ---- a city beside the ride (Central Park: R.park.streets). Both sounds have a place on a real street, and how near it is says how loud and how long.
+     Horns: fixed places, where a street runs closest to the drive. Siren: something going along a street, heard from where it has got to ---- */
+  const HORN_NEAR=170;
+  function street(x,z){let best=null,m=1e9;for(const l of R.park.streets)for(let i=0;i+1<l.length;i++){const ax=l[i][0],az=l[i][1],dx=l[i+1][0]-ax,dz=l[i+1][1]-az,l2=dx*dx+dz*dz,f=clamp(((x-ax)*dx+(z-az)*dz)/(l2||1),0,1),px=ax+dx*f,pz=az+dz*f,d=Math.hypot(px-x,pz-z);if(d<m){m=d;const n=Math.sqrt(l2)||1;best=[px,pz,dx/n,dz/n]}}return best&&{at:[best[0],best[1]],u:[best[2],best[3]],d:m}}
+  let places=null,placesFor=null;
+  function horns(){if(placesFor===R)return places;placesFor=R;places=[];const near=[];if(!(R.park&&R.park.streets))return places;for(let d=0;d<R.len;d+=50){const k=clamp(d/STEP|0,0,R.n-1),q=street(R.x[k],R.z[k]);if(q&&q.d<HORN_NEAR)near.push({d,off:q.d,at:q.at})}
+    for(const p of near.sort((a,b)=>a.off-b.off))if(places.every(q=>Math.abs(q.d-p.d)>=350&&Math.hypot(q.at[0]-p.at[0],q.at[1]-p.at[1])>=150))places.push(p);places.sort((a,b)=>a.d-b.d);return places}
+  /* how a siren on its way sounds from here */
+  const sirenAt=q=>{const[e,o]=HEAR.from(q.at[0],q.at[1]),h=heardAt(e,o,60,SIREN_FAR);return{gain:.007*h.k,pan:h.pan,cut:clamp(h.cut,700,2600)}};
+  const SIREN_FAR=600,SIREN_V=13;
+  function city(w){if(!(R.park&&R.park.streets))return null;const out={},here=horns();toot-=w;
+    if(toot<0)for(const p of here){const[e,o]=HEAR.from(p.at[0],p.at[1]),d=Math.hypot(e,o);if(Math.abs(st.d-p.d)>40||odo-(p.was??-1e9)<1000)continue; /* as the rider passes that part of the drive */
+      const again=p.last!==undefined&&odo-p.last<R.len*1.5;p.was=odo;if(again||rnd()>.75)continue; /* never from the same place two laps running */
+      const h=heardAt(e,o,45,340),len=(d<60?.42:d<110?.28:.15)+rnd()*.1;p.last=odo;toot=20+rnd()*20;out.horn={gain:.024*h.k,pan:h.pan,cut:Math.min(h.cut,5000),len,twice:d<110&&rnd()<.35,d};break}
+    if((wail-=w)<0){wail=30;const x=bike.position.x,z=bike.position.z,q=street(x,z);
+      if(q&&q.d<350){const way=rnd()<.5?1:-1,back=320,at=[q.at[0]-q.u[0]*way*back,q.at[1]-q.u[1]*way*back];wail=260+rnd()*240;out.siren={at,u:[q.u[0]*way,q.u[1]*way],off:q.d,len:2*back/SIREN_V+10}}}
+    return out}
+  /* carry it along its street; its voice follows until it has gone out of hearing */
+  function sirenRun(q,t){const h=N.siren(t+.05,q.len);let last=t;h.set(sirenAt(q),t);
+    voices.push({h,set(now){const dt=clamp(now-last,0,1);last=now;q.at=[q.at[0]+q.u[0]*SIREN_V*dt,q.at[1]+q.u[1]*SIREN_V*dt];h.set(sirenAt(q),now)}})}
   /* those who pass: the loudest engine, the nearest bike within 16 m, 9 where there are many (one that keeps beside you does not tick on and on), a runner and a train */
   /* where there are many bikes most of them pedal, without a sound, and one in three coasts */
   const coasts=x=>{if(R.rocky||R.andes||x.rel===undefined)return true;if(!roll.has(x.a))roll.set(x.a,rnd()<.33);return roll.get(x.a)};
@@ -124,8 +160,8 @@ const PLACE=(()=>{
       const name=x.k==='truck'?(x.v>=13?'truck':'truckSlow'):x.k==='boat'?(x.v>=4?'boat1':'boat2'):x.k,lead=SAMPLES.peak[name]||3.5,s=-x.e/r;
       if(s>lead){held.set(x.a,{until:0});continue}if(busy.length>1){held.delete(x.a);continue}held.set(x.a,{until:t+9});busy.push(t+lead+2);N.pass(name,t+.02,clamp(1.2-Math.abs(x.o)/25,.4,1),clamp(x.o/6,-.7,.7),lead-s)}}
   function pass(l){const by=q=>l.filter(q).sort((x,y)=>Math.abs(x.e)-Math.abs(y.e))[0],side=x=>clamp(x.o/(3+Math.abs(x.e)*.35),-.7,.7);let c=null,f=0;for(const x of l)if(x.car&&!held.has(x.a)){const near=Math.max(0,1-Math.hypot(x.e,x.o)/(x.r||90))**2.6*(x.big?.3:.17)*(x.soft||1)*(x.v<.5?.35:1);if(near>f){f=near;c=x}}
-    const b=by(x=>x.bike&&!x.a.off&&Math.abs(x.o)<9&&coasts(x)),h=b?Math.max(0,1-Math.abs(b.e)/(R.rocky||R.andes?16:9))*(b.rel===undefined?1:clamp((b.rel-.6)/1.5,0,1)):0,u=by(x=>x.k==='run'&&Math.abs(x.o)<9),g=u?Math.max(0,1-Math.hypot(u.e,u.o)/14):0,t=by(x=>x.k==='train'),w=t?Math.max(0,1-Math.hypot(t.e,t.o)/(t.freight?420:220)):0;
-    return{engine:f,turn:c?(c.turn||(c.big?.85:1.75))+.03*clamp(c.v,0,18):1,ep:c?side(c):0,free:b&&b.v>1?h*h*.035:0,which:freewheel(b),fast:b?b.v<7.5?clamp(b.v/5.5,.8,1.15):clamp(b.v/9,.9,1.2):1,fp:b?side(b):0,run:g*g*.05,rp:u?side(u):0,train:w*w*.11*(t?clamp(t.v/8,0,1):0),tp:t?side(t):0}}
+    const b=by(x=>x.bike&&!x.a.off&&Math.abs(x.o)<9&&coasts(x)),h=b?Math.max(0,1-Math.abs(b.e)/(R.rocky||R.andes?16:9))*(b.rel===undefined?1:clamp((b.rel-.6)/1.5,0,1)):0,u=by(x=>x.k==='run'&&Math.abs(x.o)<9),g=u?Math.max(0,1-Math.hypot(u.e,u.o)/14):0,t=by(x=>x.k==='train'),w=t?Math.max(0,1-Math.hypot(t.e,t.o)/(t.freight?420:220)):0,y=by(x=>x.walk&&Math.abs(x.o)<7),s=y?Math.max(0,1-Math.hypot(y.e,y.o)/9):0,z=by(x=>x.k==='horse'),hf=z?Math.max(0,1-Math.hypot(z.e,z.o)/40):0;
+    return{engine:f,turn:c?(c.turn||(c.big?.85:1.75))+.03*clamp(c.v,0,18):1,ep:c?side(c):0,free:b&&b.v>1?h*h*.035:0,which:freewheel(b),fast:b?b.v<7.5?clamp(b.v/5.5,.8,1.15):clamp(b.v/9,.9,1.2):1,fp:b?side(b):0,run:g*g*.05,rp:u?side(u):0,train:w*w*.11*(t?clamp(t.v/8,0,1):0),tp:t?side(t):0,walk:s*s*.04,wp:y?side(y):0,hoof:Math.pow(hf,1.6)*.05,hp:z?side(z):0}}
   /* what sounds once: a bell when a bike comes past, a tram's when it comes near, a dog, the train's horn from afar, and now and then an animal by the road */
   function greet(l,w,t,go){coming(l,w,t);ding-=w;call-=w;for(const x of l){if(met.has(x.a))continue;const d=Math.hypot(x.e,x.o),p=clamp(x.o/6,-.7,.7);
       if(x.k==='tram'){if(d<48&&x.v>1){met.set(x.a,1);if(ding<0){ding=9;N.clang(t+.05,.05,p)}}}
@@ -144,15 +180,18 @@ const PLACE=(()=>{
   function step(dt){tick+=dt;if(tick<.2)return;if(!ac)return;const w=tick;tick=0;const here=show&&R&&!document.hidden,t=ac.currentTime,S=(p,v,c)=>p.setTargetAtTime(v,t,c||.5);
     if(!here){S(N.out.gain,0,.15);quiet+=w;if(quiet>2&&ac.state==='running')ac.suspend().catch(()=>{});return}
     if(ac.state==='suspended')ac.resume().catch(()=>{});quiet=0;const d=clamp(st.d,0,R.len),v=st.v||0,m=lately=mixAt(samp(R.y,d),d,v),still=v<.5;S(N.out.gain,(still?.45:.8)*(SURPRISE.busy()?.3:1),.6);S(N.water.gain,m.water,.6);S(N.tyre.gain,m.tyre,.35);N.surface(!!(R.andes&&m.old),t);
-    {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);N.wheel(q.which,q.fast,t);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
+    {const l=HEAR.around(),q=pass(l);S(N.engine.gain,q.engine,.12);S(N.motor.playbackRate,q.turn,.3);if(N.epan.pan)S(N.epan.pan,q.ep,.12);S(N.free.gain,q.free,.12);N.wheel(q.which,q.fast,t);if(N.fpan.pan)S(N.fpan.pan,q.fp,.12);S(N.run.gain,q.run,.12);S(N.train.gain,q.train,.4);S(N.stroll.gain,q.walk,.15);if(N.spanner.pan)S(N.spanner.pan,q.wp,.15);
+    /* four beats to a horse's walk, set down a little ahead of time */
+    if(q.hoof>.001){if(hoof<t)hoof=t+.03;while(hoof<t+.25){N.hoof(hoof,q.hoof,q.hp,.9+rnd()*.25);hoof+=(rnd()<.5?.24:.31)+rnd()*.02}}if(N.rpan.pan){S(N.rpan.pan,q.rp,.12);S(N.tpan.pan,q.tp,.3)}greet(l,w,t,!still);for(const x of l)if(x.a.air&&!x.a.yelled){x.a.yelled=1;if(Math.abs(x.e)<120)N.yell(t+.02,side0(x),.92+rnd()*.2)}}
     travel(v,w);if(m.fall){const l=m.fall.line,p=l[l.length-1],[e,o]=HEAR.from(p[0],p[1]);if(N.wpan.pan)S(N.wpan.pan,heardAt(e,o,30,1e4).pan,.3)}
     voices=voices.filter(q=>!(q.h.end<=t));for(const q of voices)q.set(t);
     const i=clamp(d/STEP|0,0,R.n-1),sound=q=>{const h=N.place(t+.05,q.name,where(q),q.echo);if(h)voices.push({h,set:now=>h.set(where(q),now),name:q.name,bird:true})};
+    const c=!still&&!SURPRISE.busy()&&city(w);if(c&&c.horn){N.beep(t+.05,c.horn,c.horn.len);if(c.horn.twice)N.beep(t+.22+c.horn.len,c.horn,.14)}if(c&&c.siren)sirenRun(c.siren,t);
     const q=due(i,w,m,R.circuit&&(voices.some(q=>q.bird)||CIRCUIT.busy()||CIRCUIT.fans?.visible));if(q)sound(q);if((drip-=w*m.drips)<0){drip=15+rnd()*30;N.drop(t+.05)}if((horn-=w)<0&&m.old&&!still&&bendAhead(d)){horn=200+rnd()*160;N.honk(t+.1,.12)}}
   const but=document.createElement('button');but.id='placesound';const say=()=>{but.textContent='Sound of the place: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('placesound',show);say();wake()};
   addEventListener('pointerdown',wake);addEventListener('keydown',wake);
   /* for the whistle and the bell that other parts play: the sound switch silences them too */
   /* for a sound that another part times itself, as the steam train does */
   const play=(name,level,pan)=>{wake();if(show&&ac&&ac.state==='running')N.play(name,ac.currentTime+.05,level,pan)};
-  return{ac:()=>{wake();return show?ac:null},step,but,play,island,heardAt,where,treeAt,due,travel,passes,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
+  return{ac:()=>{wake();return show?ac:null},city,street,soon:(horn,siren)=>{toot=horn?0:40;wail=siren?0:300;if(horn)for(const p of horns())p.was=p.last=undefined},horns,sirenAt,step,but,play,island,heardAt,where,treeAt,due,travel,passes,make,mixAt,pass,greet:(l,w,t,go,n)=>{const o=N;N=n;try{greet(l,w,t,go)}finally{N=o}},now:()=>({on:!!ac&&show,state:ac&&ac.state,mix:lately})};
 })();
