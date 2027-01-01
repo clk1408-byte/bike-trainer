@@ -3,7 +3,7 @@
 const PICKER=(()=>{
   const WORD=['','Easy','Moderate','Hard','Very hard','Extreme'],COL=['','#6fd08c','#6fd08c','#f0c454','#f29a4a','#ee6a5f'];
   // ride, name, place, difficulty 1-5 (0: running only), one line
-  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['central-park','Central Park','New York, USA',2,'One lap of the park drive on a summer weekend.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
+  const LIST=[['parkway','Cartier Parkway','Ottawa, Canada',1,'Flat river parkway on a car-free summer weekend.'],['villeneuve','Circuit Gilles Villeneuve','Montreal, Canada',2,'Five laps of the race circuit on a summer day.'],['central-park','Central Park','New York, USA',2,'One lap of the park drive on a summer weekend.'],['dubai','The Palm','Dubai, UAE',1,'Seaside boardwalk past Atlantis in the early sun.'],['mexico-city','Mexico City','Mexico',2,'Car-free Sunday avenues past the Angel, jacarandas and the crowds.'],['frank-kenny','Frank Kenny Road','Ottawa farmland, Canada',1,'Long straight road between the fields.'],
     ['amsterdam','Amsterdam, Edam, Purmerend','Netherlands',2,'Canals, meadows and harbour villages.'],['velodrome','Velodrome race','Indoor track',3,'30 laps against seven riders matched to your FTP.'],
     ['bolivia','Death Road','Bolivia',2,'A long descent on gravel beside the drop.'],['champlain','Champlain Lookout','Gatineau Park, Canada',2,'A short forest climb to the lookout.'],
     ['pollenca','Port de Pollença','Mallorca, Spain',3,'Seafront, bay road and a climb to La Victoria.'],['rushmore','Mount Rushmore loop','South Dakota, USA',4,'Rolling hills with four familiar faces.'],
@@ -30,6 +30,7 @@ const PICKER=(()=>{
     q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
+    const need=JSON.parse(App.toDownload&&App.toDownload()||'{}'); // the phone app: what isn't on it yet
     const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
     const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
@@ -39,6 +40,7 @@ const PICKER=(()=>{
       const b=el('span','b');b.append(el('b','',x.name),el('small','',x.place));
       if(x.level){const d=el('span','d');for(let i=1;i<6;i++){const s=el('i');if(i<=x.level)s.style.background=COL[x.level];d.append(s)}d.append(el('span','',WORD[x.level]));b.append(d)}
       b.append(el('span','l',x.line));
+      if(need[x.k])b.append(el('span','l get','Download once: '+need[x.k]+' MB'));
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
       const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);

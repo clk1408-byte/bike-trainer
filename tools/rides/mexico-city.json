@@ -1,0 +1,29 @@
+{
+ "ride": "mexico-city",
+ "name": "Mexico City",
+ "version": 1,
+ "length_km": 41.7,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "city avenues closed to cars on a Sunday",
+ "season": "summer",
+ "line": {
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "Mexico",
+  "ground": "Copernicus GLO-30, smoothed",
+  "map": "OpenStreetMap",
+  "houses": "Overture Maps (OpenStreetMap)",
+  "trees": "placed by rule along the streets; woods from ESA WorldCover 2021",
+  "satellite": "ESA WorldCover 2021",
+  "photos": "none",
+  "height_datum": "EGM2008"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {}
+}

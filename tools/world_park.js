@@ -206,5 +206,5 @@ const PARK=(()=>{
     if(last!==null&&Math.abs(me-last)>60){for(const b of buggies)if(Math.abs(b.d-me)<25)b.d=me+rr(60,120)}last=me;
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;
     roll(dt,me);pedal(dt,me);stroll(dt,me);drive(dt);dart(dt,me);drift(dt,me);surprises(me,dt);life.step(dt)}
-  return{get life(){return life},step,clear,on,lane,crowd,/* for the tests */get buggies(){return buggies},get pedicabs(){return cycleCabs},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
+  return{paint:cityPaint,get life(){return life},step,clear,on,lane,crowd,/* for the tests */get buggies(){return buggies},get pedicabs(){return cycleCabs},get cabs(){return cabs},get hawk(){return hawk},get balloons(){return balloons},get walkers(){return walkers}};
 })();
