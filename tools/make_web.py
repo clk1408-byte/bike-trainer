@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds docs/, the laptop version that GitHub Pages serves: the app's 3D page plus web/ (Bluetooth, ride, setup screen)."""
-import hashlib, json, os, re, shutil
+import hashlib, json, os, shutil
 R = os.path.dirname(os.path.abspath(__file__)) + "/../"; OUT = R + "docs/"
 rd = lambda p: open(R + p, encoding="utf-8").read()
 os.makedirs(OUT, exist_ok=True); W = "android/assets/world/"
@@ -60,7 +60,18 @@ if had != PAGE: open(OUT + "build.json", "w").write(json.dumps({"page": PAGE, "b
 move = rd("web/move.html"); assert move.count("<title>") == 1
 open(OUT + "move.html", "w", encoding="utf-8").write(move.replace("<title>", '<meta name="robots" content="noindex"><title>'))
 open(OUT + "moved.json", "w").write('{"app":"gpx-ride-world"}\n')
-open(OUT + "_headers", "w").write("/moved.json\n  Access-Control-Allow-Origin: https://clk1408-byte.github.io\n  Cache-Control: no-store\n")
+# What Cloudflare sends with the files (GitHub Pages ignores this). The page may run only its own scripts, but may talk to any
+# https or wss address: a group link can point at anybody's own server. No Cross-Origin-Opener-Policy: the move from the old
+# address needs the two windows to talk. The app's files are checked with the server every time (Cloudflare's default), so a new
+# version arrives at once; only pictures and icons may be kept for a day.
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; "
+       "connect-src 'self' https: wss: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+EVERY = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+         "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"}
+PICTURES = ["/pic-*", "/riders/*", "/splash*", "/ride-*.png", "/tab-*.png", "/favicon.ico", "/share.jpg"]
+rules = [("/*", EVERY), ("/moved.json", {"Access-Control-Allow-Origin": "https://clk1408-byte.github.io", "Cache-Control": "no-store"})]
+rules += [(p, {"Cache-Control": "public, max-age=86400"}) for p in PICTURES]
+open(OUT + "_headers", "w").write("".join(p + "\n" + "".join("  %s: %s\n" % h for h in head.items()) for p, head in rules))
 open(OUT + ".nojekyll", "w").close()
 # for search engines (not part of the offline copy). Cloudflare serves about.html as /about.
 shutil.copyfile(R + "tools/share.jpg", OUT + "share.jpg")

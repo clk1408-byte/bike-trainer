@@ -17,8 +17,10 @@ def serve(route):
     if not os.path.isfile(os.path.join(DOCS, f)): return route.fulfill(status=404, body="")
     head = {"Content-Type": mimetypes.guess_type(f)[0] or "application/octet-stream"}
     if f == "moved.json":   # what docs/_headers asks Cloudflare for
-        rules = open(DOCS + "/_headers").read().split("\n")[1:]
-        head.update(dict(l.strip().split(": ", 1) for l in rules if l.strip()))
+        rule = ""
+        for l in open(DOCS + "/_headers").read().splitlines():
+            if not l.startswith(" "): rule = l
+            elif rule in ("/*", "/moved.json"): head.update([l.strip().split(": ", 1)])
     route.fulfill(status=200, body=open(os.path.join(DOCS, f), "rb").read(), headers=head)
 
 SEED = """async () => {

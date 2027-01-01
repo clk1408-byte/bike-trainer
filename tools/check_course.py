@@ -8,7 +8,7 @@ line can be checked before anything is built. --osm takes a folder of raw map fi
 the roads in the package: better, because it knows roundabouts and covers the course road. --ride gives limits and accepted places.
 Ends with code 0 when there is no FAULT, 1 when there is one, 2 when it could not run.
 Needs only numpy and scipy."""
-import argparse,gzip,io,json,math,os,re,sys,zipfile
+import argparse,gzip,json,math,os,re,sys,zipfile
 import numpy as np
 from scipy.spatial import cKDTree
 LIMITS=dict(off_road_m=4.5,asphalt_m=2.5,sideways_m=2.0,grade_fault=25.0,grade_look=16.0,grade_break=15.0,ground_m=0.3,bank_m=0.7,rough_m=0.12,seam_m=0.02,point_gap_m=12.0,water_on_road_m=12.0,unpacked_mb=60.0,package_mb=12.0,download_mb=12.0,file_kb=1500.0,points=25000,trees=200000,trees_per_tile=3000,length_km=None,length_tolerance_km=0.1)
