@@ -308,6 +308,7 @@ public final class RideService extends Service implements GattLink.Listener {
         pos = 0; scale = 1; slope = 1; feel = 1; distM = 0; movingS = 0; still = 0; lastStep = -1; manualPause = false;
         trace = new int[plan.total];
         ghost = new Ghost(Math::random, Ghost.first());
+        chaser = new Chaser(Math::random, Ghost.first());
         newTrack();
         if (track != null) world.seek(0); // a race begins at the start
         finishAt = -1;
@@ -334,6 +335,7 @@ public final class RideService extends Service implements GattLink.Listener {
         pausedSince = System.currentTimeMillis();
         if (world != null) world.v = 0;
         ghost.cancel();
+        chaser.cancel();
         if (track != null) track.stop();
         release();
         updateNotification();
@@ -352,6 +354,7 @@ public final class RideService extends Service implements GattLink.Listener {
     }
 
     Ghost ghost = new Ghost(Math::random, Ghost.first());
+    Chaser chaser = new Chaser(Math::random, Ghost.first()); // Christian, who challenges runners
     Track track;                             // the race on the velodrome, or null on a road
 
     private void newTrack() { track = !run && world != null && Track.here(world.key) ? new Track(ftp, Math::random) : null; }
@@ -500,6 +503,7 @@ public final class RideService extends Service implements GattLink.Listener {
             pausedSince = System.currentTimeMillis();
             erg.restart();
             ghost = new Ghost(Math::random, Ghost.first());
+            chaser = new Chaser(Math::random, Ghost.first());
             newTrack();
             finishAt = -1;
             keepAwake();
@@ -656,8 +660,8 @@ public final class RideService extends Service implements GattLink.Listener {
             else world.ride(dt, watts, Store.totalKg(this));
             distM += world.d - from;
             kmhShown = world.v * 3.6;
-            String news = run ? "" : ghostStep(now, dt);
-            if (!news.isEmpty()) { DiagLog.add("Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
+            String news = run ? chaser.step(world, dt, hills() && Store.prefs(this).getBoolean("pacer", true)) : ghostStep(now, dt);
+            if (!news.isEmpty()) { DiagLog.add(run ? "Chaser " + news + " (" + chaser.kmh + " km/h)" : "Ghost " + news + " (" + ghost.watts + " W)"); if (news.equals("coming") || news.equals("won")) beep(true); }
             if (track != null) {
                 String t = track.step(world, dt, Store.totalKg(this), hills(), Store.prefs(this).getBoolean("draft", true));
                 if (!t.isEmpty()) { DiagLog.add("Track " + t); if (t.equals("gun")) beep(true); }

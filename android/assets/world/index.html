@@ -1718,7 +1718,7 @@ const WEEKEND=(()=>{
   const HEX=['#20242a','#3a3f46','#8d9296','#d9dcdc','#f3f2ec','#b8242c','#1f5fa0','#2f8f8b','#e2683c','#e7b93c','#4f9a58','#6a4c93','#e88fb0','#c8e022','#ff7a1a','#17305c', // 0 to 15: clothes
     '#d9a47e','#8a5a3c','#f0c8a4','#b07a52', // 16 to 19: skin
     '#2a1d16','#5b3a22','#a87f42','#8d8d8a', // 20 to 23: hair
-    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8']; // 24 on: tyres, metal, the chair, the trailer, dogs
+    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8','#1e9be8','#8d6a59']; // 24 on: tyres, metal, the chair, the trailer, dogs
   const TOPS=[4,5,6,7,8,9,10,11,12,3,0,15],JERSEY=[5,6,8,9,13,14,7,4,0,11,12],LEGS=[0,1,15,2,30,31],HATS=[4,0,5,6,9,3,13];
   const pal={value:HEX.map(h=>{const c=C(h);return new T.Vector3(c.r,c.g,c.b)})};
   /* ---- shapes. A part has a colour slot (0 shirt, 1 trousers, 2 skin, 3 hat or hair, 10 and up: fixed) and may hang from two joints, hip and knee, that turn as the person moves ---- */
@@ -1887,6 +1887,24 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   const show=()=>{clear();sel.hidden=!on()};
   return{step,show,clear,sel,aside:()=>on()?dodge:0,people:()=>people,mine,on,kit:{cyclist,walker,stroller,stander,sitter,dog,trunk,Body,F,JOINT,mat,shade}};
 })();
+/* ---------- Christian, who challenges a runner now and then (Chaser.java, web/core.js decide; this is only how he looks): a white cap worn backwards,
+   a white shirt, a black running vest with a blue drinking tube, and a small beard on the chin. Drawn here from scratch, no photo is used ---------- */
+const CHASER=(()=>{
+  function body(){const{walker,F}=WEEKEND.kit,B=walker(1,{run:1}),HAIR=3,black=F(24),white=F(4),blue=F(34),y=1.645,z=.117; // y, z: the middle of the head
+    /* the vest: a panel on the back, a strap over each shoulder, one across the chest, and a bottle pocket */
+    B.slab(.25,.3,.06,[0,1.25,-.095],black,{},.14);B.slab(.18,.05,.065,[0,1.17,-.11],F(25),{},.14);
+    for(const s of[-1,1]){B.slab(.065,.33,.035,[s*.092,1.26,.175],black,{},.14);B.rod([s*.092,1.42,.19],[s*.1,1.49,.07],.026,.026,black,{},6);B.rod([s*.1,1.49,.07],[s*.092,1.39,-.09],.026,.026,black,{},6)}
+    B.slab(.2,.024,.02,[0,1.24,.198],black);B.slab(.07,.13,.05,[-.092,1.19,.19],black,{},.14);
+    /* the blue tube, from the back over the right shoulder to the chest */
+    const tube=[[-.12,1.36,-.14],[-.132,1.5,.02],[-.125,1.45,.205],[-.08,1.29,.225],[-.025,1.31,.21]];for(let i=1;i<tube.length;i++)B.rod(tube[i-1],tube[i],.014,.014,blue,{},6);
+    /* the cap, backwards: the gap above its strap shows at the forehead, the peak sticks out behind */
+    B.ball([0,y+.041,z-.014],.122,white,[.94,.95,1.07],{},1);B.slab(.075,.034,.012,[0,y+.062,z+.11],HAIR);B.slab(.085,.009,.014,[0,y+.046,z+.116],white);B.slab(.115,.015,.095,[0,y+.035,z-.175],white,{},-.25);
+    /* the beard on the chin */
+    B.slab(.038,.032,.018,[0,y-.083,z+.08],F(35));return B}
+  function make(){const{mat,shade}=WEEKEND.kit,g=body().geo();for(const[n,v]of[['iPal',[4,24,16,21]],['iRun',[0,0,0,0]]]){const a=new T.InstancedBufferAttribute(new Float32Array(v),4);a.setUsage(T.DynamicDrawUsage);g.setAttribute(n,a)}
+    const m=new T.InstancedMesh(g,mat,1),o=new T.Group();m.setMatrixAt(0,new T.Matrix4());m.frustumCulled=false;m.castShadow=true;m.customDepthMaterial=shade;o.add(m);let stride=2;
+    return{key:'christian',g:o,run(dt,v){if(v>.3)stride=(stride+(dt||0)*(7.5+v*.4))%6.28318;const r=g.attributes.iRun;r.setX(0,stride);r.needsUpdate=true;m.position.y=v>.3?.05*Math.abs(Math.sin(stride)):0}}}
+  return{make}})();
 /* ---------- What is to be seen past the far turning place of the parkway: the Canada Aviation and Space Museum and the airfield behind it,
    the parkway's own bridge over Aviation Parkway, and old biplanes flying the circuit. Only for the eyes.
    Places and heights are measured (OpenStreetMap, the 1 m laser scan of Natural Resources Canada), in the scan's metres: x east, z south.
@@ -4954,19 +4972,19 @@ new ResizeObserver(size).observe($('dash'));addEventListener('resize',size);
 let last=0,tick=0;
 function frame(now){if(!window.__hold)requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000||0);last=now;if(!R||loadingRide||PICKER.up()||window.LAPTOP&&App.covered&&App.covered())return;LOOK.pace(dt,now);
   if(st.on)for(let k=0;k<st.fast;k++)if(st.on)physics(dt);place(dt);if(queue.length)popChunk();if(queue.length&&dt<.03)popChunk();ren.render(scene,cam);if(!(tick++%6))hud();if(!(tick%300))save()}
-/* ---------- The ghost rider and race mode: what you see of them. The ride itself decides (Ghost.java, web/core.js) ---------- */
+/* ---------- The ghost rider (on a treadmill: the runner Christian) and race mode: what you see of them. The ride itself decides (Ghost.java, web/core.js) ---------- */
 const RIVAL=(()=>{
-  let race=false,ghosts=true,A={};const raceB=document.createElement('button'),ghostB=document.createElement('button');raceB.id='race';ghostB.id='ghosts';
-  const paint=()=>{raceB.textContent='Race mode: '+(race?'on':'off');raceB.setAttribute('aria-pressed',race);raceB.hidden=pick!=='tremblant';ghostB.textContent='Silvio: '+(on()?'off in race mode':ghosts?'on':'off');ghostB.setAttribute('aria-pressed',ghosts&&!on());ghostB.disabled=on()};
+  let race=false,ghosts=true,pacers=true,A={};const raceB=document.createElement('button'),ghostB=document.createElement('button');raceB.id='race';ghostB.id='ghosts';
+  const paint=()=>{raceB.textContent='Race mode: '+(race?'on':'off');raceB.setAttribute('aria-pressed',race);raceB.hidden=pick!=='tremblant';/* on the bike Silvio comes, on the treadmill Christian: each has a switch of their own */const shown=A.run?pacers:ghosts&&!on(),off=on()&&!A.run;ghostB.textContent=(A.run?'Christian: ':'Silvio: ')+(off?'off in race mode':shown?'on':'off');ghostB.setAttribute('aria-pressed',shown);ghostB.disabled=off};
   const on=()=>race&&pick==='tremblant',tell=(k,v)=>{if(typeof App!=='undefined'&&App.option)App.option(k,v)};
-  raceB.onclick=()=>{race=!race;A.race=race;tell('race',race);paint()};ghostB.onclick=()=>{ghosts=!ghosts;A.ghosts=ghosts;tell('ghost',ghosts);paint()};
+  raceB.onclick=()=>{race=!race;A.race=race;tell('race',race);paint()};ghostB.onclick=()=>{if(A.run){pacers=!pacers;A.pacers=pacers;tell('pacer',pacers)}else{ghosts=!ghosts;A.ghosts=ghosts;tell('ghost',ghosts)}paint()};
   const box=document.createElement('div');box.id='rival';box.hidden=true;box.setAttribute('role','status');box.innerHTML='<b></b><span></span>';document.body.append(box);
   const fin=document.createElement('div');fin.id='fin';fin.hidden=true;fin.innerHTML='<b></b>predicted finish';$('nc').parentNode.after(fin);
   /* the numbers as they come in, four times a second. The ghost joins the others on the road, on the map and on the hill profile */
-  function update(a,key,time){A=a;if(a.race!==undefined)race=!!a.race;if(a.ghosts!==undefined)ghosts=!!a.ghosts;paint();
+  function update(a,key,time){A=a;if(a.race!==undefined)race=!!a.race;if(a.ghosts!==undefined)ghosts=!!a.ghosts;if(a.pacers!==undefined)pacers=!!a.pacers;paint();
     fin.hidden=!(a.riding&&on());if(!fin.hidden){const t=a.finish>0?time(a.finish):'–';if(fin.firstChild.textContent!==t)fin.firstChild.textContent=t}
     const g=a.ghost;box.hidden=!g||!g.title;if(!g)return;box.className=g.state===3?'won':'';if(box.children[0].textContent!==g.title)box.children[0].textContent=g.title;if(box.children[1].textContent!==g.text)box.children[1].textContent=g.text;
-    a.pals=[...(a.pals||[]),{id:'ghost',name:'Silvio',kit:'ghost',key,d:g.d,v:g.v,lap:a.lap||0,w:g.w,riding:true,age:a.age||0}]}
+    a.pals=[...(a.pals||[]),{id:'ghost',name:g.runner?'Christian':'Silvio',kit:g.runner?'christian':'ghost',foot:!!g.runner,key,d:g.d,v:g.v,lap:(a.lap||0)+(g.lap||0),w:g.w,riding:true,age:a.age||0}]}
   /* drawn in full like a friend close by, where the scenery leaves room for it: about 25,000 triangles with the shadow */
   const room=was=>{const i=ren.info.render;return i.triangles<(was?345000:315000)&&i.calls<(was?250:225)};
   paint();return{raceB,ghostB,update,room,on,here:()=>!!A.ghost};
@@ -5251,13 +5269,13 @@ const APP=(()=>{
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const K=rkey(),crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let near=0,tags=0;/* the closest riders are drawn in full, the others light */const line=(A.pals||[]).length>3?[...A.pals].sort((a,b)=>(pals.get(a.id)?.cd??1e9)-(pals.get(b.id)?.cd??1e9)):A.pals||[];for(const f of line){if(f.key!==K)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
-      if(!p){const r=RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,turn:RIDER.turner(),d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
+      if(!p){const r=f.foot?CHASER.make():RIDER.make(f.kit),t=RIDER.tag();t.scale.set(2.2,.55,1);r.g.add(t);scene.add(r.g);p={r,t,turn:RIDER.turner(),d:f.d,yaw:null,cr:Math.random()*6,o:1.5,want:f.kit};pals.set(f.id,p)}
       // roll on between updates, and close any gap gently
       const goal=clamp(f.d+f.v*Math.min(3,(performance.now()-at+f.age)/1000),0,R.len),was=p.d;if(Math.abs(goal-p.d)>60)p.d=goal;else p.d=clamp(p.d+f.v*dt+(goal-p.d-f.v*dt)*Math.min(1,dt*1.5),0,R.len);
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
-      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if(Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
+      const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if(Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=f.foot&&R.stadium?-1.22/* a lane further out, never on the grass */:1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
       const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),w=F?F[3]:way(vd);if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
-      const head=p.yaw;if(F)p.r.g.position.set(F[0],F[1],F[2]);else{const[x,z]=soft(vd),o=SCAN.round(pd,p.o);p.r.g.position.set(x-Math.cos(head)*o,samp(R.y,vd),z+Math.sin(head)*o)}p.lean=(p.lean||0)+((F?fineBank(pd,p.o,f.v):bank(vd,f.v))-(p.lean||0))*Math.min(1,dt*5);p.r.g.rotation.set(-Math.atan(slope(p.d)),head,p.lean,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}const tn=p.turn.step(dt,p.r.g.position,head,p.lean,f.v,p.cr);if(full)p.r.pose(p.cr,p.roll,tn);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
+      const head=p.yaw;if(F)p.r.g.position.set(F[0],F[1],F[2]);else{const[x,z]=soft(vd),o=SCAN.round(pd,p.o);p.r.g.position.set(x-Math.cos(head)*o,samp(R.y,vd),z+Math.sin(head)*o)}p.lean=f.foot?0:(p.lean||0)+((F?fineBank(pd,p.o,f.v):bank(vd,f.v))-(p.lean||0))*Math.min(1,dt*5);p.r.g.rotation.set(-Math.atan(slope(p.d)),head,p.lean,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=!f.foot&&(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(f.foot)p.r.run(dt,f.v);else{if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}const tn=p.turn.step(dt,p.r.g.position,head,p.lean,f.v,p.cr);if(full)p.r.pose(p.cr,p.roll,tn);else{p.l.turn(p.cr);p.l.castShadow=cd<22}}
       const z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5&&(near+tags++<7||cd>120);p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);if(p.l)p.r.g.remove(p.l);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
@@ -5346,7 +5364,7 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
   }
   return{self:dt=>{self(dt);me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,bunch,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,samples:SAMPLES,hear:HEAR,surprise:SURPRISE,scan:SCAN,farm:FARM,bike,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,airfield:AIRFIELD,company:COMPANY,circuit:CIRCUIT,park:PARK,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
+window.rideWorld={cam,scene,ren,sound:PLACE,samples:SAMPLES,hear:HEAR,surprise:SURPRISE,scan:SCAN,farm:FARM,bike,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,airfield:AIRFIELD,company:COMPANY,circuit:CIRCUIT,park:PARK,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,chaser:CHASER,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(t=>{frame(t);$('view').style.visibility=''})}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);

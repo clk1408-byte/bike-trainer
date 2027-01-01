@@ -10,7 +10,7 @@ const WEEKEND=(()=>{
   const HEX=['#20242a','#3a3f46','#8d9296','#d9dcdc','#f3f2ec','#b8242c','#1f5fa0','#2f8f8b','#e2683c','#e7b93c','#4f9a58','#6a4c93','#e88fb0','#c8e022','#ff7a1a','#17305c', // 0 to 15: clothes
     '#d9a47e','#8a5a3c','#f0c8a4','#b07a52', // 16 to 19: skin
     '#2a1d16','#5b3a22','#a87f42','#8d8d8a', // 20 to 23: hair
-    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8']; // 24 on: tyres, metal, the chair, the trailer, dogs
+    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8','#1e9be8','#8d6a59']; // 24 on: tyres, metal, the chair, the trailer, dogs
   const TOPS=[4,5,6,7,8,9,10,11,12,3,0,15],JERSEY=[5,6,8,9,13,14,7,4,0,11,12],LEGS=[0,1,15,2,30,31],HATS=[4,0,5,6,9,3,13];
   const pal={value:HEX.map(h=>{const c=C(h);return new T.Vector3(c.r,c.g,c.b)})};
   /* ---- shapes. A part has a colour slot (0 shirt, 1 trousers, 2 skin, 3 hat or hair, 10 and up: fixed) and may hang from two joints, hip and knee, that turn as the person moves ---- */
