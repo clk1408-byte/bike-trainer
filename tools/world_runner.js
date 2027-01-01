@@ -42,7 +42,10 @@ const RUNNER=(()=>{
   /* ---- one stride: ten moments from the right foot landing, in degrees. Thigh forward, knee bent, toes up ---- */
   const RUN={hip:[32,25,10,-8,-14,-4,20,43,50,42],knee:[22,42,38,24,34,72,105,98,62,28],foot:[6,18,20,0,-24,-14,0,6,6,4]},
     WALK={hip:[28,24,16,6,-6,-12,-2,16,28,31],knee:[4,17,14,8,8,18,40,62,50,12],foot:[2,-6,4,8,10,6,-16,-4,0,2]};
-  const curve=(l,p)=>{p=(p%1+1)%1*10;const i=p|0,t=p-i,a=l[(i+9)%10],b=l[i%10],c=l[(i+1)%10],d=l[(i+2)%10];return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))};
+  /* each set of moments as a few smooth waves, so no joint ever changes its pace with a jolt */
+  const waves=l=>[0,1,2,3,4].map(k=>{let c=0,s=0;l.forEach((v,i)=>{c+=v*Math.cos(TAU*k*i/10);s+=v*Math.sin(TAU*k*i/10)});const f=(k?2:1)/10*[1,1,1,.85,.5][k];return[c*f,s*f]});
+  for(const set of[RUN,WALK])for(const n in set)set[n]=waves(set[n]);
+  const curve=(w,p)=>{let v=0;for(let k=0;k<5;k++){const a=TAU*k*p;v+=w[k][0]*Math.cos(a)+w[k][1]*Math.sin(a)}return v};
   const sm=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
   /* who you can be (Settings, "Runner"); red is the one you have had. wide and tall: the build */
   const LOOKS={red:{},
@@ -58,15 +61,19 @@ const RUNNER=(()=>{
     function run(dt,v){const going=v>.3?1:0,want=sm(1.8,2.4,v);if(gait===null||!dt){gait=want;move=going}else{gait+=(want-gait)*Math.min(1,dt*3);move+=(going-move)*Math.min(1,dt*4)}
       /* steps a minute: about 115 strolling, 172 to 175 running 11 to 13 km/h */
       ph=(ph+(going?dt*mix(clamp(72+32*v,80,140),clamp(157+5*v,158,190),gait)/120:0))%1;
-      const fast=clamp((v-2.4)/2.2,-.25,1),at=(n,p)=>mix(curve(WALK[n],p),curve(RUN[n],p),gait)*move;let low=9;
-      for(const[th,sh,ft,ar,fa,off,s]of limbs){const p=ph+off,h=-at('hip',p)*D*(1+.18*fast*gait),n=at('knee',p)*D*(1+.1*fast*gait),f=-at('foot',p)*D;th.rotation.set(h,0,0);sh.rotation.set(n,0,0);ft.rotation.set(f,0,0);
-        /* the lowest point of this shoe, to stand it on the road */
-        const a=h+n+f,sole=z=>-.07*Math.cos(a)-z*Math.sin(a);low=Math.min(low,-.02-.43*Math.cos(h)-.43*Math.cos(h+n)+Math.min(sole(-.08),sole(.15)))}
+      const fast=clamp((v-2.4)/2.2,-.25,1),at=(n,p)=>mix(curve(WALK[n],p),curve(RUN[n],p),gait)*move;
+      const leg=p=>{const h=-at('hip',p)*D*(1+.18*fast*gait),n=at('knee',p)*D*(1+.1*fast*gait),f=-at('foot',p)*D;return[h,n,f]};
+      for(const[th,sh,ft,,,off]of limbs){const[h,n,f]=leg(ph+off);th.rotation.set(h,0,0);sh.rotation.set(n,0,0);ft.rotation.set(f,0,0)}
+      /* how high the hips ride: what stands the lower shoe on the road through a whole stride, and the moments in the air, taken as one even bounce
+         (the parts of it that come once and twice a step), so the body never jolts when one foot takes over from the other */
+      let y0=0,c2=0,s2=0,c4=0,s4=0;
+      for(let i=0;i<24;i++){const q=i/24;let low=9;for(const off of[0,.5]){const[h,n,f]=leg(q+off),a=h+n+f,sole=z=>-.07*Math.cos(a)-z*Math.sin(a);low=Math.min(low,-.02-.43*Math.cos(h)-.43*Math.cos(h+n)+Math.min(sole(-.08),sole(.15)))}
+        const u=.055*gait*move*Math.max(0,Math.sin(2*TAU*(q-.3)))-low;y0+=u/24;c2+=u*Math.cos(2*TAU*q)/12;s2+=u*Math.sin(2*TAU*q)/12;c4+=u*Math.cos(4*TAU*q)/12;s4+=u*Math.sin(4*TAU*q)/12}
+      const rise=y0+c2*Math.cos(2*TAU*ph)+s2*Math.sin(2*TAU*ph)+.2*(c4*Math.cos(4*TAU*ph)+s4*Math.sin(4*TAU*ph));
       /* each arm swings against its own leg; elbows held bent when running */
       for(const[,,,ar,fa,off,s]of limbs){const w=Math.cos(TAU*(ph+off-.8));ar.rotation.set((mix(0,8,gait)+w*mix(20,34+8*fast,gait))*D*move,0,s*mix(.06,.11,gait));
         fa.rotation.set(-(mix(16,88,gait)-w*mix(12,16,gait))*D*Math.max(move,.15),0,-s*.12*gait*move)}
-      /* in the air between two running steps */
-      const fly=.055*gait*move*Math.max(0,Math.sin(2*TAU*(ph-.3)));hips.position.set(-.014*Math.sin(TAU*(ph+.05))*(1-.5*gait)*move,fly-low,0);
+      hips.position.set(-.014*Math.sin(TAU*(ph+.05))*(1-.5*gait)*move,rise,0);
       const twist=Math.cos(TAU*(ph-.8))*move,lean=mix(3,8+3*fast,gait)*D*move;
       hips.rotation.set(0,.1*twist,.045*Math.sin(TAU*ph)*move);chest.rotation.set(lean,-mix(.17,.25,gait)*twist,-.035*Math.sin(TAU*ph)*move);head.rotation.set(-lean*.75,mix(.07,.13,gait)*twist,0)}
     run(0,0);return{g,run,drop:()=>{m.geometry.dispose();mat.dispose();m.skeleton.dispose()}}}
