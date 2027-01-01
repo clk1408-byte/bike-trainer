@@ -4,7 +4,7 @@
 const BADGES=(()=>{
   const START='2027-01',SHINE=90,LEVEL=[1,5,10,25],LAPS=[10,25,100]; // monthly badges count from the month they arrived
   // the routes, in the names riders know; lengths come from the picker's figures, the track is 400 m
-  const NAMES={'parkway':'Cartier Parkway','villeneuve':'Circuit Gilles Villeneuve','central-park':'Central Park','frank-kenny':'Frank Kenny Road','amsterdam':'Amsterdam, Edam, Purmerend','velodrome':'Velodrome race','bolivia':'Death Road','champlain':'Champlain Lookout','pollenca':'Port de Pollença','rushmore':'Mount Rushmore loop','tremblant':'Mont-Tremblant triathlon course','moraine':'Moraine Lake','bolivia-up':'Death Road, uphill','athens':'Panathenaic Stadium'};
+  const NAMES={'parkway':'Cartier Parkway','villeneuve':'Circuit Gilles Villeneuve','central-park':'Central Park','frank-kenny':'Frank Kenny Road','amsterdam':'Amsterdam, Edam, Purmerend','velodrome':'Velodrome race','bolivia':'Death Road','champlain':'Champlain Lookout','dubai':'The Palm','mexico-city':'Mexico City','pollenca':'Port de Pollença','rushmore':'Mount Rushmore loop','tremblant':'Mont-Tremblant triathlon course','moraine':'Moraine Lake','bolivia-up':'Death Road, uphill','athens':'Panathenaic Stadium'};
   const MONTH={ride:{one:[10,50,100],total:[100,250,500]},run:{one:[5,10,21.1],total:[25,50,100]}},LIFE={ride:[5000,10000,25000],run:[1000,2500,5000]},MARATHON=42195,HALF=21097;
   const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const fmt=n=>n.toLocaleString('en-US'),short=n=>n>=1000?n/1000+'k':''+n,verb=s=>s==='run'?'run':'ride';
