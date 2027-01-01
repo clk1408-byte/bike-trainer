@@ -240,8 +240,8 @@ for g_ in green:
     q = np.array(g_[0]).reshape(-1, 2); poly = shapely.Polygon(q)
     if not poly.is_valid or onT.query(q)[0].min() > 220: continue
     x0, z0, x1, z1 = poly.bounds
-    for x in np.arange(x0 + 4, x1, 16.0):
-        for z in np.arange(z0 + 4, z1, 16.0):
+    for x in np.arange(x0 + 4, x1, 19.0):
+        for z in np.arange(z0 + 4, z1, 19.0):
             p = np.array([x + rnd.uniform(-2, 2), z + rnd.uniform(-2, 2)])
             if poly.contains(shapely.Point(p)) and onT.query(p)[0] < 250: plant(p, 1)
 

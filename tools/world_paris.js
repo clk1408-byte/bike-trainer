@@ -172,7 +172,7 @@ const PARIS=(()=>{
       for(let a=0;a<L;a+=6){const b=Math.min(L,a+6);quad(g,P(a,-4.4,top(a)),P(b,-4.4,top(b)),P(b,4.4,top(b)),P(a,4.4,top(a)),'#6f7b75',.8);for(const s of[-1,1])quad(g,P(a,s*4.4,top(a)),P(b,s*4.4,top(b)),P(b,s*4.4,top(b)+1.3),P(a,s*4.4,top(a)+1.3),iron,1)}
       for(let i=0;i<4;i++){const t=L*.34+i*15.6,p=P(t,0,top(t)+.2);box(g,p[0],p[1],p[2],2.5,3.1,15,yaw,'#e8eae6');for(const s of[-1,1])quad(g,P(t-7,s*1.28,p[1]+1.3),P(t+7,s*1.28,p[1]+1.3),P(t+7,s*1.28,p[1]+2.4),P(t-7,s*1.28,p[1]+2.4),'#33434f',1);box(g,p[0],p[1]+3.1,p[2],2.3,.3,14.4,yaw,'#3f7a6a')}
       const m=P(L/2,0,-2);box(g,m[0],m[1],m[2],w+8,deck(L/2)+3,7,yaw,'#cbbd9c')}
-    group.add(solid(g,false),solid(cast,true))}
+    group.add(solid(g,false),solid(cast,false))}
 
   /* ---- the buildings at their mapped places; the windows are drawn by the shader. The old ones get a steep slate roof ---- */
   function blocks(list){const P=[],Col=[],Win=[],none=[0,0,0];
@@ -197,9 +197,9 @@ const PARIS=(()=>{
     const m=solid(g,false);m.material=mats.lawn;return m}
 
   /* ---- plane trees: a pale blotched trunk and a broad crown of leaves, some just turning ---- */
-  function treeGeo(leaf){const g=new Geo();rod(g,[0,0,0],[.1,4.6,0],.28,'#a9a28c',6,.2);for(const a of[0,2.1,4.2])rod(g,[.1,4,0],[Math.cos(a)*1.9,7.2,Math.sin(a)*1.9],.13,'#958d77',3,.06);
+  function treeGeo(leaf){const g=new Geo();rod(g,[0,0,0],[.1,4.6,0],.28,'#a9a28c',4,.2);rod(g,[.1,4,0],[.15,7.4,.1],.16,'#958d77',3,.08);
     const t=new T.IcosahedronGeometry(1,0).toNonIndexed().attributes.position.array;
-    [[0,8.3,0,3.4],[1.9,7,.8,2.3],[-1.7,7.2,-1.1,2.4],[.2,10,.3,2.2]].forEach(([x,y,z,r],k)=>{for(let i=0;i<t.length;i+=9){const p=j=>{const w=1+.22*Math.sin((t[i+j]*7+t[i+j+1]*13+t[i+j+2]*5+k)*3);return[x+t[i+j]*r*w,y+t[i+j+1]*r*.8*w,z+t[i+j+2]*r*w]};g.tri(...p(0),...p(3),...p(6),C(leaf[(k+i/9)%leaf.length|0]),.85+.3*((t[i+1]+1)/2))}});
+    [[0,8.4,0,3.6],[1.8,7.1,.8,2.5],[-1.7,7.3,-1.1,2.5]].forEach(([x,y,z,r],k)=>{for(let i=0;i<t.length;i+=9){const p=j=>{const w=1+.22*Math.sin((t[i+j]*7+t[i+j+1]*13+t[i+j+2]*5+k)*3);return[x+t[i+j]*r*w,y+t[i+j+1]*r*.8*w,z+t[i+j+2]*r*w]};g.tri(...p(0),...p(3),...p(6),C(leaf[(k+i/9)%leaf.length|0]),.85+.3*((t[i+1]+1)/2))}});
     return solid(g,false).geometry}
   const mx=new T.Matrix4(),qt=new T.Quaternion(),UP=new T.Vector3(0,1,0),sc=new T.Vector3(),ps=new T.Vector3();
 
@@ -242,7 +242,7 @@ const PARIS=(()=>{
   function reach(all){const x=cam.position.x,z=cam.position.z;let built=0;
     for(let k=0;k*LEN<R.len;k++){const d=Math.min(R.len,k*LEN+LEN/2),r=Math.hypot(samp(R.x,d)-x,samp(R.z,d)-z),q=live.get(k);
       if(!q&&r<480&&(all||built<1)){live.set(k,piece(k));built++}else if(q&&r>700){for(const m of q){group.remove(m);m.geometry.dispose()}live.delete(k)}}
-    for(const t of tiles){const d=Math.hypot(t.x-x,t.z-z);if(!t.m&&d<800&&(all||built<2)){t.m=cell(t);group.add(t.m);built++}else if(t.m&&d>1000){group.remove(t.m);t.m.traverse(o=>{if(o.geometry&&!mats.tree.includes(o.geometry))o.geometry.dispose()});t.m=null}if(t.m)for(const o of t.m.children)if(o.isInstancedMesh)o.castShadow=d<260}}
+    for(const t of tiles){const d=Math.hypot(t.x-x,t.z-z);if(!t.m&&d<740&&(all||built<2)){t.m=cell(t);group.add(t.m);built++}else if(t.m&&d>940){group.remove(t.m);t.m.traverse(o=>{if(o.geometry&&!mats.tree.includes(o.geometry))o.geometry.dispose()});t.m=null}if(t.m)for(const o of t.m.children)if(o.isInstancedMesh)o.castShadow=d<190}}
   const LOW=C('#d6e6f3'),TOP=C('#4a8ad2'),GLOW=C('#fff1cf'),SUNC=C('#fff0d8'),FOG=C('#c9dcec');
   function air(){lowSun();const u=sky.material.uniforms;u.a.value.copy(TOP);u.b.value.copy(LOW);u.s.value.copy(SUN);u.g.value.copy(GLOW);u.fl.value.copy(LOW);u.fo.value=0;scene.fog.color.copy(FOG);scene.fog.near=150;scene.fog.far=9000;sun.color.copy(SUNC)}
   function step(dt){if(!on()){if(group)clear();return}const first=made!==R;if(first)build();air();sail(dt||0);reach(first)}
