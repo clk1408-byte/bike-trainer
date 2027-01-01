@@ -78,6 +78,22 @@ public final class WebCross {
             s.append(host.state).append(",").append(host.d()).append(",").append(host.watts).append(",").append(c).append(",").append(guest.state).append(",").append(x).append(",").append(host.text(w)[0]).append(",").append(guest.text(pal)[0]).append(";");
         }
         o.add(s.toString());
+        // Christian on the treadmill: a 400 m track and a long road; you keep your pace, then chase him
+        for (int way = 0; way < 2; way++) {
+            w = way == 0 ? new World("k", "n", new float[81], Arrays.copyOf(free, 81), 0) : new World("k", "n", flat, free, 0);
+            w.loop = way == 0;
+            int[] mm = {0};
+            Chaser c = new Chaser(() -> (mm[0] = (mm[0] * 7 + 3) % 10) / 10.0, 120);
+            s = new StringBuilder("chaser " + way + " ");
+            for (int i = 0; i < 9000; i++) {
+                double kmh = i < 60 ? 6 : i > 150 && i < 600 ? 13 : 10;
+                w.run(1, kmh);
+                String ev = c.step(w, 1, true);
+                if (w.loop && w.finished()) w.again();
+                s.append(c.state).append(",").append(c.gap).append(",").append(c.d(w)).append(",").append(c.laps(w)).append(",").append(c.kmh).append(",").append(ev).append(",").append(String.join(",", c.text())).append(";");
+            }
+            o.add(s.toString());
+        }
         // the velodrome: a race of 30 laps, ridden behind the others and with a hard end
         w = new World("velodrome", "n", new float[1501], Arrays.copyOf(free, 1501), 0);
         n[0] = 1;

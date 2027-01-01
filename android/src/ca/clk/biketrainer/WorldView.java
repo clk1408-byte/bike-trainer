@@ -152,7 +152,7 @@ final class WorldView extends WebView {
             j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
             j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
-                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
+                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("pacers", Store.prefs(getContext()).getBoolean("pacer", true)).put("board", Board.now);
             if (s != null && s.untold()) j.put("tell", true);
             if (s != null && s.group != null && (s.group.live || !s.group.link.isEmpty())) {
                 if (s.group.live) {
@@ -212,6 +212,12 @@ final class WorldView extends WebView {
                             .put("title", t[0]).put("text", t[1]).put("field", field));
                 }
                 if (s.world != null && s.race()) j.put("finish", s.finishAt);
+                if (s.world != null && s.run && s.chaser.state != Chaser.REST) {
+                    Chaser c = s.chaser;
+                    String[] t = c.text();
+                    j.put("ghost", new JSONObject().put("runner", true).put("state", c.state).put("d", c.d(s.world)).put("lap", c.laps(s.world)).put("v", moving ? c.v : 0).put("w", 1)
+                            .put("left", c.left).put("won", c.won).put("title", t[0]).put("text", t[1]));
+                }
                 if (s.world != null && s.ghost.state != Ghost.REST) {
                     String[] t = s.ghost.text(s.world);
                     j.put("ghost", new JSONObject().put("state", s.ghost.state).put("d", s.ghost.d()).put("v", s.ghost.v()).put("w", s.ghost.watts)
@@ -287,7 +293,7 @@ final class WorldView extends WebView {
         }
 
         /** A choice made in the road view's own menu. */
-        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what) || "race".equals(what) || "ghost".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
+        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what) || "race".equals(what) || "ghost".equals(what) || "pacer".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
 
         @JavascriptInterface public void board(String key) { ui(() -> { if (route != null && route.key.equals(key)) Board.look(getContext(), route); }); }
 
