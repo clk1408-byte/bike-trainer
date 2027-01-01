@@ -260,7 +260,7 @@ const MEXICO=(()=>{
       const W_=HALF(p.s),o2=other(p.s);let o;
       if(p.way==='mine'){o=o2?(p.f<.65?-W_+.6+p.f*W_:W_-1.6+p.f):.5+p.f*(W_-1)}
       else if(p.way==='back'){o=o2?o2+p.f*(W_-.8):-.6-Math.abs(p.f)*(W_-1)}
-      else o=p.side?W_+p.f:(o2?o2:0)-W_-p.f;
+      else o=p.side?W_+p.f:(o2?o2:0)-W_-p.f;p.o=o;
       const q=at(p.s,o),x=q[0],z=q[2];if(clear_([x,0,z],p.way==='kerb'?2:-1))continue;
       if(p.way==='mine'&&Math.abs(p.s-me)<7&&Math.abs(o-2.2)<1.6)continue; // never through the rider
       draw(p,x,p.way==='mine'||p.way==='back'&&!o2?q[1]+.02:H(x,z)+.2,z,q[3]+(dir>0?0:Math.PI))}
@@ -277,5 +277,7 @@ const MEXICO=(()=>{
   function step(dt,friends){runs.friends=friends;if(!on()){if(group)clear();return}const first=made!==R;if(first)build();dt=Math.min(dt||0,.1);clock+=dt;runs.friends=friends;
     const jump=first||Math.hypot(cam.position.x-lx,cam.position.z-lz)>60;lx=cam.position.x;lz=cam.position.z;reach(jump);
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;for(const f of tools.moving||[])f(clock);look();sortTrees();move(dt)}
-  return{step,clear,on};
+  /* who is near enough to be heard (world_hear.js) */
+  const heard=()=>{const me=st.real??st.d,ride=FARM.ride(),l=[];for(const p of runs.crowd||[]){const e=p.s-me;if(Math.abs(e)<40&&p.o!==undefined){const dir=p.way==='mine'?1:p.way==='back'?-1:p.dir,foot=p.k==='walk'||p.k==='run';l.push({a:p,k:p.k,walk:p.k==='walk',bike:!foot,e,o:p.o-ride,v:p.v,rel:Math.abs(p.v*dir-(st.v||0))})}}return l};
+  return{step,clear,on,heard};
 })();
