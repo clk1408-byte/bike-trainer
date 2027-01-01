@@ -440,8 +440,8 @@ public final class MainActivity extends Activity {
         sc.addView(text(linked ? "Connected" : "Not connected", 16, linked ? GREEN : DIM, true));
         if (linked) { if (p.getBoolean("strava_auto", true)) sc.addView(text("Rides of 2 minutes or longer are sent to Strava when you finish. Change that in Settings.", 13, DIM, false)); }
         else {
-            sc.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Once connected, rides of 2 minutes or longer are sent when you finish; you can turn that off in Settings.", 13, DIM, false), matchWrap(dp(4)));
             sc.addView(connectButton(v -> connectStrava()), connectSize());
+            sc.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
         }
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
@@ -1534,8 +1534,6 @@ public final class MainActivity extends Activity {
         LinearLayout own = vbox();
         if (!byServer) {
             if (!on) {
-                strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
-                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(connectButton(v -> connectStrava()), connectSize());
             }
