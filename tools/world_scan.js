@@ -112,7 +112,7 @@ c=streetOn(c,vW.xz,n,smoothstep(.43,.52,big));diffuseColor.rgb=c;}`)};
       if(R.park)wood*=.1; // a city park: mown grass under the trees, not a forest floor
       if(a.med&&up<=0&&cv!==3){const e=clamp((1-l)*3.4+(noise(x/90,z/90)-.1)*.9+(H[k]>60?.12:0)+(cv===6?.25:0)-.18,0,.85),g=noise(x/37,z/41)*.5+.5;r=a.verge.clone().lerp(a.scrub,cv===6?.8:g*(H[k]>9?.9:.4)).lerp(a.rock,e);if(H[k]<.5)r=a.sand;if(cv===2||cv===4)Kd[v*4+2]=cv===4?.35:.6}
       else if(up<0){r=a.mud;wood=0}else if(cv===3){r=a.water;wood=0;Kd[v*4+3]=1}else if(up>0||S.pines&&cv===1){r=q<.24?a.fir:S.pines&&q<.94?a.pine:a.leaf[(q*97|0)%5];if(s>=32&&P===SEASONS.autumn)r=r.clone().lerp(a.mean,.6);Kd[v*4+3]=up||1;wood=0;m*=R.road?.68:.9}else if(cv>=2&&cv!==5){Kd[v*4+2]=cv===4?.7:1}else if(n>=4096&&!cv){const e=noise(x/3400,z/3400)+noise(x/900,z/900)*.5;Kd[v*4+2]=1}
-      if(R.mex&&up<=0&&cv!==3){r=a.verge;wood=0;Kd[v*4+1]=0;Kd[v*4+2]=0;Kd[v*4+3]=0}
+      if(R.mex&&up<=0&&cv!==3){r=R.mex.grass(x,z)?C('#6d8f47'):a.verge;wood=0;Kd[v*4+1]=0;Kd[v*4+2]=0;Kd[v*4+3]=0}
       Kd[v*4]=wood*a.lit;if(up<=0&&s<6&&!R.mex)Kd[v*4+1]=1-sm(.60,.80,l);const b=v*3;Cc[b]=r.r*m;Cc[b+1]=r.g*m;Cc[b+2]=r.b*m}
     // a skirt round the edge hides the joins between finer and coarser squares
     let e=NV;for(const f of[k=>k,k=>k*(G+1)+G,k=>G*(G+1)+G-k,k=>(G-k)*(G+1)])for(let k=0;k<=G;k++,e++){const v=f(k);for(let c=0;c<3;c++){P0[e*3+c]=P0[v*3+c];N[e*3+c]=N[v*3+c];Cc[e*3+c]=Cc[v*3+c]}for(let c=0;c<4;c++)Kd[e*4+c]=Kd[v*4+c];P0[e*3+1]-=.4+s*.9}
