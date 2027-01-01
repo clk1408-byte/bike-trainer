@@ -1,4 +1,17 @@
-exec(open('load.py').read())
+"""Moves the route from Reforma's side lanes, where the GPX runs, to the central lanes that close on Sundays.
+python3 tools/mexico/line.py ROUTE.gpx OSM_CACHE_DIR DRAFT_TOOLS_DIR OUT.gpx
+OSM_CACHE_DIR and DRAFT_TOOLS_DIR come from the private draft tool, after one run of it on ROUTE.gpx."""
+import glob, re, sys, xml.etree.ElementTree as ET
+import numpy as np
+SRC, CACHE, DRAFT, OUT = sys.argv[1:5]
+sys.path.insert(0, DRAFT); import geo
+nodes, ways = {}, {}
+for f in glob.glob(CACHE + '/*'):
+    if b'<osm' not in open(f, 'rb').read(200): continue
+    r = ET.parse(f).getroot()
+    for n in r.findall('node'): nodes[n.get('id')] = (float(n.get('lat')), float(n.get('lon')))
+    for w in r.findall('way'): ways[w.get('id')] = ([n.get('ref') for n in w.findall('nd')], {t.get('k'): t.get('v') for t in w.findall('tag')})
+G = [tuple(map(float, m)) for m in re.findall(r'lat="([-\d.]+)"\s+lon="([-\d.]+)"', open(SRC).read())]
 F=geo.Frame(*G[0])
 def xz(q): return F.xz(np.array([a for a,b in q]),np.array([b for a,b in q]))
 P=xz(G); D=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]
@@ -31,4 +44,4 @@ lat,lon=[],[]
 # back to degrees by a local linear fit
 g=np.array(G);X=xz(G);M=np.c_[X,np.ones(len(X))];ca=np.linalg.lstsq(M,g,rcond=None)[0]
 R=np.c_[Q,np.ones(len(Q))]@ca
-open('central42.gpx','w').write('<?xml version="1.0"?><gpx version="1.1" creator="x"><trk><trkseg>'+''.join('<trkpt lat="%.7f" lon="%.7f"/>'%tuple(p) for p in R)+'</trkseg></trk></gpx>')
+open(OUT,'w').write('<?xml version="1.0"?><gpx version="1.1" creator="x"><trk><trkseg>'+''.join('<trkpt lat="%.7f" lon="%.7f"/>'%tuple(p) for p in R)+'</trkseg></trk></gpx>')

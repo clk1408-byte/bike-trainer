@@ -37,7 +37,7 @@ const MEXMARKS=(()=>{
     site('estela',1600,({disc,bx})=>{disc(7,-.3,.5,'#8d8a83',4);for(const s of[-1,1])for(let i=0;i<20;i++)bx(s*1.5,.5+i*5.1,0,1.9,4.9,1.4,i%2?'#e9e4d2':'#f6f1df')});
     /* the castle on its wooded hill, seen from the avenue */
     site('castle',2600,({g,x,y,z,yaw,disc,bx,P})=>{disc(125,-2,14,'#3f6a33',20,78);disc(78,14,28,'#46743a',20,52);disc(52,28,36,'#8d8a78',14,46);
-      for(let i=0;i<420;i++){const a=rr(0,TAU),r=rr(54,122),h=r>78?(125-r)/47*16-2:14+(78-r)/26*14;ball(g,[x+Math.cos(a)*r,y+h+1.5,z+Math.sin(a)*r],[rr(3,5),rr(2.5,4),rr(3,5)],any(['#3f6a2c','#4d7d33','#365c28']),5,3)}
+      for(let i=0;i<230;i++){const a=rr(0,TAU),r=rr(54,122),h=r>78?(125-r)/47*16-2:14+(78-r)/26*14;ball(g,[x+Math.cos(a)*r,y+h+1.5,z+Math.sin(a)*r],[rr(3,5),rr(2.5,4),rr(3,5)],any(['#3f6a2c','#4d7d33','#365c28']),5,2)}
       const w='#d9cdb4',d='#a99c86';bx(0,36,0,64,11,22,w);bx(0,47,0,66,1,24,d);bx(-22,48,0,16,8,18,w);bx(-22,56,0,17,1,19,d);bx(20,48,0,20,6,16,w);bx(20,54,0,21,1,17,d);bx(2,48,0,8,17,8,w);bx(2,65,0,9,1,9,d);disc(4,66,72,'#d9cdb4',10,.6);
       for(let i=-6;i<=6;i++)for(const e of[-11.15,11.15]){bx(i*4.8,39,e,1.8,4.5,.2,'#4a4a50')}});
     /* the great church to the north: a round house under a sweeping green copper roof */

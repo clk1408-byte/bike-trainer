@@ -188,7 +188,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='239881';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='a744cb';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -3899,7 +3899,7 @@ const MEXMARKS=(()=>{
     site('estela',1600,({disc,bx})=>{disc(7,-.3,.5,'#8d8a83',4);for(const s of[-1,1])for(let i=0;i<20;i++)bx(s*1.5,.5+i*5.1,0,1.9,4.9,1.4,i%2?'#e9e4d2':'#f6f1df')});
     /* the castle on its wooded hill, seen from the avenue */
     site('castle',2600,({g,x,y,z,yaw,disc,bx,P})=>{disc(125,-2,14,'#3f6a33',20,78);disc(78,14,28,'#46743a',20,52);disc(52,28,36,'#8d8a78',14,46);
-      for(let i=0;i<420;i++){const a=rr(0,TAU),r=rr(54,122),h=r>78?(125-r)/47*16-2:14+(78-r)/26*14;ball(g,[x+Math.cos(a)*r,y+h+1.5,z+Math.sin(a)*r],[rr(3,5),rr(2.5,4),rr(3,5)],any(['#3f6a2c','#4d7d33','#365c28']),5,3)}
+      for(let i=0;i<230;i++){const a=rr(0,TAU),r=rr(54,122),h=r>78?(125-r)/47*16-2:14+(78-r)/26*14;ball(g,[x+Math.cos(a)*r,y+h+1.5,z+Math.sin(a)*r],[rr(3,5),rr(2.5,4),rr(3,5)],any(['#3f6a2c','#4d7d33','#365c28']),5,2)}
       const w='#d9cdb4',d='#a99c86';bx(0,36,0,64,11,22,w);bx(0,47,0,66,1,24,d);bx(-22,48,0,16,8,18,w);bx(-22,56,0,17,1,19,d);bx(20,48,0,20,6,16,w);bx(20,54,0,21,1,17,d);bx(2,48,0,8,17,8,w);bx(2,65,0,9,1,9,d);disc(4,66,72,'#d9cdb4',10,.6);
       for(let i=-6;i<=6;i++)for(const e of[-11.15,11.15]){bx(i*4.8,39,e,1.8,4.5,.2,'#4a4a50')}});
     /* the great church to the north: a round house under a sweeping green copper roof */
@@ -4085,7 +4085,7 @@ const MEXICO=(()=>{
   let sx=1e9,sz=1e9,sfx=0,sfz=0;
   function sortTrees(){const x=cam.position.x,z=cam.position.z;if(Math.hypot(x-sx,z-sz)<3&&fx*sfx+fz*sfz>.99)return;sx=x;sz=z;sfx=fx;sfz=fz;
     const n=KINDS.map(()=>[0,0]);
-    for(const w of woods.values())for(const[p,s,yaw,k]of w.list){const dx=p[0]-x,dz=p[2]-z,d2=dx*dx+dz*dz;if(d2>300*300||!seen(dx,dz,d2))continue;const far=d2<38*38?0:1,i=n[k][far];if(i<ROOM){put(runs.trees[k][far],i,p,yaw,s);n[k][far]++}}
+    for(const w of woods.values())for(const[p,s,yaw,k]of w.list){const dx=p[0]-x,dz=p[2]-z,d2=dx*dx+dz*dz;if(d2>280*280||!seen(dx,dz,d2))continue;const far=d2<38*38?0:1,i=n[k][far];if(i<ROOM){put(runs.trees[k][far],i,p,yaw,s);n[k][far]++}}
     runs.trees.forEach((pair,k)=>pair.forEach((m,far)=>{m.count=n[k][far];m.instanceMatrix.needsUpdate=true}))}
   /* the tall grey lamp post with its long curved arm out over the road */
   function lamp(g,p,yaw,side){const k='#9aa0a4',c=Math.cos(yaw)*side,s=-Math.sin(yaw)*side,P=(u,y)=>[p[0]+u*c,p[1]+y,p[2]+u*s];rod(g,p,[p[0],p[1]+9,p[2]],.13,k,6,.08);
@@ -4111,13 +4111,13 @@ const MEXICO=(()=>{
   const put=(m,i,p,yaw,s=1)=>m.setMatrixAt(i,mx.compose(ps.set(p[0],p[1],p[2]),qt.setFromAxisAngle(up,yaw),sc.set(s,s,s)));
   function policeCar(g,x,z,yaw){const y=H(x,z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e)=>[x+u*c+e*s,y+v,z-u*s+e*c],bx=(u,v,e,w,h,d,col)=>{const p=P(u,v,e);box(g,p[0],p[1],p[2],w,h,d,yaw,col)};
     bx(0,.35,0,1.9,.65,4.6,'#f2f3f1');bx(0,.55,0,1.93,.22,4.62,'#1b2a5a');bx(0,.99,-.3,1.72,.52,2.3,'#27333f');bx(0,1.5,-.3,1.76,.09,2.2,'#1b2a5a');bx(-.4,1.59,-.3,.6,.16,.35,'#d8231f');bx(.4,1.59,-.3,.6,.16,.35,'#1c4fd0');
-    for(const u of[-1,1])for(const e of[-1.5,1.5])rod(g,P(u*.75,.36,e),P(u*1,.36,e),.36,'#17181a',10);for(const u of[-1,1]){bx(u*.62,.62,2.31,.34,.14,.03,'#fff6cf');bx(u*.62,.62,-2.31,.34,.14,.03,'#b3202a')}}
-  function barrier(g,x,z,yaw){const y=H(x,z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v)=>[x+u*c,y+v,z-u*s],k='#c9ced1';for(const v of[.25,1.05])rod(g,P(-1.05,v),P(1.05,v),.025,k,4);for(let i=0;i<=10;i++){const u=-1.05+i*.21;rod(g,P(u,.25),P(u,1.05),.012,k,3)}for(const u of[-.9,.9]){rod(g,P(u,0),P(u,.25),.02,k,4);box(g,x+u*c,y,z-u*s,.08,.05,.6,yaw,k)}}
+    for(const u of[-1,1])for(const e of[-1.5,1.5])rod(g,P(u*.75,.36,e),P(u*1,.36,e),.36,'#17181a',6);for(const u of[-1,1]){bx(u*.62,.62,2.31,.34,.14,.03,'#fff6cf');bx(u*.62,.62,-2.31,.34,.14,.03,'#b3202a')}}
+  function barrier(g,x,z,yaw){const y=H(x,z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v)=>[x+u*c,y+v,z-u*s],k='#c9ced1';for(const v of[.25,1.05])rod(g,P(-1.05,v),P(1.05,v),.025,k,4);for(let i=0;i<=5;i++){const u=-1.05+i*.42,a=P(u-.012,.25),b=P(u+.012,.25),c_=P(u+.012,1.05),d=P(u-.012,1.05);quad(g,a,b,c_,d,k)}for(const u of[-.9,.9]){rod(g,P(u,0),P(u,.25),.02,k,4);box(g,x+u*c,y,z-u*s,.08,.05,.6,yaw,k)}}
   const cone=(g,x,z)=>{const y=H(x,z);rod(g,[x,y,z],[x,y+.04,z],.22,'#e8641b',4);rod(g,[x,y+.04,z],[x,y+.7,z],.15,'#e8641b',8,.03);rod(g,[x,y+.3,z],[x,y+.45,z],.105,'#f4f2ec',8,.075)};
   function officials(a,b,g,posted){const F=(x,z,tx,tz,kind)=>{const police=kind==='police';posted.push({way:'still',k:'officer',v:0,run:0,spin:0,size:1,p:[x,H(x,z),z],yaw:Math.atan2(tx-x,tz-z),tone:C(police?'#1b2a5a':'#3faa3a'),pal:police?[13,15,any([16,17,19]),15]:[any([10,9]),any([1,30,15]),any([16,17,18,19]),any([4,10])]})};
     // barriers and a patrol car closing the side streets that reach this piece
     for(const[x,z,ux,uz]of R.mex.cross){if(!(x>=Math.min(samp(R.x,a),samp(R.x,b))-70&&x<=Math.max(samp(R.x,a),samp(R.x,b))+70))continue;const d=nearD(x,z,a-100,b+100);if(d<a||d>=b)continue;const c=at(d,0),out=(x-c[0])*ux+(z-c[2])*uz>0?1:-1,yaw=Math.atan2(ux,uz);
-      for(let i=-2;i<=2;i++)barrier(g,x+uz*i*2.2,z-ux*i*2.2,yaw);policeCar(g,x+ux*out*4,z+uz*out*4,yaw+Math.PI/2);F(x-ux*out*1.2+uz*2,z-uz*out*1.2-ux*2,c[0],c[2],'police');F(x-ux*out*1.2-uz*3,z-uz*out*1.2+ux*3,c[0],c[2],'vol')}
+      for(let i=-1;i<=1;i++)barrier(g,x+uz*i*2.2,z-ux*i*2.2,yaw);policeCar(g,x+ux*out*4,z+uz*out*4,yaw+Math.PI/2);F(x-ux*out*1.2+uz*2,z-uz*out*1.2-ux*2,c[0],c[2],'police');F(x-ux*out*1.2-uz*3,z-uz*out*1.2+ux*3,c[0],c[2],'vol')}
     // officers and volunteers at the kerb
     for(let d=Math.ceil((a-45)/95)*95+45;d<b&&d<R.len-20;d+=95){if(d<a)continue;const s=(d/95|0)%2?1:-1,p=at(d,s*(HALF(d)+1)),c=at(d-25,0);if(clear_(p))continue;F(p[0],p[2],c[0],c[2],(d/95|0)%3?'police':'vol');if((d/95|0)%3===1){const q=at(d+2.2,s*(HALF(d)+1.3));F(q[0],q[2],c[0],c[2],'vol')}}
     // cones and barriers where the road meets the circle of the Angel
@@ -4158,12 +4158,12 @@ const MEXICO=(()=>{
     for(const k in kit){const m=bodies(kit[k],Array.from({length:CAP},()=>({pal:[0,0,16,0]})));m.castShadow=k==='officer';m.count=0;group.add(m);full[k]=m}
     const far={};for(const[k,rides,tiny]of[['bike',true],['foot',false],['bikeFar',true,true],['footFar',false,true]]){const geo=simple(rides,tiny),m=new T.InstancedMesh(geo,farPaint(),most),tone=new T.InstancedBufferAttribute(new Float32Array(most*3),3);tone.setUsage(T.DynamicDrawUsage);geo.setAttribute('tone',tone);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;group.add(m);far[k]=m}
     Object.assign(runs,{crowd,throng,full,far,most})}
-  function move(dt){if(!runs.crowd)return;const{crowd,throng,full,far,most}=runs,[ax,az]=R.mex.marks.angel,n={},f={bike:0,foot:0,bikeFar:0,footFar:0},me=st.real??st.d;for(const k in full)n[k]=0;
+  function move(dt){if(!runs.crowd)return;const{crowd,throng,full,far,most}=runs,[ax,az]=R.mex.marks.angel,n={},f={bike:0,foot:0,bikeFar:0,footFar:0},me=st.real??st.d;for(const k in full)n[k]=0;let close=0;const with_=runs.friends||0,best=with_>2?0:10-with_,mid=with_>2?35:MID; // friends are drawn in full too, so the street crowd gets lighter around them
     const draw=(p,x,y,z,yaw)=>{const dx=x-cam.position.x,dz=z-cam.position.z,d2=dx*dx+dz*dz;if(d2>220*220||!seen(dx,dz,d2))return;
       if(p.v){p.run=(p.run+dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:6.8))%TAU;p.spin=(p.spin+dt*p.v/.34)%TAU}
-      const m=full[p.k];if(d2<NEAR*NEAR&&n[p.k]<CAP){const i=n[p.k]++;m.geometry.attributes.iPal.array.set(p.pal,i*4);m.userData.run.array.set([p.run,p.spin,0,0],i*4);put(m,i,[x,y,z],yaw,p.size)}
-      else{const k=(p.k==='walk'||p.k==='run'||p.k==='officer'?'foot':'bike')+(d2>MID*MID?'Far':''),s=far[k],i=f[k];if(i>=most)return;f[k]++;s.geometry.attributes.tone.array.set([p.tone.r,p.tone.g,p.tone.b],i*3);put(s,i,[x,y,z],yaw,p.size)}};
-    for(const p of crowd){const dir=p.way==='mine'?1:p.way==='back'?-1:p.dir;p.s+=dir*p.v*dt;
+      const m=full[p.k];if(d2<NEAR*NEAR&&n[p.k]<CAP&&close<best){close++;const i=n[p.k]++;m.geometry.attributes.iPal.array.set(p.pal,i*4);m.userData.run.array.set([p.run,p.spin,0,0],i*4);put(m,i,[x,y,z],yaw,p.size)}
+      else{const k=(p.k==='walk'||p.k==='run'||p.k==='officer'?'foot':'bike')+(d2>mid*mid?'Far':''),s=far[k],i=f[k];if(i>=most)return;f[k]++;s.geometry.attributes.tone.array.set([p.tone.r,p.tone.g,p.tone.b],i*3);put(s,i,[x,y,z],yaw,p.size)}};
+    let every=0;for(const p of crowd){if(with_>2&&every++&1)continue;const dir=p.way==='mine'?1:p.way==='back'?-1:p.dir;p.s+=dir*p.v*dt;
       // left behind or run on ahead: someone new comes into view far off (or close by, after a jump)
       const rel=p.s-me;if(rel<-BACK||rel>FRONT){p.s=me+(Math.abs(rel)>1000?rr(-BACK,FRONT):rel<0?rr(FRONT*.7,FRONT):rr(-BACK,-BACK*.6));p.s=clamp(p.s,me-BACK+1,me+FRONT-1)}
       if(p.s<2||p.s>R.len-2)continue;
@@ -4174,7 +4174,7 @@ const MEXICO=(()=>{
       const q=at(p.s,o),x=q[0],z=q[2];if(clear_([x,0,z],p.way==='kerb'?2:-1))continue;
       if(p.way==='mine'&&Math.abs(p.s-me)<7&&Math.abs(o-2.2)<1.6)continue; // never through the rider
       draw(p,x,p.way==='mine'||p.way==='back'&&!o2?q[1]+.02:H(x,z)+.2,z,q[3]+(dir>0?0:Math.PI))}
-    if(Math.hypot(ax-cam.position.x,az-cam.position.z)<330)for(const p of throng){if(p.way==='still')draw(p,...p.p,p.yaw);else{p.s=(p.s+p.v*dt/p.o)%TAU;const a=-p.s,x=ax+Math.cos(a)*p.o,z=az+Math.sin(a)*p.o;draw(p,x,H(x,z)+.08,z,Math.atan2(Math.sin(a),-Math.cos(a)))}}
+    if(Math.hypot(ax-cam.position.x,az-cam.position.z)<330)for(let t=0;t<throng.length;t+=with_>2?4:1){const p=throng[t];if(p.way==='still')draw(p,...p.p,p.yaw);else{p.s=(p.s+p.v*dt/p.o)%TAU;const a=-p.s,x=ax+Math.cos(a)*p.o,z=az+Math.sin(a)*p.o;draw(p,x,H(x,z)+.08,z,Math.atan2(Math.sin(a),-Math.cos(a)))}}
     for(const q of live.values())for(const p of q.posted)draw(p,...p.p,p.yaw);
     for(const k in full){const m=full[k];m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=m.userData.run.needsUpdate=m.geometry.attributes.iPal.needsUpdate=true}
     for(const k in far){const m=far[k];m.count=f[k];m.instanceMatrix.needsUpdate=m.geometry.attributes.tone.needsUpdate=true}}
@@ -4184,7 +4184,7 @@ const MEXICO=(()=>{
   function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];runs={};live=new Map();woods=new Map();towns=[]}
   const tools={Geo,box,rod,ball,quad,solid,keep,H,rr,any,at,centre,nearD:(x,z)=>nearD(x,z),figure};
   let lx=1e9,lz=1e9;
-  function step(dt){if(!on()){if(group)clear();return}const first=made!==R;if(first)build();dt=Math.min(dt||0,.1);clock+=dt;
+  function step(dt,friends){runs.friends=friends;if(!on()){if(group)clear();return}const first=made!==R;if(first)build();dt=Math.min(dt||0,.1);clock+=dt;runs.friends=friends;
     const jump=first||Math.hypot(cam.position.x-lx,cam.position.z-lz)>60;lx=cam.position.x;lz=cam.position.z;reach(jump);
     for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;for(const f of tools.moving||[])f(clock);look();sortTrees();move(dt)}
   return{step,clear,on};
@@ -5610,8 +5610,8 @@ if(vK.z>.01){vec2 q=vec2(p.x*.9004+p.y*.4350,p.y*.9004-p.x*.4350);q.x+=90.*mod(f
 if(hang>.5&&vK.y<.9){vec3 h=normalize(vH);float w=smoothstep(.86,.6,h.y)*(1.-vK.y);if(w>0.){vec2 e=abs(h.x)>abs(h.z)?vec2(vW.z,vW.y-sign(h.x)*vW.x):vec2(vW.x,vW.y-sign(h.z)*vW.z);float a=texture2D(ta,e*vec2(.13,.17)).g,b=texture2D(ta,e.yx*.043+.4).g,m=clamp((a-.43)*3.4+(b-.46)*3.6+.12,0.,1.);c=mix(c,mix(vec3(.05,.042,.03),diffuseColor.rgb*mix(.34,1.6,m),smoothstep(-.08,.22,m)),w);}} // hanging plants on the steep parts, instead of grass drawn from above and pulled long
 c=streetOn(c,vW.xz,n,smoothstep(.43,.52,big));diffuseColor.rgb=c;}`)};
   const fc=[0,1,2,3].map(()=>new T.Vector3());
-  const has=(x,z,n)=>{if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.z1||t.p?32:t.z2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
-  const sharp=()=>K.detail()[3]*(R.dutch||R.mex?.36:R.park?.42:S.hwy?.84:1),few=()=>K.detail()[4];
+  const has=(x,z,n)=>{if(R.mex&&n<=512)return 256; /* a flat city: coarser ground saves triangles for the buildings and people */if(n<=512){const t=S.tiles.get(tk(Math.floor((x+n/2)/512),Math.floor((z+n/2)/512)));return t?t.z1||t.p?32:t.z2?64:128:1024}const f=S.far40;for(let a=Math.floor(x/512);a<(x+n)/512;a++)for(let b=Math.floor(z/512);b<(z+n)/512;b++)if(S.tiles.has(tk(a,b)))return 128;return x<f.x0+f.cols*40&&x+n>f.x0&&z<f.z0+f.rows*40&&z+n>f.z0?1024:4096};
+  const sharp=()=>K.detail()[3]*(R.mex?.22:R.dutch?.36:R.park?.42:S.hwy?.84:1),few=()=>K.detail()[4];
   function build(x0,z0,n){const s=n/G,W=G+3,H=new Float32Array(W*W),C2=new Float32Array(W*W),L=new Float32Array(W*W),P0=new Float32Array((NV+4*(G+1))*3),N=new Float32Array(P0.length),Cc=new Float32Array(P0.length),Kd=new Float32Array((NV+4*(G+1))*4);
     // heights, with the woods beyond the counted trees drawn as one leafy surface
     for(let j=0;j<W;j++)for(let i=0;i<W;i++){const k=j*W+i,x=x0+(i-1)*s,z=z0+(j-1)*s;let h=height(x,z,s);if(S.prof&&s>=2&&s<=16&&roadDist(x,z)<44+s){const n=nearest(x,z);if(n&&n.d<44&&h>n.y+1){const g=s*.62,m=Math.min(height(x-g,z-g,s),height(x+g,z-g,s),height(x-g,z+g,s),height(x+g,z+g,s));if(h-m>1.5*s)h=Math.max(m,n.y-.3)}}const c=C2[k]=canopy(x,z),d=s>8?Math.max(roadDist(x,z)-s,0):roadDist(x,z);if(c>2.5){const up=R.dutch?sm(210,260,d):s>=16?sm(6,30,d):R.road?(d>60&&c>4&&!counted(x,z)?1:0):sm(146,172,d);L[k]=up;if(up)h+=up*(c*.92+(s<20?(h2(x/3|0,z/3|0)-.5)*5:n>=4096?noise(x/260,z/260)*5:0))}if(s<64&&wet(x,z)){h-=1.3;L[k]=-1}H[k]=h}
@@ -6848,7 +6848,7 @@ const APP=(()=>{
     if(st.v>.3)stride=(stride+(dt||0)*(7.5+st.v*.4))%6.28318;const r=feet.geometry.attributes.iRun;r.setX(0,stride);r.needsUpdate=true;feet.visible=st.view!==1}
   const mine=RIDER.turner();
   function self(dt){const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel,mine.step(dt||0,bike.position,bike.rotation.y,bike.rotation.z,st.v,st.crank,!R.velo))}
-  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);MEXICO.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);AIRFIELD.step(dt||0);COMPANY.step(dt||0);CIRCUIT.step(dt||0);PARK.step(dt||0);STADIUM.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);self(dt);me.g.visible=!A.run;runner(dt);
+  function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);MEXICO.step(dt||0,(A.pals||[]).length);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);AIRFIELD.step(dt||0);COMPANY.step(dt||0);CIRCUIT.step(dt||0);PARK.step(dt||0);STADIUM.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);self(dt);me.g.visible=!A.run;runner(dt);
     overtakes([{id:'me',d:me0,v:st.v},...[...pals].filter(([,p])=>p.f&&Math.abs(p.d-me0)<200).map(([id,p])=>({id,d:p.d,v:p.f.v}))]);
     const K=rkey(),crowd=[[me0,off-aside]],seen=new Set(),mine=(A.lap||0)*R.len+me0;let near=0,tags=0;/* the closest riders are drawn in full, the others light */const line=(A.pals||[]).length>3?[...A.pals].sort((a,b)=>(pals.get(a.id)?.cd??1e9)-(pals.get(b.id)?.cd??1e9)):A.pals||[];for(const f of line){if(f.key!==K)continue;seen.add(f.id);let p=pals.get(f.id);
       if(p&&p.r.key!==(RIDER.KITS[f.kit]?f.kit:'navy')&&p.want!==f.kit){drop(f.id);p=null}
@@ -6858,7 +6858,7 @@ const APP=(()=>{
       const gap=f.lap*R.len+p.d-mine;p.gap=gap;p.f=f;if(p.d>was&&f.w>0&&f.v>.1)p.cr+=dt*8.6;p.roll=(p.roll||0)+Math.max(0,p.d-was)/.34;
       const far=Math.abs(p.d-me0),tail=me0-p.d;p.b=(p.b??FARM.ride())+(FARM.ride()+(tail>0&&tail<9&&!passing.has('me|'+f.id)&&!passing.has(f.id+'|me')?.8:0)-(p.b??FARM.ride()))*Math.min(1,dt*2);p.s=glide(p.s||0,shift(f.id,p.d),dt);p.o=p.b-p.s;/* in a bunch: two abreast, and nobody inside anybody else */{let n=0,x=0;if(Math.abs(p.d-me0)<200){const w=p.d<40?1:-1,hit=()=>crowd.some(q=>Math.abs(q[0]-p.d-n)<1.95&&Math.abs(q[1]-p.o+x)<.8);while(Math.abs(n)<30&&hit()){x=1.15;if(!hit())break;x=0;n+=w*.5}crowd.push([p.d+n,p.o-x])}p.n=p.n===undefined?n:glide(p.n,n,dt);p.x=p.x===undefined?x:glide(p.x,x,dt);p.o-=p.x}const pd=clamp(p.d+p.n,0,R.len);p.r.g.visible=far<900;if(!p.r.g.visible)continue;
       const vd=FARM.warp(pd),F=FARM.fine(vd,p.o),w=F?F[3]:way(vd);if(p.yaw===null)p.yaw=w;let q=w-p.yaw;q-=Math.round(q/6.28319)*6.28319;p.yaw+=q*Math.min(1,dt*(F?11:4));
-      const head=p.yaw;if(F)p.r.g.position.set(F[0],F[1],F[2]);else{const[x,z]=soft(vd),o=SCAN.round(pd,p.o);p.r.g.position.set(x-Math.cos(head)*o,samp(R.y,vd),z+Math.sin(head)*o)}p.lean=(p.lean||0)+((F?fineBank(pd,p.o,f.v):bank(vd,f.v))-(p.lean||0))*Math.min(1,dt*5);p.r.g.rotation.set(-Math.atan(slope(p.d)),head,p.lean,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}const tn=p.turn.step(dt,p.r.g.position,head,p.lean,f.v,p.cr);if(full)p.r.pose(p.cr,p.roll,tn);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
+      const head=p.yaw;if(F)p.r.g.position.set(F[0],F[1],F[2]);else{const[x,z]=soft(vd),o=SCAN.round(pd,p.o);p.r.g.position.set(x-Math.cos(head)*o,samp(R.y,vd),z+Math.sin(head)*o)}p.lean=(p.lean||0)+((F?fineBank(pd,p.o,f.v):bank(vd,f.v))-(p.lean||0))*Math.min(1,dt*5);p.r.g.rotation.set(-Math.atan(slope(p.d)),head,p.lean,'YXZ');const cd=cam.position.distanceTo(p.r.g.position);p.cd=cd;const full=(cd<9||cd<26&&near<1)&&!(R.mex&&A.pals.length>5&&Math.hypot(cam.position.x-R.mex.marks.angel[0],cam.position.z-R.mex.marks.angel[1])<500)/* a big group at the Angel: friends in the lighter style */&&(f.id!=='ghost'||RIVAL.room(p.full));near+=full?1:0;if(full!==p.full){p.full=full;if(!full&&!p.l){p.l=RIDER.lite(f.kit);p.r.g.add(p.l)}for(const o of p.r.g.children)if(o!==p.t)o.visible=(o===p.l)!==full}const tn=p.turn.step(dt,p.r.g.position,head,p.lean,f.v,p.cr);if(full)p.r.pose(p.cr,p.roll,tn);else{p.l.turn(p.cr);p.l.castShadow=cd<22}
       const z=clamp(cd/9,.45,26);p.t.scale.set(1.5*z,.375*z,1);p.t.position.set(0,2.05+.2*z,0);p.t.visible=!(st.view===1&&far<3)&&cd>4.5&&(near+tags++<7||cd>120);p.t.write(f.name+(far>25?' '+dist(gap):''))}
     for(const id of[...pals.keys()])if(!seen.has(id))drop(id)}
   function drop(id){const p=pals.get(id);scene.remove(p.r.g);if(p.l)p.r.g.remove(p.l);p.r.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});pals.delete(id)}
