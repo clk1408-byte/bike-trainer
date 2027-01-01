@@ -109,9 +109,9 @@ const APP=(()=>{
   /* on a treadmill you run: the runner of world_runner.js, in place of the bike */
   let feet=null;
   function runner(dt){if(!A.run){if(feet)feet.g.visible=false;return}
-    const who=RUNNER.LOOKS[A.runner]?A.runner:'red';
+    const who=A.runner&&RIDER.KITS[A.runner]?A.runner:RIDER.KITS[A.kit]?A.kit:'navy'; /* none chosen: you look as you do on the bike */
     if(feet&&feet.who!==who){bike.remove(feet.g);feet.drop();feet=null}
-    if(!feet){feet=RUNNER.make(RUNNER.LOOKS[who]);feet.who=who;bike.add(feet.g)}feet.run(dt||0,st.v);feet.g.visible=st.view!==1}
+    if(!feet){feet=RUNNER.make(RUNNER.look(who));feet.who=who;bike.add(feet.g)}feet.run(dt||0,st.v);feet.g.visible=st.view!==1}
   const mine=RIDER.turner();
   function self(dt){const kit=A.kit||'navy';if(!me||me.key!==kit){if(me)bike.remove(me.g);me=RIDER.make(kit);bike.add(me.g)}me.upper.visible=st.view!==1;me.pose(st.crank,st.wheel,mine.step(dt||0,bike.position,bike.rotation.y,bike.rotation.z,st.v,st.crank,!R.velo))}
   function riders(dt,ox,y,oz){const me0=st.real??st.d;TRAFFIC.step(dt);WILD.step(dt||0);DUTCH.others((A.pals||[]).length);BOLIVIA.step(dt||0);MEXICO.step(dt||0,(A.pals||[]).length);PALM.step(dt||0);ROCKIES.step(dt||0);HILLS.step(dt||0);VISITOR.step(dt||0);WEEKEND.step(dt||0);AIRFIELD.step(dt||0);COMPANY.step(dt||0);CIRCUIT.step(dt||0);PARK.step(dt||0);STADIUM.step(dt||0);CROWD.step(dt||0,[A.name,...(A.pals||[]).filter(f=>f.key===rkey()&&f.id!=='ghost').map(f=>f.name)]);self(dt);me.g.visible=!A.run;runner(dt);
