@@ -8,7 +8,7 @@ import re
 import subprocess
 
 CODE = (".js", ".java", ".py", ".sh", ".ps1", ".html", ".xml", ".yml", ".css", ".json", ".md")
-MADE = ("docs/", "android/assets/", "apk/", "tools/old/", "tools/rides/scenes/")  # built from other files, or kept for the record
+MADE = ("docs/", "android/assets/", "apk/", "tools/rides/scenes/")  # built from other files, or kept for the record
 # found by the system or by a name put together in code, so nothing writes their names out
 BY_ITSELF = re.compile(r"^(\.github/|credits/|README|android/res/|server/courses\.json|tools/rides/[^/]+\.json|test/.*(Test|web_)|.*\.md$)")
 # names the system calls

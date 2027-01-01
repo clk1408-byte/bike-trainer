@@ -5,7 +5,7 @@ Usage: tools/pave.py <ride> <map lines .json or -> [gap]  (rewrites roads, junct
 import json, math, os, re, sys
 import numpy as np, shapely
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from junction import polys, tris

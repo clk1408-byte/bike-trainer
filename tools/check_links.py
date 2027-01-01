@@ -14,7 +14,7 @@ import urllib.request
 
 TEXT = (".md", ".html", ".js", ".java", ".py", ".sh", ".ps1", ".xml", ".bat")
 # made from other files here (checked at their source), or kept only for the record
-SKIP = ("docs/", "android/assets/", "tools/old/", "test/", "tools/check_links.py")
+SKIP = ("docs/", "android/assets/", "test/", "tools/check_links.py")
 # not pages anyone opens: our own machines, made-up examples, and addresses that only answer a program with the right question
 NOT_PAGES = re.compile(r"localhost|127\.0\.0\.1|192\.168\.|\bexample\.|\.ts\.net|//[a-z]$|w3\.org|schemas\.android|strava\.com/(api|oauth)|topografix\.com/GPX/|raw\.githubusercontent\.com/.*/(apk/|server/?)$|\$|//clk1408-byte\.github\.io/?$")
 URL = re.compile(r"https?://[^\s\"'`<>\[\]{}|\\^]+")
