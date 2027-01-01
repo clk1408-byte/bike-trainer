@@ -32,7 +32,7 @@ class Laps:
         if not KEY.fullmatch(key) or length is None or secs is None or not 1000 <= length <= 400000 or not 60 <= secs <= 360000 or length / secs > 25: raise ValueError("lap")
         lap = {"group": code, "id": r["id"], "name": r["name"], "kit": r["kit"], "key": key, "len": length, "secs": secs, "moving": num("moving", 360000),
                "kmh": round(length / secs * 3.6, 2), "w": r["w"], "w5": num("w5", 3000), "w20": num("w20", 3000), "cad": num("cad", 300),
-               "trainer": text("trainer", 40), "app": text("app", 16), "at": num("at", 4 * 10**9)}
+               "trainer": text("trainer", 40), "app": text("app", 24), "at": num("at", 4 * 10**9)}
         line = json.dumps({k: v for k, v in lap.items() if v not in (None, "")}, ensure_ascii=False) + "\n"
         today = today or time.strftime("%Y-%m-%d")
         with self.lock:

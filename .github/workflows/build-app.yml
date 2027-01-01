@@ -55,5 +55,11 @@ jobs:
           git config user.name "bike-trainer-bot"
           git config user.email "bike-trainer-bot@users.noreply.github.com"
           git add apk
+          # the laptop page shows the same build number as the app built with it
+          if [ "${{ job.status }}" = success ]; then
+            PAGE=$(grep -o "window.BUILD='[0-9a-f]*'" docs/index.html | cut -d"'" -f2)
+            printf '{"page": "%s", "build": %s}\n' "$PAGE" "${{ github.run_number }}" > docs/build.json
+            git add docs/build.json
+          fi
           git commit -m "Build Android app (run ${{ github.run_number }}, ${{ job.status }})" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done

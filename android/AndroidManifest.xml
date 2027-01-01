@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Internet is used only for Strava (when you upload or connect), for group rides you join, and to look for a new version of the app -->
+    <!-- Internet is used only for Strava (when you upload or connect), to show others riding your route, and to look for a new version of the app -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The Update button. Android still asks before anything is installed -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

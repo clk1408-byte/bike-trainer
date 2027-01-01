@@ -124,17 +124,57 @@ const RIDER=(()=>{
     path(l,r,col,n=8,side=[1,0,0]){return this.loft(l.map(q=>[q,r,r,col]),n,side)}
     mesh(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));const o=new T.Mesh(g,mat.clone());o.material.side=T.DoubleSide;o.castShadow=true;o.receiveShadow=true;return o}}
   const V3=(x,y,z)=>new T.Vector3(x,y,z),UP=V3(0,1,0),t0=V3();
-  function make(key){const k=KITS[key]||KITS.navy,g=new T.Group(),B=new Mesh3(),dk='#1b1c1f',BBr=[0,.28,-.06],ST=[0,.8,-.2],HD=[0,.83,.35],HB=[0,.68,.39];
+  /* ---- taking a corner. Only the drawing: nothing here touches speed, distance or the trainer ----
+     The bars turn by the true angle for the corner and the lean (wheelbase 1 m, head tube 17 degrees from upright),
+     shown about three times as large at speed so that it can be seen from behind, never past 26 degrees. Going in,
+     they flick the other way for a moment (countersteering). The rider looks round the bend with the head held
+     nearly level, turns the shoulders after it, stays more upright than the bicycle in slow tight turns, bends the
+     inside elbow, and in a fast bend stops pedalling with the outside foot down and the inside knee out. */
+  const PIVOT=V3(0,.83,.35),AXIS=V3(0,.956,-.292),STRAIGHT={steer:0,look:0,twist:0,tip:0,level:0,side:0,knee:0};
+  const ease=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},wrap=a=>a-Math.round(a/6.28318)*6.28318;
+  function turner(){const t={...STRAIGHT};let was=null,k=0,lean0=0,flick=0,held=false,shown=null,cr0=0;
+    /* at: where the bicycle is drawn, head: which way it points, lean: how far over (left is below nought), v: m/s, cr: the pedals, free: may it stop pedalling (a track bike may not) */
+    return{t,step(dt,at,head,lean,v,cr,free=true){
+      const far=was&&Math.hypot(at.x-was[0],at.z-was[1]);
+      if(!was||far>12){was=[at.x,at.z,head];k=flick=0;lean0=lean;shown=cr;cr0=cr;held=false;Object.assign(t,STRAIGHT,{crank:undefined});return t}
+      if(!(dt>0))return t;
+      if(far>.01){k+=(clamp(wrap(head-was[2])/far,-.4,.4)-k)*Math.min(1,dt*8);was=[at.x,at.z,head]}else k*=1-Math.min(1,dt*2);
+      flick+=((v>2.5?clamp((lean-lean0)/dt*.13,-.07,.07):0)-flick)*Math.min(1,dt*9);lean0=lean;
+      const real=Math.atan(k*Math.cos(lean)/.956),slow=1-ease(3,7,v);
+      t.steer=.45*Math.tanh(3*real/.45)+flick;
+      t.look=clamp(k*(3+v),-.65,.65);t.twist=t.look*.3;
+      t.tip=lean*(.08-.5*slow);t.level=-.65*lean-t.tip;
+      t.side=k>.004?1:k<-.004?-1:0;const fast=free&&ease(.22,.36,Math.abs(lean));t.knee=.09*(fast||0);
+      held=free&&t.side!==0&&Math.abs(lean)>(held?.24:.3);
+      const d=cr-cr0;cr0=cr;
+      if(held)shown+=wrap((t.side>0?3.14159:0)-shown)*Math.min(1,dt*7);else shown+=d+wrap(cr-shown-d)*Math.min(1,dt*4);
+      t.crank=shown;return t}}}
+  /* the head, shoulders and arms are one mesh: each corner of it is moved by how much of each movement it takes part in */
+  function body(mesh,n0,n1,n2){const P=mesh.geometry.attributes.position,N=mesh.geometry.attributes.normal,p0=P.array.slice(),m0=N.array.slice(),n=P.count,arm=new Float32Array(n),up=new Float32Array(n),head=new Float32Array(n);
+    for(let i=0;i<n;i++){const y=p0[3*i+1],z=p0[3*i+2],a=i>=n1&&i<n2;arm[i]=a?clamp((z-.22)/.31,0,1):0;up[i]=a||i>=n2?1:ease(.96,1.36,y);head[i]=i>=n2?1:i>=n0&&i<n1?ease(1.42,1.52,y):0}
+    const v=V3(),m=V3(),q=new T.Quaternion(),o=V3(),Z=V3(0,0,1),NECK=V3(0,1.44,.3),HIPS=V3(0,.97,-.2);let last='0';
+    const turn=(about,axis,a)=>{if(!a)return;q.setFromAxisAngle(axis,a);v.sub(about).applyQuaternion(q).add(about);m.applyQuaternion(q)};
+    return t=>{const key=[t.steer,t.look,t.twist,t.tip,t.level].map(x=>Math.round(x*200)||0).join();if(key===last||last==='0'&&key==='0,0,0,0,0')return;last=key;
+      for(let i=0;i<n;i++){v.fromArray(p0,3*i);m.fromArray(m0,3*i);const a=arm[i],h=head[i],u=up[i]*(1-a),x=v.x;
+        if(h){turn(NECK,Z,t.level*h);turn(NECK,UP,t.look*h)}
+        if(u){turn(HIPS,UP,t.twist*u);turn(HIPS,Z,t.tip*u)}
+        if(a){o.copy(v);turn(PIVOT,AXIS,t.steer*a);const e=4*a*(1-a),inner=x*t.steer>0,c=Math.abs(t.steer)*(inner?.2:.05);v.x+=Math.sign(x)*e*c*.5;v.y-=e*c}
+        P.setXYZ(i,v.x,v.y,v.z);N.setXYZ(i,m.x,m.y,m.z)}
+      P.needsUpdate=N.needsUpdate=true}}
+  function make(key){const k=KITS[key]||KITS.navy,g=new T.Group(),B=new Mesh3(),F=new Mesh3(),dk='#1b1c1f',BBr=[0,.28,-.06],ST=[0,.8,-.2],HD=[0,.83,.35],HB=[0,.68,.39];
     // bike
-    B.rod(BBr,ST,.021,k.frame).rod(ST,HD,.019,k.frame).rod(BBr,HB,.031,k.frame,.027).rod(HB,HD,.026,k.frame).rod(ST,[0,.94,-.238],.014,dk);for(const s of[-.05,.05])B.rod([s,.34,-.5],[s*.5,.28,-.08],.012,k.frame).rod([s,.34,-.5],[s*.4,.76,-.19],.009,k.frame).rod([s,.34,.5],[s*.6,.67,.4],.013,k.fork,.017);
-    B.rod(HD,[0,.93,.43],.016,dk);B.path([[-.2,.93,.44],[0,.935,.43],[.2,.93,.44]],.014,dk,8,[0,1,0]);for(const s of[-.205,.205]){B.path([[s,.93,.44],[s,.945,.52],[s,.9,.585],[s,.82,.57],[s,.79,.5]],.013,dk);B.loft([[[s,.93,.52],.018,.02,dk],[[s,.985,.575],.016,.018,dk],[[s,1.0,.585],.012,.012,dk]])}
+    B.rod(BBr,ST,.021,k.frame).rod(ST,HD,.019,k.frame).rod(BBr,HB,.031,k.frame,.027).rod(HB,HD,.026,k.frame).rod(ST,[0,.94,-.238],.014,dk);for(const s of[-.05,.05])B.rod([s,.34,-.5],[s*.5,.28,-.08],.012,k.frame).rod([s,.34,-.5],[s*.4,.76,-.19],.009,k.frame);for(const s of[-.05,.05])F.rod([s,.34,.5],[s*.6,.67,.4],.013,k.fork,.017);
+    F.rod(HD,[0,.93,.43],.016,dk);F.path([[-.2,.93,.44],[0,.935,.43],[.2,.93,.44]],.014,dk,8,[0,1,0]);for(const s of[-.205,.205]){F.path([[s,.93,.44],[s,.945,.52],[s,.9,.585],[s,.82,.57],[s,.79,.5]],.013,dk);F.loft([[[s,.93,.52],.018,.02,dk],[[s,.985,.575],.016,.018,dk],[[s,1.0,.585],.012,.012,dk]])}
     B.loft([[[0,.955,-.37],.075,.022,dk],[[0,.962,-.28],.07,.022,dk],[[0,.955,-.17],.03,.018,dk],[[0,.948,-.1],.014,.012,dk]],10);B.loft([[[0,.37,.02],.035,.035,'#e9ecee'],[[0,.52,.12],.035,.035,'#e9ecee'],[[0,.54,.135],.018,.018,dk],[[0,.565,.15],.016,.016,dk]],10);
     B.loft([[[.045,.28,-.06],.095,.095,'#2b2d31'],[[.055,.28,-.06],.095,.095,'#2b2d31']],20,[0,1,0]);
     // torso along the spine, leaning onto the bars
     const J=k.jersey,b=k.band||J,h=k.hoop||J,W=k.w,Q=k.sh,E=k.limb,arm=k.long?J:k.skin,U=new Mesh3();U.loft([[[0,.93,-.24],.13*W,.12*W,k.shorts],[[0,1.0,-.2],.15*W,.125*W,k.shorts],[[0,1.055,-.15],.142*W,.115*W,J],[[0,1.1,-.108],.141*W,.114*W,h],[[0,1.15,-.06],.14*W,.112*W,J],[[0,1.195,-.005],.149*W,.114*W,h],[[0,1.235,.05],.158*Math.max(Q,Math.min(W,1.16*Q)),.115*Q,b],[[0,1.27,.1],.167*Q,.113*Q,h],[[0,1.3,.14],.175*Q,.112*Q,J],[[0,1.35,.21],.172*Q,.095*Q,J],[[0,1.395,.265],.11,.07,k.trim],[[0,1.425,.295],.062,.058,k.trim]],18);
+    const n0=U.p.length/3;
     U.loft([[[0,1.4,.27],.05,.052,k.skin],[[0,1.5,.35],.048,.052,k.skin]],12);
+    const n1=U.p.length/3;
     for(const s of[-1,1]){U.loft([[[.12*s,1.355,.2],.055*E,.07*E,J],[[.185*s*Q,1.33,.235],.062*E,.066*E,J],[[.225*s*Q,1.24,.3],.052*E,.054*E,k.trim],...(k.cuff?[[[.2275*s*Q,1.231,.3055],.0515*E,.0535*E,k.cuff],[[.2295*s*Q,1.224,.3095],.051*E,.053*E,k.trim]]:[]),[[.232*s*Q,1.215,.315],.043*E,.045*E,arm],[[.245*s*Q,1.14,.36],.036*E,.038*E,arm],[[.235*s,1.07,.45],.034*E,.034*E,arm],[[.212*s,1.0,.535],.024,.025,k.glove||k.skin],[[.207*s,.985,.565],.03,.027,k.glove||k.skin],[[.206*s,.965,.6],.018,.022,k.skin]],12)}
     if(k.watch)U.rod([.2195,1.031,.499],[.2165,1.019,.513],.0315,k.watch,0,12);
+    const n2=U.p.length/3;
     // head: face, hair, glasses, helmet with vents
     const hz=.385,hy=1.575;U.ball([0,hy,hz],[.074,.098,.09],k.skin,[.25,0]);U.ball([0,hy-.055,hz+.045],[.05,.045,.05],k.skin);U.ball([0,hy+.005,hz-.022],[.079,.085,.083],k.hair);if(k.beard&&!k.full)U.ball([0,hy-.062,hz+.046],[.057,.046,.052],k.beard).ball([0,hy-.03,hz-.0],[.077,.05,.062],k.beard);if(k.full){U.ball([0,hy-.068,hz+.034],[.058,.042,.052],k.beard).ball([0,hy-.036,hz+.006],[.0775,.05,.062],k.beard);U.ball([0,hy-.03,hz+.09],[.017,.026,.02],k.skin);for(const s of[-1,1])U.ball([.036*s,hy-.024,hz+.053],[.03,.02,.024],k.skin);U.loft([[[-.032,hy-.056,hz+.083],.006,.007,k.beard],[[0,hy-.049,hz+.094],.007,.009,k.beard],[[.032,hy-.056,hz+.083],.006,.007,k.beard]],8,[0,1,0]);U.ball([0,hy-.067,hz+.0845],[.024,.0065,.009],'#e9ddd4')}if(k.smile){U.ball([0,hy-.03,hz+.09],[.014,.022,.016],k.skin).ball([0,hy-.069,hz+.083],[.026,.0085,.009],'#c4646a').ball([0,hy-.0675,hz+.0875],[.02,.0045,.007],'#fbf6f1');for(const s of[-1,1])U.loft([[[.071*s,hy+.03,hz+.03],.007,.012,k.hair],[[.075*s,hy-.02,hz+.02],.008,.013,k.hair],[[.066*s,hy-.075,hz+.005],.004,.006,k.hair]],8)}if(k.pony)U.loft([[[0,hy-.005,hz-.1],.026,.026,k.hair],[[0,hy-.03,hz-.17],.036,.032,k.hair],[[0,hy-.11,hz-.225],.034,.028,k.hair],[[0,hy-.2,hz-.235],.012,.012,k.hair]],10);if(k.stubble){U.ball([0,hy-.064,hz+.0405],[.0525,.041,.0525],k.stubble).ball([0,hy-.04,hz+.003],[.0755,.046,.066],k.stubble);U.ball([0,hy-.03,hz+.058],[.05,.034,.036],k.skin);U.loft([[[-.028,hy-.047,hz+.078],.004,.004,k.stubble],[[-.014,hy-.037,hz+.093],.006,.006,k.stubble],[[.014,hy-.037,hz+.093],.006,.006,k.stubble],[[.028,hy-.047,hz+.078],.004,.004,k.stubble]],8,[0,1,0]);U.ball([0,hy-.05,hz+.0885],[.02,.0045,.007],'#b06d5e');
       U.loft([[[0,hy+.03,hz+.084],.008,.008,k.skin],[[0,hy+.005,hz+.103],.0085,.01,k.skin],[[0,hy-.012,hz+.109],.0125,.0105,k.skin],[[0,hy-.022,hz+.1],.011,.007,k.skin]],10)}
@@ -147,13 +187,15 @@ const RIDER=(()=>{
       for(const s of[-1,1])for(const[t,l]of[[.75,.03],[1.45,.034],[2.15,.028]]){const z=.142*.93*Math.cos(t);U.ball([.0845*s*Math.sqrt(1-(z/.16)**2),hy+.075-z*.16,hz-.012+z],[.009,.011,l*.75],k.vent,[.16,.0])}}
     else for(const q of[-.062,-.032,0,.032,.062]){const e=Math.sqrt(Math.max(.05,1-(q/.098)**2));U.ball([q,hy+.052+.088*e*.93-.004,hz-.01],[.0085,.012,.088*e+.02],k.vent,[.16,0])}for(const s of[-1,1])U.path([[.082*s,hy+.03,hz+.01],[.06*s,hy-.06,hz+.035],[0,hy-.098,hz+.05]],.004,dk);
     const bm=B.mesh(),um=U.mesh();g.add(bm,um);
+    const fork=new T.Group(),front=new T.Group(),fm=F.mesh();fork.position.copy(PIVOT);front.position.copy(PIVOT).negate();front.add(fm);fork.add(front);g.add(fork);
     // wheels
-    const wh=[-.5,.5].map(z=>{const W=new Mesh3(),h=new T.Group(),N=LOW?14:28;for(let i=0;i<N;i++){const a=i/N*6.2832,c=(i+1)/N*6.2832,q=(t,r)=>[0,Math.cos(t)*r,Math.sin(t)*r];W.rod(q(a,.327),q(c,.327),.0135,'#141416',0,6);W.rod(q(a,.304),q(c,.304),.009,k.wall,0,5)}if(!LOW)for(let i=0;i<20;i++){const a=i/20*6.2832,s=i%2?.022:-.022;W.rod([s,Math.cos(a+.25)*.02,Math.sin(a+.25)*.02],[0,Math.cos(a)*.3,Math.sin(a)*.3],.0016,'#9aa0a5',0,3)}W.rod([-.045,0,0],[.045,0,0],.02,dk);W.rod([-.04,0,0],[-.036,0,0],.075,'#8b9095',0,18);h.add(W.mesh());h.position.set(0,.34,z);g.add(h);return h});
+    const wh=[-.5,.5].map(z=>{const W=new Mesh3(),h=new T.Group(),N=LOW?14:28;for(let i=0;i<N;i++){const a=i/N*6.2832,c=(i+1)/N*6.2832,q=(t,r)=>[0,Math.cos(t)*r,Math.sin(t)*r];W.rod(q(a,.327),q(c,.327),.0135,'#141416',0,6);W.rod(q(a,.304),q(c,.304),.009,k.wall,0,5)}if(!LOW)for(let i=0;i<20;i++){const a=i/20*6.2832,s=i%2?.022:-.022;W.rod([s,Math.cos(a+.25)*.02,Math.sin(a+.25)*.02],[0,Math.cos(a)*.3,Math.sin(a)*.3],.0016,'#9aa0a5',0,3)}W.rod([-.045,0,0],[.045,0,0],.02,dk);W.rod([-.04,0,0],[-.036,0,0],.075,'#8b9095',0,18);h.add(W.mesh());h.position.set(0,.34,z);(z>0?front:g).add(h);return h});
     // legs: unit-length pieces, posed every frame
     const piece=(rs,dots)=>{const G=new Mesh3().loft(rs.map(r=>[[0,r[0]-.5,0],r[1],r[2]||r[1],r[3]]),12);if(dots)for(let i=0;i<18;i++){const a=i*2.4,y=.71+(i%6)*.048;G.ball([Math.cos(a)*.0335,y-.5,Math.sin(a)*.0355],[.0062,.014,.0062],dots)}const q=G.mesh();g.add(q);return q};
     const L=[-1,1].map(s=>({s,th:piece([[0,.085*E,.09*E,k.shorts],[.3,.084*E,.09*E,k.shorts],[.62,.07*E,.074*E,k.skin],[.64,.066*E,.07*E,k.skin],[.97,.053*E,.056*E,k.skin],[1.03,.047,.05,k.skin],[1.07,.026,.028,k.skin]]),sh:piece([[-.05,.03,.032,k.skin],[-.01,.05*E,.053*E,k.skin],[.25,.052*E,.06*E,k.skin],[.66,.035*E,.037*E,k.sock],[.68,.036*E,.038*E,k.sock],[1,.031,.034,k.sock]],k.dots),ft:(()=>{const q=new Mesh3().loft([[[0,.03,-.11],.03,.035,k.shoe],[[0,.02,-.05],.042,.05,k.shoe],[[0,.0,.05],.046,.035,k.shoe],[[0,-.01,.13],.038,.024,k.shoe],[[0,-.012,.165],.018,.014,k.shoe]],12).mesh();g.add(q);return q})(),cr:piece([[0,.014,.014,'#2b2d31'],[1,.011,.011,'#2b2d31']])}));
     const lay=(o,a,b)=>{t0.subVectors(b,a);const l=t0.length();o.position.addVectors(a,b).multiplyScalar(.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,t0.normalize())};
-    const pose=(cr,roll)=>{wh.forEach(w=>w.rotation.x=roll%6.28318);for(const l of L){const a=cr+(l.s>0?Math.PI:0),px=.115*l.s,pd=V3(px,BBr[1]+Math.cos(a)*.17,BBr[2]+Math.sin(a)*.17),an=V3(px*.98,pd.y+.1,pd.z-.075),h=V3(.085*l.s,.985,-.2),A=.43,D=.43,d=Math.min(h.distanceTo(an),.858),q=(A*A-D*D+d*d)/(2*d),r=Math.sqrt(Math.max(0,A*A-q*q)),u=an.clone().sub(h).normalize(),f=V3(0,-u.z,u.y);if(f.z<0)f.negate();const kn=h.clone().addScaledVector(u,q).addScaledVector(f,r);
+    const bend=body(um,n0,n1,n2);
+    const pose=(cr,roll,t=STRAIGHT)=>{wh.forEach(w=>w.rotation.x=roll%6.28318);fork.quaternion.setFromAxisAngle(AXIS,t.steer);bend(t);if(t.crank!==undefined)cr=t.crank;for(const l of L){const a=cr+(l.s>0?Math.PI:0),px=.115*l.s,pd=V3(px,BBr[1]+Math.cos(a)*.17,BBr[2]+Math.sin(a)*.17),an=V3(px*.98,pd.y+.1,pd.z-.075),h=V3(.085*l.s,.985,-.2),A=.43,D=.43,d=Math.min(h.distanceTo(an),.858),q=(A*A-D*D+d*d)/(2*d),r=Math.sqrt(Math.max(0,A*A-q*q)),u=an.clone().sub(h).normalize(),f=V3(0,-u.z,u.y);if(f.z<0)f.negate();const kn=h.clone().addScaledVector(u,q).addScaledVector(f,r);if(l.s*t.side>0)kn.x+=l.s*t.knee;
       lay(l.th,h,kn);lay(l.sh,kn,an);l.ft.position.set(px,pd.y+.035,pd.z-.02);l.ft.rotation.x=.12+.25*Math.sin(a);lay(l.cr,V3(.06*l.s,BBr[1],BBr[2]),V3(.075*l.s,pd.y,pd.z))}};
     pose(0,0);return{g,pose,upper:um,key}}
   /* the same rider in one piece, for everybody further away: twelve positions of the pedals, few triangles, one draw call */
@@ -163,5 +205,5 @@ const RIDER=(()=>{
     const m=new T.Mesh(l[0],liteM);m.castShadow=true;m.turn=cr=>{m.geometry=l[((cr/6.28318*12|0)%12+12)%12]};return m}
   /* a name above another rider */
   function tag(){const c=document.createElement('canvas');c.width=512;c.height=128;const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,fog:false,toneMapped:false}));s.renderOrder=9;let was='';s.write=(a)=>{if(a===was)return;was=a;const x=c.getContext('2d');x.clearRect(0,0,512,128);x.font='800 62px system-ui,sans-serif';const w=Math.min(500,x.measureText(a).width+56),l=(512-w)/2;x.fillStyle='rgba(16,24,28,.8)';x.beginPath();x.moveTo(l+30,14);x.arcTo(l+w,14,l+w,114,30);x.arcTo(l+w,114,l,114,30);x.arcTo(l,114,l,14,30);x.arcTo(l,14,l+w,14,30);x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(a,256,67,w-30);t.needsUpdate=true};return s}
-  return{make,lite,tag,KITS,Mesh3,light(f){const was=LOW;LOW=true;try{return f()}finally{LOW=was}}};
+  return{make,lite,tag,turner,KITS,Mesh3,light(f){const was=LOW;LOW=true;try{return f()}finally{LOW=was}}};
 })();

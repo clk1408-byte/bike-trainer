@@ -166,6 +166,9 @@ public final class CoreTest {
         check("title without a route", r.title().equals("GPX Ride World - " + r.plan.name));
         r.route = "Champlain"; check("title of a workout on a route", r.title().equals("GPX Ride World - Champlain: " + r.plan.name));
         r.route = r.plan.name; check("title of a ride on a route", r.title().equals("GPX Ride World - " + r.plan.name));
+        Ride lapped = Ride.parse(java.util.Arrays.asList(Ride.header(100_000, 200, p), Ride.courseLine("moraine"), "E,200000"));
+        check("route id kept", lapped.course.equals("moraine"));
+        check("lap during the ride", lapped.finishedALap(java.util.Arrays.asList(5L, 150L)) && !lapped.finishedALap(java.util.Arrays.asList(5L, 300L)));
         check("route kept", Ride.parse(java.util.Arrays.asList(Ride.header(1, 200, p), Ride.routeLine("Moraine Lake, Banff"))).route.equals("Moraine Lake, Banff"));
         check("plan kept", r.plan.name.equals("Test, with comma") && r.plan.text.equals(p.text) && r.ftp == 250);
         check("samples", r.samples.size() == p.total && r.movingS == p.total);

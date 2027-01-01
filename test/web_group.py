@@ -49,6 +49,12 @@ try:
         h.click("[data-p=again]"); h.wait_for_function("(a=>a.moving&&a.d<200&&a.d>5)(JSON.parse(App.state()))", timeout=60000); h.wait_for_timeout(13000); h.click("[data-p=finish]"); h.wait_for_selector("#s-rides button")
         with h.expect_download() as d: h.click("#s-rides button")
         d.value.save_as(out + "/again.fit"); import fitdecode; up = [m.get_value("total_ascent") for m in fitdecode.FitReader(out + "/again.fit") if isinstance(m, fitdecode.FitDataMessage) and m.name == "session"]; check("back to the start is no climb", up and up[0] < 60, up)
+        # Champlain ends where it starts: the next lap is under way while the question is up, and nothing stops
+        if h.is_visible("#s-close"): h.click("#s-close")
+        h.evaluate(choose, "champlain"); h.wait_for_function("rideWorld.app.key()==='champlain.2'&&document.getElementById('msg').hidden", timeout=180000); h.evaluate("rideWorld.seek(rideWorld.R.len-60)"); h.click("[data-p=start]"); h.wait_for_selector("#ask:not([hidden])", timeout=90000)
+        d1 = state(h); h.wait_for_timeout(3000); d2 = state(h); check("the ride goes on behind the question", d1["moving"] and d2["moving"] and not d2["paused"] and d1["lap"] == d2["lap"] == 1 and d2["d"] > d1["d"] and d2["dist"] > d1["dist"], (d1, d2)); h.screenshot(path=out + "/g-again.png")
+        h.click("[data-p=again]"); h.wait_for_selector("#ask", state="hidden", timeout=30000); d3 = state(h); check("yes: the same lap goes on", d3["moving"] and d3["lap"] == 1 and d3["d"] >= d2["d"], (d2, d3))
+        h.evaluate("rideWorld.seek(0)"); h.click("[data-p=finish]"); h.wait_for_timeout(800)
         # a ride that can't be fetched: the one that was there comes back
         x = b.new_context(service_workers="block"); x.route("**/tremblant-scan.bin", lambda r: r.abort()); y = x.new_page(); y.add_init_script("window.__hold=1"); y.goto(url); y.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
         y.evaluate(choose, "tremblant"); y.wait_for_selector("text=could not be loaded", timeout=120000); check("the old ride is back", y.evaluate("[document.getElementById('pick').value,rideWorld.app.key().split('.')[0]]") == ["champlain"] * 2 and y.evaluate("()=>{rideWorld.place(.05);rideWorld.render();return true}"), y.evaluate("[document.getElementById('pick').value,rideWorld.app.key()]"))

@@ -1,19 +1,20 @@
 Trainer messages: 19 checks passed
 Other trainers: 38 checks passed
-App core: 94 checks passed
+App core: 96 checks passed
 Strava file: all checks passed
 Virtual ride file: all checks passed
-Ride versions: amsterdam 1, bolivia 1, champlain 2, frank-kenny 1, moraine 1, parkway 2, pollenca 1, rushmore 1, tremblant 3, villeneuve 1
-Group ride server: 136 checks passed
-----------------------------------------
-Strava on the Pi: 38 checks passed
-Laptop core: 62750 checks passed, same as the Android app
+Ride versions: amsterdam 1, bolivia 1, central-park 1, champlain 2, frank-kenny 1, moraine 1, parkway 2, pollenca 1, rushmore 1, tremblant 3, villeneuve 1
+Group ride server: 137 checks passed
+Strava notice put off: The Pi can't reach Strava right now.
+Strava on the Pi: 72 checks passed
+Laptop core: 62830 checks passed, same as the Android app
 Ghost left far behind in a group: still beaten
 Lap summaries: checked
 Laps: checked
+Ride record: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 306
+version: 2.0 (build 370)
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -37,5 +38,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 306, "name": "1.306", "size": 54088818, "sha256": "9720a9b670e4768af21cada0b2ea1d252232a7856ad79d16c073f6b3639725ab"}
--rw-r--r-- 1 runner runner 54088818 Dec 31 03:32 ../apk/BikeTrainer.apk
+{"code": 370, "name": "2.0 (build 370)", "size": 59603076, "sha256": "b1a7dd5599d507296f931e06ba7ab04455fbd236121232e55b572c01c86f1f3b"}
+-rw-r--r-- 1 runner runner 59603076 Jan  1 01:01 ../apk/BikeTrainer.apk

@@ -139,7 +139,16 @@ final class WorldView extends WebView {
             j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
                     .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
-            if (s != null && s.group != null) {
+            if (s != null && s.untold()) j.put("tell", true);
+            if (s != null && s.group != null && (s.group.live || !s.group.link.isEmpty())) {
+                if (s.group.live) {
+                    JSONArray dots = new JSONArray();
+                    for (double d : s.group.dots) dots.put(d);
+                    j.put("dots", dots);
+                    if (s.canStartTogether()) j.put("together", true);
+                    long left = s.group.goAt - System.currentTimeMillis();
+                    if (s.group.goAt > 0 && left > -3000) j.put("count", Math.max(0, (int) Math.ceil(left / 1000.0)));
+                }
                 JSONArray pals = new JSONArray();
                 for (GroupRide.Pal p : s.group.pals) pals.put(new JSONObject().put("id", p.id).put("name", p.name).put("kit", p.kit).put("key", p.key)
                         .put("d", p.d).put("v", p.v).put("lap", p.lap).put("w", p.watts).put("riding", p.riding).put("age", System.currentTimeMillis() - p.at));
@@ -156,7 +165,10 @@ final class WorldView extends WebView {
                 j.put("canSkip", s.plan.steps.size() > 1);
                 if (!hills && s.plan.steps.size() > 1) { // the workout, for the world's small chart
                     JSONArray chart = new JSONArray();
-                    for (Plan.Step p : s.plan.steps) chart.put(new JSONArray().put(p.seconds).put(p.from).put(p.to).put(p.erg() ? 1 : 0));
+                    for (Plan.Step p : s.plan.steps) chart.put(p.kind == Plan.RUN ? new JSONArray().put(p.seconds).put(Plan.effort(p.run)).put(Plan.effort(p.run)).put(1)
+                            : new JSONArray().put(p.seconds).put(p.from).put(p.to).put(p.erg() ? 1 : 0));
+                    Plan.Coach c = s.run ? s.plan.coach(s.pos, s.kmh) : null;
+                    if (c != null) j.put("coach", new JSONObject().put("target", c.target).put("you", c.you).put("say", c.say).put("incline", c.incline).put("next", c.next).put("soon", c.soon));
                     int i = s.plan.indexAt(s.pos);
                     Plan.Step after = i >= 0 && i + 1 < s.plan.steps.size() ? s.plan.steps.get(i + 1) : null;
                     j.put("chart", chart).put("pos", s.pos).put("next", after == null ? "" : "Next: " + Ride.hms(after.seconds) + " " + after.label + ", " + MainActivity.targetText(after, s.ftp));
@@ -174,7 +186,7 @@ final class WorldView extends WebView {
                     String[] p = back.split(",", 7);
                     j.put("key", p[6]).put("d", Double.parseDouble(p[0])).put("lap", Integer.parseInt(p[4])).put("v", 0).put("age", 0);
                 }
-                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain).put("last", s.askAgain ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
+                if (s.world != null) j.put("key", s.world.key).put("lap", s.world.laps).put("ask", s.askAgain || s.lapAsk > 0).put("rolling", s.lapAsk > 0).put("last", s.askAgain || s.lapAsk > 0 ? Board.last : null).put("d", s.world.d).put("v", moving ? s.world.v : 0)
                         .put("shelter", moving ? s.world.shelter : 0).put("ahead", moving ? s.ahead(System.currentTimeMillis()) : 0)
                         .put("age", moving ? Math.min(1500, System.currentTimeMillis() - s.tickAt) : 0);
                 Track track = s.track;
@@ -224,6 +236,7 @@ final class WorldView extends WebView {
             try {
                 JSONObject j = new JSONObject(json);
                 w = new World(j.getString("key"), j.getString("name"), floats(j.getJSONArray("y")), floats(j.getJSONArray("vmax")), j.optDouble("d", 0));
+                w.loop = j.optBoolean("loop");
             } catch (Exception e) {
                 DiagLog.add("Route: " + e);
                 return;

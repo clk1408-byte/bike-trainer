@@ -196,6 +196,9 @@ final class Strava {
         throw new IOException("Strava is still processing. Check Strava in a minute.");
     }
 
+    /** A request about the ride record (see RideRecord), only for a sign-in through the ride server. */
+    static JSONObject record(Context c, JSONObject what) throws IOException { return ask(c, server(c), what); }
+
     private static JSONObject json(Object... pairs) {
         JSONObject j = new JSONObject();
         try { for (int i = 0; i < pairs.length; i += 2) j.put((String) pairs[i], pairs[i + 1]); }

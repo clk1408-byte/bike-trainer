@@ -11,6 +11,7 @@ for (const line of fs.readFileSync(dir + 'cross.txt', 'utf8').trim().split('\n')
   if (t === 'plan') { const [name, total, ...l] = p.split('|'), x = C.plan(...C.LIBRARY.find(i => i[0] === name)); ok(name, x.total, +total); l.forEach((s, i) => { const [a, b] = s.split(','); ok(name, x.steps[x.indexAt(i * 97)].label, a); near(name, x.percentAt(i * 97), +b, 1e-9); }); }
   if (t === 'erg') { const e = C.erg(); q.forEach((s, i) => { const [c, v] = s.split(','); const w = e.next(200, +c); ok('erg ' + i, w + (e.backedOff ? 'b' : ''), v); if (i === 200) e.restart(); }); }
   if (t === 'draft') { const h = [], l = []; for (let i = 0; i < 400; i++) { h.push(Math.fround(Math.round(100 * Math.sin(i / 30)) / 100)); l.push(i % 100 > 90 ? 6 : 25); } const w = C.world('k', 'n', h, l, 0); let most = 0; q.forEach((s, i) => { w.follow(i % 60 < 40 ? (i * 37 % 160) / 10 : 0); w.ride(1, 200, 85); if (w.finished()) w.again(); const [d, v, k, g] = s.split(',').map(Number); near('draft ' + i, w.d, d, .02); near('draft ' + i, w.v, v, .01); near('shelter ' + i, w.shelter, k, 1e-6); near('load ' + i, w.load(85), g, .01); most = Math.max(most, w.slope() - w.load(85)); }); ok('lighter behind someone ' + most, most > .3 && most < 5, true); }
+  if (t === 'wheel') { const [mv, k, d, v, age, mine, g] = q.map(Number), w = C.world('k', 'n', Array(50).fill(0), Array(50).fill(0), 0); w.d = 100; w.v = mv; w.shelter = k; near(line, w.wheel(d, v, age, mine), g, 1e-9); }
   if (t === 'world') { const h = [], l = []; for (let i = 0; i < 400; i++) { h.push(Math.fround(Math.round(4000 * Math.sin(i / 30) + i * 3) / 100)); l.push(i % 100 > 90 ? 6 : 25); } const w = C.world('k', 'n', h, l, 0); q.forEach((s, i) => { w.ride(1, 120 + i % 130, 85); if (w.finished()) w.again(); const [d, v, k] = s.split(',').map(Number); near('world ' + i, w.d, d, .02); near('world ' + i, w.v, v, .01); ok('laps', w.laps, k); }); }
   if (t === 'steep') { const h = [], l = []; for (let i = 0; i < 1201; i++) { h.push(Math.fround(1000 + i * .7 + 30 * Math.sin(i / 40))); l.push(25); } const w = C.world('k', 'n', h, l, 0); let slow = 9; q.forEach((s, i) => { w.ride(1, 100, 95); const [d, v, a, f] = s.split(',').map(Number); near('steep ' + i, w.d, d, .02); near('steep ' + i, w.v, v, .01); near('air ' + i, w.wind(), a, 1e-9); near('finish ' + i, i % 50 ? f : w.toFinish(150, 95), f, 1); if (i > 20) slow = Math.min(slow, w.v); }); ok('never stands still while pedalling ' + slow, slow > .3 && slow < 1.2, true); }
   if (t === 'track') {
@@ -26,6 +27,35 @@ for (const line of fs.readFileSync(dir + 'cross.txt', 'utf8').trim().split('\n')
     ok('one wins and the other does not', seen.join(), 'coming,friend coming,race,friend race,won,friend lost');
   }
   if (t === 'ghost') { const h = Array(20001).fill(80), l = Array(20001).fill(25), w = C.world('k', 'n', h, l, 0); let n = 0; const g = C.ghost(() => (n = (n * 7 + 3) % 10) / 10, 600), seen = []; let far = 0, wrong = 0; q.forEach((s, i) => { const p = i > 610 && i < 2000 ? 260 : 180; w.ride(1, p, 85); const e = g.step(w, 1, p, 85, true); if (e) seen.push(e); if (g.state === 3) { const said = !!g.text(w)[0]; if (said && !g.won || g.won && said !== g.left > 15) wrong++; if (!g.won) far = Math.max(far, g.d() - w.d); } const [a, d, x, o, c] = s.split(','); ok('ghost ' + i, g.state + ' ' + g.watts + ' ' + e, a + ' ' + o + ' ' + c); near('ghost ' + i, g.d(), +d, .05); near('ghost ' + i, g.left, +x, 1e-6); }); ok('it is won and lost', seen.includes('won') && seen.includes('lost'), true); ok('a message only when you win', wrong, 0); ok('out of sight when you lose', far > 180, true); }
+}
+/* Drafting between two riders in a group, with the delays of real life. Each app moves its rider once a second, on its own beat, and
+   asks who is ahead just before it moves. A laptop sends its place at once; a phone up to a second later. Each leg takes 50 to 250 ms.
+   The one behind gets the draft, the one in front never, and side by side nobody does. */
+for (const [one, two] of [['laptop', 'laptop'], ['phone', 'phone'], ['phone', 'laptop'], ['laptop', 'phone']]) for (const gap of [4, 8, 0]) {
+  let seed = 7; const dice = () => (seed = (seed * 48271) % 2147483647) / 2147483647, SPEED = 9, truth = (r, t) => SPEED * t + r.start, leg = () => .05 + .2 * dice();
+  const rider = (kind, start, beat) => ({ kind, start, beat, w: C.world('k', 'n', Array(2000).fill(0), Array(2000).fill(25), 0), tickAt: 0, trip: .3, inbox: [], seen: null, on: 0, got: 0 });
+  const R = [rider(one, 100 + gap, .13), rider(two, 100, .71)], mail = [];
+  for (let ms = 0; ms < 120000; ms += 10) {
+    const t = ms / 1000;
+    for (const [i, r] of R.entries()) {
+      const other = R[1 - i];
+      for (const m of r.inbox.filter(m => m.due <= t)) r.seen = m;
+      r.inbox = r.inbox.filter(m => m.due > t);
+      if (ms % 1000 === Math.round(r.beat * 100) * 10) {
+        const g = r.seen ? r.w.wheel(r.seen.d, r.seen.v, t - r.seen.at, t - r.tickAt) : 0; r.w.follow(g);
+        if (t > 20) { if (r.w.shelter > 0) r.on++; if (r.w.shelter > .1) r.got++; }
+        r.w.d = truth(r, t); r.w.v = SPEED; r.tickAt = t; r.send = t + (r.kind === 'phone' ? dice() : .01);
+      }
+      if (r.send !== undefined && t >= r.send) {
+        const up = leg(), down = leg(), lead = t - r.tickAt + r.trip / 2; r.send = undefined; r.trip = up + down;
+        /* what the other app hears: the place as sent, and how long the Pi has held it, up to a second */
+        const hold = dice(), at = t + up + hold; other.inbox.push({ due: at + down, d: r.w.d + r.w.v * lead, v: r.w.v, at: at - hold + (down - up) / 2 });
+      }
+    }
+  }
+  const [front, back] = R, what = one + ' in front of ' + two + ', ' + gap + ' m';
+  if (gap) { ok(what + ': never a draft for the one in front', front.on, 0); ok(what + ': the one behind drafts ' + back.got, back.got > 90, true); }
+  else ok(what + ': side by side, nobody drafts and nothing flickers', front.on + back.on, 0);
 }
 for (const k of [0, 1]) {
   const L = fs.readFileSync(dir + 'cross' + k + '.csv', 'utf8').trim().split('\n'), head = L[0].split(',').slice(3).join(',').split('|');
@@ -45,3 +75,7 @@ console.log('Laptop core: ' + n + ' checks passed, same as the Android app');
 { const h = Array(20001).fill(80), l = Array(20001).fill(25), w = C.world('k', 'n', h, l, 0), f = C.world('k', 'n', h, l, 0), g = C.ghost(() => 1, 600), seen = []; let far = 0; for (let i = 0; i < 900; i++) { const p = i > 615 ? 1000 : 180; w.ride(1, p, 85); f.ride(1, 178, 85); const e = g.step(w, 1, p, 85, true, [[f.d, 178]]); if (e) seen.push(e); if (g.state === 2) far = Math.max(far, w.d - g.d()); } if (far <= 400 || seen.join() !== 'coming,race,won') throw Error('400 m clear of the ghost in a group: ' + far + ' ' + seen.join()); console.log('Ghost left far behind in a group: still beaten'); }
 { const q = Array.from({ length: 400 }, (_, i) => [1000 * (i + (i >= 250 ? 30 : 0)), 200, 90, 0, 0, -1]); const f = C.lapFigures(q, -1), g = C.lapFigures(q.map((s, i) => [1000 * i, i < 100 ? 100 : 250, 0, 0, 0, 130]), 99000); if (f.w5 !== -1 || f.w20 !== -1 || f.hr !== -1 || f.cad !== 90 || g.w5 !== 250 || g.hr !== 130 || g.cad !== -1) throw Error('lap figures ' + JSON.stringify([f, g])); console.log('Lap summaries: checked'); }
 { const h = Array(401).fill(100), l = Array(401).fill(30), w = C.world('k', 'n', h, l, 0); while (!w.finished()) w.ride(1, 200, 85); w.began = 5000; const a = w.lap(1005000); if (!a || a.secs !== 1000 || a.w !== 200 || a.len !== 2000 || a.moving < 150 || a.moving > 400) throw Error('lap'); w.seek(900); w.ride(300, 200, 85); if (w.lap(1)) throw Error('half a lap counted'); console.log('Laps: checked'); }
+{ const t = Date.UTC(2026, 11, 1, 17), s = [0, 1, 2, 3].map(i => [t + 1000 * i, 200, 90, 30, 10 * i + 10, 140, 0, i, [100, 101, 102, 100][i]]), r = { start: t, name: 'Champlain Lookout', course: 'champlain.2', plan: ['Free ride', '', ''], samples: s };
+  const a = C.record(r, [t / 1000 + 2]); ok('ride record', JSON.stringify(a), JSON.stringify({ date: '2026-12-01', done: true, m: 40, up: 2, secs: 4, run: false, course: 'champlain.2' }));
+  ok('no lap in this ride', C.record(r, [t / 1000 - 100]).done, false); ok('added route not named', C.record(Object.assign({}, r, { course: 'pack-Home' }), []).course, 'own');
+  const old = C.record(Object.assign({}, r, { course: undefined }), []); ok('older ride: its name', old.name, 'Champlain Lookout'); ok('older workout without a world', C.record(Object.assign({}, r, { course: undefined, name: 'Free ride' }), []).name, undefined); ok('nothing recorded', C.record({ samples: [] }, []), null); console.log('Ride record: checked'); }

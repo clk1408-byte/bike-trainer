@@ -45,6 +45,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -102,6 +103,7 @@ public final class MainActivity extends Activity {
         handleStrava(getIntent());
         if (!hasPermissions()) requestPermissions(NEEDED, 1);
         showHome();
+        syncRecord();
         if (state == null && getIntent().getData() == null) splash();
     }
 
@@ -123,7 +125,7 @@ public final class MainActivity extends Activity {
         String press = i.getStringExtra("press");
         if ("world".equals(press) && RideService.demo) { showWorld(); world.chooseWorld(); }
         if ("start".equals(press) && RideService.demo) { worldPress(press); return; }
-        if ("numbers".equals(press) && RideService.demo) { worldPress(press); return; }
+        if (("numbers".equals(press) || "worlds".equals(press)) && RideService.demo) { worldPress(press); return; }
         RideService s = RideService.instance;
         if (press == null || s == null || !RideService.demo) return;
         if (press.equals("again")) s.again();
@@ -172,7 +174,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
-        if (screen == Screen.WORLD && riding()) showLive();
+        if (screen == Screen.WORLD && riding()) leaveWorld(null);
         else if (screen == Screen.LIVE && riding()) moveTaskToBack(true);
         else if (screen != Screen.HOME) showHome();
         else super.onBackPressed();
@@ -181,6 +183,29 @@ public final class MainActivity extends Activity {
     private boolean riding() {
         RideService s = RideService.instance;
         return s != null && s.phase != RideService.Phase.IDLE;
+    }
+
+    /** The ride is on a route, or waiting for its road after a crash. Then the road view is its only screen. */
+    private boolean inWorld() {
+        RideService s = RideService.instance;
+        return s != null && (s.world != null || s.back != null);
+    }
+
+    private AlertDialog leaving; // "Leave the ride?", while it is open
+
+    /** Back swipe or button during a ride in the road view. {@code elsewhere} is where "Try it"'s Back button leads, or null. Only a workout with no route has the plain numbers to go to. */
+    private void leaveWorld(Runnable elsewhere) {
+        if (!inWorld()) { showLive(); return; }
+        if (leaving != null && leaving.isShowing()) return;
+        RideService s = RideService.instance;
+        boolean paused = s.phase == RideService.Phase.PAUSED && s.manualPause;
+        // Back again, or a tap outside, is the same as keeping on: nothing stops by accident
+        AlertDialog.Builder box = new AlertDialog.Builder(this).setTitle(s.run ? "Leave the run?" : "Leave the ride?")
+                .setPositiveButton(paused ? (s.run ? "Back to the run" : "Back to the ride") : s.run ? "Keep running" : "Keep riding", null)
+                .setNegativeButton(elsewhere == null ? "Finish" : "Leave", (d, x) -> { if (elsewhere == null) confirmFinish(); else elsewhere.run(); });
+        if (RideService.practice) box.setMessage("This is only a try. Nothing is saved.");
+        if (!paused && s.phase != RideService.Phase.ARMED) box.setNeutralButton("Pause", (d, x) -> RideService.send(this, RideService.PAUSE));
+        leaving = box.show();
     }
 
     private boolean hasPermissions() {
@@ -229,12 +254,13 @@ public final class MainActivity extends Activity {
                     showSummary(f, true);
                     sendByItself(f);
                 } else if (riding() && screen == Screen.HOME) {
-                    if (s.back != null) showWorld(); else showLive();
+                    if (inWorld()) showWorld(); else showLive(); // also when Android closed the app's screen during the ride
                 } else if (!riding() && screen == Screen.LIVE && s.plan != null && RideService.nextPlan == null) {
                     if (!s.message.isEmpty()) toast(s.message);
                     showHome();
                 }
             }
+            if (leaving != null && !riding()) { leaving.dismiss(); leaving = null; }
             // Android's question about an update waits until nobody is riding or choosing a road
             if (Updater.question != null && !riding() && (screen == Screen.HOME || screen == Screen.SETTINGS)) askUpdate();
             if (Updater.step == Updater.Step.READY && screen == Screen.HOME && !riding()) offerUpdate();
@@ -319,15 +345,26 @@ public final class MainActivity extends Activity {
             Updater.Step s = Updater.step;
             boolean busy = s == Updater.Step.CHECKING || s == Updater.Step.LOADING;
             c.setVisibility(always || s == Updater.Step.READY || s == Updater.Step.LOADING || s == Updater.Step.ASKING || s == Updater.Step.FAILED ? View.VISIBLE : View.GONE);
-            now.setText(s == Updater.Step.NEWEST ? "You have the newest version, " + version() + "."
+            now.setText(smallBuild(s == Updater.Step.NEWEST ? "You have the newest version, " + version() + "."
                     : s == Updater.Step.READY ? "Version " + Updater.name + " is ready. You have " + version() + ". Your rides and settings stay."
                     : s == Updater.Step.LOADING ? "Downloading version " + Updater.name + ". Keep the app open."
                     : s == Updater.Step.ASKING ? "Version " + Updater.name + " is downloaded. The app closes while Android installs it."
-                    : s == Updater.Step.FAILED ? Updater.problem : "You have version " + version() + ".");
+                    : s == Updater.Step.FAILED ? Updater.problem : "You have version " + version() + "."));
             b.setText(s == Updater.Step.READY ? "Update (" + Updater.megabytes() + ")" : s == Updater.Step.LOADING ? Updater.percent + "%"
                     : s == Updater.Step.ASKING ? "Install" : s == Updater.Step.CHECKING ? "Looking…" : s == Updater.Step.FAILED ? "Try again" : "Check for updates");
             b.setEnabled(!busy);
         };
+    }
+
+    /** "Version 2.0 (build 310)": the build number in small print. */
+    private static CharSequence smallBuild(String s) {
+        android.text.SpannableString out = new android.text.SpannableString(s);
+        for (int a = s.indexOf("(build "), b; a >= 0; a = s.indexOf("(build ", b)) {
+            b = s.indexOf(')', a) + 1;
+            if (b <= 0) break;
+            out.setSpan(new android.text.style.RelativeSizeSpan(.75f), a, b, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return out;
     }
 
     // ---- HOME ----
@@ -361,7 +398,22 @@ public final class MainActivity extends Activity {
         LinearLayout col = page(Screen.HOME);
         SharedPreferences p = Store.prefs(this);
         col.addView(text("GPX Ride World", 28, TEXT, true));
+        final TextView online = text("", 15, TEXT, true);
+        online.setVisibility(View.GONE);
+        col.addView(online);
         Runnable version = updateCard(col, false);
+
+        if (RideRecord.ask(this) && !riding()) { // connected before there was a record: nothing is sent until they answer
+            LinearLayout record = card(col, "New: keep a record of your rides?");
+            record.addView(text(RECORD, 14, DIM, false));
+            LinearLayout answer = hbox();
+            for (boolean yes : new boolean[]{true, false}) answer.addView(button(yes ? "Yes, keep it" : "No thanks", yes ? GREEN : GREY, v -> {
+                RideRecord.choose(this, yes);
+                syncRecord();
+                showHome();
+            }), weight(dp(4)));
+            record.addView(answer, matchWrap(dp(8)));
+        }
 
         LinearLayout devices = card(col, "Devices");
         final TextView trainer = text("", 15, DIM, false), strap = text("", 15, DIM, false);
@@ -397,15 +449,26 @@ public final class MainActivity extends Activity {
         test.addView(workoutRow(Plan.ftpTest()), matchWrap(dp(8)));
         if (run) test.setVisibility(View.GONE);
 
-        LinearLayout group = card(col, "Ride with friends");
+        LinearLayout group = card(col, "Riding with others");
         final TextView groupNow = text("", 15, DIM, false);
         String link = p.getString("group", "");
-        group.addView(deviceRow("Group ride", groupNow, link.isEmpty() ? "Join" : "Change", v -> showGroup()));
+        CheckBox seen = new CheckBox(this);
+        seen.setText("Let others on my route see me");
+        seen.setTextColor(TEXT);
+        seen.setChecked(p.getBoolean("visible", true));
+        seen.setOnCheckedChangeListener((v, on) -> p.edit().putBoolean("visible", on).putBoolean("told_open", true).apply());
+        group.addView(seen);
+        group.addView(text("Everyone riding the same route sees each other, on the road and on the map: your name, rider, place and speed. Never your watts or heart rate. Only while you ride. To meet friends, pick a route and a time. Turned off, you are still counted among the athletes online, as a number and nothing else.", 13, DIM, false));
+        if (!link.isEmpty()) {
+            group.addView(groupNow);
+            group.addView(text("Your old group is still used when this can't be reached.", 13, DIM, false));
+            group.addView(button("Leave the old group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showHome(); }), matchWrap(dp(8)));
+        }
 
         if (run) group.setVisibility(View.GONE);
 
         LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
-        virtual.addView(text(run ? "Run a real route in 3D. You set speed and incline on the treadmill; the app only reads it." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
+        virtual.addView(text(run ? "Run a real route in 3D. Your treadmill sets the speed." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
         virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
         virtual.addView(deviceRow("Just looking?", text(run ? "Run the roads without a treadmill. Nothing is saved." : "Ride the roads without a trainer. Nothing is saved.", 15, DIM, false), "Try it", v -> tryIt()));
 
@@ -413,7 +476,9 @@ public final class MainActivity extends Activity {
         h.setPadding(0, dp(20), 0, 0);
         col.addView(h);
         if (!run) for (Plan w : Plan.library()) col.addView(workoutRow(w), matchWrap(dp(8)));
+        else for (Plan w : runs()) col.addView(workoutRow(w), matchWrap(dp(8)));
         col.addView(workoutRow(run ? Plan.freeRun() : Plan.freeRide()), matchWrap(dp(8)));
+        if (run) col.addView(text("You control the treadmill. The app never changes its speed or incline, because a belt that changes without warning could make you fall. It only reads your speed.", 15, DIM, false), matchWrap(dp(8)));
 
         LinearLayout row = hbox();
         row.addView(button("History", GREY, v -> showHistory()), weight(dp(4)));
@@ -428,7 +493,10 @@ public final class MainActivity extends Activity {
                     : status(Store.machine(this), s == null ? null : s.trainer, s == null ? null : run ? (s.kmh > .3 ? Treadmill.pace(s.kmh) + " /km" : null) : s.watts > 0 ? s.watts + " W" : null));
             StringBuilder who = new StringBuilder();
             if (s != null && s.group != null) for (GroupRide.Pal q : s.group.pals) who.append(who.length() == 0 ? "" : ", ").append(q.name);
-            groupNow.setText(link.isEmpty() ? "Not in a group" : s == null || s.group == null ? "Connecting…" : who.length() > 0 ? "Here now: " + who : s.group.status);
+            groupNow.setText(who.length() > 0 ? "Here now: " + who : s == null || s.group == null ? "" : s.group.status);
+            GroupRide.count();
+            online.setText("Athletes online: " + GroupRide.online);
+            online.setVisibility(GroupRide.online > 0 ? View.VISIBLE : View.GONE);
             strap.setText(status("strap", s == null ? null : s.strap, s != null && s.hr > 0 ? s.hr + " bpm" : null));
         };
         updater.run();
@@ -482,7 +550,43 @@ public final class MainActivity extends Activity {
 
     // ---- WORKOUT ----
 
+    /** The guided runs, at your pace (a 25 minute 5 km until you have said). */
+    private java.util.List<Plan> runs() {
+        float v = Store.prefs(this).getFloat("run5k", 0);
+        return Plan.runLibrary(v > 0 ? v : 12, Store.prefs(this).getInt("run_nudge", 0));
+    }
+
+    /** A guided run needs your pace before it can say a speed. */
+    private void askPace(Runnable then) {
+        EditText time = number(""), easy = number("");
+        time.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
+        time.setHint("25:00");
+        easy.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        easy.setHint("9.5");
+        LinearLayout box = vbox();
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(text("Your speeds are worked out from this.", 14, DIM, false));
+        box.addView(text("A recent 5 km time (minutes:seconds)", 15, TEXT, false), matchWrap(dp(10)));
+        box.addView(time);
+        box.addView(text("Or a comfortable running speed (km/h)", 15, TEXT, false), matchWrap(dp(10)));
+        box.addView(easy);
+        new AlertDialog.Builder(this).setTitle("How fast do you run?").setView(box).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, x) -> {
+                    double v = Plan.runSpeed(time.getText().toString(), easy.getText().toString());
+                    if (v == 0) { toast("Enter a time such as 25:00, or a speed between 4 and 18 km/h."); askPace(then); return; }
+                    Store.prefs(this).edit().putFloat("run5k", (float) v).putInt("run_nudge", 0).apply();
+                    then.run();
+                }).show();
+    }
+
+    private Plan runNamed(String name) {
+        for (Plan p : runs()) if (p.name.equals(name)) return p;
+        return Plan.freeRun();
+    }
+
     private void showWorkout(Plan w) {
+        boolean guided = w.steps.get(0).kind == Plan.RUN;
+        if (guided && Store.prefs(this).getFloat("run5k", 0) == 0) { askPace(() -> showWorkout(runNamed(w.name))); return; }
         LinearLayout col = page(Screen.WORKOUT);
         int ftp = Store.ftp(this);
         col.addView(text(w.name, 26, TEXT, true));
@@ -494,6 +598,17 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = matchWrap(dp(16));
             lp.height = dp(110);
             col.addView(new ChartView(this, w), lp);
+        }
+        if (guided) {
+            col.addView(text("You set the treadmill. The screen tells you when to speed up or slow down.", 15, DIM, false), matchWrap(dp(8)));
+            LinearLayout pace = hbox();
+            for (int by : new int[]{-1, 1}) pace.addView(button(by < 0 ? "All slower" : "All faster", GREY, v -> {
+                SharedPreferences p = Store.prefs(this);
+                p.edit().putInt("run_nudge", Math.max(-10, Math.min(10, p.getInt("run_nudge", 0) + by))).apply();
+                showWorkout(runNamed(w.name));
+            }), weight(dp(4)));
+            col.addView(pace, matchWrap(dp(8)));
+            col.addView(button("Change my pace", GREY, v -> askPace(() -> showWorkout(runNamed(w.name)))), matchWrap(dp(8)));
         }
         final TextView msg = text("", 15, ORANGE, false);
         msg.setPadding(0, dp(12), 0, 0);
@@ -534,7 +649,7 @@ public final class MainActivity extends Activity {
     }
 
     private static boolean same(Plan.Step a, Plan.Step b) {
-        return a.seconds == b.seconds && a.kind == b.kind && a.from == b.from && a.to == b.to;
+        return a.seconds == b.seconds && a.kind == b.kind && a.from == b.from && a.to == b.to && a.run == b.run && a.kmh == b.kmh;
     }
 
     private View stepRow(Plan.Step s, int ftp, boolean indent) {
@@ -546,6 +661,7 @@ public final class MainActivity extends Activity {
     }
 
     static String targetText(Plan.Step s, int ftp) {
+        if (s.kind == Plan.RUN) return s.kmh + " km/h" + (s.incline > 0 ? ", " + Math.round(s.incline) + "%" : "");
         if (s.kind == Plan.TEST) return "all out";
         if (s.kind == Plan.FREE) return "ERG off";
         long a = Math.round(ftp > 0 ? s.from * ftp / 100 : s.from), b = Math.round(ftp > 0 ? s.to * ftp / 100 : s.to);
@@ -580,9 +696,11 @@ public final class MainActivity extends Activity {
     /** A button pressed in the 3D view. */
     void worldPress(String what) {
         RideService s = RideService.instance;
-        if (what.equals("numbers")) { if (riding()) showLive(); else showHome(); return; }
+        if (what.equals("numbers")) { if (riding()) leaveWorld(null); else showHome(); return; } // the road view's "Back" before a ride
         if (what.equals("worlds")) { // the practice ride's "Back": end it, and offer the worlds again
-            if (RideService.practice) { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); }
+            if (!RideService.practice) return;
+            Runnable others = () -> { endPractice(); if (world != null) { world.destroy(); world = null; } tryIt(); };
+            if (riding()) leaveWorld(others); else others.run();
             return;
         }
         if (what.equals("start")) {
@@ -596,6 +714,9 @@ public final class MainActivity extends Activity {
         }
         if (s == null || !riding()) return;
         switch (what) {
+            case "together": if (s.canStartTogether()) s.group.together = true; break;
+            case "seen":
+            case "unseen": Store.prefs(this).edit().putBoolean("told_open", true).putBoolean("visible", what.equals("seen")).apply(); break;
             case "easier": s.change(-1); break;
             case "harder": s.change(1); break;
             case "skip": s.skip(); break;
@@ -696,8 +817,12 @@ public final class MainActivity extends Activity {
         lp.height = dp(96);
         col.addView(chartBox, lp);
         final boolean[] asked = {false};
+        final AlertDialog[] question = {null};
         final ChartView[] chart = {null};
         final Plan[] shown = {null};
+        final TextView cue = text("", 30, ORANGE, true);
+        cue.setGravity(Gravity.CENTER);
+        col.addView(cue, matchWrap(dp(4)));
         final TextView next = text("", 16, DIM, false);
         next.setPadding(0, dp(8), 0, 0);
         col.addView(next);
@@ -746,10 +871,13 @@ public final class MainActivity extends Activity {
                 chart[0] = new ChartView(this, s.plan);
                 chartBox.addView(chart[0]);
             }
-            if (!s.askAgain) asked[0] = false;
-            else if (!asked[0]) {
+            if (!s.askAgain && s.lapAsk == 0) { // on a loop the question goes away by itself
+                asked[0] = false;
+                if (question[0] != null) question[0].dismiss();
+                question[0] = null;
+            } else if (!asked[0]) {
                 asked[0] = true;
-                new AlertDialog.Builder(this).setTitle("You rode the whole route").setMessage("Ride it again?").setCancelable(false)
+                question[0] = new AlertDialog.Builder(this).setTitle("You rode the whole route").setMessage("Ride it again?").setCancelable(false)
                         .setPositiveButton("Yes, again", (d, x) -> s.again())
                         .setNegativeButton("No, finish", (d, x) -> RideService.send(this, RideService.FINISH)).show();
             }
@@ -790,6 +918,20 @@ public final class MainActivity extends Activity {
             }
             adjust.setVisibility(s.run ? View.GONE : View.VISIBLE);
             msg.setText(m);
+            // a guided run: the speed to set, large, beside your own
+            Plan.Coach c = s.run ? s.plan.coach(s.pos, s.kmh) : null;
+            cue.setVisibility(c == null ? View.GONE : View.VISIBLE);
+            next.setTextColor(c != null && c.soon ? TEXT : DIM);
+            if (c != null) {
+                step.setText(now.label + " · " + Ride.hms(now.start + now.seconds - s.pos) + " left");
+                power.setText(c.target);
+                powerSub.setText("set the treadmill to, km/h");
+                left.setText(c.you);
+                leftSub.setText("your speed, km/h");
+                cue.setText(c.say.isEmpty() ? c.incline : c.incline.isEmpty() ? c.say : c.say + " · " + c.incline);
+                cue.setTextColor(c.say.equals("On target") ? GREEN : ORANGE);
+                next.setText(c.next);
+            }
         };
         updater.run();
     }
@@ -892,6 +1034,7 @@ public final class MainActivity extends Activity {
 
     /** Once Strava is connected, a finished ride or run of 2 minutes or longer goes there without a tap, as on the laptop. */
     private void sendByItself(File f) {
+        syncRecord();
         if (RideService.demo || !Strava.ready(this) || !Store.prefs(this).getBoolean("strava_auto", true)) return;
         try {
             Ride r = Ride.load(f);
@@ -900,6 +1043,14 @@ public final class MainActivity extends Activity {
             DiagLog.add("Strava: " + e);
         }
     }
+
+    private void syncRecord() {
+        RideRecord.sync(this, () -> runOnUiThread(() -> { if (screen == Screen.HOME && !riding() && RideRecord.ask(this)) showHome(); }));
+    }
+
+    private static final String RECORD = "Our server keeps, under your Strava ID, one line for each ride or run saved on this phone, earlier ones too: "
+            + "day, world, finished or not, distance, climbing, riding time, ride or run. Never heart rate, weight, power, location or time of day. "
+            + "Nobody else sees it. Disconnecting Strava keeps it for when you connect again. Switching this off while connected, or Delete my data, removes it.";
 
     private void upload(File f, Ride r) {
         if (!Strava.ready(this)) {
@@ -970,116 +1121,6 @@ public final class MainActivity extends Activity {
             col.addView(row, matchWrap(dp(8)));
         }
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(16)));
-    }
-
-    // ---- GROUP ----
-
-    private void showGroup() {
-        LinearLayout col = page(Screen.SETTINGS);
-        SharedPreferences p = Store.prefs(this);
-        col.addView(text("Ride with friends", 28, TEXT, true));
-
-        LinearLayout you = card(col, "You");
-        EditText name = input(p.getString("rider_name", ""), "Your first name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        you.addView(name);
-        final String[] kit = {Store.kit(this)};
-        ImageView face = new ImageView(this);
-        TextView who = text("", 17, TEXT, true);
-        LinearLayout rider = hbox();
-        rider.setGravity(Gravity.CENTER_VERTICAL);
-        rider.addView(face, new LinearLayout.LayoutParams(dp(84), dp(84)));
-        who.setPadding(dp(14), 0, dp(8), 0);
-        rider.addView(who, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Runnable show = () -> { face.setImageBitmap(riderPicture(kit[0])); who.setText(riderName(kit[0])); };
-        rider.addView(button("Choose Rider", GREEN, v -> chooseRider(kit[0], k -> { kit[0] = k; p.edit().putString("kit", k).apply(); show.run(); })));
-        show.run();
-        you.addView(rider, matchWrap(dp(8)));
-
-        LinearLayout g = card(col, "Group");
-        String now = p.getString("group", "");
-        g.addView(text("Paste your friend's invite link. To start a new group, enter only your server's address, for example https://homepi.example.ts.net", 15, DIM, false));
-        EditText link = input(now, "https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        g.addView(link);
-        g.addView(text("Friends see your name, rider, route, position, speed and watts. Heart rate is not shared.", 13, DIM, false));
-        g.addView(button(now.isEmpty() ? "Join" : "Save", GREEN, v -> {
-            String n = name.getText().toString().trim(), invite = GroupRide.invite(link.getText().toString());
-            if (n.isEmpty()) { toast("Enter your first name."); return; }
-            if (invite == null) { toast("That isn't an invite link or a server address starting with https://"); return; }
-            p.edit().putString("rider_name", n.length() > 20 ? n.substring(0, 20) : n).putString("kit", kit[0]).putString("group", invite).apply();
-            ensureService();
-            showGroup();
-        }), matchWrap(dp(8)));
-        if (!now.isEmpty()) {
-            g.addView(button("Send invite", BLUE, v -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, p.getString("group", "")), "Send invite"))), matchWrap(dp(8)));
-            g.addView(button("Leave the group", GREY, v -> { p.edit().remove("group").apply(); if (RideService.instance != null) RideService.send(this, RideService.CONNECT); showGroup(); }), matchWrap(dp(8)));
-        }
-        final TextView st = text("", 15, ORANGE, false);
-        g.addView(st, matchWrap(dp(8)));
-        updater = () -> {
-            RideService s = RideService.instance;
-            st.setText(s == null || s.group == null ? "" : s.group.status);
-        };
-        updater.run();
-        if (now.isEmpty()) col.addView(button("Save my name", GREY, v -> {
-            p.edit().putString("rider_name", name.getText().toString().trim()).putString("kit", kit[0]).apply();
-            toast("Saved");
-        }), matchWrap(dp(12)));
-        col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-    }
-
-    /** The ten riders to choose from. Their pictures are made by tools/rider_pictures.py. */
-    private static final String[][] RIDERS = {{"navy", "Navy"}, {"grey", "Grey"}, {"olive", "Olive"}, {"ruby", "Onyx"}, {"sunny", "Sunny"}, {"forest", "Forest"},
-            {"coral", "Coral"}, {"stripe", "Stripes"}, {"ember", "Ember"}, {"violet", "Violet"}};
-    /** No longer offered, but still shown to whoever chose it earlier. */
-    private static final String[] OLD_RIDER = {"sky", "Sky"};
-
-    private static String riderName(String key) {
-        for (String[] r : RIDERS) if (r[0].equals(key)) return r[1];
-        if (OLD_RIDER[0].equals(key)) return OLD_RIDER[1];
-        return RIDERS[0][1];
-    }
-
-    private Bitmap riderPicture(String key) {
-        try (InputStream in = getAssets().open("world/riders/" + key + ".jpg")) {
-            return BitmapFactory.decodeStream(in);
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    private interface Picked { void rider(String key); }
-
-    private void chooseRider(String now, Picked done) {
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(12), dp(12), dp(12), dp(12));
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Choose your rider").setView(scroll).setNegativeButton("Cancel", null).create();
-        for (int i = 0; i < RIDERS.length; i += 2) {
-            LinearLayout row = hbox();
-            for (int k = i; k < Math.min(i + 2, RIDERS.length); k++) {
-                String[] r = RIDERS[k];
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(dp(8), dp(8), dp(8), dp(8));
-                cell.setBackground(rounded(r[0].equals(now) ? GREEN : GREY));
-                ImageView picture = new ImageView(this);
-                picture.setImageBitmap(riderPicture(r[0]));
-                picture.setAdjustViewBounds(true);
-                cell.addView(picture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-                TextView name = text(r[1], 16, TEXT, true);
-                name.setGravity(Gravity.CENTER);
-                cell.addView(name, matchWrap(dp(6)));
-                cell.setContentDescription(r[1] + (r[0].equals(now) ? ", chosen" : ""));
-                cell.setOnClickListener(v -> { d.dismiss(); done.rider(r[0]); });
-                row.addView(cell, weight(dp(5)));
-            }
-            list.addView(row);
-        }
-        d.show();
     }
 
     // ---- SETTINGS ----
@@ -1172,7 +1213,6 @@ public final class MainActivity extends Activity {
         updater = updateCard(col, true);
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
-        col.addView(text("Map data © OpenStreetMap contributors (openstreetmap.org/copyright). All sources are listed under About, privacy and credits.", 12, DIM, false), matchWrap(dp(16)));
     }
 
     /** About, privacy and credits: the same page as on the laptop, kept in the app. Links open in the browser. */
@@ -1196,7 +1236,7 @@ public final class MainActivity extends Activity {
 
     private void deleteData() {
         new AlertDialog.Builder(this).setTitle("Delete your data from our server?")
-                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and disconnects Strava. Rides and settings on this phone stay.")
+                .setMessage("It takes you off the leaderboard and turns it off, removes your lap summaries and ride record, and disconnects Strava. Rides and settings on this phone stay.")
                 .setPositiveButton("Delete", (x, y) -> new Thread(() -> {
                     String said = "Deleted.";
                     try { Board.forget(getApplicationContext()); }
@@ -1254,12 +1294,29 @@ public final class MainActivity extends Activity {
         auto.setChecked(p.getBoolean("strava_auto", true));
         auto.setOnCheckedChangeListener((b, yes) -> p.edit().putBoolean("strava_auto", yes).apply());
         strava.addView(auto, matchWrap(dp(8)));
+        if (!on || byServer) { // the record needs the sign-in through the ride server, which is how it knows who you are
+            Switch record = new Switch(this);
+            record.setText("Keep a record of my rides under my Strava ID");
+            record.setTextColor(TEXT);
+            record.setTextSize(16);
+            record.setChecked(on ? "yes".equals(RideRecord.choice(this)) : !"no".equals(RideRecord.choice(this)));
+            record.setOnCheckedChangeListener((b, yes) -> {
+                if (Strava.server(this).isEmpty()) { // not connected yet: taken as their answer when they connect
+                    if (yes) RideRecord.clear(this); else RideRecord.choose(this, false);
+                } else {
+                    RideRecord.choose(this, yes);
+                    syncRecord();
+                }
+            });
+            strava.addView(record, matchWrap(dp(8)));
+            strava.addView(text(RECORD, 13, DIM, false), matchWrap(dp(4)));
+        }
         // Your own Strava API app: only shown when you already use one, or ask for it
         LinearLayout own = vbox();
         if (!byServer) {
             if (!on) {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
-                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission. Take it back with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
+                strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
                 strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
             }
@@ -1289,12 +1346,15 @@ public final class MainActivity extends Activity {
             String failed = "";
             try { Strava.disconnect(getApplicationContext()); }
             catch (Exception e) { failed = e.getMessage(); }
+            if (failed.isEmpty() && "yes".equals(RideRecord.choice(this)))
+                failed = "Strava is disconnected. Your ride record is kept for when you connect again. Delete my data removes it.";
             final String msg = failed;
             runOnUiThread(() -> { if (!msg.isEmpty()) toast(msg); showSettings(); });
         }).start()), matchWrap(dp(8)));
     }
 
     private void connectStrava() {
+        if (!"no".equals(RideRecord.choice(this))) RideRecord.choose(this, true); // the switch above the button was on
         String server = getString(R.string.strava_server);
         toast("Opening Strava…");
         new Thread(() -> {
@@ -1428,7 +1488,7 @@ public final class MainActivity extends Activity {
             try { Strava.exchangeCode(getApplicationContext(), code, state); r = "Strava connected ✓"; }
             catch (Exception e) { r = "Strava connection failed: " + e.getMessage(); }
             final String msg = r;
-            runOnUiThread(() -> { toast(msg); showSettings(); });
+            runOnUiThread(() -> { toast(msg); syncRecord(); showSettings(); });
         }).start();
     }
 
