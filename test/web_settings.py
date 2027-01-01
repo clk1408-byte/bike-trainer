@@ -14,7 +14,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     g = b.new_page(viewport={"width": 1280, "height": 720}); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
     g.add_init_script("window.__hold=1"); g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000); g.wait_for_selector("#opening", state="detached", timeout=60000)
-    check("the main page is short", not any(g.is_visible(i) for i in ("#s-name", "#s-w", "#s-tell", "#s-seen")) and g.is_visible("#s-strava") and g.is_visible("#s-help"))
+    check("the main page is short", not any(g.is_visible(i) for i in ("#s-name", "#s-w", "#s-tell", "#s-seen")) and not g.is_visible("#s-strava") and g.is_visible("#s-help"))
     g.click("#s-help"); check("help with connecting", "treadmill console" in g.inner_text("#help")); g.click("#help button")
     g.click("#s-set"); check("settings", g.is_visible("#s-w") and g.is_visible("#s-def") and not g.is_visible("#s-easy") and not g.is_visible("#s-worlds")); g.keyboard.press("Escape"); check("Escape goes back", g.is_visible("#s-worlds"))
     g.click("#s-run"); g.click("#s-set"); check("running asks no weight or FTP", g.is_visible("#s-easy") and g.input_value("#s-easy") == "35:00" and not any(g.is_visible(i) for i in ("#s-kg", "#s-bike", "#s-w")) and g.inner_text("#s-kit") == "Choose Runner")
