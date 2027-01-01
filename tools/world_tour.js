@@ -7,7 +7,7 @@ const TOUR=(()=>{
   const ground=(x,z)=>land(x,z).h,mx=(a,u)=>mix(a[0],a[1],u);
   const orbit=(x,z,o)=>eye=>{const y=o.y??ground(x,z)+o.h,az=o.az??Math.atan2(eye.x-x,eye.z-z);return{look:()=>[x,y,z],far:u=>{const a=az+mx(o.swing,u),r=mx(o.r,u);return[x+Math.sin(a)*r,y+mx(o.up,u),z+Math.cos(a)*r]},lens:o.lens}};
   /* the camera never turns far from the way the rider is going: a wide swing of the view is tiring to watch */
-  const vista=(deg,o)=>(eye,ahead)=>{const h=Math.atan2(ahead.x-eye.x,ahead.z-eye.z),t=deg*Math.PI/180-h,a=h+clamp(Math.atan2(Math.sin(t),Math.cos(t)),-1.1,1.1),x=eye.x,z=eye.z,y=ground(x,z),L=[x+Math.sin(a)*o.dist,y+o.dy,z+Math.cos(a)*o.dist];return{look:()=>L,
+  const vista=(deg,o)=>(eye,ahead)=>{const h=Math.atan2(ahead.x-eye.x,ahead.z-eye.z),t=deg*Math.PI/180-h,a=h+clamp(Math.atan2(Math.sin(t),Math.cos(t)),-1.75,1.75),x=eye.x,z=eye.z,y=ground(x,z),L=[x+Math.sin(a)*o.dist,y+o.dy,z+Math.cos(a)*o.dist];return{look:()=>L,
     far:u=>{const b=a+mx([-.09,.09],u),g=mx([o.go*.75,o.go],u);return[x+Math.sin(b)*g,y+o.up,z+Math.cos(b)*g]},lens:o.zoom&&{zoom:o.zoom}}};
   const pan=(a0,a1,o)=>eye=>{const r=Math.PI/180,x=eye.x,z=eye.z,y=ground(x,z),at=u=>{const g=mx(o.go,u),b=o.along*r;return[x+Math.sin(b)*g,y+mx(o.up,u),z+Math.cos(b)*g]};
     return{far:at,look:u=>{const v=ease(.2,.8,u),a=mix(a0,a1,v)*r,p=at(u);return[p[0]+Math.sin(a)*600,p[1]+mx(o.dy,v),p[2]+Math.cos(a)*600]},lens:o.zoom&&{zoom:o.zoom},low:true}};
@@ -18,14 +18,14 @@ const TOUR=(()=>{
     'mexico-city':{at:390,shot:eye=>{const[x,z]=R.mex.marks.angel;return orbit(x,z,{h:36,r:[80,58],up:[-4,20],swing:[-.12,.3]})(eye)}},
     dubai:{at:2000,long:24,pull:3.2,shot:eye=>{const C=[200,0,-1900],a=.74,e=.98;return{look:()=>C,far:u=>{const b=a+mix(-.1,.1,u),d=mix(11400,12000,u);return[C[0]+Math.sin(b)*Math.cos(e)*d,Math.sin(e)*d,C[2]+Math.cos(b)*Math.cos(e)*d]}}},fog:[16000,60000],air:40000,palm:true},
     'central-park':{long:22,at:6500,shot:pan(-85,-30,{along:-30,go:[30,170],up:[28,60],dy:[0,60],zoom:.8}),fog:[1500,8000]},
-    champlain:{long:22,at:10000,shot:vista(-60,{dist:1600,dy:-110,go:170,up:85}),fog:[1200,7000]},
+    champlain:{long:22,at:9600,shot:vista(-60,{dist:1600,dy:-110,go:170,up:85}),fog:[1200,7000]},
     parkway:{long:22,at:7000,shot:(eye,ahead)=>{const h=Math.atan2(ahead.x-eye.x,ahead.z-eye.z);let q=null,best=9;scene.traverse(o=>{if(o.name==='biplane'){const t=Math.atan2(o.position.x-eye.x,o.position.z-eye.z)-h,d=Math.abs(Math.atan2(Math.sin(t),Math.cos(t)));if(d<best){best=d;q=o}}});if(!q)return null;
       /* from the rider's side of the plane all the time, so the camera only follows it across the sky */
       const a=Math.atan2(eye.x-q.position.x,eye.z-q.position.z);return{look:()=>[q.position.x,q.position.y,q.position.z],far:u=>{const b=a+mix(.15,-.15,u),r=mix(60,45,u);return[q.position.x+Math.sin(b)*r,q.position.y+mix(14,8,u),q.position.z+Math.cos(b)*r]}}},fog:[700,3500]},
     athens:{at:200,room:60,when:()=>STADIUM.laps()>=5,shot:vista(-83,{dist:600,dy:40,go:45,up:38,zoom:.55}),fog:[900,3000]},
     villeneuve:{at:1500,shot:vista(-90,{dist:2200,dy:40,go:230,up:75,zoom:.5}),fog:[1800,9000]},
     amsterdam:{at:26850,shot:vista(90,{dist:240,dy:-6,go:50,up:48}),fog:[700,3500]},
-    pollenca:{long:22,at:2500,shot:vista(120,{dist:800,dy:0,go:170,up:85}),fog:[900,6000]},
+    pollenca:{long:22,at:2500,shot:vista(20,{dist:700,dy:-25,go:170,up:70}),fog:[900,6000]},
     'frank-kenny':{at:12000,shot:vista(0,{dist:750,dy:-30,go:160,up:105}),fog:[900,5000]},
     tremblant:{long:22,at:1500,shot:vista(135,{dist:1300,dy:20,go:220,up:110}),fog:[1200,7000]}};
   const ROOM=120,LET=4; // how far past its place a view may still start; seconds to come back when cut short
