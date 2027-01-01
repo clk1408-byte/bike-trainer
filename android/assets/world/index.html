@@ -5204,7 +5204,7 @@ const TOUR=(()=>{
   const SPOTS={
     rushmore:{at:36200,shot:eye=>{const K=MAP.carving,L=K.look;return{look:()=>[L[0],L[1]-6,L[2]],far:u=>{const a=K.turn+mix(.4,-.2,u),r=mix(470,390,u);return[L[0]+Math.sin(a)*r,L[1]+mix(25,0,u),L[2]+Math.cos(a)*r]},lens:{across:[200,135],wide:130}}}},
     moraine:{at:48350,shot:vista(0,{dist:1100,dy:60,go:420,up:130,zoom:.72}),fog:[900,6000]},
-    paris:{at:7200,shot:eye=>{const M=R.paris.marks,[tx,tz]=M.tower,[lx,lz]=M.liberty,a=Math.atan2(lx-tx,lz-tz),y=ground(lx,lz),T2=[tx,ground(tx,tz)+105,tz];return{look:()=>T2,far:u=>{const b=a+mix(.22,-.06,u),g=mix(150,95,u);return[lx+Math.sin(b)*g,y+mix(34,22,u),lz+Math.cos(b)*g]},lens:{zoom:.42}}},fog:[1400,4000]},
+    paris:{at:7200,shot:eye=>{const M=R.paris.marks,[tx,tz]=M.tower,[lx,lz]=M.liberty,a=Math.atan2(lx-tx,lz-tz),y=ground(lx,lz),T2=[tx,ground(tx,tz)+62,tz];return{look:()=>T2,far:u=>{const b=a+mix(.09,-.05,u),g=mix(210,165,u);return[lx+Math.sin(b)*g,y+mix(24,18,u),lz+Math.cos(b)*g]},lens:{zoom:.46}}},fog:[1400,4000]},
     'mexico-city':{at:390,shot:eye=>{const[x,z]=R.mex.marks.angel;return orbit(x,z,{h:36,r:[80,58],up:[-4,20],swing:[-.12,.3]})(eye)}},
     dubai:{at:4200,long:28,pull:3.2,shot:eye=>{const C=[800,0,-1300],a=-2.36,e=.98;return{look:()=>C,far:u=>{const b=a+mix(-.1,.1,u),d=mix(11800,12800,u);return[C[0]+Math.sin(b)*Math.cos(e)*d,Math.sin(e)*d,C[2]+Math.cos(b)*Math.cos(e)*d]}}},fog:[16000,60000],air:40000,palm:true},
     'central-park':{long:26,at:250,shot:vista(-30,{dist:1500,dy:70,go:260,up:130,zoom:.7}),fog:[1500,8000]},
