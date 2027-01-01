@@ -5,7 +5,7 @@ OVERTURE.pkl: {'building': [...], 'water': [...]}, Overture Maps rows with a sha
 (buildings at least 30 m or 10 floors in -73.62,45.47,-73.535,45.545; water in -73.62,45.46,-73.49,45.56). Needs shapely."""
 import json, math, pickle, sys, zlib
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point
 from shapely.ops import unary_union
 
 O = pickle.load(open(sys.argv[1], "rb"))

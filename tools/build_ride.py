@@ -8,12 +8,12 @@ What it reads:
   tools/rides/scenes/<ride>.json   what stands along it (signs, fences, crops, road lines, lookouts...), each at a place, never at a distance
   <data>/<ride>/scan, add, cross   the scan package, its additions, its streams and crossings. notes.json: what the photos show (for the trees)
 Then tools/pave.py joins the course, side roads and junctions into one pavement."""
-import json, math, os, re, subprocess, sys
+import json, os, subprocess, sys
 import numpy as np
 from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"; sys.path.insert(0, HERE)
 from ride_places import Line, remap
-from scan_kit import J, Scan, arc, dens, hyp, normals, poly_has, r1
+from scan_kit import J, Scan, dens, hyp, poly_has, r1
 OUT = HERE + "../android/assets/world/"
 
 def buildings(sc, app, C, W, looks, fills):

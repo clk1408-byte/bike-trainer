@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds docs/, the laptop version that GitHub Pages serves: the app's 3D page plus web/ (Bluetooth, ride, setup screen)."""
-import hashlib, json, os, re, shutil
+import hashlib, json, os, shutil
 R = os.path.dirname(os.path.abspath(__file__)) + "/../"; OUT = R + "docs/"
 rd = lambda p: open(R + p, encoding="utf-8").read()
 os.makedirs(OUT, exist_ok=True); W = "android/assets/world/"

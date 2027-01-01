@@ -52,7 +52,7 @@ trap 'rm -f "$PWD/build/private.p12"' EXIT
 NEW=(--ks build/private.p12 --ks-pass env:BIKETRAINER_KEYSTORE_PASS)
 "$BT/apksigner" rotate --out build/lineage --old-signer "${OLD[@]}" \
   --set-shared-uid false --set-permission false --set-auth false --set-rollback false --new-signer "${NEW[@]}"
-"$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage build/lineage \
+"$BT/apksigner" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage build/lineage --v4-signing-enabled false \
   --out ../apk/BikeTrainer.apk build/aligned.apk
 "$BT/apksigner" verify ../apk/BikeTrainer.apk
 # Phones from Android 13 on (all this app supports) must see the new key as the signer, not the retired one.
