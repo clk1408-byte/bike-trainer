@@ -206,38 +206,81 @@ def wings(q, h, col, roofcol):
             if onT.query(r)[0].min() < 6: continue
             if np.dot(r[:, 0], np.roll(r[:, 1], -1)) - np.dot(r[:, 1], np.roll(r[:, 0], -1)) < 0: r = r[::-1]
             blocks.append([h, col, roofcol, 3, 1] + flat(r))
-parents = {q.get("building_id") for q in ov["part"]}
+# every mapped building, as [outline, height, name, id]; those over the line are trimmed back from it
+way = shapely.LineString(onT.data).buffer(5.5)
+cand = []
 for b in ov["building"]:
-    if b["id"] in parents: pass
     q = metres(b["wkb"]); nm = b.get("name") or ""
+    if q.geom_type == "MultiPolygon": q = max(q.geoms, key=lambda x: x.area)
+    p = np.array(q.exterior.coords)[:-1]; c = p.mean(0); area = q.area; seed = zlib.crc32(b["id"].encode())
+    if len(p) < 3: continue
+    h = b.get("height") or ((b.get("num_floors") or 0) * 3.1 + 2 if b.get("num_floors") else None) or (3.5 + seed % 2 if area < 120 else 16 + seed % 6)
+    cand.append([q, float(h), nm, seed, p, c, area])
+
+# ---- which of them a rider can see: rays from eye height all along the way, each going on until something taller hides what is behind
+CELL_, FAR = 2.0, 800.0
+o_ = onT.data.min(0) - FAR - 20; n_ = ((onT.data.max(0) + FAR + 20 - o_) / CELL_).astype(int) + 1
+ids = np.zeros((n_[1], n_[0]), np.int32); tops = np.zeros((n_[1], n_[0]), np.float32)
+for i, (q, h, nm, seed, p, c, area) in enumerate(cand):
+    px = np.round((p - o_) / CELL_).astype(np.int32)
+    if px.max(0)[0] < 0 or px.max(0)[1] < 0 or px.min(0)[0] >= n_[0] or px.min(0)[1] >= n_[1]: continue
+    cv2.fillPoly(ids, [px], i + 1); cv2.fillPoly(tops, [px], h + float(land_at(c[0], c[1])))
+ang = np.linspace(0, 2 * math.pi, 1440, endpoint=False); rr_ = np.arange(6.0, FAR, CELL_)
+ox = (np.cos(ang)[:, None] * rr_ / CELL_).astype(np.float32); oy = (np.sin(ang)[:, None] * rr_ / CELL_).astype(np.float32)
+hits = np.zeros(len(cand) + 1, np.int64); seen_from = [[] for _ in cand]
+samples = dense(np.array(shapely.LineString(onT.data).coords), 1)[0][::1] if False else onT.data
+step_ = max(1, int(round(20 / np.median(np.hypot(*np.diff(onT.data, axis=0).T)))))
+for s_, eye in zip(onT.data[::step_], H[::step_] + 4.0):   # the camera rides a little above the rider
+    ix = np.clip((ox + (s_[0] - o_[0]) / CELL_).astype(np.int32), 0, n_[0] - 1); iy = np.clip((oy + (s_[1] - o_[1]) / CELL_).astype(np.int32), 0, n_[1] - 1)
+    slope = (tops[iy, ix] - np.float32(eye)) / rr_.astype(np.float32)
+    before = np.maximum.accumulate(np.c_[np.full(len(ang), -1.0, np.float32), slope[:, :-1]], axis=1)
+    got = ids[iy, ix][slope > before + .002]; got = got[got > 0]
+    count = np.bincount(got, minlength=len(cand) + 1); hits += count
+    for i in np.nonzero(count >= 2)[0]: seen_from[i - 1].append(s_)
+
+stats = {"seen": 0, "in": 0, "front": 0}
+for i, (q, h, nm, seed, p, c, area) in enumerate(cand):
     if nm in OURS: continue
     if nm in COURTS:
         for p_ in (q.geoms if q.geom_type == "MultiPolygon" else [q]): wings(p_, COURTS[nm], 0xe3d3ac, 0x626a75)
         continue
-    if q.geom_type == "MultiPolygon": q = max(q.geoms, key=lambda x: x.area)
-    p = np.array(q.exterior.coords)[:-1]; c = p.mean(0); area = q.area
-    if len(p) < 3 or np.hypot(*(c - tower)) < 95 or np.hypot(*(c - chaillot)) < 150: continue   # those are drawn by hand in tools/world_paris.js
+    if np.hypot(*(c - tower)) < 95 or np.hypot(*(c - chaillot)) < 150: continue   # those are drawn by hand in tools/world_paris.js
     d = onT.query(p)[0].min()
-    h = b.get("height") or ((b.get("num_floors") or 0) * 3.1 + 2 if b.get("num_floors") else None)
-    if d < 5.5 or d > 1400 and not (h and h > 45): continue
-    if area < 60 or look(wet, WS, c[0], c[1]) and area < 400: continue
-    seed = zlib.crc32(b["id"].encode())
-    h = h or (3.5 + seed % 2 if area < 120 else 16 + seed % 6)
-    if d > 130:   # farther off: one simple shape each, the big ones only
-        if area < (260 if d < 500 else 900) and h < 45: continue
-        p = cv2.boxPoints(cv2.minAreaRect(p.astype(np.float32))).astype(float)
-    else:
-        p = np.array(q.simplify(1.6).exterior.coords)[:-1]
+    if d < 5.5:
+        q = q.difference(way)
+        if q.is_empty: continue
+        if q.geom_type != "Polygon": q = max(getattr(q, "geoms", [q]), key=lambda x: x.area)
+        if q.geom_type != "Polygon" or q.area < 40: continue
+    seen = len(seen_from[i]) > 0
+    stats["seen"] += seen
+    if not seen and not (d <= 60) and not h > 45: continue
+    if area < 40 or look(wet, WS, c[0], c[1]) and area < 400: continue
+    stats["in"] += 1; stats["front"] += d <= 130
+    near_ = d <= 130
+    if near_ or area > 1500:
+        p = np.array(q.simplify(1.6 if near_ else 4.0).exterior.coords)[:-1]
         if len(p) > 20: p = p[:: len(p) // 20 + 1]
+    else:   # farther off: its own real outline, made plain
+        p = cv2.boxPoints(cv2.minAreaRect(p.astype(np.float32))).astype(float)
+        if q.area < .68 * shapely.Polygon(p).area: p = np.array(q.simplify(4.0).exterior.coords)[:-1]
     if len(p) < 3: continue
     x, y = p.T
     if np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)) < 0: p = p[::-1]
     modern = h > 40
-    roof = int(11 < h < 30 and area > 90 and np.hypot(*(c - chaillot)) > 230)   # the slate roofs of the old streets
+    roof = int(11 < h < 30 and area > 90 and d <= 260 and np.hypot(*(c - chaillot)) > 230)   # the slate roofs of the old streets
     col = [0x9db2c2, 0xb9bfc2, 0x8fa0ae][seed % 3] if modern else STONE[seed % len(STONE)]
     # the towers of the left bank downstream, as they show from the river: one red, two of dark glass, a grey pair
     col = {"Tour Totem": 0xa4573f, "Tour Reflets": 0x49535e, "Tour Seine": 0x414a55, "Tour Keller": 0xc3c3bf, "Tour Perspective 2": 0xc3c3bf, "Perspective 1": 0xc3c3bf}.get(nm, col)
-    blocks.append([round(float(h), 1), col, ZINC[seed % 4] if roof else 0xb9b2a4, 3 if d <= 130 else 1, roof] + flat(p))
+    kind = 3 if near_ else 1
+    if not near_ and not roof and seen_from[i] and len(p) <= 24:   # far and flat topped: only the walls that can be seen are drawn
+        eyes = np.array(seen_from[i]); mask = 0
+        for k_ in range(len(p)):
+            a_, b_ = p[k_], p[(k_ + 1) % len(p)]; nrm = np.array([b_[1] - a_[1], a_[0] - b_[0]])
+            if ((eyes - (a_ + b_) / 2) @ nrm > 0).any(): mask |= 1 << k_
+        roof = 2 + 2 * mask
+    zinc = ZINC[seed % 4] if roof == 1 or (roof == 0 or roof > 1) and 11 < h < 30 else 0xb9b2a4
+    blocks.append([round(float(h), 1), col, zinc, kind, roof] + flat(p))
+print("buildings seen from the way %d, put in %d (%d within 130 m)" % (stats["seen"], stats["in"], stats["front"]))
 
 # ---- parks and gardens
 green = []
