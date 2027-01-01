@@ -14,6 +14,9 @@ const MEXICO=(()=>{
     for(let i=0;i<n;i++){const p=i/n*TAU,q=(i+1)/n*TAU,e=(o,an,k)=>[o[0]+(s.x*Math.cos(an)+t.x*Math.sin(an))*k,o[1]+(s.y*Math.cos(an)+t.y*Math.sin(an))*k,o[2]+(s.z*Math.cos(an)+t.z*Math.sin(an))*k];quad(g,e(a,p,r),e(a,q,r),e(b,q,r2),e(b,p,r2),col,.85+.2*Math.sin(p))}}
   function ball(g,o,r,col,n=8,m=5){const p=(i,j)=>{const a=i/n*TAU,b=j/m*Math.PI;return[o[0]+Math.sin(b)*Math.cos(a)*r[0],o[1]-Math.cos(b)*r[1],o[2]+Math.sin(b)*Math.sin(a)*r[2]]};for(let i=0;i<n;i++)for(let j=0;j<m;j++)quad(g,p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),col,.8+.3*j/m)}
   const solid=(g,cast)=>{const m=g.mesh(cast);m.receiveShadow=true;return m};
+  const dirV=new T.Vector3();let fx=0,fz=1;
+  const look=()=>{cam.getWorldDirection(dirV);const l=Math.hypot(dirV.x,dirV.z)||1;fx=dirV.x/l;fz=dirV.z/l};
+  const seen=(dx,dz,d2)=>{if(d2<225)return true;const f=dx*fx+dz*fz;return f>-8&&Math.abs(dx*fz-dz*fx)<f*1.5+18};
   function keep(o,x,z,r=420){group.add(o);pieces.push({o,x,z,r});return o}
   /* a standing figure, h tall, for statues: legs under a long coat, chest, head, one arm out */
   function figure(g,x,y,z,h,yaw,col,arm=true){const c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v,e)=>[x+(u*c+e*s)*h,y+v*h,z+(-u*s+e*c)*h];
@@ -26,7 +29,7 @@ const MEXICO=(()=>{
     const stone='#b7a992',pale='#d8ceba',marble='#f3f0e8',bronze='#3c3f36',gold='#eeb422',goldL='#ffd04a',shaft='#a89a86',shade='#8a7d6b';
     const disc=(r,h0,h1,col,n=40)=>{rod(g,[x,y+h0,z],[x,y+h1,z],r,col,n);for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU;g.tri(x,y+h1,z,x+Math.cos(a)*r,y+h1,z+Math.sin(a)*r,x+Math.cos(b)*r,y+h1,z+Math.sin(b)*r,C(col),1)}};
     disc(33,-1,.3,'#b9b2a2');disc(30,.3,.55,'#5f8a44');disc(21,.55,1.1,stone);disc(18,1.1,1.6,pale);disc(15,1.6,2.1,stone);
-    for(let i=0;i<150;i++){const a=rr(0,TAU),r=rr(22,29);ball(g,[x+Math.cos(a)*r,y+.65,z+Math.sin(a)*r],[.5,.3,.5],any(['#c8362c','#e88a1a','#e8c22a','#b33a7a','#f2efe6','#4f7a38']),5,3)}
+    for(let i=0;i<150;i++){const a=rr(0,TAU),r=rr(22,29);ball(g,[x+Math.cos(a)*r,y+.65,z+Math.sin(a)*r],[.55,.32,.55],any(['#c8362c','#e88a1a','#e8c22a','#b33a7a','#f2efe6','#4f7a38']),4,2)}
     for(let i=0;i<28;i++){const a=i/28*TAU,px=x+Math.cos(a)*31.5,pz=z+Math.sin(a)*31.5;rod(g,[px,y+.3,pz],[px,y+1.1,pz],.18,pale,6,.12);const b=(i+1)/28*TAU;rod(g,[px,y+.95,pz],[x+Math.cos(b)*31.5,y+.95,z+Math.sin(b)*31.5],.035,'#2b2f2c',4)}
     const bx=(u,v,e,w,h,d,col)=>{const p=P(u,v,e);box(g,p[0],p[1],p[2],w,h,d,yaw,col)};
     bx(0,2.1,0,14,.9,14,stone);bx(0,3,0,12,.5,12,pale);bx(0,3.5,0,9,3.6,9,stone);bx(0,7.1,0,9.8,.5,9.8,pale);bx(0,7.6,0,6.4,2.6,6.4,stone);bx(0,10.2,0,7,.4,7,pale);bx(0,10.6,0,5,1.2,5,stone);
@@ -110,16 +113,23 @@ const MEXICO=(()=>{
     keep(solid(g,false),x,z,1200)}
   /* a few tree shapes, used over and over: shade trees, jacarandas in bloom and palms */
   const leaf=new T.IcosahedronGeometry(1,0);
-  function tree(kind){const g=new Geo(),cols=kind==='jac'?['#8a6cc8','#9d80d6','#7c60b8','#aa92e0']:['#4d7d33','#61943d','#719f44','#467030'];
+  function tree(kind,far){const g=new Geo(),cols=kind==='jac'?['#8a6cc8','#9d80d6','#7c60b8','#aa92e0']:['#4d7d33','#61943d','#719f44','#467030'];
     if(kind==='palm'){rod(g,[0,0,0],[.2,8,0],.22,'#7b6a54',5,.14);for(let i=0;i<9;i++){const a=i/9*TAU,c=Math.cos(a),s=Math.sin(a);quad(g,[.2,8,0],[.2+c*1.4-s*.35,8.7,s*1.4+c*.35],[.2+c*2.9,7.4,s*2.9],[.2+c*1.4+s*.35,8.7,s*1.4-c*.35],i%2?'#4f7a33':'#5f8c3a',1)}return solid(g,false).geometry}
+    if(far){rod(g,[0,0,0],[.12,4.6,0],.22,'#54443a',3,.14);
+      const p=leaf.attributes.position;for(const[u,v,e,r]of[[0,6.8,0,1.9],[-1.6,5.8,.6,1.5],[1.6,5.7,-.7,1.5],[.2,5.6,1.6,1.4],[-.4,7.5,-1,1.35]])for(let i=0;i<p.count;i+=3){const q=j=>[u+p.getX(i+j)*r,v+p.getY(i+j)*r*.85,e+p.getZ(i+j)*r];g.tri(...q(0),...q(1),...q(2),C(cols[(i/3+(r*20|0))%4]),.98+.25*(p.getY(i)+1)/2)}
+      return solid(g,false).geometry}
     rod(g,[0,0,0],[.15,3.4,0],.22,'#54443a',5,.14);for(const[u,e]of[[-1.3,.4],[1.2,-.6],[.2,1.3]])rod(g,[.1,2.8,0],[u,5,e],.1,'#54443a',3,.06);
     const p=leaf.attributes.position;for(const[u,v,e,r]of[[0,6.7,0,1.6],[-1.9,5.7,.5,1.15],[1.8,5.5,-.8,1.2],[.3,5.4,1.9,1.1],[-.5,5.8,-1.8,1.1],[1.1,7.5,.8,1],[-1.1,7.4,-.4,1.05],[-1.3,6.5,1.3,1.05],[1.5,6.6,.9,1.1],[.8,6.4,-1.5,1.1],[-1.4,6.2,-1,1],[0,8,-.2,.9]])for(let i=0;i<p.count;i+=3){const q=j=>[u+p.getX(i+j)*r+Math.sin((i+j)*7.1)*.12,v+p.getY(i+j)*r*.85,e+p.getZ(i+j)*r];g.tri(...q(0),...q(1),...q(2),C(cols[(i/3+(r*20|0))%4]),.98+.25*(p.getY(i)+1)/2)}
     return solid(g,false).geometry}
   function trees(){const spots={green:[],jac:[],palm:[]};
     for(let d=4;d<R.len;d+=6.5)for(const[o,step]of[[HALF+3.2,0],[HALF+10,3],[EAST-HALF-3.2,1],[EAST-HALF-10,4]]){const p=at(d+step,o+rr(-.8,.8));p[1]=H(p[0],p[2])-.1;if(inRing(p,7)||nearDiana(p,21))continue;const q=Math.random();spots[q<.2?'jac':q<.24?'palm':'green'].push([p,rr(.85,1.25),rr(0,TAU)])}
-    const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-    for(const k in spots){const cells=new Map();for(const t of spots[k]){const key=Math.floor(t[0][0]/120)+','+Math.floor(t[0][2]/120);(cells.get(key)||cells.set(key,[]).get(key)).push(t)}const geo=tree(k);
-      for(const l of cells.values()){const m=new T.InstancedMesh(geo,mat,l.length);l.forEach(([p,s,yaw],i)=>put(m,i,p,yaw,s));m.frustumCulled=false;keep(m,l[0][0][0],l[0][0][2],430)}}}
+    const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});runs.trees=[];
+    for(const k in spots){const list=spots[k];if(!list.length)continue;const both=[tree(k),k==='palm'?tree(k):tree(k,true)].map(geo=>{const m=new T.InstancedMesh(geo,mat,list.length);m.count=0;m.frustumCulled=false;group.add(m);return m});runs.trees.push({list,near:both[0],far:both[1]})}}
+  /* sorted again when the camera has moved or turned */
+  let sx=1e9,sz=1e9,sfx=0,sfz=0;
+  function sortTrees(){const x=cam.position.x,z=cam.position.z;if(Math.hypot(x-sx,z-sz)<3&&fx*sfx+fz*sfz>.99)return;sx=x;sz=z;sfx=fx;sfz=fz;
+    for(const{list,near,far}of runs.trees){let a=0,b=0;for(const[p,s,yaw]of list){const dx=p[0]-x,dz=p[2]-z,d2=dx*dx+dz*dz;if(d2>380*380||!seen(dx,dz,d2))continue;if(d2<60*60)put(near,a++,p,yaw,s);else put(far,b++,p,yaw,s)}
+      near.count=a;far.count=b;near.instanceMatrix.needsUpdate=far.instanceMatrix.needsUpdate=true}}
   /* the tall grey lamp post with its long curved arm out over the road */
   function lamp(g,p,yaw,side){const k='#9aa0a4',c=Math.cos(yaw)*side,s=-Math.sin(yaw)*side,P=(u,y)=>[p[0]+u*c,p[1]+y,p[2]+u*s];rod(g,p,[p[0],p[1]+9,p[2]],.13,k,6,.08);
     for(const[h,l]of[[8.2,3.2],[6.4,2]]){let a=P(0,h);for(let i=1;i<=5;i++){const t=i/5*Math.PI/2,b=P(Math.sin(t)*l*.2+i/5*l*.8,h+Math.sin(t)*1.1);rod(g,a,b,.05,k,4);a=b}box(g,...P(l+.3,h+1.02),.75,.14,.34,yaw,'#6f7579')}}
@@ -130,12 +140,12 @@ const MEXICO=(()=>{
         if(d%9<3)for(const o of[-2,2])quad(g,at(d,o-.06,.03),at(e,o-.06,.03),at(e,o+.06,.03),at(d,o+.06,.03),'#eeece4');
         const m=at(d,-7.6);if(inRing(m,4)||nearDiana(m,20))continue;
         const q=(d_,o,y)=>flat(at(d_,o),y);
-        quad(g,q(d,EAST-HALF,.06),q(e,EAST-HALF,.06),q(e,EAST+HALF,.06),q(d,EAST+HALF,.06),'#66646a');if(d%9<3)for(const o of[EAST-2,EAST+2])quad(g,q(d,o-.06,.09),q(e,o-.06,.09),q(e,o+.06,.09),q(d,o+.06,.09),'#eeece4');
+        quad(g,q(d,EAST-HALF,.2),q(e,EAST-HALF,.2),q(e,EAST+HALF,.2),q(d,EAST+HALF,.2),'#66646a');if(d%9<3)for(const o of[EAST-2,EAST+2])quad(g,q(d,o-.06,.23),q(e,o-.06,.23),q(e,o+.06,.23),q(d,o+.06,.23),'#eeece4');
         quad(g,q(d,-9,.14),q(e,-9,.14),q(e,-6,.14),q(d,-6,.14),'#c9c5ba')}
       // the middle strip: triangle planters of pale concrete, point to side by turns, with grass in them
       for(let d=a,i=a/3|0;d<b;d+=3,i++){const m=at(d,-7.5);if(inRing(m,9)||nearDiana(m,22))continue;const s=i%2?1:-1,A=grid(d+.15,-7.5-1.35*s),B=grid(d+2.95,-7.5-1.35*s),Cc=grid(d+1.55,-7.5+1.35*s),mid=[0,1,2].map(k=>(A[k]+B[k]+Cc[k])/3),T_=[A,B,Cc],up=(p,y)=>[p[0],p[1]+y,p[2]],inn=p=>[0,1,2].map(k=>mix(p[k],mid[k],.3));
         for(let j=0;j<3;j++){const u=T_[j],v=T_[(j+1)%3],ui=inn(u),vi=inn(v);quad(g,up(u,0),up(v,0),up(v,.5),up(u,.5),'#a9a59b',.9);quad(g,up(u,.5),up(v,.5),up(vi,.5),up(ui,.5),'#d8d4c9');quad(g,up(ui,.5),up(vi,.5),up(vi,.3),up(ui,.3),'#b5b1a6')}
-        g.tri(...up(inn(A),.45),...up(inn(B),.45),...up(inn(Cc),.45),C(i%5?'#4c7a33':'#5f8a3a'),1);for(let k=0;k<14;k++){const p=[0,1,2].map(j=>mix(mid[j],inn(T_[k%3])[j],rr(0,.9)));rod(g,up(p,.4),up(p,rr(.65,.9)),.16,k%2?'#578a36':'#3f6a2c',3,.01)}}
+        g.tri(...up(inn(A),.45),...up(inn(B),.45),...up(inn(Cc),.45),C(i%5?'#4c7a33':'#5f8a3a'),1);for(let k=0;k<6;k++){const p=[0,1,2].map(j=>mix(mid[j],inn(T_[k%3])[j],rr(0,.9)));rod(g,up(p,.4),up(p,rr(.65,.9)),.24,k%2?'#578a36':'#3f6a2c',3,.01)}}
       for(let d=a+2;d<b;d+=30){for(const[o,side,skew]of[[HALF+1.4,1,0],[EAST-HALF-1.4,-1,15]]){const p=grid(d+skew,o);if(!inRing(p,3)&&!nearDiana(p,21))lamp(g,p,at(d+skew,0)[3],side)}}
       // carved stone benches, and the green-roofed stalls on the pavement
       for(let d=a+22;d<b;d+=34){const p=grid(d,HALF+2),yaw=p[3];if(inRing(p,2)||nearDiana(p,21))continue;box(g,p[0],p[1]+.3,p[2],.7,.22,2.6,yaw,'#cbbf9f');for(const e of[-1,1])box(g,p[0]+Math.sin(yaw)*e,p[1],p[2]+Math.cos(yaw)*e,.75,.35,.35,yaw,'#b8ab8a')}
@@ -143,7 +153,7 @@ const MEXICO=(()=>{
       const c=at((a+b)/2,0);keep(solid(g,false),c[0],c[2],520)}
     trees();crossings();signs();tents()}
   function crossings(){const g=new Geo();let first=-1,last=-1;for(let d=0;d<R.len;d+=2)if(inRing(at(d,0),3)){if(first<0)first=d;last=d}if(first<0)return;
-    for(const d of[first-9,last+5])for(const mid of[0,EAST])for(let o=-HALF+.5;o<HALF-.4;o+=1.1){const q=(dd,oo)=>{const p=at(dd,oo);return[p[0],mid?H(p[0],p[2])+.1:p[1]+.035,p[2]]};quad(g,q(d,mid+o),q(d+4,mid+o),q(d+4,mid+o+.55),q(d,mid+o+.55),'#e9e7df')}
+    for(const d of[first-9,last+5])for(const mid of[0,EAST])for(let o=-HALF+.5;o<HALF-.4;o+=1.1){const q=(dd,oo)=>{const p=at(dd,oo);return[p[0],mid?H(p[0],p[2])+.24:p[1]+.035,p[2]]};quad(g,q(d,mid+o),q(d+4,mid+o),q(d+4,mid+o+.55),q(d,mid+o+.55),'#e9e7df')}
     keep(solid(g,false),R.mex.angel[0],R.mex.angel[1],800)}
   /* green direction boards on posts, as on the avenue; the street names are the mapped ones */
   function signs(){const board=t=>{const map=LOOK.kit.paint(512,96,(x,w,h)=>{x.fillStyle='#12804a';x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='700 54px Arial,sans-serif';x.fillText(t,w/2,h/2+3,w-40)});return new T.MeshLambertMaterial({map,emissive:0x222222})};
@@ -165,7 +175,7 @@ const MEXICO=(()=>{
     for(const u of[-1,1])for(const e of[-1.5,1.5])rod(g,P(u*.75,.36,e),P(u*1,.36,e),.36,'#17181a',10);for(const u of[-1,1]){bx(u*.62,.62,2.31,.34,.14,.03,'#fff6cf');bx(u*.62,.62,-2.31,.34,.14,.03,'#b3202a')}}
   function barrier(g,x,z,yaw){const y=H(x,z),c=Math.cos(yaw),s=Math.sin(yaw),P=(u,v)=>[x+u*c,y+v,z-u*s],k='#c9ced1';for(const v of[.25,1.05])rod(g,P(-1.05,v),P(1.05,v),.025,k,4);for(let i=0;i<=10;i++){const u=-1.05+i*.21;rod(g,P(u,.25),P(u,1.05),.012,k,3)}for(const u of[-.9,.9]){rod(g,P(u,0),P(u,.25),.02,k,4);box(g,x+u*c,y,z-u*s,.08,.05,.6,yaw,k)}}
   const cone=(g,x,z)=>{const y=H(x,z);rod(g,[x,y,z],[x,y+.04,z],.22,'#e8641b',4);rod(g,[x,y+.04,z],[x,y+.7,z],.15,'#e8641b',8,.03);rod(g,[x,y+.3,z],[x,y+.45,z],.105,'#f4f2ec',8,.075)};
-  function officials(){const stand=[],bikes=[],g=new Geo(),F=(x,z,fx,fz,kind)=>{const police=kind==='police';stand.push({p:[x,H(x,z),z],yaw:Math.atan2(fx-x,fz-z),run:0,pal:police?[13,15,any([16,17,19]),15]:[any([10,9]),any([1,30,15]),any([16,17,18,19]),any([4,10])]})};
+  function officials(){const stand=[],g=new Geo(),F=(x,z,tx,tz,kind)=>{const police=kind==='police';stand.push({p:[x,H(x,z),z],yaw:Math.atan2(tx-x,tz-z),run:0,tone:C(police?'#1b2a5a':'#3faa3a'),pal:police?[13,15,any([16,17,19]),15]:[any([10,9]),any([1,30,15]),any([16,17,18,19]),any([4,10])]})};
     // barriers and a patrol car closing each side street
     for(const[x,z,dx,dz]of R.mex.cross){const d=nearD(x,z),c=at(d,0),l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,out=(x-c[0])*ux+(z-c[2])*uz>0?1:-1,off=Math.hypot(x-c[0],z-c[2]),k=(24-off),bx=x+ux*out*k,bz=z+uz*out*k,yaw=Math.atan2(ux,uz);
       if(Math.abs(off-44)>8||inRing([bx,0,bz],2))continue;for(let i=-2;i<=2;i++)barrier(g,bx+uz*i*2.2,bz-ux*i*2.2,yaw);policeCar(g,bx+ux*out*4,bz+uz*out*4,yaw+Math.PI/2);F(bx-ux*out*1.2+uz*2,bz-uz*out*1.2-ux*2,c[0],c[2],'police');F(bx-ux*out*1.2-uz*3,bz-uz*out*1.2+ux*3,c[0],c[2],'vol')}
@@ -173,18 +183,21 @@ const MEXICO=(()=>{
     for(let d=45;d<R.len-20;d+=95){const s=(d/95|0)%2?1:-1,p=at(d,s*(HALF+1)),c=at(d-25,0);if(nearDiana(p))continue;F(p[0],p[2],c[0],c[2],(d/95|0)%3?'police':'vol');if((d/95|0)%3===1){const q=at(d+2.2,s*(HALF+1.3));F(q[0],q[2],c[0],c[2],'vol')}}
     let first=-1;for(let d=0;d<R.len;d+=2)if(inRing(at(d,0),4)){first=d;break}
     if(first>0){const car=at(first-6,HALF+4.2);policeCar(g,car[0],car[2],car[3]);for(const o of[HALF+1.2,HALF+2.3]){const p=at(first-2,o);F(p[0],p[2],...[at(first-30,0)[0],at(first-30,0)[2]],'police')}for(let i=0;i<9;i++){const p=at(first-12+i*2.4,HALF+.35);cone(g,p[0],p[2])}for(let i=-3;i<=3;i++){const p=at(first+4+i*2.2,HALF+2.6);barrier(g,p[0],p[2],p[3]+Math.PI/2)}}
-    group.add(solid(g,true));const G=new T.Group(),m=bodies(W.stander(1),stand);stand.forEach((q,i)=>put(m,i,q.p,q.yaw));G.add(m);group.add(G)}
+    group.add(solid(g,true));posted=stand}
 
   /* ---- the Sunday crowd: people on both carriageways, all round the circle, on the Angel's steps and on the pavements.
      Near the camera they are full figures; further off, a simple shape each, so that there can be many hundreds ---- */
-  const NEAR=30,CAP=70;
-  function simple(rides){const g=new Geo(),put3=(a,b,r,col,n=3,r2=r)=>rod(g,a,b,r,col,n,r2),skin='#b98560',legs='#23262c',white=[1,1,1];
+  const NEAR=26,MID=75,CAP=70;let posted=[];
+  function simple(rides,tiny){const g=new Geo(),put3=(a,b,r,col,n=3,r2=r)=>rod(g,a,b,r,col,n,r2),skin='#b98560',legs='#23262c',white=[1,1,1];
     const tint=(a,b,r,n,r2)=>{const i=g.c.length;put3(a,b,r,'#ffffff',n,r2);for(let k=i;k<g.c.length;k++)g.c[k]=Math.min(1,g.c[k]*1.05)};
     const shirtFrom=()=>g.p.length/3;let s0,s1;
-    if(rides){for(const z of[-.52,.52])for(let i=0;i<8;i++){const a=i/8*TAU,b=(i+1)/8*TAU;put3([0,.34+Math.cos(a)*.33,z+Math.sin(a)*.33],[0,.34+Math.cos(b)*.33,z+Math.sin(b)*.33],.03,'#17181a')}
+    const flat=(a,b,c,d,col)=>quad(g,a,b,c,d,col,1);
+    if(tiny){if(rides){for(const z of[-.52,.52]){const o=[[0,.01,z],[0,.34,z+.33],[0,.67,z],[0,.34,z-.33]],n=[[0,.09,z],[0,.34,z+.25],[0,.59,z],[0,.34,z-.25]];for(let i=0;i<4;i++)flat(o[i],o[(i+1)%4],n[(i+1)%4],n[i],'#3a3d42')}put3([0,.3,0],[0,.95,-.15],.1,legs);s0=shirtFrom();tint([0,.9,-.2],[0,1.4,.1],.2,3,.2);s1=shirtFrom();put3([0,1.45,.16],[0,1.72,.18],.13,skin)}
+      else{put3([0,0,0],[0,.9,0],.14,legs,3,.16);s0=shirtFrom();tint([0,.88,0],[0,1.46,0],.22,3,.24);s1=shirtFrom();put3([0,1.5,0],[0,1.78,0],.13,skin)}}
+    else if(rides){for(const z of[-.52,.52])for(let i=0;i<8;i++){const a=i/8*TAU,b=(i+1)/8*TAU,w=(an,r)=>[0,.34+Math.cos(an)*r,z+Math.sin(an)*r];flat(w(a,.35),w(b,.35),w(b,.29),w(a,.29),'#17181a')}
       put3([0,.34,-.52],[0,.72,-.1],.025,'#3a3d42');put3([0,.72,-.1],[0,.75,.36],.025,'#3a3d42');put3([0,.75,.36],[0,.34,.52],.025,'#3a3d42');for(const x of[-.09,.09]){put3([x,.92,-.2],[x,.62,.08],.07,legs);put3([x,.62,.08],[x,.28,-.04],.055,skin)}
-      s0=shirtFrom();tint([0,.92,-.2],[0,1.38,.1],.15,4,.18);s1=shirtFrom();ball(g,[0,1.57,.18],[.12,.13,.12],skin,5,3);ball(g,[0,1.66,.18],[.13,.08,.14],'#2a2a2e',5,2);put3([-.17,1.3,.08],[-.2,.95,.42],.04,skin);put3([.17,1.3,.08],[.2,.95,.42],.04,skin)}
-    else{for(const x of[-.09,.09])put3([x,0,x*2],[x,.9,0],.065,legs);s0=shirtFrom();tint([0,.88,0],[0,1.46,0],.17,5,.2);s1=shirtFrom();ball(g,[0,1.65,0],[.12,.13,.12],skin,5,3);ball(g,[0,1.72,-.02],[.13,.08,.13],'#2a1d16',5,2);for(const x of[-.23,.23])put3([x,1.4,0],[x*1.1,.85,0],.045,skin)}
+      s0=shirtFrom();tint([0,.92,-.2],[0,1.38,.1],.15,4,.18);s1=shirtFrom();ball(g,[0,1.57,.18],[.12,.13,.12],skin,4,2);ball(g,[0,1.66,.18],[.13,.08,.14],'#2a2a2e',4,2);put3([-.17,1.3,.08],[-.2,.95,.42],.04,skin);put3([.17,1.3,.08],[.2,.95,.42],.04,skin)}
+    else{for(const x of[-.09,.09])put3([x,0,x*2],[x,.9,0],.065,legs);s0=shirtFrom();tint([0,.88,0],[0,1.46,0],.17,4,.2);s1=shirtFrom();ball(g,[0,1.65,0],[.12,.13,.12],skin,4,2);ball(g,[0,1.72,-.02],[.13,.08,.13],'#2a1d16',4,2);for(const x of[-.23,.23])put3([x,1.4,0],[x*1.1,.85,0],.045,skin)}
     const geo=solid(g,false).geometry,own=new Float32Array(geo.attributes.position.count);own.fill(1,s0,s1);geo.setAttribute('shirt',new T.BufferAttribute(own,1));return geo}
   let farMat=null;
   function farPaint(){if(farMat)return farMat;farMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});farMat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float shirt;attribute vec3 tone;').replace('#include <color_vertex>','#include <color_vertex>\nif(shirt>.5)vColor.rgb=tone;')};farMat.customProgramCacheKey=()=>'mexfar';return farMat}
@@ -200,27 +213,28 @@ const MEXICO=(()=>{
     for(const p of crowd)if(p.k0){p.k='walk';p.v=rr(.7,1.3)}
     // sitting and standing about on the steps of the Angel
     for(let i=0;i<120;i++){const a=rr(0,TAU),ri=any([31.6,26,20.2,17.2]),x=ax+Math.cos(a)*ri,z=az+Math.sin(a)*ri,y=H(ax,az)+(ri>30?.3:ri>21?.55:ri>19?1.1:1.6);add({way:'still',still:'walk',p:[x,y,z],yaw:Math.atan2(x-ax,z-az)+rr(-1.5,1.5)})}
-    const kit={city:W.cyclist(0,1,0,6),road:W.cyclist(0,1,1,5),kid:W.cyclist(0,1,0,9),walk:W.walker(0,{long:1}),run:W.walker(0,{run:1})},full={};
-    for(const k in kit){const m=bodies(kit[k],Array.from({length:CAP},()=>({pal:[0,0,16,0]})));m.castShadow=false;m.count=0;group.add(m);full[k]=m}
-    const far={};for(const[k,rides]of[['bike',true],['foot',false]]){const geo=simple(rides),n=crowd.length,m=new T.InstancedMesh(geo,farPaint(),n),tone=new T.InstancedBufferAttribute(new Float32Array(n*3),3);tone.setUsage(T.DynamicDrawUsage);geo.setAttribute('tone',tone);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;group.add(m);far[k]=m}
-    runs={crowd,full,far}}
-  function move(dt){if(!runs.crowd)return;const{crowd,full,far}=runs,[ax,az]=R.mex.angel,n={},f={bike:0,foot:0},me=st.real??st.d;for(const k in full)n[k]=0;
+    const kit={city:W.cyclist(0,1,0,6),road:W.cyclist(0,1,1,5),kid:W.cyclist(0,1,0,9),walk:W.walker(0,{long:1}),run:W.walker(0,{run:1}),officer:W.stander(1)},full={};
+    for(const q of posted)crowd.push({way:'still',k:'officer',v:0,run:0,spin:0,size:1,p:q.p,yaw:q.yaw,pal:q.pal,tone:q.tone});
+    for(const k in kit){const m=bodies(kit[k],Array.from({length:CAP},()=>({pal:[0,0,16,0]})));m.castShadow=k==='officer';m.count=0;group.add(m);full[k]=m}
+    const far={};for(const[k,rides,tiny]of[['bike',true],['foot',false],['bikeFar',true,true],['footFar',false,true]]){const geo=simple(rides,tiny),n=crowd.length,m=new T.InstancedMesh(geo,farPaint(),n),tone=new T.InstancedBufferAttribute(new Float32Array(n*3),3);tone.setUsage(T.DynamicDrawUsage);geo.setAttribute('tone',tone);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;group.add(m);far[k]=m}
+    Object.assign(runs,{crowd,full,far})}
+  function move(dt){if(!runs.crowd)return;const{crowd,full,far}=runs,[ax,az]=R.mex.angel,n={},f={bike:0,foot:0,bikeFar:0,footFar:0},me=st.real??st.d;for(const k in full)n[k]=0;
     for(const p of crowd){let x,z,yaw,y;
       if(p.way==='still'){[x,y,z]=p.p;yaw=p.yaw}
       else if(p.way==='ring'){p.s=(p.s+p.v*dt/p.o)%TAU;const a=-p.s;x=ax+Math.cos(a)*p.o;z=az+Math.sin(a)*p.o;yaw=Math.atan2(Math.sin(a),-Math.cos(a));y=H(x,z)+.08}
-      else{const dir=p.way==='mine'?1:p.way==='east'?-1:p.dir;p.s=(p.s+dir*p.v*dt+R.len)%R.len;const q=at(p.s,p.o);x=q[0];z=q[2];yaw=q[3]+(dir>0?0:Math.PI);y=p.way==='mine'?q[1]+.02:H(x,z)+.08;
+      else{const dir=p.way==='mine'?1:p.way==='east'?-1:p.dir;p.s=(p.s+dir*p.v*dt+R.len)%R.len;const q=at(p.s,p.o);x=q[0];z=q[2];yaw=q[3]+(dir>0?0:Math.PI);y=p.way==='mine'?q[1]+.02:H(x,z)+.2;
         if(inRing([x,0,z],p.way==='kerb'?8:3)||nearDiana([x,0,z],p.way==='kerb'?20:13))continue}
-      const dx=x-cam.position.x,dz=z-cam.position.z,d2=dx*dx+dz*dz;if(d2>240*240)continue;
+      const dx=x-cam.position.x,dz=z-cam.position.z,d2=dx*dx+dz*dz;if(d2>220*220||!seen(dx,dz,d2))continue;
       if(p.way==='mine'&&Math.abs(p.s-me)<7&&Math.abs(p.o-2.2)<1.6)continue; // never through the rider
       if(p.v){p.run=(p.run+dt*(p.k==='walk'?p.v*4.5:p.k==='run'?p.v*2.05+2.8:6.8))%TAU;p.spin=(p.spin+dt*p.v/.34)%TAU}
       const m=full[p.k];if(d2<NEAR*NEAR&&n[p.k]<CAP){const i=n[p.k]++;m.geometry.attributes.iPal.array.set(p.pal,i*4);m.userData.run.array.set([p.run,p.spin,0,0],i*4);put(m,i,[x,y,z],yaw,p.size)}
-      else{const k=p.k==='walk'||p.k==='run'?'foot':'bike',s=far[k],i=f[k]++;s.geometry.attributes.tone.array.set([p.tone.r,p.tone.g,p.tone.b],i*3);put(s,i,[x,y,z],yaw,p.size)}}
+      else{const k=(p.k==='walk'||p.k==='run'||p.k==='officer'?'foot':'bike')+(d2>MID*MID?'Far':''),s=far[k],i=f[k]++;s.geometry.attributes.tone.array.set([p.tone.r,p.tone.g,p.tone.b],i*3);put(s,i,[x,y,z],yaw,p.size)}}
     for(const k in full){const m=full[k];m.count=n[k];m.visible=n[k]>0;m.instanceMatrix.needsUpdate=m.userData.run.needsUpdate=m.geometry.attributes.iPal.needsUpdate=true}
     for(const k in far){const m=far[k];m.count=f[k];m.instanceMatrix.needsUpdate=m.geometry.attributes.tone.needsUpdate=true}}
 
   function build(){made=R;group=new T.Group();scene.add(group);pieces=[];runs={};clock=0;city();ring();avenue();angel();diana();statues();officials();others()}
   function clear(){if(group){scene.remove(group);group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()});group=null}made=null;pieces=[];runs={}}
-  function step(dt){if(!on()){if(group)clear();return}if(made!==R)build();dt=Math.min(dt||0,.1);clock+=dt;
-    for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;move(dt)}
+  function step(dt){if(!on()){if(group)clear();return}if(made!==R){build();sx=1e9}dt=Math.min(dt||0,.1);clock+=dt;
+    for(const p of pieces)p.o.visible=Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<p.r;look();sortTrees();move(dt)}
   return{step,clear,on};
 })();

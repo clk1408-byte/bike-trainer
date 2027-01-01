@@ -106,7 +106,7 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
     for(const p of people){if(Math.abs(p.s-ms)<70)close.push(p);else p.fine=false}
     /* only who the camera can see is drawn. Full detail for the nearest of them; who has it keeps it a little longer, so nobody flickers */
     cam.getWorldDirection(look0);
-    {let left=FINE;for(const[,p]of close.map(p=>[(p.seen===false?500:0)+Math.abs(p.s-ms)-(p.fine?3:0),p]).sort((a,b)=>a[0]-b[0])){const c=kinds[p.k][0].userData.cost;p.fine=p.seen!==false&&left>=c;if(p.fine)left-=c}}
+    {let left=R.mex?6000:FINE;for(const[,p]of close.map(p=>[(p.seen===false?500:0)+Math.abs(p.s-ms)-(p.fine?3:0),p]).sort((a,b)=>a[0]-b[0])){const c=kinds[p.k][0].userData.cost;p.fine=p.seen!==false&&left>=c;if(p.fine)left-=c}}
     for(const p of people){const e=p.s-ms,near=Math.abs(e)<70;let o=p.o0,v=p.top;
       if(!p.turn){const left=p.dir>0?L-p.s:p.s;if(near){
           /* the rider comes up from behind: they keep right, and the rider swings out a little */
