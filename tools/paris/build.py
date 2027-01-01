@@ -132,6 +132,37 @@ for q in (edge.geoms if edge.geom_type == "MultiPolygon" else [edge]):
                 if len(run) > 3: walls.append(run)
                 run = []
 
+# ---- beside the quay walls: where a stretch of the way runs along the river, what lies on the water there
+def beside(d0, d1, step, side=-1):
+    for d_ in np.arange(d0, d1, step):
+        i = int(np.searchsorted(D, d_)) % n; t = C[(i + 3) % n] - C[i - 3]; t = t / (np.linalg.norm(t) or 1); out = np.array([-t[1], t[0]]) * side
+        o = next((o for o in np.arange(10.0, 90.0, 1.5) if look(wet, WS, *(C[i] + out * o))), None)
+        if o is not None: yield i, t, out, o
+edge_in = river.buffer(-9.0)
+def afloat(q, r=0.0): return edge_in.contains(shapely.Point(q))
+moored, kayaks, swans, lower = [], [], [], []
+for d0, d1 in ((4300, 5200), (6900, 7750), (8100, 9300), (10900, 11500)):
+    for i, t, out, o in beside(d0, d1, 44):
+        q = C[i] + out * (o + 14.5)
+        if afloat(q) and rnd.random() < .8: moored.append(flat(q) + [round(math.atan2(t[0], t[1]), 2), int(rnd.random() * 5)])
+for i, t, out, o in beside(15000, 15750, 9):
+    for _ in range(2):
+        q = C[i] + out * (o + rnd.uniform(11, 34)) + t * rnd.uniform(-5, 5)
+        if afloat(q): kayaks.append(flat(q) + [round(math.atan2(t[0], t[1]) + rnd.uniform(-.25, .25), 2), int(rnd.random() * 6)])
+for d0 in (900, 11850, 15350):
+    for i, t, out, o in beside(d0, d0 + 30, 11):
+        q = C[i] + out * (o + rnd.uniform(10, 13))
+        if afloat(q): swans.append(flat(q) + [round(rnd.uniform(0, 6.28), 2)])
+for d0, d1 in ((800, 1250), (9400, 10900), (11500, 12800), (14700, 15700)):   # low paved quays at the water's edge
+    run = []
+    for i, t, out, o in beside(d0, d1, 12):
+        k_ = next((k_ for k_ in np.arange(0.0, 16.0, .5) if edge_in.contains(shapely.Point(C[i] + out * (o + k_)))), None)
+        if k_ is None or onbr[i]:
+            if len(run) > 3: lower.append(run)
+            run = []; continue
+        run = run + flat(C[i] + out * (o + k_))  + flat(out)
+    if len(run) > 7: lower.append(run)
+
 # ---- the bridges: the named ones, from where their carriageways cross the water
 by = {}
 for r, g_ in roads:
@@ -147,7 +178,7 @@ for nm, l in by.items():
     t0, t1 = t[over].min() - 4, t[over].max() + 4
     a, b = c + u * t0 + v * side, c + u * t1 + v * side
     wid = float(np.clip(np.percentile((q - c) @ v, 97) - np.percentile((q - c) @ v, 3) + 5, 9, 36))
-    kind = "birhakeim" if "Bir" in nm else "foot" if nm.startswith("Passerelle") or "Arts" in nm else "alexandre" if "Alexandre" in nm else "stone"
+    kind = "birhakeim" if "Bir" in nm else "green" if "Grenelle" in nm or "Mirabeau" in nm else "brown" if "au Double" in nm else "foot" if nm.startswith("Passerelle") or "Arts" in nm else "alexandre" if "Alexandre" in nm else "stone"
     mine = onT.query(c + np.linspace(t0, t1, 12)[:, None] * u + side * v)[0].max() < 25   # the way itself goes over it
     ha, hb = (float(H[onT.query(q_)[1]]) - .25 for q_ in (a, b)) if mine else (float(land_at(*a)), float(land_at(*b)))
     if mine:   # the deck of a ridden bridge never stands above the way on it
@@ -204,6 +235,8 @@ for b in ov["building"]:
     modern = h > 40
     roof = int(11 < h < 30 and area > 90 and np.hypot(*(c - chaillot)) > 230)   # the slate roofs of the old streets
     col = [0x9db2c2, 0xb9bfc2, 0x8fa0ae][seed % 3] if modern else STONE[seed % len(STONE)]
+    # the towers of the left bank downstream, as they show from the river: one red, two of dark glass, a grey pair
+    col = {"Tour Totem": 0xa4573f, "Tour Reflets": 0x49535e, "Tour Seine": 0x414a55, "Tour Keller": 0xc3c3bf, "Tour Perspective 2": 0xc3c3bf, "Perspective 1": 0xc3c3bf}.get(nm, col)
     blocks.append([round(float(h), 1), col, ZINC[seed % 4] if roof else 0xb9b2a4, 3 if d <= 130 else 1, roof] + flat(p))
 
 # ---- parks and gardens
@@ -223,7 +256,7 @@ for r_ in blocks: cv2.fillPoly(built, [np.round(np.array(r_[5:]).reshape(-1, 2) 
 for r, g_ in roads:
     if r["class"] in ("trunk", "primary", "secondary", "tertiary", "residential", "pedestrian") and "tunnel" not in str(r.get("road_flags")):
         cv2.polylines(built, [np.round(np.array(g_.coords) - lo).astype(np.int32)], False, 1, 8)
-clear = [(at1(48.86550, 2.32112), 60), (at1(48.85295, 2.34990), 70), (at1(48.85000, 2.27972), 14), (tower, 100), (at1(48.86005, 2.29215), 40), (at1(48.86100, 2.28990), 70), (chaillot, 140), (at1(48.85925, 2.29310), 14)]
+clear = [(at1(48.857575, 2.347125), 13), (at1(48.862455, 2.31858), 45), (at1(48.86550, 2.32112), 60), (at1(48.85295, 2.34990), 70), (at1(48.85000, 2.27972), 14), (tower, 100), (at1(48.86005, 2.29215), 40), (at1(48.86100, 2.28990), 70), (chaillot, 140), (at1(48.85925, 2.29310), 14)]
 trees = []
 def plant(q, k=0):
     if look(built, 1.0, q[0], q[1]) or look(wet, WS, q[0], q[1]) or onT.query(q)[0] < 7 or any(np.hypot(*(q - c)) < r for c, r in clear): return
@@ -249,12 +282,12 @@ marks = {k: flat(at1(*v)) for k, v in {"tower": (48.858370, 2.294481), "fountain
     "nd0": (48.85325, 2.34878), "nd1": (48.85265, 2.35105), "orsay0": (48.86068, 2.32440), "orsay1": (48.85925, 2.32845), "gp0": (48.86715, 2.31232), "gp1": (48.86520, 2.31258),
     "invalides": (48.85506, 2.31252), "institut": (48.85722, 2.33703), "obelisk": (48.86550, 2.32112), "fount0": (48.86636, 2.32128), "fount1": (48.86466, 2.32096),
     "liberty": (48.85000, 2.27972), "chapelle0": (48.85543, 2.34455), "chapelle1": (48.85535, 2.34540), "tower0": (48.85620, 2.34385), "tower1": (48.85662, 2.34492),
-    "tower2": (48.85668, 2.34522), "clock": (48.85636, 2.34622), "hotel": (48.85641, 2.35195), "arc": (48.86172, 2.33291)}.items()}
+    "tower2": (48.85668, 2.34522), "clock": (48.85636, 2.34622), "hotel": (48.85641, 2.35195), "arc": (48.86172, 2.33291), "portico": (48.862455, 2.31858), "palmier": (48.857575, 2.347125)}.items()}
 ride.update(name="Paris along the Seine", theme="the banks of the Seine on a sunny car-free Sunday", season="summer", version=1,
             road={"edge": [[0, round(L + 10, 1), "none"]], "centre": [[0, round(L + 10, 1), "none"]], "gaps": []},
             half=[500] * len(ride["pts"]), lane=1.5, weekend={"ends": []},
             fine=[[round(L - .1, 1), round(L - .1, 1)], [round(L - 4, 1), round(L, 1)]],   # where the people on the way turn round
-            paris={"books": [[1850, 2700], [12900, 15600]], "walls": walls, "bridges": bridges, "blocks": blocks, "green": green, "trees": trees, "marks": marks,
+            paris={"moored": moored, "kayaks": kayaks, "swans": swans, "lower": lower, "books": [[1850, 2700], [12900, 15600]], "walls": walls, "bridges": bridges, "blocks": blocks, "green": green, "trees": trees, "marks": marks,
                    "over": [[round(a), round(b)] for a, b in br]})
 ride["props"] = {"signs": [], "bare": [], "decks": [[round(a, 1), round(b, 1)] for a, b in br], "rails": [], "wires": []}
 mp["build"], mp["roads"], mp["areas"], mp["names"] = [], [], [], []
@@ -263,4 +296,5 @@ mp["credit"] = "Map data: OpenStreetMap contributors, ODbL. Buildings, water and
 open(OUT + "/paris-scan.bin", "wb").write(scan); ride["scan"] = "paris-scan.bin"
 for name, o in (("paris.json", ride), ("paris-map.json", mp)):
     open(OUT + "/" + name, "w").write(json.dumps(o, ensure_ascii=False, separators=(",", ":")))
+print("moored %d, kayaks %d, swans %d, low quays %d" % (len(moored), len(kayaks), len(swans), len(lower)))
 print("buildings %d, walls %d, bridges %d, green %d, trees %d, scan %.1f MB" % (len(blocks), len(walls), len(bridges), len(green), len(trees) // 3, len(scan) / 1e6))

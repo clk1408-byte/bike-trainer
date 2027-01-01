@@ -85,6 +85,9 @@ const PARIS=(()=>{
   function notreDame(g){const F=frame('nd0','nd1'),st='#ddd0ae',lead='#6d7682',dk='#4b5360';
     // the west front: two square towers, three doors and the round window
     for(const s of[-1,1]){block(g,F,0,16,s*6,s*21,0,66,st);block(g,F,-.4,16.4,s*5.6,s*21.4,43,2,'#c8ba96');for(const du of[4.5,11.5])for(const b of[s*5.9,s*21.1])arch(g,{P:(u,v,h)=>F.P(du+u,b,h)},0,0,47,3.4,16,dk);for(const du of[-3.5,3.5])arch(g,{P:(u,v,h)=>F.P(-.15,s*13.5+u,h)},du,0,47,4,16,dk)}
+    // across the whole front: the row of kings in their niches, and the open gallery between the towers
+    block(g,F,-.9,0,-21.4,21.4,17,1,'#c8ba96');block(g,F,-.9,0,-21.4,21.4,21.6,1,'#c8ba96');block(g,F,-.25,0,-21,21,18,3.6,'#8f846a');for(let b=-19.8;b<=20;b+=1.45)rod(g,F.P(-.6,b,18),F.P(-.6,b,21.3),.34,'#eadfc2',4,.2);
+    block(g,F,-.9,.5,-21.4,21.4,36,.8,'#c8ba96');block(g,F,-.9,.5,-21.4,21.4,41,.8,'#c8ba96');for(let b=-20.5;b<=20.6;b+=2.05)rod(g,F.P(-.5,b,36.8),F.P(-.5,b,41),.22,'#eadfc2',4);
     block(g,F,2,14,-6,6,0,45,st);const W={P:(u,v,h)=>F.P(-.2,u,h)};for(const u of[-13.5,0,13.5])arch(g,W,u,0,0,8,13,dk);
     for(let i=0;i<20;i++){const a=i/20*TAU,b=(i+1)/20*TAU;quad(g,F.P(1.8,0,30),F.P(1.8,Math.cos(a)*5,30+Math.sin(a)*5),F.P(1.8,Math.cos(b)*5,30+Math.sin(b)*5),F.P(1.8,0,30),dk,1)}
     // the nave, the crossing arms, the rounded east end, their steep roofs and the buttresses
@@ -138,11 +141,40 @@ const PARIS=(()=>{
     { // the small triumphal arch by the gardens
       const[x,z]=M('arc'),y=H(x,z)-.2,yaw=-.5,c=Math.cos(yaw),s=Math.sin(yaw);for(const u of[-8,-3.4,3.4,8])box(g,x+u*c,y,z-u*s,2,9,6,yaw,st);box(g,x,y+9,z,18.5,4.5,6.5,yaw,st);box(g,x,y+13.5,z,6,1.4,3,yaw,'#c9a64c')}
     { // the small statue of liberty at the end of the long island, facing down river
-      const[x,z]=M('liberty'),y=Math.max(H(x,z),1),k='#6f9c87',dx=-.72,dz=.7;box(g,x,-1.5,z,7,y+2,7,.77,'#cbbd9c');box(g,x,y+.5,z,5,6.5,5,.77,st);const b=y+7;
+      const[x,z]=M('liberty'),y=Math.max(H(x,z),1),k='#6f9c87',dx=-.72,dz=.7;box(g,x,-1.5,z,7,y+2,7,.77,'#cbbd9c');box(g,x,y+.5,z,5,2,5,.77,st);box(g,x,y+2.5,z,3.4,10,3.4,.77,'#d9d4c4');box(g,x,y+12.5,z,4.2,.6,4.2,.77,st);const b=y+13;
+      for(const[u,v]of[[-7,5],[-8,-6],[-14,0]]){const wx=x+u*dx-v*dz,wz=z+u*dz+v*dx,wy=Math.max(H(wx,wz),-.6);rod(g,[wx,wy,wz],[wx,wy+6,wz],.35,'#6d6450',5,.2);dome(g,wx,wy+5,wz,3.4,3,'#8fa252',10);for(let i=0;i<22;i++){const a=i*.286+u,r=2.4+(i%3)*.5,c=Math.cos(a),s=Math.sin(a);quad(g,[wx+c*r,wy+6,wz+s*r],[wx+c*r-s*.5,wy+6,wz+s*r+c*.5],[wx+c*(r+.5)-s*.3,wy+.8+(i%4)*.5,wz+s*(r+.5)+c*.3],[wx+c*(r+.5),wy+.8+(i%4)*.5,wz+s*(r+.5)],i%2?'#93a857':'#7f9548',1)}}
       rod(g,[x,b,z],[x,b+6.6,z],1.9,k,10,.8);rod(g,[x,b+6.6,z],[x,b+7.6,z],.8,k,8,.4);dome(g,x,b+7.6,z,.75,1,k,8);for(let i=-3;i<=3;i++){const a=i*.4;rod(g,[x,b+8.4,z],[x+Math.sin(a)*1.5*dz,b+8.6+Math.cos(a)*1.3,z-Math.sin(a)*1.5*dx],.09,k,3,.02)}
       rod(g,[x+dz*.7,b+6.4,z-dx*.7],[x+dz*1.5,b+10.6,z-dx*1.5],.32,k,6,.22);rod(g,[x+dz*1.5,b+10.6,z-dx*1.5],[x+dz*1.55,b+11.5,z-dx*1.55],.2,'#e4bd4c',6,.5);box(g,x-dz*1+dx*.5,b+4.6,z+dx*1+dz*.5,1.1,1.6,.4,.77,k)}}
 
-  function landmarks(){const g=new Geo();notreDame(g);orsay(g);grandPalais(g);domes(g);obelisk(g);island(g);smaller(g);group.add(solid(g,false))}
+  function landmarks(){const g=new Geo();notreDame(g);orsay(g);grandPalais(g);domes(g);obelisk(g);island(g);smaller(g);palmier(g);portico(g);group.add(solid(g,false))}
+
+  /* ---- more from along the river: the palm fountain at the start, the colonnade facing the water, boats, swans and the low quays ---- */
+  function palmier(g){const[x,z]=M('palmier'),y=H(x,z),st='#d9d2bd',dk='#a8a391',gold='#dfb445';
+    rod(g,[x,y,z],[x,y+.8,z],7,st,16);rod(g,[x,y+.8,z],[x,y+.9,z],6.4,'#6fb4d4',16);rod(g,[x,y+.8,z],[x,y+2.4,z],3.4,st,10);box(g,x,y+2.4,z,3.4,3.6,3.4,.4,st);box(g,x,y+6,z,4,.5,4,.4,dk);box(g,x,y+6.5,z,2.6,2,2.6,.4,st);
+    for(let i=0;i<4;i++){const a=.4+i*1.5708,c=Math.cos(a),s=Math.sin(a),P=(r,h,u=0)=>[x+c*r-s*u,y+h,z+s*r+c*u];rod(g,P(3,2.4),P(5,2.5),.6,dk,6,.5);rod(g,P(4.7,2.5),P(4.9,3.9),.38,dk,6,.28);rod(g,P(4.9,3.9),P(4.9,4.5),.34,dk,6,.22);for(const u of[-.45,.45])rod(g,P(4.9,2.5,u),P(5.9,2.5,u),.18,dk,4)}
+    rod(g,[x,y+8.5,z],[x,y+21,z],.75,st,12,.6);for(const h of[11,13.8,16.6,19.2])rod(g,[x,y+h,z],[x,y+h+.35,z],.95,dk,12);rod(g,[x,y+21,z],[x,y+21.8,z],1.15,dk,10);dome(g,x,y+21.8,z,.6,.6,gold,8);
+    rod(g,[x,y+22.4,z],[x,y+24.4,z],.5,gold,8,.2);rod(g,[x,y+24.4,z],[x,y+24.9,z],.24,gold,6,.2);
+    for(const w of[-1,1]){rod(g,[x,y+24,z],[x+w*1.5,y+25.4,z],.16,gold,4,.03);quad(g,[x,y+23.4,z],[x+w*1.5,y+25,z],[x+w*.9,y+23.6,z],[x,y+22.9,z],gold,1);rod(g,[x+w*.2,y+24.1,z],[x+w*.6,y+25.9,z],.09,gold,4);dome(g,x+w*.6,y+25.9,z,.28,.28,gold,6)}}
+  function portico(g){const[x,z]=M('portico'),[tx,tz]=M('obelisk'),l=Math.hypot(tx-x,tz-z),ux=(tx-x)/l,uz=(tz-z)/l,y=H(x,z)-.3,yaw=Math.atan2(ux,uz),P=(u,h,e)=>[x-uz*u+ux*e,y+h,z+ux*u+uz*e],st='#e3d7b6',lt='#efe6cb';
+    const at_=(u,h,e,w,hh,d,col)=>{const p=P(u,h,e);box(g,p[0],p[1],p[2],w,hh,d,yaw,col)};
+    for(let i=0;i<5;i++)at_(0,i*.8,2.5-i*1.1,48-i,.8,5,'#cfc4a8');at_(0,4,-6,44,18,2,'#b7a886');
+    for(let i=0;i<12;i++){const u=-19.8+i*3.6;rod(g,P(u,4,-1.6),P(u,17.6,-1.6),.75,lt,10,.65);at_(u,17.4,-1.6,1.9,.7,1.9,lt)}
+    at_(0,18,-3.4,43,2.6,6,st);const a=P(-21.5,20.6,-.4),b=P(21.5,20.6,-.4),c=P(0,26,-.4);g.tri(...a,...b,...c,C(lt),1);for(const[p,q]of[[a,c],[c,b],[a,b]])rod(g,p,q,.45,'#d6c9a6',4);
+    for(let i=-6;i<=6;i++)at_(i*1.9,21,-.2,.7,1.2+3*(1-Math.abs(i)/7),.3,'#c9bc99')}
+  function swan(g,[x,z,a]){const c=Math.cos(a),s=Math.sin(a),P=(u,h)=>[x+c*u,-1.45+h,z+s*u],w='#f7f6f0';rod(g,P(-.55,.25),P(.1,.22),.06,w,6,.3);rod(g,P(.1,.22),P(.5,.25),.3,w,6,.12);rod(g,P(.4,.3),P(.62,.8),.09,w,5,.07);rod(g,P(.62,.8),P(.58,1),.07,w,5);rod(g,P(.58,1),P(.82,.93),.06,'#e08a2c',4,.02)}
+  function lowQuay(g,run){for(let i=0;i+7<run.length;i+=4){const[ax,az,ox,oz,bx,bz,px,pz]=run.slice(i,i+8),w=5.5,A=[ax,-.55,az],B=[bx,-.55,bz],A2=[ax+ox*w,-.55,az+oz*w],B2=[bx+px*w,-.55,bz+pz*w];
+      quad(g,A,B,B2,A2,(i/4)%2?'#a49b87':'#aba28e',1);quad(g,A2,B2,[B2[0],-1.7,B2[2]],[A2[0],-1.7,A2[2]],'#8f866f',.8);quad(g,[A2[0],-.35,A2[2]],[B2[0],-.35,B2[2]],B2,A2,'#d3c8ad',1)}}
+  function onWater(){const g=new Geo(),cast=new Geo();
+    for(const[x,z,a,k]of R.paris.moored){const hull=['#1f2f45','#6d2b27','#25493a','#23262a','#f0efe9'][k],s=Math.sin(a),c=Math.cos(a),P=u=>[x+s*u,z+c*u];box(g,x,-1.7,z,5.4,1.7,30,a,hull);box(g,x,0,z,5.6,.18,30.4,a,'#e9e5da');const q=P(-3);box(g,q[0],.15,q[1],4.2,1.5,15,a,k%2?'#f3f1ea':'#b99b74');box(g,q[0],1.65,q[1],4.6,.18,15.6,a,'#e6e3da');const w=P(9);box(g,w[0],.15,w[1],3,2.3,3.6,a,'#f3f1ea');box(g,w[0],1.4,w[1],3.08,.7,3.68,a,'#3e5666')}
+    for(const[x,z,a,k]of R.paris.kayaks){const col=['#e2462f','#f2b31c','#1f7fc4','#f36f21','#2fa05a','#d8408a'][k],s=Math.sin(a),c=Math.cos(a),P=(u,h,v=0)=>[x+s*u+c*v,-1.45+h,z+c*u-s*v],board=k===2||k===5;
+      for(const e of[-1,1])g.tri(...P(e*1.7,.12),...P(0,.14,-.42),...P(0,.14,.42),C(col),e>0?1:.85);
+      const h=board?.15:.1;rod(g,P(0,h),P(0,h+(board?1.1:.55)),.17,['#c9342b','#f2f2ee','#2b3a55'][k%3],5,.2);if(board)rod(g,P(-.1,0),P(0,h+.2),.12,'#33363b',4);dome(g,...P(0,h+(board?1.28:.74)),.14,.18,'#c8946e',5);rod(g,P(.3,board?0:h+.2,-.8),P(.1,h+(board?1.4:.7),.7),.03,'#3b3b3b',3)}
+    for(const s of R.paris.swans)swan(g,s);
+    for(const run of R.paris.lower)lowQuay(g,run);
+    group.add(solid(g,false))}
+  /* faded painted shapes on the riverside road, left from a summer's games */
+  function paint_(g,a,b){for(let d=Math.ceil(a/9)*9;d<b;d+=9){if(d<11800||d>12750)continue;const h=Math.abs(Math.sin(d*12.9898)*43758.5)%1,o=(h*6.2%1)*6-3,col=['#a9898c','#8796ab','#c2bcae','#9aa193','#b59c85'][h*5|0];
+      g.tri(...xyz(at(d,o-1.1,.025)),...xyz(at(d+3*h+1.5,o+.8,.025)),...xyz(at(d+.6,o+1,.025)),C(col),1);if(h>.5)quad(g,at(d+4,-o-.2,.027),at(d+6,-o*.4-.2,.027),at(d+6,-o*.4+.2,.027),at(d+4,-o+.2,.027),'#b0ada6',1)}}
 
   /* ---- the quay walls along the water, with their stone coping and a low parapet ---- */
   function walls(){const g=new Geo();for(const w of R.paris.walls)for(let i=0;i+5<w.length;i+=3){const[ax,az,ah,bx,bz,bh]=w.slice(i,i+6),l=Math.hypot(bx-ax,bz-az)||1,nx=-(bz-az)/l*.35,nz=(bx-ax)/l*.35,k=.88+.14*Math.abs(bz-az)/l;
@@ -157,11 +189,11 @@ const PARIS=(()=>{
   function bridge([kind,mine,ax,az,bx,bz,w,ha,hb]){const g=new Geo(),cast=new Geo(),L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,yaw=Math.atan2(ux,uz),
       spans=Math.max(1,Math.round(L/(kind==='foot'?70:kind==='alexandre'?118:32))),sp=L/spans,
       deck=t=>ha+(hb-ha)*t/L+Math.sin(Math.PI*t/L)*(mine?0:kind==='foot'?2.2:.8)+(mine?-.1:.1),P=(t,o,y)=>[ax+ux*t-uz*o,y,az+uz*t+ux*o],half=w/2,
-      face=kind==='foot'?'#6d6a63':kind==='birhakeim'?'#7f8d86':kind==='alexandre'?'#8f9a94':'#d3c6a6',N=Math.max(3,Math.round(sp/3));
-    for(let k=0;k<spans;k++){const t0=k*sp;for(let i=0;i<N;i++){const a=t0+sp*i/N,b=t0+sp*(i+1)/N,soffit=t=>{const q=(t-t0)/sp*2-1,top=deck(t)-(kind==='stone'?1:.7);return Math.min(top,.4+(top-.4)*Math.sqrt(Math.max(0,1-q*q*.97)))};
+      face=kind==='green'?'#7d9a83':kind==='brown'?'#6e5140':kind==='foot'?'#6d6a63':kind==='birhakeim'?'#7f8d86':kind==='alexandre'?'#8f9a94':'#d3c6a6',N=Math.max(3,Math.round(sp/3));
+    for(let k=0;k<spans;k++){const t0=k*sp;for(let i=0;i<N;i++){const a=t0+sp*i/N,b=t0+sp*(i+1)/N,soffit=t=>{if(kind==='green')return deck(t)-1.9;const q=(t-t0)/sp*2-1,top=deck(t)-(kind==='stone'?1:.7);return Math.min(top,.4+(top-.4)*Math.sqrt(Math.max(0,1-q*q*.97)))};
         for(const s of[-1,1]){const o=s*half;if(kind==='foot'){rod(cast,P(a,o,soffit(a)),P(b,o,soffit(b)),.35,face);rod(cast,P(a,o,soffit(a)),P(a,o,deck(a)),.12,face,3)}
           else quad(g,P(a,o,soffit(a)),P(b,o,soffit(b)),P(b,o,deck(b)),P(a,o,deck(a)),face,s>0?1:.86);
-          rod(cast,P(a,o,deck(a)+1.05),P(b,o,deck(b)+1.05),.12,kind==='stone'?'#e4d9bd':kind==='alexandre'?'#d9b44a':'#4a4d50',3);
+          rod(cast,P(a,o,deck(a)+1.05),P(b,o,deck(b)+1.05),.12,kind==='stone'?'#e4d9bd':kind==='alexandre'?'#d9b44a':kind==='green'?'#5f8670':'#4a4d50',3);
           if(!mine||kind!=='stone')rod(cast,P(a,o,deck(a)),P(a,o,deck(a)+1.05),.09,kind==='stone'?'#d6cbb0':'#4a4d50',3)}
         if(kind!=='foot')quad(g,P(a,-half,soffit(a)),P(b,-half,soffit(b)),P(b,half,soffit(b)),P(a,half,soffit(a)),face,.6);
         if(!mine)quad(g,P(a,-half,deck(a)),P(b,-half,deck(b)),P(b,half,deck(b)),P(a,half,deck(a)),kind==='foot'?'#9b7c5a':'#77777a',1)}
@@ -222,11 +254,14 @@ const PARIS=(()=>{
     G_:{const p=at(a+90,7),w=p[3];if(k%7!==3||over(a+90))break G_;rod(g,p,[p[0],p[1]+1.1,p[2]],.42,'#2d5a45',8,.3);for(let i=0;i<4;i++){const an=i/4*TAU;rod(g,[p[0]+Math.cos(an)*.26,p[1]+1.1,p[2]+Math.sin(an)*.26],[p[0]+Math.cos(an)*.26,p[1]+2.1,p[2]+Math.sin(an)*.26],.07,'#2d5a45',4)}rod(g,[p[0],p[1]+2.1,p[2]],[p[0],p[1]+2.75,p[2]],.5,'#2d5a45',8,.04)}
     for(let d=Math.ceil(a/7)*7;d<b;d+=7){if(over(d)||!R.paris.books.some(([p,q])=>d>p&&d<q))continue;const p=at(d,-7),w=p[3],open=(d/7|0)%4<3;box(cast,p[0],p[1]+.13,p[2],.25,.8,1.8,w,'#3c4a42');box(cast,p[0],p[1]+.93,p[2],.8,.62,2.3,w,'#2c5e46');
       if(open){box(cast,p[0],p[1]+1.55,p[2],.5,.16,2.35,w,'#24503b');box(cast,p[0]+Math.cos(w)*-.42,p[1]+1.05,p[2]-Math.sin(w)*-.42,.06,.42,1.9,w,['#d9c79a','#b8563f','#5b7fa6'][(d/7|0)%3])}}
+    paint_(g,a,b);
+    // under the booksellers' boxes, the stone parapet
+    for(let d=a;d<b-.01;d+=4){if(over(d)||!R.paris.books.some(([p,q])=>d>p&&d<q))continue;const e=Math.min(b,d+4);quad(g,at(d,-7.35,.13),at(e,-7.35,.13),at(e,-7.35,.95),at(d,-7.35,.95),'#d3c7a9',.92);quad(g,at(d,-7.35,.95),at(e,-7.35,.95),at(e,-7.75,.95),at(d,-7.75,.95),'#e6dcc2',1.05)}
     const m=[solid(g,false),solid(cast,true)];for(const q of m)group.add(q);return m}
 
   /* ---- boats on the river: long, low, glass-roofed, no names ---- */
   function fleet(){boats=[];const way=[];for(let d=0;d<R.len*.46;d+=60)way.push(at(R.len*.1+d,0));
-    for(let i=0;i<4;i++){const g=new Geo();box(g,0,-.4,0,8,1.5,34,0,'#f1f1ec');box(g,0,1.1,-1,6.6,1.7,24,0,'#7ea3b8');box(g,0,2.8,-1,7,.2,25,0,'#e9e9e4');box(g,0,1.1,14,5,1,4,0,'#24405c');const m=solid(g,false);group.add(m);boats.push({m,d:i*R.len/4+500,v:i%2?3.2:-3.2})}}
+    for(let i=0;i<4;i++){const g=new Geo();box(g,0,-.4,0,8,1.5,34,0,'#f1f1ec');for(let i=0;i<=6;i++){const a=Math.PI*i/6,b=Math.PI*(i+1)/6;if(i<6)quad(g,[Math.cos(a)*3.4,1.1+Math.sin(a)*2,-13],[Math.cos(b)*3.4,1.1+Math.sin(b)*2,-13],[Math.cos(b)*3.4,1.1+Math.sin(b)*2,11],[Math.cos(a)*3.4,1.1+Math.sin(a)*2,11],i%2?'#9fc3d4':'#88b0c6',1);for(let z=-13;z<=11;z+=4)rod(g,[Math.cos(a)*3.45,1.1+Math.sin(a)*2.05,z],[Math.cos(Math.min(Math.PI,b))*3.45,1.1+Math.sin(Math.min(Math.PI,b))*2.05,z],.07,'#eef0ee',3)}box(g,0,1.1,14,5,1,4,0,'#24405c');const m=solid(g,false);group.add(m);boats.push({m,d:i*R.len/4+500,v:i%2?3.2:-3.2})}}
   /* the water beside a point of the way: step out to the river side until the ground drops */
   function sail(dt){const me=st.real??st.d;for(const b of boats){b.d=(b.d+b.v*dt+R.len)%R.len;if(Math.abs(b.d-me)>900){b.d=(me+(b.v>0?-rr(200,700):rr(200,700))+R.len)%R.len;b.o=null}
       if(b.o==null||Math.abs(b.d-b.od)>25){b.od=b.d;b.o=0;for(const s of[-1,1]){for(let o=12;o<130&&!b.o;o+=4){const p=at(b.d,o*s);if(H(p[0],p[2])<-1){for(const e of[34,24,16]){const q=at(b.d,(o+e)*s);if(H(q[0],q[2])<-1){b.o=(o+e)*s;break}}if(!b.o)b.o=(o+9)*s}}if(b.o)break}}
@@ -238,7 +273,7 @@ const PARIS=(()=>{
     mats.tree=[treeGeo(['#5f8233','#6c8f38','#79983c','#557a30']),treeGeo(['#a3963b','#b5913a','#86923a','#9c8a34'])];
     const P=R.paris,map=new Map(),get=(x,z)=>{const i=Math.floor(x/CELL),j=Math.floor(z/CELL),k=i+','+j;let t=map.get(k);if(!t)map.set(k,t={x:(i+.5)*CELL,z:(j+.5)*CELL,blocks:[],green:[],trees:[],m:null});return t};
     for(const r of P.blocks)get(r[5],r[6]).blocks.push(r);for(const r of P.green)get(r[0][0],r[0][1]).green.push(r);for(let i=0;i<P.trees.length;i+=3)get(P.trees[i],P.trees[i+1]).trees.push([P.trees[i],P.trees[i+1]]);
-    tiles=[...map.values()];live=new Map();walls();P.bridges.forEach(bridge);carousel();{const[x,z]=P.marks.tower,far=b=>Math.hypot((b[2]+b[4])/2-x,(b[3]+b[5])/2-z);horsemen(P.bridges.reduce((a,b)=>far(b)<far(a)?b:a))}tower();palace();fountain();landmarks();fleet()}
+    tiles=[...map.values()];live=new Map();walls();onWater();P.bridges.forEach(bridge);carousel();{const[x,z]=P.marks.tower,far=b=>Math.hypot((b[2]+b[4])/2-x,(b[3]+b[5])/2-z);horsemen(P.bridges.reduce((a,b)=>far(b)<far(a)?b:a))}tower();palace();fountain();landmarks();fleet()}
   function reach(all){const x=cam.position.x,z=cam.position.z;let built=0;
     for(let k=0;k*LEN<R.len;k++){const d=Math.min(R.len,k*LEN+LEN/2),r=Math.hypot(samp(R.x,d)-x,samp(R.z,d)-z),q=live.get(k);
       if(!q&&r<480&&(all||built<1)){live.set(k,piece(k));built++}else if(q&&r>700){for(const m of q){group.remove(m);m.geometry.dispose()}live.delete(k)}}
