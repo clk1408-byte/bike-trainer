@@ -1,7 +1,7 @@
 /* The laptop version: Bluetooth, the ride and the recording. It offers the page the same "App" object as the Android app. */
 const App = (() => {
   const C = CORE, $id = i => document.getElementById(i), DEMO = /[?&]demo\b/.test(location.search);
-  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', visible: true, told: false, plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true, beeps: true, sport: 'ride', pod: false, podPercent: 100, runPlan: 0, run5k: 0, runNudge: 0 }, read('settings'));
+  const cfg = Object.assign({ tell: true, name: '', kg: 75, ftp: 200, kit: 'navy', group: '', visible: true, told: false, plan: 0, id: '', draft: true, auto: true, photos: true, bike: 8.165, race: false, ghost: true, pacer: true /* Christian, the runner's challenger */, beeps: true, sport: 'ride', pod: false, podPercent: 100, runPlan: 0, run5k: 0, runNudge: 0 }, read('settings'));
   function read(k) { try { return JSON.parse(localStorage.getItem('biketrainer.' + k)) || {}; } catch (e) { return {}; } }
   const write = (k, v) => { try { localStorage.setItem('biketrainer.' + k, JSON.stringify(v)); } catch (e) { } };
   const save = () => write('settings', cfg), rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -123,7 +123,7 @@ const App = (() => {
   const S = { phase: 'idle', watts: -1, cadence: -1, hr: -1, kmh: 0, dataAt: 0, hrAt: 0, erg: C.erg(), sent: '', sentAt: 0, world: null, route: null, plan: null, pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, samples: [], message: '', manual: false, ask: false, lapAsk: 0, back: null, tickAt: 0, beat: 0, last: null, step: -1, demo: DEMO };
   const running = () => S.phase === 'idle' ? cfg.sport === 'run' : !!S.run, ready = () => S.demo || (running() ? mill.state === 'on' : trainer.state === 'on' && controlled), runs = () => [C.FREE_RUN, ...C.runPlans(cfg.run5k || 12, cfg.runNudge)], planOf = i => C.plan(...(cfg.sport === 'run' ? runs() : C.LIBRARY)[i]), chosen = () => cfg.sport === 'run' ? (cfg.run5k ? cfg.runPlan : 0) : cfg.plan, step = () => S.plan && S.plan.steps[S.plan.indexAt(S.pos)], hills = () => !!(S.world && S.plan && S.plan.steps.length === 1 && !S.plan.steps[0].erg), mass = () => cfg.kg + cfg.bike;
   // race mode: no drafting, no ghost, and a predicted finish time. The ghost comes on free rides, alone or with your group
-  const race = () => !!(S.world && !S.run && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.finishAt = -1; S.track = !S.run && onTrack() ? C.track(cfg.ftp, Math.random) : null; }, onTrack = () => !!S.world && C.onTrack(S.world.key), ghostMay = () => hills() && !race() && !onTrack() && cfg.ghost && (group.live || group.pals.length < 9 /* it takes a place on the group server */);
+  const race = () => !!(S.world && !S.run && cfg.race && C.race(S.world.key)), firstGhost = () => /[?&]ghost\b/.test(location.search) ? 20 : 600 + 1800 * Math.random() /* 10 to 40 minutes */, newGhost = () => { S.ghost = C.ghost(Math.random, firstGhost()); S.chaser = C.chaser(Math.random, firstGhost()); S.finishAt = -1; S.track = !S.run && onTrack() ? C.track(cfg.ftp, Math.random) : null; }, onTrack = () => !!S.world && C.onTrack(S.world.key), ghostMay = () => hills() && !race() && !onTrack() && cfg.ghost && (group.live || group.pals.length < 9 /* it takes a place on the group server */);
   /* friends on this road: where they are now, and their watts */
   const onRoad = now => group.pals.filter(p => p.riding && p.key === S.world.key && (!p.open || Math.abs(p.d - S.world.d) < 500)).map(p => [soon(p, now), p.open /* watts are never shared: your own stand in */ ? Math.max(0, S.watts) : p.w]), soon = (p, now) => p.d + p.v * Math.min(3, Math.max(0, now - p.at) / 1000);
   /* the ghost of a friend's app, when that is the one to follow. If two apps bring one at the same moment, the lower id stays */
@@ -146,7 +146,7 @@ const App = (() => {
     S.run = cfg.sport === 'run'; S.plan = planOf(chosen()); S.world = bare ? null : S.route; if (S.world) { S.world.laps = 0; S.world.seek(S.world.finished() || onTrack() /* a race begins at the start */ ? 0 : S.world.d); }
     Object.assign(S, { pos: 0, scale: 1, slope: 1, feel: 1, dist: 0, moving: 0, still: 0, step: -1, manual: false, ask: false, lapAsk: 0, message: '', last: null, photos: [], samples: [], unsaved: [], sent: '', phase: 'armed' }); newGhost(); S.erg.restart(); release(); awake(true); closeSetup(); if (bare) showLive();
   }
-  function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; if (S.world) S.world.v = 0; S.ghost.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
+  function pause(hand) { if (S.phase !== 'riding' && !(hand && S.phase === 'paused')) return; S.manual = hand; S.phase = 'paused'; if (S.world) S.world.v = 0; S.ghost.cancel(); if (S.chaser) S.chaser.cancel(); if (S.track) S.track.stop(); S.pausedAt = Date.now(); release(); flush(); }
   function change(n) { if (S.run) return; const s = step(), r = (v, k) => Math.round(v * k) / k; if (hills()) S.feel = C.clamp(r(S.feel + n * .1, 10), 0, 1); else if (s && !s.erg) S.slope = C.clamp(S.slope + n * .5, -2, 8); else S.scale = C.clamp(r(S.scale + n * .05, 100), .5, 1.3); }
   async function finish() {
     if (S.phase === 'idle') return; tlog.end(); S.sent = ''; release(); S.phase = 'idle'; S.ask = S.manual = false; S.lapAsk = 0; awake(false); if (S.route) S.route.seek(0);
@@ -173,7 +173,8 @@ const App = (() => {
   function ride(now, dt) {
     const i = S.plan.indexAt(S.pos), w = S.world; if (i !== S.step) { if (S.step >= 0) beep(1); if (i < 0) S.message = S.run ? 'Workout complete. Slow the belt down, then press Finish.' : 'Workout complete. Spin easy, then press Finish.'; S.step = i; }
     if (S.run) { // the belt moves you. A runner is on a moving belt: at the finish just go on
-      if (w) { const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.run(dt, S.kmh); S.dist += w.d - from; if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples); w.again(); } } else S.dist += S.kmh / 3.6 * dt;
+      if (w) { const from = w.d, was = w.finished(); if (!w.began) w.began = now - Math.round(dt * 1000); w.run(dt, S.kmh); S.dist += w.d - from; if (!was && w.finished()) { beep(1); board.lap(w, now, S.samples); w.again(); }
+        const news = S.chaser.step(w, dt, hills() && cfg.pacer); if (news) { note('chaser ' + news + ' (' + S.chaser.kmh + ' km/h)'); if (news === 'coming' || news === 'won') beep(1); } } else S.dist += S.kmh / 3.6 * dt;
       S.tickAt = now; record(now, S.kmh, w && hills() ? +w.height().toFixed(2) : null); return;
     }
     if (!w) { control(); S.dist += Math.max(0, S.kmh) / 3.6 * dt; S.tickAt = now; record(now, Math.max(0, S.kmh), null); return; }
@@ -430,8 +431,10 @@ const App = (() => {
         if (!j.activity) throw Error('Strava is still working on it. Look on Strava in a few minutes.'); r.strava = j.activity; await rides.add(r); tell('On Strava.'); return true;
       } catch (e) { tell('Not on Strava yet. ' + e.message); return false; } finally { this.busy = false; showRides(); }
     } };
+  /* Strava's own button, unaltered and 48 px high, as its brand guidelines ask */
+  const CONNECT = '<img src="strava-connect.svg" alt="Connect with Strava" height="48">';
   function paintStrava() {
-    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; $id('s-sc').textContent = on ? 'Disconnect' : 'Connect'; $id('s-sa').hidden = !on; $id('s-st').hidden = on || !can; $id('s-rl').hidden = !can || on && !i.history; $id('s-rc').checked = on ? cfg.history === 'yes' : cfg.history !== 'no'; $id('s-ask').hidden = !(on && i.history && cfg.history === undefined && S.phase === 'idle'); showRides();
+    if (!$id('s-sv')) return; const i = strava.info, on = !!(i && i.connected), can = !!(PI || cfg.group); $id('s-sv').textContent = !can ? 'Join your group first (Ride with friends).' : on ? 'Connected' : strava.note || (i ? 'Not connected' : 'Checking…'); $id('s-sv').className = on ? 'ok' : ''; $id('s-sc').hidden = !can; const sc = $id('s-sc'); sc.className = on ? 'main' : 'sv'; if (on) sc.textContent = 'Disconnect'; else if (!sc.querySelector('img')) sc.innerHTML = CONNECT; $id('s-sa').hidden = !on; $id('s-st').hidden = on || !can; $id('s-rl').hidden = !can || on && !i.history; $id('s-rc').checked = on ? cfg.history === 'yes' : cfg.history !== 'no'; $id('s-ask').hidden = !(on && i.history && cfg.history === undefined && S.phase === 'idle'); showRides();
   }
 
   let queued = false, trying = false; // Start was pressed before any world was loaded; "Try it" is waiting for a world to be chosen
@@ -540,12 +543,13 @@ const App = (() => {
 
   // ---- the summary of a ride, as on the phone ----
   // after a ride it heads the home page; from History it opens in a window over it, so the page stays where it was
+  let freshRide = 0;
   function summary(r, pop) {
     const e = pop ? document.createElement('dialog') : $id('s-sum'), m = C.summary(r.samples), p = C.plan(...r.plan), hr = m.avgHr > 0 ? m.avgHr + ' (max ' + m.maxHr + ')' : '–';
     e.innerHTML = '<header><div><h2></h2><p class="hint"></p></div><button>Close</button></header>' + (p.steps.length > 1 ? chart(p, -1, r.samples.reduce((t, s) => { if (s[7] >= 0 && s[7] < p.total) t[s[7]] = s[1]; return t; }, Array(p.total).fill(0)), r.ftp) : '') + '<div class="tiles"></div>';
     e.querySelector('h2').textContent = r.name; e.querySelector('.hint').textContent = when(r.start) + (r.plan[0] !== r.name ? ' · ' + r.plan[0] : ''); e.querySelector('button').onclick = () => pop ? e.close() : e.hidden = true;
     for (const [n, v] of r.run ? [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average pace (/km)', C.pace(m.distM / m.movingS * 3.6)], ['Heart rate', hr]] : [['Time', C.hms(m.movingS)], ['Distance (km)', (m.distM / 1000).toFixed(2)], ['Average power (W)', m.avgWatts], ['Normalized (W)', m.normWatts], ['Max power (W)', m.maxWatts], ['Work (kJ)', m.kj], ['Cadence (rpm)', m.avgCadence > 0 ? m.avgCadence : '–'], ['Heart rate', hr]]) { const s = document.createElement('span'), b = document.createElement('b'), l = document.createElement('small'); b.textContent = v; l.textContent = n; s.append(b, l); e.querySelector('.tiles').append(s); }
-    if (!pop) { e.hidden = false; return; }
+    if (!pop) { e.hidden = false; freshRide = r.start; App.rides().then(l => { const c = window.badges.card(JSON.parse(l), () => window.badges.open(r.run)); if (c && !e.hidden && e.isConnected) e.append(c); }).catch(x => note('badges: ' + x.message)); return; }
     e.id = 'ride'; e.setAttribute('aria-label', r.name); e.addEventListener('close', () => e.remove()); document.body.append(e); e.showModal();
   }
 
@@ -657,7 +661,7 @@ const App = (() => {
   function showGroup() { if (!$id('s-gs')) return; $id('s-open').hidden = !LIVE; $id('s-grp').hidden = !!LIVE; $id('s-seen').checked = cfg.visible; $id('s-oldg').hidden = !cfg.group; $id('s-out').hidden = !!cfg.group; $id('s-inn').hidden = !cfg.group; $id('s-gs').textContent = !cfg.group ? 'Not in a group.' : group.pals.length ? 'Here now: ' + group.pals.map(p => p.name).join(', ') : group.status; }
   async function showRides() {
     const u = $id('s-rides'); let l = []; try { l = await rides.all(); } catch (e) { note('rides: ' + e); } u.textContent = ''; if (!l.length) { u.innerHTML = '<li>No rides yet.</li>'; return; }
-    for (const r of l.reverse().slice(0, 60)) { const ph = document.createElement('button'); ph.hidden = !(r.photos && r.photos.length); if (!ph.hidden) { ph.textContent = 'Photos (' + r.photos.length + ')'; ph.onclick = () => showPhotos(r); } const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + (r.run ? C.pace(m.distM / m.movingS * 3.6) + ' /km' : m.avgWatts + ' W'); b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; const dt = document.createElement('button'); dt.textContent = 'Details'; dt.onclick = () => summary(r, true); x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; const m2 = document.createElement(r.strava ? 'a' : 'button'); if (r.strava) { m2.textContent = 'On Strava'; m2.href = 'https://www.strava.com/activities/' + r.strava; m2.target = '_blank'; m2.rel = 'noopener'; } else { m2.textContent = 'Send to Strava'; m2.hidden = !(strava.info && strava.info.connected); m2.onclick = () => strava.send(r, t => { say2(t); $id('s-msg').scrollIntoView({ block: 'nearest' }); }); }
+    for (const r of l.reverse().slice(0, 60)) { const ph = document.createElement('button'); ph.hidden = !(r.photos && r.photos.length); if (!ph.hidden) { ph.textContent = 'Photos (' + r.photos.length + ')'; ph.onclick = () => showPhotos(r); } const m = C.summary(r.samples), li = document.createElement('li'), t = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button'); t.textContent = when(r.start) + ' · ' + r.name + ' · ' + (m.distM / 1000).toFixed(1) + ' km · ' + C.hms(m.movingS) + ' · ' + (r.run ? C.pace(m.distM / m.movingS * 3.6) + ' /km' : m.avgWatts + ' W'); b.textContent = 'Download'; b.onclick = () => download(r); x.textContent = 'Delete'; const dt = document.createElement('button'); dt.textContent = 'Details'; dt.onclick = () => summary(r, true); x.onclick = async () => { if (x.textContent === 'Delete') { x.textContent = 'Really delete?'; setTimeout(() => x.textContent = 'Delete', 4000); return; } await rides.remove(r.start); showRides(); }; const m2 = document.createElement(r.strava ? 'a' : 'button'); if (r.strava) { m2.textContent = 'View on Strava'; m2.className = 'sv-link'; m2.href = 'https://www.strava.com/activities/' + r.strava; m2.target = '_blank'; m2.rel = 'noopener'; } else { m2.textContent = 'Send to Strava'; m2.hidden = !(strava.info && strava.info.connected); m2.onclick = () => strava.send(r, t => { say2(t); $id('s-msg').scrollIntoView({ block: 'nearest' }); }); }
       li.append(t, b, dt, ph, m2, x); u.append(li); }
   }
 
@@ -665,13 +669,13 @@ const App = (() => {
   function showPhotos(r) {
     const d = document.createElement('dialog'), urls = []; d.id = 'photos'; d.setAttribute('aria-label', 'Ride photos'); d.innerHTML = '<header><h2>Ride photos</h2><button>Close</button></header><p></p><div class="act"><button class="main">Download all</button></div><div class="g"></div>'; d.querySelector('header button').onclick = () => d.close(); d.onclose = () => { d.remove(); urls.forEach(u => URL.revokeObjectURL(u)); }; d.onclick = e => { if (e.target === d) d.close(); };
     d.querySelector('p').textContent = r.strava ? 'Strava only accepts photos added by you. Download them, open the ride on Strava, and drop them in.' : 'Click a photo to download it.'; const name = i => 'GPX Ride World ' + r.name + ' ' + new Date(r.start).toISOString().slice(0, 10) + ' ' + (i + 1);
-    d.querySelector('.act button').onclick = async () => { for (let i = 0; i < r.photos.length; i++) { saveJpg(r.photos[i].blob, name(i)); await new Promise(k => setTimeout(k, 350)); } }; if (r.strava) { const a = document.createElement('a'); a.href = 'https://www.strava.com/activities/' + r.strava + '/edit'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open the ride on Strava'; d.querySelector('.act').append(a); }
+    d.querySelector('.act button').onclick = async () => { for (let i = 0; i < r.photos.length; i++) { saveJpg(r.photos[i].blob, name(i)); await new Promise(k => setTimeout(k, 350)); } }; if (r.strava) { const a = document.createElement('a'); a.href = 'https://www.strava.com/activities/' + r.strava + '/edit'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View on Strava'; a.className = 'sv-link'; d.querySelector('.act').append(a); }
     r.photos.forEach((p, i) => { const b = document.createElement('button'), m = document.createElement('img'), u = URL.createObjectURL(p.blob); urls.push(u); m.src = u; m.alt = ''; b.append(m, p.text); b.onclick = () => saveJpg(p.blob, name(i)); d.lastChild.append(b); }); document.body.append(d); d.showModal();
   }
 
   // ---- keys: space pauses, up and down change the load, F fills the screen ----
   addEventListener('keydown', e => {
-    if ($id('join') || $id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
+    if ($id('join') || $id('riders') || $id('photos') || $id('nobt') || $id('workout') || $id('ride') || $id('report') || $id('worlds') && !$id('worlds').hidden || $id('badges') && !$id('badges').hidden || $id('board') && !$id('board').hidden) return; if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && !panel.hidden) { if (!$id('s-close').hidden) closeSetup(); return; } if (!panel.hidden) return; const k = e.key === ' ' ? (S.phase === 'idle' ? '' : 'pause') : e.key === 'ArrowUp' ? 'harder' : e.key === 'ArrowDown' ? 'easier' : /^f$/i.test(e.key) ? 'full' : null;
     if (k === null) return; if (e.key === ' ' && e.target.tagName === 'BUTTON') return; e.preventDefault(); e.stopImmediatePropagation(); if (k) press(k);
   }, true);
   function press(p) {
@@ -688,7 +692,7 @@ const App = (() => {
 
   return {
     state() {
-      const on = S.phase !== 'idle' && !!S.world, now = Date.now(), j = { run: running(), setup: !panel.hidden || !live.hidden, name: cfg.name, riding: on, ready: ready(), kit: cfg.kit, watts: S.watts, cadence: S.cadence, hr: S.hr, draft: cfg.draft, photos: cfg.photos, race: cfg.race, ghosts: cfg.ghost, demo: S.demo, board: board.now };
+      const on = S.phase !== 'idle' && !!S.world, now = Date.now(), j = { run: running(), setup: !panel.hidden || !live.hidden, name: cfg.name, riding: on, ready: ready(), kit: cfg.kit, watts: S.watts, cadence: S.cadence, hr: S.hr, draft: cfg.draft, photos: cfg.photos, race: cfg.race, ghosts: cfg.ghost, pacers: cfg.pacer, demo: S.demo, board: board.now };
       if (cfg.group || group.live) { j.group = group.status; j.pals = group.pals.map(p => Object.assign({}, p, { age: now - p.at })); }
       if (group.live) { j.dots = group.dots; if (group.waiting()) j.together = true; if (group.goAt && group.goAt - now > -3000) j.count = Math.max(0, Math.ceil((group.goAt - now) / 1000)); }
       if (cfg.visible && !cfg.told && shared()) j.tell = true;
@@ -700,14 +704,16 @@ const App = (() => {
         if (!h && S.plan.steps.length > 1) { const next = S.plan.steps[S.plan.indexAt(S.pos) + 1], on = S.plan.indexAt(S.pos) >= 0; Object.assign(j, { chart: S.plan.steps.map(p => p.run ? [p.seconds, p.effort, p.effort, 1] : [p.seconds, p.from, p.to, p.erg ? 1 : 0]), pos: S.pos, coach: S.run ? C.coach(S.plan, S.pos, S.kmh) : null, next: on && next ? 'Next: ' + C.hms(next.seconds) + ' ' + next.label + ', ' + target1(next) : '' }); }
         if (S.track) { const t = S.track, [title, text] = t.text(w); j.track = { state: t.state, surge: t.surge, place: t.place, lane: w.lane, title, text, field: t.field.map(r => ({ id: r.id, name: r.name, d: r.d, v: S.phase === 'riding' ? r.v : 0, lane: r.lane })) }; }
         if (race()) j.finish = S.finishAt; if (S.ghost.state) { const g = S.ghost, [title, text] = g.text(w); j.ghost = { state: g.state, d: g.d(), v: g.v(), w: g.watts, left: g.left, won: g.won, title, text }; }
+        if (S.run && S.chaser.state) { const c = S.chaser, [title, text] = c.text(); j.ghost = { runner: true, state: c.state, d: c.d(w), lap: c.laps(w), v: m ? c.v : 0, w: 1, left: c.left, won: c.won, title, text }; }
       }
       return JSON.stringify(j);
     },
     /* a world was picked; "same" when it is the one already on the screen */
+    async rides() { const at = Object.values(read('laps')).flat().concat(read('laplog').list || []).map(l => l.at); return JSON.stringify((await rides.all()).map(x => { const o = C.record(x, at); if (o && x.start === freshRide) o.fresh = true; return o; }).filter(Boolean)); },
     chosen(same) { if (!trying) return; trying = false; if (same && S.route) start(); else { S.route = null; queued = true; } },
     press, covered: () => !panel.hidden || !live.hidden /* the home page or the numbers: nothing to draw behind them */, seek(d) { if (S.route && S.phase === 'idle') S.route.seek(d); }, before, saved: k => S.back && S.back.place && S.back.place[6] === k ? S.back.place[0] : 0, // otherwise at the start line
     route(t) { const j = JSON.parse(t); if (S.phase !== 'idle') return; try { S.route = C.world(j.key, j.name, j.y, j.vmax, j.d); S.route.loop = !!j.loop; } catch (e) { note('route: ' + e); return; } if ($id('s-close')) $id('s-close').hidden = false; nameStart(); if (queued) { queued = false; start(); } },
-    option(k, on) { if (['draft', 'photos', 'race', 'ghost'].includes(k)) { cfg[k] = !!on; save(); } },
+    option(k, on) { if (['draft', 'photos', 'race', 'ghost', 'pacer'].includes(k)) { cfg[k] = !!on; save(); } },
     board(key) { board.look(key); },
     join() { world.share(true); if (S.route) board.look(S.route.key); },
     photo(url, text, self) { fetch(url).then(r => r.blob()).then(blob => { if (S.demo || S.phase === 'idle') { if (!self) saveJpg(blob, 'GPX Ride World ' + text); } else if (S.photos.length < 30) { S.photos.push({ blob, text }); rides.more({ photo: { blob, text } }).catch(e => note('photo: ' + e)); } }); },

@@ -68,6 +68,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 @SuppressLint({"MissingPermission", "SetTextI18n"})
@@ -907,7 +908,8 @@ public final class MainActivity extends Activity {
             pause.setText(s.manualPause ? "Resume" : "Pause");
             pause.setEnabled(s.phase != RideService.Phase.ARMED);
             String m = s.message;
-            if (on && s.world != null && s.ghost.state != Ghost.REST) { String[] g = s.ghost.text(s.world); if (!g[0].isEmpty()) m = g[0] + "\n" + g[1]; }
+            if (on && s.world != null && s.run && s.chaser.state != Chaser.REST) { String[] c = s.chaser.text(); if (!c[0].isEmpty()) m = c[0] + "\n" + c[1]; }
+            else if (on && s.world != null && s.ghost.state != Ghost.REST) { String[] g = s.ghost.text(s.world); if (!g[0].isEmpty()) m = g[0] + "\n" + g[1]; }
             else if (on && s.race() && s.finishAt > 0) m = "Predicted finish " + Ride.hms(s.finishAt);
             if (!s.ready()) m = "Trainer disconnected. Reconnecting… (your ride is kept)";
             else if (on && s.erg.backedOff) m = "Load reduced. Spin up and it will come back.";
@@ -990,6 +992,14 @@ public final class MainActivity extends Activity {
             tiles(col, "Cadence (rpm)", r.avgCadence > 0 ? r.avgCadence + "" : "–", "Heart rate", beat);
         }
 
+        if (fresh && !RideService.demo) { // what this ride earned, if anything
+            final LinearLayout won = vbox();
+            col.addView(won, matchWrap(dp(12)));
+            won.addView(new BadgeCard(this, f.getName(), () -> {
+                if (won.getChildCount() == 1) won.addView(button("See all badges", GREY, v -> { showWorld(); world.showBadges(); }), matchWrap(dp(8)));
+            }), matchWrap(0));
+        }
+
         LinearLayout strava = card(col, "Strava");
         final long id = meta.optLong("strava_id", 0);
         final TextView st = text("", 15, DIM, false);
@@ -997,8 +1007,7 @@ public final class MainActivity extends Activity {
         if (id != 0) {
             st.setText("✓ On Strava");
             st.setTextColor(GREEN);
-            strava.addView(button("Open on Strava", ORANGE, v -> startActivity(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://www.strava.com/activities/" + id)))), matchWrap(dp(8)));
+            strava.addView(viewOnStrava(id), matchWrap(dp(4)));
         } else {
             st.setText(f.equals(uploadFile) && !uploadStatus.isEmpty() ? uploadStatus : "Not uploaded");
             Button up = button("Upload to Strava", ORANGE, v -> upload(f, r));
@@ -1125,6 +1134,33 @@ public final class MainActivity extends Activity {
 
     // ---- SETTINGS ----
 
+    /** How many of the rides are on the phone, and one button to fetch the rest before a trip. */
+    private Runnable ridesCard(LinearLayout col) {
+        Roads roads = WorldView.roads(this);
+        LinearLayout c = card(col, "Rides on this phone");
+        TextView now = text("", 15, DIM, false);
+        c.addView(now);
+        Button b = button("", GREEN, v -> {
+            if (roads.downloadingAll()) roads.stopAll();
+            else if (riding()) toast("Finish your ride first.");
+            else roads.downloadAll();
+            if (updater != null) updater.run();
+        });
+        c.addView(b, matchWrap(dp(10)));
+        return () -> {
+            Map<String, Long> wanted = roads.wanted();
+            long bytes = 0;
+            for (long n : wanted.values()) bytes += n;
+            boolean busy = roads.downloadingAll();
+            String why = roads.problem();
+            now.setText((wanted.isEmpty() ? "All rides are on this phone and work without internet."
+                    : (roads.count() - wanted.size()) + " of " + roads.count() + " downloaded rides are here. The others are downloaded when you choose them.")
+                    + (busy || wanted.isEmpty() || why.isEmpty() ? "" : why.equals("space") ? "\nNot enough free space." : "\nThe download stopped. Check that the phone is online."));
+            b.setText(busy ? "Stop (" + Math.round(bytes / 1e6) + " MB to go)" : "Download all rides (" + Math.round(bytes / 1e6) + " MB)");
+            b.setVisibility(wanted.isEmpty() ? View.GONE : View.VISIBLE);
+        };
+    }
+
     private void showSettings() {
         LinearLayout col = page(Screen.SETTINGS);
         col.addView(text("Settings", 28, TEXT, true));
@@ -1210,7 +1246,8 @@ public final class MainActivity extends Activity {
         LinearLayout about = card(col, "About and your data");
         about.addView(button("About, privacy and credits", GREY, v -> showAbout()));
         about.addView(button("Delete my data", GREY, v -> deleteData()), matchWrap(dp(8)));
-        updater = updateCard(col, true);
+        Runnable rides = ridesCard(col), newer = updateCard(col, true);
+        updater = () -> { rides.run(); newer.run(); };
         updater.run();
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(12)));
     }
@@ -1318,7 +1355,7 @@ public final class MainActivity extends Activity {
                 strava.addView(text("Sign in with your Strava account. It goes through the app's ride server, which has to be on when you connect or upload.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(text("You sign in on Strava’s page. That lets the app upload your rides and see your Strava first name; our server keeps only the permission and your Strava ID number. Stop it with Disconnect, Delete my data, or in Strava's settings. The app tells you when deletion is done.", 13, DIM, false), matchWrap(dp(6)));
                 strava.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
-                strava.addView(button("Connect Strava", ORANGE, v -> connectStrava()), matchWrap(dp(8)));
+                strava.addView(connectButton(v -> connectStrava()), connectSize());
             }
             own.addView(text("Your own Strava API app: create it once at strava.com/settings/api with Authorization Callback Domain "
                     + "set to localhost, then copy its Client ID and Client Secret here.", 13, DIM, false), matchWrap(dp(6)));
@@ -1327,12 +1364,13 @@ public final class MainActivity extends Activity {
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             own.addView(id);
             own.addView(secret);
-            own.addView(button(on ? "Save and reconnect Strava" : "Connect with this key", ORANGE, v -> {
+            own.addView(text(on ? "This saves the key and connects again." : "This saves the key and connects.", 13, DIM, false), matchWrap(dp(8)));
+            own.addView(connectButton(v -> {
                 String a = id.getText().toString().trim(), b = secret.getText().toString().trim();
                 if (a.isEmpty() || b.isEmpty()) { toast("Enter the Client ID and Client Secret first."); return; }
                 p.edit().putString("strava_client_id", a).putString("strava_client_secret", b).apply();
                 startActivity(new Intent(Intent.ACTION_VIEW, Strava.authorizeUri(this)));
-            }), matchWrap(dp(8)));
+            }), connectSize());
             if (!Strava.configured(this)) {
                 own.setVisibility(View.GONE);
                 if (!on) strava.addView(button("Use my own Strava key instead", GREY, v -> {
@@ -1576,6 +1614,32 @@ public final class MainActivity extends Activity {
         b.setPadding(dp(14), dp(10), dp(14), dp(10));
         b.setOnClickListener(onClick);
         return b;
+    }
+
+    /** Strava's own "Connect with Strava" button, unaltered and 48 dp high, as its brand guidelines ask. */
+    private android.widget.ImageView connectButton(View.OnClickListener onClick) {
+        android.widget.ImageView v = new android.widget.ImageView(this);
+        v.setImageResource(R.drawable.strava_connect);
+        v.setAdjustViewBounds(true);
+        v.setContentDescription("Connect with Strava");
+        v.setOnClickListener(onClick);
+        return v;
+    }
+
+    private LinearLayout.LayoutParams connectSize() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        p.topMargin = dp(8);
+        return p;
+    }
+
+    /** A link back to the activity, worded and styled as Strava's brand guidelines ask. */
+    private TextView viewOnStrava(long id) {
+        TextView t = text("View on Strava", 16, 0xFFFC5200, true);
+        t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        t.setPadding(0, dp(10), 0, dp(10));
+        t.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://www.strava.com/activities/" + id))));
+        return t;
     }
 
     private EditText number(String value) {
