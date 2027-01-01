@@ -73,6 +73,77 @@ const PARIS=(()=>{
       rod(g,[x+ux,y+8.5,z+uz],[x+ux*1.8,y+10,z+uz*1.8],.35,stone,5,.22);rod(g,[x-uz*.9,y+6.5,z+ux*.9],[x-uz*.9,y+9.6,z+ux*.9],.3,stone,6,.2);rod(g,[x-uz*.9,y+9.6,z+ux*.9],[x-uz*.9,y+10.1,z+ux*.9],.22,stone,6)}
     group.add(solid(g,false))}
 
+  /* ---- the other landmarks along the river, each at its place: simple likenesses, by day ---- */
+  const M=k=>R.paris.marks[k];
+  function frame(k0,k1){const[ax,az]=M(k0),[bx,bz]=M(k1),l=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/l,uz=(bz-az)/l,y=H((ax+bx)/2,(az+bz)/2)-.5;return{l,yaw:Math.atan2(ux,uz),y,P:(a,b,h)=>[ax+ux*a-uz*b,y+h,az+uz*a+ux*b]}}
+  function dome(g,x,y,z,r,h,col,n=12){const S=5;for(let k=0;k<S;k++){const a=k/S*1.5708,b=(k+1)/S*1.5708;rod(g,[x,y+Math.sin(a)*h,z],[x,y+Math.sin(b)*h,z],Math.cos(a)*r,col,n,Math.max(.4,Math.cos(b)*r))}}
+  function spire(g,x,y,z,r,h,col,n=6){rod(g,[x,y,z],[x,y+h,z],r,col,n,.12)}
+  function arch(g,F,a,b,y0,w,h,col){const P=(u,v)=>F.P(a+u,b,y0+v),N=6;quad(g,P(-w/2,0),P(w/2,0),P(w/2,h-w/2),P(-w/2,h-w/2),col,1);for(let i=0;i<N;i++){const p=Math.PI*i/N,q=Math.PI*(i+1)/N;quad(g,P(0,h-w/2),P(Math.cos(p)*w/2,h-w/2+Math.sin(p)*w/2),P(Math.cos(q)*w/2,h-w/2+Math.sin(q)*w/2),P(0,h-w/2),col,1)}}
+  function roof(g,F,a0,a1,w,y0,h,col){for(const s of[-1,1])quad(g,F.P(a0,s*w/2,y0),F.P(a1,s*w/2,y0),F.P(a1,0,y0+h),F.P(a0,0,y0+h),col,s>0?1:.85);for(const a of[a0,a1])quad(g,F.P(a,-w/2,y0),F.P(a,w/2,y0),F.P(a,0,y0+h),F.P(a,0,y0+h),col,.92)}
+  function block(g,F,a0,a1,b0,b1,y0,h,col){const p=F.P((a0+a1)/2,(b0+b1)/2,y0);box(g,p[0],p[1],p[2],Math.abs(b1-b0),h,Math.abs(a1-a0),F.yaw,col)}
+
+  function notreDame(g){const F=frame('nd0','nd1'),st='#ddd0ae',lead='#6d7682',dk='#4b5360';
+    // the west front: two square towers, three doors and the round window
+    for(const s of[-1,1]){block(g,F,0,16,s*6,s*21,0,66,st);block(g,F,-.4,16.4,s*5.6,s*21.4,43,2,'#c8ba96');for(const du of[4.5,11.5])for(const b of[s*5.9,s*21.1])arch(g,{P:(u,v,h)=>F.P(du+u,b,h)},0,0,47,3.4,16,dk);for(const du of[-3.5,3.5])arch(g,{P:(u,v,h)=>F.P(-.15,s*13.5+u,h)},du,0,47,4,16,dk)}
+    block(g,F,2,14,-6,6,0,45,st);const W={P:(u,v,h)=>F.P(-.2,u,h)};for(const u of[-13.5,0,13.5])arch(g,W,u,0,0,8,13,dk);
+    for(let i=0;i<20;i++){const a=i/20*TAU,b=(i+1)/20*TAU;quad(g,F.P(1.8,0,30),F.P(1.8,Math.cos(a)*5,30+Math.sin(a)*5),F.P(1.8,Math.cos(b)*5,30+Math.sin(b)*5),F.P(1.8,0,30),dk,1)}
+    // the nave, the crossing arms, the rounded east end, their steep roofs and the buttresses
+    block(g,F,16,112,-14,14,0,32,st);block(g,F,64,80,-24,24,0,32,st);roof(g,F,16,112,29,32,12,lead);
+    {const T_={P:(a,b,h)=>F.P(72+b,a,h)};roof(g,T_,-25,25,17,32,12,lead)}
+    {const c=F.P(112,0,0);rod(g,c,[c[0],c[1]+31,c[2]],14,st,14);spire(g,c[0],c[1]+31,c[2],14.5,12,lead,14)}
+    for(let a=22;a<118;a+=8)for(const s of[-1,1]){if(a>58&&a<86)continue;for(let v=5;v<24;v+=11)arch(g,{P:(u,w,h)=>F.P(a+4+u,s*14.1,h)},0,0,v,3.6,8,dk);rod(g,F.P(a,s*22,0),F.P(a,s*22,22),.9,st,4);rod(g,F.P(a,s*22,21),F.P(a,s*14,29),.5,st,4);spire(g,...F.P(a,s*22,22),1.1,4,st,4)}
+    {const p=F.P(72,0,44);rod(g,p,[p[0],p[1]+10,p[2]],3.2,lead,8,2.4);spire(g,p[0],p[1]+10,p[2],2.6,42,lead,8)}}
+
+  function orsay(g){const F=frame('orsay0','orsay1'),st='#e0d2b0',slate='#5f6873',dk='#47505c',L=F.l,river=-1;
+    // the old station: a long hall under a curved roof, a pavilion at each end with its great clock facing the water
+    block(g,F,0,L,-24,30,0,22,st);
+    const N=8;for(let i=0;i<N;i++){const p=Math.PI*i/N,q=Math.PI*(i+1)/N,b=t=>3-Math.cos(t)*20,h=t=>22+Math.sin(t)*10;quad(g,F.P(18,b(p),h(p)),F.P(L-18,b(p),h(p)),F.P(L-18,b(q),h(q)),F.P(18,b(q),h(q)),i%2?'#8ea3ad':'#7d929d',1)}
+    const side=F.P(L/2,-40,0),mid=F.P(L/2,30,0),sgn=((F.P(0,30,0)[2]-F.P(0,0,0)[2])<0)?1:-1;
+    const front=sgn>0?30.2:-24.2;for(let a=27;a<L-24;a+=17)arch(g,F,a,front,3,11,17,dk);
+    for(const a of[10,L-10]){block(g,F,a-11,a+11,-26,32,0,29,st);const b=sgn>0?32.3:-26.3;for(let i=0;i<18;i++){const p=i/18*TAU,q=(i+1)/18*TAU,C_=(t,r)=>F.P(a+Math.cos(t)*r,b,21+Math.sin(t)*r);quad(g,F.P(a,b,21),C_(p,5),C_(q,5),F.P(a,b,21),'#f6f1df',1);quad(g,C_(p,5),C_(p,5.7),C_(q,5.7),C_(q,5),'#c7a74a',1)}
+      rod(g,F.P(a,b+(sgn>0?.1:-.1),21),F.P(a+2.6,b+(sgn>0?.1:-.1),23),.22,dk,3);rod(g,F.P(a,b+(sgn>0?.1:-.1),21),F.P(a-1.2,b+(sgn>0?.1:-.1),24.6),.18,dk,3);
+      for(let i=0;i<4;i++){const p=F.P(a,3,29+i*2.4);box(g,p[0],p[1],p[2],52-i*11,2.4,20-i*3.4,F.yaw,slate)}}}
+
+  function grandPalais(g){const F=frame('gp0','gp1'),st='#e2d6b8',L=F.l,glass=i=>i%2?'#a9c2c4':'#93b0b4';
+    block(g,F,0,L,-27,27,0,20,st);for(const s of[-27.2,27.2])for(let a=8;a<L-6;a+=6.5){rod(g,F.P(a,s,4),F.P(a,s,18),.8,'#efe6cc',6)}
+    const N=8;for(let i=0;i<N;i++){const p=Math.PI*i/N,q=Math.PI*(i+1)/N,b=t=>-Math.cos(t)*24,h=t=>20+Math.sin(t)*15;quad(g,F.P(10,b(p),h(p)),F.P(L-10,b(p),h(p)),F.P(L-10,b(q),h(q)),F.P(10,b(q),h(q)),glass(i),1)}
+    for(const a of[-.2,L+.2])arch(g,{P:(u,v,h)=>F.P(a,u,h)},0,0,3,18,24,'#5b6f75');
+    const c=F.P(L/2,0,30);dome(g,c[0],c[1],c[2],24,15,'#9ab6ba',14);spire(g,c[0],c[1]+14,c[2],1.6,16,'#6f8c80');rod(g,[c[0],c[1]+29,c[2]],[c[0],c[1]+36,c[2]],.15,'#555',3);
+    const f=[c[0],c[1]+34,c[2]];['#2b4ea2','#f4f4f0','#d23b3b'].forEach((col,i)=>quad(g,[f[0]+i*1.4,f[1],f[2]],[f[0]+(i+1)*1.4,f[1],f[2]],[f[0]+(i+1)*1.4,f[1]+2.6,f[2]],[f[0]+i*1.4,f[1]+2.6,f[2]],col,1))}
+
+  function domes(g){const gold='#d9b03f';
+    { // the golden dome, seen over the roofs from the Alexandre III bridge
+      const[x,z]=M('invalides'),y=H(x,z)-.5;box(g,x,y,z,56,30,56,0,'#e0d3b0');rod(g,[x,y+30,z],[x,y+55,z],17,'#ded1ad',16);for(let i=0;i<16;i++){const a=i/16*TAU;rod(g,[x+Math.cos(a)*18.4,y+32,z+Math.sin(a)*18.4],[x+Math.cos(a)*18.4,y+51,z+Math.sin(a)*18.4],.9,'#efe6cb',5)}
+      dome(g,x,y+55,z,17.5,26,gold,16);rod(g,[x,y+81,z],[x,y+90,z],3.4,gold,8,2.6);spire(g,x,y+90,z,2.2,17,gold,8)}
+    { // the domed front of the institute, facing the footbridge
+      const[x,z]=M('institut'),y=H(x,z)-.5;box(g,x,y,z,26,22,18,.25,'#e4d6b2');for(let i=-3;i<=3;i++)rod(g,[x+i*3.4,y+1,z-10.6+i*.85],[x+i*3.4,y+16,z-10.6+i*.85],.6,'#f0e7cc',6);
+      rod(g,[x,y+22,z],[x,y+30,z],9,'#ddcfa9',14);dome(g,x,y+30,z,9.4,11,'#5a6470',14);rod(g,[x,y+41,z],[x,y+46,z],1.8,gold,8);spire(g,x,y+46,z,1.4,5,gold)}}
+
+  function obelisk(g){const[x,z]=M('obelisk'),y=H(x,z)-.2;box(g,x,y,z,6,3,6,.4,'#b8a88c');box(g,x,y+3,z,3.6,3,3.6,.4,'#a8987e');rod(g,[x,y+6,z],[x,y+27.5,z],1.7,'#d0a582',4,1.05);rod(g,[x,y+27.5,z],[x,y+29.8,z],1.05,'#e4bd4c',4,.05);
+    for(const k of['fount0','fount1']){const[a,b]=M(k),h=H(a,b)-.2;rod(g,[a,h,b],[a,h+1.1,b],9,'#cfc3a6',18);rod(g,[a,h+1.1,b],[a,h+1.2,b],8.4,'#6fb4d4',18);rod(g,[a,h+1,b],[a,h+4.2,b],1.1,'#2f4a3c',8);rod(g,[a,h+4.2,b],[a,h+4.6,b],3.6,'#c9a64c',14);rod(g,[a,h+4.6,b],[a,h+6.5,b],.6,'#2f4a3c',8);rod(g,[a,h+6.5,b],[a,h+6.8,b],1.7,'#c9a64c',12);
+      for(let i=0;i<8;i++){const t=i/8*TAU;rod(g,[a+Math.cos(t)*6,h+1.2,b+Math.sin(t)*6],[a+Math.cos(t)*2.5,h+4,b+Math.sin(t)*2.5],.14,'#eef7fb',3,.05)}}}
+
+  function island(g){const st='#ded2b2',slate='#545d69';
+    // the round towers of the old palace on the quay, and the square clock tower at the corner
+    for(const k of['tower0','tower1','tower2']){const[x,z]=M(k),y=H(x,z)-1,r=k==='tower0'?6:5.5;rod(g,[x,y,z],[x,y+24,z],r,st,14);rod(g,[x,y+23,z],[x,y+24,z],r+.6,'#c9bb97',14);spire(g,x,y+24,z,r+.4,14,slate,14)}
+    {const[x,z]=M('clock'),y=H(x,z)-1;box(g,x,y,z,10,36,10,.5,st);for(const v of[8,15,27])for(const[du,dw]of[[0,5.1],[5.1,0]]){const c=Math.cos(.5),s=Math.sin(.5);box(g,x+du*c+dw*s,y+v,z-du*s+dw*c,du?.15:1.4,3,du?1.4:.15,.5,'#3c4554')}for(let i=0;i<3;i++)box(g,x,y+36+i*3,z,10.6-i*3.2,3,10.6-i*3.2,.5,slate);const c=Math.cos(.5),s=Math.sin(.5),p=[x+s*5.15,y+22,z+c*5.15];box(g,p[0],p[1],p[2],4,4,.2,.5,'#2c4d8c');box(g,p[0]+s*.15,p[1]+.9,p[2]+c*.15,2.2,2.2,.15,.5,'#e7c65a')}
+    // the chapel with its tall windows and needle spire
+    {const F=frame('chapelle0','chapelle1');block(g,F,0,F.l,-7,7,0,30,st);roof(g,F,0,F.l,15,30,10,slate);for(let a=5;a<F.l-3;a+=8.5)for(const s of[-7.1,7.1])arch(g,F,a,s,8,5,20,'#39466b');
+      for(let a=0;a<=F.l;a+=8.5)for(const s of[-7.6,7.6]){rod(g,F.P(a,s,0),F.P(a,s,30),.8,st,4);spire(g,...F.P(a,s,30),.9,6,st,4)}const p=F.P(F.l*.6,0,38);rod(g,p,[p[0],p[1]+10,p[2]],1.8,slate,8,1.2);spire(g,p[0],p[1]+10,p[2],1.4,28,'#c9a64c',8)}
+    // the town hall: high slate roofs and the clock turret in the middle of its front
+    {const[x,z]=M('hotel'),y=H(x,z)-.5,yaw=-.42,c=Math.cos(yaw),s=Math.sin(yaw);box(g,x,y,z,16,30,16,yaw,'#e4d8ba');for(const u of[-55,-28,28,55]){const px=x+u*s,pz=z+u*c;rod(g,[px,y+23,pz],[px,y+33,pz],10,slate,4,.4);spire(g,px,y+33,pz,.5,4,'#c9a64c')}
+      rod(g,[x,y+30,z],[x,y+38,z],5,'#e4d8ba',8);dome(g,x,y+38,z,5.4,6,slate,10);spire(g,x,y+44,z,.8,9,'#c9a64c')}}
+
+  function smaller(g){const st='#e6dab8';
+    { // the small triumphal arch by the gardens
+      const[x,z]=M('arc'),y=H(x,z)-.2,yaw=-.5,c=Math.cos(yaw),s=Math.sin(yaw);for(const u of[-8,-3.4,3.4,8])box(g,x+u*c,y,z-u*s,2,9,6,yaw,st);box(g,x,y+9,z,18.5,4.5,6.5,yaw,st);box(g,x,y+13.5,z,6,1.4,3,yaw,'#c9a64c')}
+    { // the small statue of liberty at the end of the long island, facing down river
+      const[x,z]=M('liberty'),y=Math.max(H(x,z),1),k='#6f9c87',dx=-.72,dz=.7;box(g,x,-1.5,z,7,y+2,7,.77,'#cbbd9c');box(g,x,y+.5,z,5,6.5,5,.77,st);const b=y+7;
+      rod(g,[x,b,z],[x,b+6.6,z],1.9,k,10,.8);rod(g,[x,b+6.6,z],[x,b+7.6,z],.8,k,8,.4);dome(g,x,b+7.6,z,.75,1,k,8);for(let i=-3;i<=3;i++){const a=i*.4;rod(g,[x,b+8.4,z],[x+Math.sin(a)*1.5*dz,b+8.6+Math.cos(a)*1.3,z-Math.sin(a)*1.5*dx],.09,k,3,.02)}
+      rod(g,[x+dz*.7,b+6.4,z-dx*.7],[x+dz*1.5,b+10.6,z-dx*1.5],.32,k,6,.22);rod(g,[x+dz*1.5,b+10.6,z-dx*1.5],[x+dz*1.55,b+11.5,z-dx*1.55],.2,'#e4bd4c',6,.5);box(g,x-dz*1+dx*.5,b+4.6,z+dx*1+dz*.5,1.1,1.6,.4,.77,k)}}
+
+  function landmarks(){const g=new Geo();notreDame(g);orsay(g);grandPalais(g);domes(g);obelisk(g);island(g);smaller(g);group.add(solid(g,false))}
+
   /* ---- the quay walls along the water, with their stone coping and a low parapet ---- */
   function walls(){const g=new Geo();for(const w of R.paris.walls)for(let i=0;i+5<w.length;i+=3){const[ax,az,ah,bx,bz,bh]=w.slice(i,i+6),l=Math.hypot(bx-ax,bz-az)||1,nx=-(bz-az)/l*.35,nz=(bx-ax)/l*.35,k=.88+.14*Math.abs(bz-az)/l;
       quad(g,[ax,-1.6,az],[bx,-1.6,bz],[bx,bh,bz],[ax,ah,az],'#c4b595',k);
@@ -85,7 +156,7 @@ const PARIS=(()=>{
   /* ---- the bridges: stone arches, thin steel footbridges, and the two-deck one with its train ---- */
   function bridge([kind,mine,ax,az,bx,bz,w,ha,hb]){const g=new Geo(),cast=new Geo(),L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,yaw=Math.atan2(ux,uz),
       spans=Math.max(1,Math.round(L/(kind==='foot'?70:kind==='alexandre'?118:32))),sp=L/spans,
-      deck=t=>ha+(hb-ha)*t/L+Math.sin(Math.PI*t/L)*(kind==='foot'?2.2:.8)+.1,P=(t,o,y)=>[ax+ux*t-uz*o,y,az+uz*t+ux*o],half=w/2,
+      deck=t=>ha+(hb-ha)*t/L+Math.sin(Math.PI*t/L)*(mine?0:kind==='foot'?2.2:.8)+(mine?-.1:.1),P=(t,o,y)=>[ax+ux*t-uz*o,y,az+uz*t+ux*o],half=w/2,
       face=kind==='foot'?'#6d6a63':kind==='birhakeim'?'#7f8d86':kind==='alexandre'?'#8f9a94':'#d3c6a6',N=Math.max(3,Math.round(sp/3));
     for(let k=0;k<spans;k++){const t0=k*sp;for(let i=0;i<N;i++){const a=t0+sp*i/N,b=t0+sp*(i+1)/N,soffit=t=>{const q=(t-t0)/sp*2-1,top=deck(t)-(kind==='stone'?1:.7);return Math.min(top,.4+(top-.4)*Math.sqrt(Math.max(0,1-q*q*.97)))};
         for(const s of[-1,1]){const o=s*half;if(kind==='foot'){rod(cast,P(a,o,soffit(a)),P(b,o,soffit(b)),.35,face);rod(cast,P(a,o,soffit(a)),P(a,o,deck(a)),.12,face,3)}
@@ -149,6 +220,8 @@ const PARIS=(()=>{
     for(let d=Math.ceil(a/28)*28+6;d<b;d+=28){if(over(d))continue;lamp(cast,at(d,-6.9));lamp(cast,at(d+14,6.9))}
     for(let d=Math.ceil(a/170)*170+60;d<b;d+=170){if(over(d))continue;const p=at(d,6.6),w=p[3];box(g,p[0],p[1]+.4,p[2],.5,.09,2,w,'#3d6b52');box(g,p[0],p[1],p[2],.35,.4,1.7,w,'#2f4a3c')}
     G_:{const p=at(a+90,7),w=p[3];if(k%7!==3||over(a+90))break G_;rod(g,p,[p[0],p[1]+1.1,p[2]],.42,'#2d5a45',8,.3);for(let i=0;i<4;i++){const an=i/4*TAU;rod(g,[p[0]+Math.cos(an)*.26,p[1]+1.1,p[2]+Math.sin(an)*.26],[p[0]+Math.cos(an)*.26,p[1]+2.1,p[2]+Math.sin(an)*.26],.07,'#2d5a45',4)}rod(g,[p[0],p[1]+2.1,p[2]],[p[0],p[1]+2.75,p[2]],.5,'#2d5a45',8,.04)}
+    for(let d=Math.ceil(a/7)*7;d<b;d+=7){if(over(d)||!R.paris.books.some(([p,q])=>d>p&&d<q))continue;const p=at(d,-7),w=p[3],open=(d/7|0)%4<3;box(cast,p[0],p[1]+.13,p[2],.25,.8,1.8,w,'#3c4a42');box(cast,p[0],p[1]+.93,p[2],.8,.62,2.3,w,'#2c5e46');
+      if(open){box(cast,p[0],p[1]+1.55,p[2],.5,.16,2.35,w,'#24503b');box(cast,p[0]+Math.cos(w)*-.42,p[1]+1.05,p[2]-Math.sin(w)*-.42,.06,.42,1.9,w,['#d9c79a','#b8563f','#5b7fa6'][(d/7|0)%3])}}
     const m=[solid(g,false),solid(cast,true)];for(const q of m)group.add(q);return m}
 
   /* ---- boats on the river: long, low, glass-roofed, no names ---- */
@@ -165,11 +238,11 @@ const PARIS=(()=>{
     mats.tree=[treeGeo(['#5f8233','#6c8f38','#79983c','#557a30']),treeGeo(['#a3963b','#b5913a','#86923a','#9c8a34'])];
     const P=R.paris,map=new Map(),get=(x,z)=>{const i=Math.floor(x/CELL),j=Math.floor(z/CELL),k=i+','+j;let t=map.get(k);if(!t)map.set(k,t={x:(i+.5)*CELL,z:(j+.5)*CELL,blocks:[],green:[],trees:[],m:null});return t};
     for(const r of P.blocks)get(r[5],r[6]).blocks.push(r);for(const r of P.green)get(r[0][0],r[0][1]).green.push(r);for(let i=0;i<P.trees.length;i+=3)get(P.trees[i],P.trees[i+1]).trees.push([P.trees[i],P.trees[i+1]]);
-    tiles=[...map.values()];live=new Map();walls();P.bridges.forEach(bridge);carousel();{const[x,z]=P.marks.tower,far=b=>Math.hypot((b[2]+b[4])/2-x,(b[3]+b[5])/2-z);horsemen(P.bridges.reduce((a,b)=>far(b)<far(a)?b:a))}tower();palace();fountain();fleet()}
+    tiles=[...map.values()];live=new Map();walls();P.bridges.forEach(bridge);carousel();{const[x,z]=P.marks.tower,far=b=>Math.hypot((b[2]+b[4])/2-x,(b[3]+b[5])/2-z);horsemen(P.bridges.reduce((a,b)=>far(b)<far(a)?b:a))}tower();palace();fountain();landmarks();fleet()}
   function reach(all){const x=cam.position.x,z=cam.position.z;let built=0;
     for(let k=0;k*LEN<R.len;k++){const d=Math.min(R.len,k*LEN+LEN/2),r=Math.hypot(samp(R.x,d)-x,samp(R.z,d)-z),q=live.get(k);
       if(!q&&r<480&&(all||built<1)){live.set(k,piece(k));built++}else if(q&&r>700){for(const m of q){group.remove(m);m.geometry.dispose()}live.delete(k)}}
-    for(const t of tiles){const d=Math.hypot(t.x-x,t.z-z);if(!t.m&&d<850&&(all||built<2)){t.m=cell(t);group.add(t.m);built++}else if(t.m&&d>1050){group.remove(t.m);t.m.traverse(o=>{if(o.geometry&&!mats.tree.includes(o.geometry))o.geometry.dispose()});t.m=null}}}
+    for(const t of tiles){const d=Math.hypot(t.x-x,t.z-z);if(!t.m&&d<800&&(all||built<2)){t.m=cell(t);group.add(t.m);built++}else if(t.m&&d>1000){group.remove(t.m);t.m.traverse(o=>{if(o.geometry&&!mats.tree.includes(o.geometry))o.geometry.dispose()});t.m=null}if(t.m)for(const o of t.m.children)if(o.isInstancedMesh)o.castShadow=d<260}}
   const LOW=C('#d6e6f3'),TOP=C('#4a8ad2'),GLOW=C('#fff1cf'),SUNC=C('#fff0d8'),FOG=C('#c9dcec');
   function air(){lowSun();const u=sky.material.uniforms;u.a.value.copy(TOP);u.b.value.copy(LOW);u.s.value.copy(SUN);u.g.value.copy(GLOW);u.fl.value.copy(LOW);u.fo.value=0;scene.fog.color.copy(FOG);scene.fog.near=150;scene.fog.far=9000;sun.color.copy(SUNC)}
   function step(dt){if(!on()){if(group)clear();return}const first=made!==R;if(first)build();air();sail(dt||0);reach(first)}

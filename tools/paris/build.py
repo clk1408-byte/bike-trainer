@@ -93,11 +93,12 @@ class Cover:
 onbr = look(wet, WS, C[:, 0], C[:, 1])
 br = [(float(D[a]), float(D[b - 1])) for a, b in np.flatnonzero(np.diff(np.r_[0, onbr.astype(np.int8), 0])).reshape(-1, 2) if D[b - 1] - D[a] > 30]
 print("the way crosses the water at", [(round(a), round(b)) for a, b in br])
+wide = cv2.dilate(wet, np.ones((7, 7), np.uint8))
 plain = pack.terrain
 def terrain(ground, rd, wet_, x0, z0, m, step):
     h, d = plain(ground, rd, wet_, x0, z0, m, step)
     X, Z = np.meshgrid(x0 + np.arange(m) * step, z0 + np.arange(m) * step)
-    return np.where(look(wet, WS, X, Z), -1.5, h), d   # the water stays level right up to the quay walls, and under the bridges
+    return np.where(look(wet, WS, X, Z) | look(wide, WS, X, Z) & (d > 18), -1.5, h), d   # the water stays level right up to the quay walls, and under the bridges
 pack.terrain = terrain
 
 # ---- the draft tool writes the ground; the line, its height and width are ours
@@ -122,12 +123,12 @@ walls = []
 edge = river.buffer(-9.0)   # the walls stand a little out in the water, hiding the slope of the ground behind them
 for q in (edge.geoms if edge.geom_type == "MultiPolygon" else [edge]):
     for ring in [shapely.geometry.polygon.orient(q).exterior, *shapely.geometry.polygon.orient(q).interiors]:
-        p = np.array(shapely.segmentize(ring.simplify(2.5), 25).coords); d, j = onT.query(p)
+        p = np.array(shapely.segmentize(ring.simplify(2.5), 8).coords); d, j = onT.query(p)
         run = []
-        top = np.where(d < 60, np.minimum(land_at(p[:, 0], p[:, 1]), H[np.minimum(j, n - 1)]), land_at(p[:, 0], p[:, 1]))
+        top = np.array([min([float(land_at(q[0], q[1]))] + [float(H[k_]) for k_ in onT.query_ball_point(q, 55)]) for q in p])
         for i in range(len(p)):
-            if d[i] < 900: run += [round(float(p[i, 0]), 1), round(float(p[i, 1]), 1), round(float(top[i]), 2)]
-            if (d[i] >= 900 or i == len(p) - 1) and run:
+            if 11 < d[i] < 900: run += [round(float(p[i, 0]), 1), round(float(p[i, 1]), 1), round(float(top[i]), 2)]
+            if (not 11 < d[i] < 900 or i == len(p) - 1) and run:
                 if len(run) > 3: walls.append(run)
                 run = []
 
@@ -148,17 +149,40 @@ for nm, l in by.items():
     wid = float(np.clip(np.percentile((q - c) @ v, 97) - np.percentile((q - c) @ v, 3) + 5, 9, 36))
     kind = "birhakeim" if "Bir" in nm else "foot" if nm.startswith("Passerelle") or "Arts" in nm else "alexandre" if "Alexandre" in nm else "stone"
     mine = onT.query(c + np.linspace(t0, t1, 12)[:, None] * u + side * v)[0].max() < 25   # the way itself goes over it
-    bridges.append([kind, int(mine)] + flat([a, b]) + [round(wid, 1), round(float(land_at(*a)), 1), round(float(land_at(*b)), 1)])
+    ha, hb = (float(H[onT.query(q_)[1]]) - .25 for q_ in (a, b)) if mine else (float(land_at(*a)), float(land_at(*b)))
+    if mine:   # the deck of a ridden bridge never stands above the way on it
+        under = H[onT.query_ball_point((a + b) / 2, np.linalg.norm(b - a) / 2)]
+        ha, hb = min(ha, float(under.min()) + .3), min(hb, float(under.min()) + .3)
+    bridges.append([kind, int(mine)] + flat([a, b]) + [round(wid, 1), round(ha, 2), round(hb, 2)])
     print("  bridge", nm, kind, round(float(np.hypot(*(b - a)))), "m", "(ridden)" if mine else "")
 
 # ---- the buildings at their mapped places
 tower = at1(48.858370, 2.294481); chaillot = at1(48.86225, 2.28790)   # the parvis between the two wings, drawn by hand
 STONE = [0xe6dcc4, 0xddd0b4, 0xeae3d2, 0xd8c9aa, 0xe2d6bd, 0xcfc4ac]; ZINC = [0x7d858d, 0x6f7780, 0x8a9096, 0x666d77]
 blocks = []
+OURS = ("Cathédrale Notre-Dame de Paris", "Musée d'Orsay", "Grand Palais", "Cathédrale Saint-Louis des Invalides", "Sainte-Chapelle")   # drawn by hand
+# big houses built round courtyards: a wing along each side, so the courts stay open. [height]
+COURTS = {"Palais du Louvre": 21, "Institut de France": 18, "Hôtel des Invalides": 17, "Hôtel de la Monnaie": 18, "Palais Bourbon": 16}
+def wings(q, h, col, roofcol):
+    for ring in [q.exterior, *q.interiors]:
+        p = np.array(ring.simplify(3.0).coords)
+        for a, b in zip(p[:-1], p[1:]):
+            l = np.hypot(*(b - a))
+            if l < 9: continue
+            m = np.array([-(b - a)[1], (b - a)[0]]) / l
+            if not q.contains(shapely.Point((a + b) / 2 + m * 2)): m = -m
+            r = np.array([a, b, b + m * 13, a + m * 13])
+            if onT.query(r)[0].min() < 6: continue
+            if np.dot(r[:, 0], np.roll(r[:, 1], -1)) - np.dot(r[:, 1], np.roll(r[:, 0], -1)) < 0: r = r[::-1]
+            blocks.append([h, col, roofcol, 3, 1] + flat(r))
 parents = {q.get("building_id") for q in ov["part"]}
 for b in ov["building"]:
     if b["id"] in parents: pass
-    q = metres(b["wkb"])
+    q = metres(b["wkb"]); nm = b.get("name") or ""
+    if nm in OURS: continue
+    if nm in COURTS:
+        for p_ in (q.geoms if q.geom_type == "MultiPolygon" else [q]): wings(p_, COURTS[nm], 0xe3d3ac, 0x626a75)
+        continue
     if q.geom_type == "MultiPolygon": q = max(q.geoms, key=lambda x: x.area)
     p = np.array(q.exterior.coords)[:-1]; c = p.mean(0); area = q.area
     if len(p) < 3 or np.hypot(*(c - tower)) < 95 or np.hypot(*(c - chaillot)) < 150: continue   # those are drawn by hand in tools/world_paris.js
@@ -199,7 +223,7 @@ for r_ in blocks: cv2.fillPoly(built, [np.round(np.array(r_[5:]).reshape(-1, 2) 
 for r, g_ in roads:
     if r["class"] in ("trunk", "primary", "secondary", "tertiary", "residential", "pedestrian") and "tunnel" not in str(r.get("road_flags")):
         cv2.polylines(built, [np.round(np.array(g_.coords) - lo).astype(np.int32)], False, 1, 8)
-clear = [(tower, 100), (at1(48.86005, 2.29215), 40), (at1(48.86100, 2.28990), 70), (chaillot, 140), (at1(48.85925, 2.29310), 14)]
+clear = [(at1(48.86550, 2.32112), 60), (at1(48.85295, 2.34990), 70), (at1(48.85000, 2.27972), 14), (tower, 100), (at1(48.86005, 2.29215), 40), (at1(48.86100, 2.28990), 70), (chaillot, 140), (at1(48.85925, 2.29310), 14)]
 trees = []
 def plant(q, k=0):
     if look(built, 1.0, q[0], q[1]) or look(wet, WS, q[0], q[1]) or onT.query(q)[0] < 7 or any(np.hypot(*(q - c)) < r for c, r in clear): return
@@ -221,12 +245,16 @@ for g_ in green:
             p = np.array([x + rnd.uniform(-2, 2), z + rnd.uniform(-2, 2)])
             if poly.contains(shapely.Point(p)) and onT.query(p)[0] < 250: plant(p, 1)
 
-marks = {k: flat(at1(*v)) for k, v in {"tower": (48.858370, 2.294481), "fountain": (48.86100, 2.28990), "chaillot": (48.86225, 2.28790), "carousel": (48.85925, 2.29310)}.items()}
+marks = {k: flat(at1(*v)) for k, v in {"tower": (48.858370, 2.294481), "fountain": (48.86100, 2.28990), "chaillot": (48.86225, 2.28790), "carousel": (48.85925, 2.29310),
+    "nd0": (48.85325, 2.34878), "nd1": (48.85265, 2.35105), "orsay0": (48.86068, 2.32440), "orsay1": (48.85925, 2.32845), "gp0": (48.86715, 2.31232), "gp1": (48.86520, 2.31258),
+    "invalides": (48.85506, 2.31252), "institut": (48.85722, 2.33703), "obelisk": (48.86550, 2.32112), "fount0": (48.86636, 2.32128), "fount1": (48.86466, 2.32096),
+    "liberty": (48.85000, 2.27972), "chapelle0": (48.85543, 2.34455), "chapelle1": (48.85535, 2.34540), "tower0": (48.85620, 2.34385), "tower1": (48.85662, 2.34492),
+    "tower2": (48.85668, 2.34522), "clock": (48.85636, 2.34622), "hotel": (48.85641, 2.35195), "arc": (48.86172, 2.33291)}.items()}
 ride.update(name="Paris along the Seine", theme="the banks of the Seine on a sunny car-free Sunday", season="summer", version=1,
             road={"edge": [[0, round(L + 10, 1), "none"]], "centre": [[0, round(L + 10, 1), "none"]], "gaps": []},
             half=[500] * len(ride["pts"]), lane=1.5, weekend={"ends": []},
             fine=[[round(L - .1, 1), round(L - .1, 1)], [round(L - 4, 1), round(L, 1)]],   # where the people on the way turn round
-            paris={"walls": walls, "bridges": bridges, "blocks": blocks, "green": green, "trees": trees, "marks": marks,
+            paris={"books": [[1850, 2700], [12900, 15600]], "walls": walls, "bridges": bridges, "blocks": blocks, "green": green, "trees": trees, "marks": marks,
                    "over": [[round(a), round(b)] for a, b in br]})
 ride["props"] = {"signs": [], "bare": [], "decks": [[round(a, 1), round(b, 1)] for a, b in br], "rails": [], "wires": []}
 mp["build"], mp["roads"], mp["areas"], mp["names"] = [], [], [], []
