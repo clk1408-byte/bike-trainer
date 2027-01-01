@@ -188,7 +188,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='2e660b';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='84bef5';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -5889,7 +5889,7 @@ function place(dt){
   if(st.view===1){eye.set(ox-s*.02,y+1.62,oz-c*.02);look.set(ox+s*8,y+.35+8*g,oz+c*8)}
   else{const back=st.view?34:5.6,hi=st.view?17:2.35;eye.set(ox-s*back,0,oz-c*back);eye.y=Math.max(y+hi-(st.view?0:back*g*.6),land(eye.x,eye.z).h+1.3);const f=st.view?26:9;look.set(ox+s*f,y+(st.view?0:1.15)+f*g*.8,oz+c*f)}
   if(pan){const cp=Math.cos(pan),sp=Math.sin(pan),turn=(v,cx,cz)=>{const a=v.x-cx,b=v.z-cz;v.x=cx+a*cp+b*sp;v.z=cz-a*sp+b*cp};if(st.view===1)turn(look,eye.x,eye.z);else{turn(eye,ox,oz);turn(look,ox,oz);eye.y=Math.max(eye.y,land(eye.x,eye.z).h+1.6)+Math.abs(pan)*1.5;look.y-=Math.abs(pan)*(R.site?1.5:1.1);if(R.site)eye.y+=1.3*Math.abs(pan)*(1-sm(60,120,Math.abs(st.d-R.site.lane[0]-40)))}}
-  CARVE.aim(eye,look);AIR.edge(eye,look,ox,y,oz,s,c);cam.position.copy(eye);cam.lookAt(look);AIR.step();CARVE.step();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
+  CARVE.aim(eye,look);AIR.edge(eye,look,ox,y,oz,s,c);TOUR.fly(eye,look,dt);cam.position.copy(eye);cam.lookAt(look);AIR.step();CARVE.step();TOUR.zoom();BOLIVIA.air();CARDS.step(dt);PLACE.step(dt);
   SURPRISE.step(dt);
   sky.position.copy(eye);hills.position.set(eye.x,y,eye.z);sun.target.position.set(ox+s*25,y,oz+c*25);sun.position.copy(sun.target.position).addScaledVector(SUN,200);
   if(Math.abs(i-roadAt)>=16)buildRoad(i);
@@ -5923,7 +5923,8 @@ const CARVE=(()=>{
   function put(k){clear();shown=k;for(const m of k.l)scene.add(m);swap()}
   /* the lens: so many metres of mountain from the top of the picture to the bottom, and never less than the four faces side by side */
   let zoomed=false;const usual=()=>cam.aspect<1?74:60;
-  function lens(){const z=st.view>1?0:lift;if(!z&&!zoomed)return;zoomed=z>0;let f=usual();if(z&&shown){const a=shown.K.look,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]),deg=m=>Math.min(f,114.6*Math.atan(Math.max(m[0],m[1]/cam.aspect)/2/d));f=Math.exp(mix(Math.log(f),mix(Math.log(deg([WHOLE,WHOLE])),Math.log(deg(FACES)),close),z))}cam.fov=f;cam.updateProjectionMatrix()}
+  function fov(){const z=st.view>1?0:lift;let f=usual();if(z&&shown){const a=shown.K.look,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]),deg=m=>Math.min(f,114.6*Math.atan(Math.max(m[0],m[1]/cam.aspect)/2/d));f=Math.exp(mix(Math.log(f),mix(Math.log(deg([WHOLE,WHOLE])),Math.log(deg(FACES)),close),z))}return f}
+  function lens(){const z=st.view>1?0:lift;if(!z&&!zoomed)return;zoomed=z>0;cam.fov=fov();cam.updateProjectionMatrix()}
   const mix=(a,b,t)=>a+(b-a)*t;
   function swap(){lens();if(!shown)return;U.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);U.skyC.value.copy(hemi.color).multiplyScalar(hemi.intensity);U.gndC.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);{const c=U.gndC.value,g=.3*c.r+.6*c.g+.1*c.b;c.lerp(new T.Color(g*1.04,g,g*.93),.75)}const a=shown.K.at,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]);shown.l[0].visible=d<NEAR||close>.05;shown.l[1].visible=!shown.l[0].visible&&d<SEEN}
   /* how far the camera turns at this place: only while the heads can be seen, and never all the way round */
@@ -5932,7 +5933,40 @@ const CARVE=(()=>{
   function aim(eye,look){if(!lift||!shown)return;const a=shown.K.look,up=Math.atan2(a[1]-eye.y,Math.hypot(a[0]-eye.x,a[2]-eye.z))-mix(.0032,.0016,close)*cam.fov,y=eye.y+Math.hypot(look.x-eye.x,look.z-eye.z)*Math.tan(up);look.y+=(y-look.y)*lift}
   /* on the way to such a place, or at it: nothing else should ask for attention */
   const near=d=>on()&&(MAP.carving.view||[]).some(([a,b])=>d>a-400&&d<b+50);
-  return{near,show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
+  return{near,fov,show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
+})();
+/* ---------- Landmark views: on reaching a notable spot the camera leaves the rider for a few seconds, flies out past the landmark and comes back.
+   Only the picture: the ride, the numbers and everybody on the road carry on. Once per ride, on the first pass only; "Landmark views" in Options
+   turns them off, a tap on the picture ends one. A trial with one place, the mountain on the Rushmore loop ---------- */
+const TOUR=(()=>{
+  const PLACES_={rushmore:{at:35850,room:100}},LONG=14,MOVE=4; // where it starts (m) and how far past that it may still start; seconds in all, and to fly out or back
+  let show=store.get('landmarks')!==false,done=false,t=-1,was='',riding=false,wide=false;
+  const but=document.createElement('button');but.id='landmarks';const say=()=>{but.textContent='Landmark views: '+(show?'on':'off');but.setAttribute('aria-pressed',show)};say();but.onclick=()=>{show=!show;store.set('landmarks',show);if(!show)end();say()};
+  const here=()=>R&&useMap&&MAP&&MAP.carving&&PLACES_[pick];
+  /* something that wants the rider's eyes: Silvio, or a workout step about to change */
+  const secs=s=>String(s||'').split(':').reduce((a,b)=>a*60+ +b,0),wanted=(A,soon)=>!!A.ghost||SURPRISE.busy()||soon&&!!A.left&&secs(A.left)<LONG+6;
+  const end=()=>{if(t>=0&&t<LONG-MOVE)t=t<MOVE?LONG-t:LONG-MOVE};
+  $('view').addEventListener('pointerdown',end);
+  but.hidden=true;
+  const reset=()=>{done=false;t=-1;but.hidden=true};
+  function fly(eye,look,dt){
+    const p=here();but.hidden=!p;const A=APP.now(),on=!!A.riding;if(on&&!riding)reset();riding=on;
+    if(t<0){if(!p||!show||done||st.v<1||A.paused||st.d<p.at||st.d>p.at+p.room||wanted(A,true))return lens(0);t=0;done=true;was=A.step||''}
+    t+=dt;if(t>=LONG||!p||st.d<p.at-50){t=-1;return lens(0)}
+    if((A.step||'')!==was||wanted(A,false))end();
+    const w=Math.min(sm(0,MOVE,t),1-sm(LONG-MOVE,LONG,t)),u=sm(MOVE*.5,LONG-MOVE*.5,t),K=MAP.carving,L=K.look,az=K.turn+mix(.6,-.45,u),r=mix(340,215,u);
+    const X=L[0]+Math.sin(az)*r,Z=L[2]+Math.cos(az)*r,Y=L[1]+mix(45,-15,u);
+    const yaw0=Math.atan2(look.x-eye.x,look.z-eye.z),up0=Math.atan2(look.y-eye.y,Math.hypot(look.x-eye.x,look.z-eye.z));
+    const x=mix(eye.x,X,w),z=mix(eye.z,Z,w),y=Math.max(mix(eye.y,Y,w)+Math.sin(Math.PI*w)*90,land(x,z).h+1.3+10*w);
+    const yaw1=Math.atan2(L[0]-x,L[2]-z),up1=Math.atan2(L[1]-6-y,Math.hypot(L[0]-x,L[2]-z));
+    let q=yaw1-yaw0;q-=Math.round(q/6.28319)*6.28319;const yaw=yaw0+q*w,up=mix(up0,up1,w);
+    eye.set(x,y,z);look.set(x+Math.sin(yaw)*Math.cos(up)*100,y+Math.sin(up)*100,z+Math.cos(yaw)*Math.cos(up)*100);
+    lens(w,Math.hypot(L[0]-x,L[2]-z),mix(210,135,u))}
+  /* the lens: at the far end of the flight this many metres of mountain fit across the picture */
+  let now={w:0};
+  function lens(w,d,across){now={w,d,across}}
+  function zoom(){const{w,d,across}=now;if(!w&&!wide)return;wide=w>0;const f=CARVE.fov();let g=f;if(w){g=Math.min(f<40?60:f,114.6*Math.atan(Math.max(across/cam.aspect,130)/2/d));g=Math.exp(mix(Math.log(f),Math.log(g),w))}cam.fov=g;cam.updateProjectionMatrix()}
+  return{fly,zoom,reset,but,end,get t(){return t},get done(){return done}};
 })();
 /* ---------- Life along a ride through the hills: cars, motorhomes, coaches and groups of motorcycles on the road, people in the towns and at the
    viewpoints, a steam train on the railway beside the road, and animals. Only for the eyes: nothing here slows the ride.
@@ -6180,7 +6214,7 @@ function load(src,d){shown=pick;if(src.season){if(ownSeason===null)ownSeason=$('
   if(mine){useMap=true;if(!MAP.ch){prepMap();MAP.spans=[];MAP.rails=new Set();let o=-1;for(let i=0;i<=R.n;i++){const k=i<R.n&&inBox(R.x[i],R.z[i]);if(k&&o<0)o=i;if(!k&&o>=0){MAP.spans.push([o*STEP,(i-1)*STEP]);o=-1}}
       for(const[w,p]of MAP.water)if(w>5)for(const q of line(p,3))for(let i=0;i<R.n;i++)if(Math.abs(R.x[i]-q[0])<4&&Math.abs(R.z[i]-q[1])<4)for(let k=-3;k<=3;k++)MAP.rails.add(i+k)}
     realMap(true)}else realMap(false);
-  placeFarms();$('name').textContent=R.name;$('sub').textContent=(R.len/1000).toFixed(1)+' km, '+(R.velo?'30 laps of a 250 m track':R.flat?'no elevation in this file':Math.round(R.up)+' m of climbing');st.t=0;st.v=5;dress();drawStatic();seek(d||0);APP.loaded()}
+  TOUR.reset();placeFarms();$('name').textContent=R.name;$('sub').textContent=(R.len/1000).toFixed(1)+' km, '+(R.velo?'30 laps of a 250 m track':R.flat?'no elevation in this file':Math.round(R.up)+' m of climbing');st.t=0;st.v=5;dress();drawStatic();seek(d||0);APP.loaded()}
 let ownSeason=null; // the rider's own season, while a ride that has one of its own is open
 const save=()=>{if(R&&shown===pick)store.set('pos',{...(store.get('pos')||{}),[pick]:st.d});if(R&&shown===pick)store.set('state',{pick,d:st.d,w:st.w,view:st.view,season:ownSeason??$('season').value,t:st.t})};
 async function openFile(f){if(!f)return;if(/\.json$/i.test(f.name))return APP.importPack(f);say('Building the road…');await new Promise(r=>setTimeout(r,60));try{const s=parseGpx(await f.text());wanted++;if(!s.name)s.name=f.name.replace(/\.gpx$/i,'');pick='own';MAP=null;load(s,0);ownOption(s.name);$('pick').value='own';store.set('route',{name:s.name,flat:s.flat,pts:s.pts.map(p=>p.map(v=>Math.round(v*10)/10))});save()}catch(e){say(e.message||'That file could not be read.');setTimeout(()=>say(''),4500)}}
@@ -6413,7 +6447,7 @@ const APP=(()=>{
   /* the choices that would crowd the dashboard: opened by Options, gone again with a click anywhere else */
   const menu=document.createElement('div');menu.id='menu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Options');document.body.append(menu);
   const speedB=document.createElement('button'),draftB=document.createElement('button'),photoB=document.createElement('button');draftB.id='draft';photoB.id='autophoto';{const h=document.createElement('div');h.className='mh';h.innerHTML='<b>Options</b><button id="menux">Close</button>';menu.append(h,$('cam'),$('season'),$('traffic'),CROWD.sel,WEEKEND.sel,COMPANY.sel,draftB,photoB,RIVAL.raceB,RIVAL.ghostB,AIR.but,CARDS.but,PLACE.but,speedB)}
-  menu.insertBefore(SURPRISE.but,speedB);menu.insertBefore(STADIUM.but,speedB);
+  menu.insertBefore(SURPRISE.but,speedB);menu.insertBefore(STADIUM.but,speedB);menu.insertBefore(TOUR.but,speedB);
   /* the running track is offered only when you run */
   const track=document.createElement('option');track.value='athens';track.textContent='Athens stadium, 400 m track';track.hidden=track.disabled=true;$('pick').append(track);let leaving=false;
   const openMenu=on=>{menu.hidden=!on;$('opt').setAttribute('aria-expanded',on);if(on)$('cam').focus({preventScroll:true})};
@@ -6600,9 +6634,9 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
     else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined)}catch(e){console.warn(e);await choose('champlain',0)}
     setInterval(poll,250);
   }
-  return{self:dt=>{self(dt);me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,bunch,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
+  return{now:()=>A,self:dt=>{self(dt);me.g.visible=!A.run;runner(0)},key:rkey,pace:LOOK.pace,speed:LOOK.speed,marks,dots,photo,passing,where:id=>id?pals.get(id)&&{d:pals.get(id).d,o:pals.get(id).o}:{d:st.d,o:off-aside},offset,riders,bunch,turning,step,loaded,importPack,begin,on:()=>!!A.riding};
 })();
-window.rideWorld={cam,scene,ren,sound:PLACE,samples:SAMPLES,hear:HEAR,surprise:SURPRISE,scan:SCAN,farm:FARM,bike,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,airfield:AIRFIELD,company:COMPANY,circuit:CIRCUIT,park:PARK,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
+window.rideWorld={tour:TOUR,cam,scene,ren,sound:PLACE,samples:SAMPLES,hear:HEAR,surprise:SURPRISE,scan:SCAN,farm:FARM,bike,app:APP,crowd:CROWD,wild:WILD,rockies:ROCKIES,RIDER,traffic:TRAFFIC,joints:JOINTS,bolivia:BOLIVIA,hills:HILLS,visitor:VISITOR,weekend:WEEKEND,airfield:AIRFIELD,company:COMPANY,circuit:CIRCUIT,park:PARK,dutch:DUTCH,dutchlife:DUTCHLIFE,stadium:STADIUM,rival:RIVAL,st,seek,place,render(){while(queue.length)popChunk();hud();ren.render(scene,cam)},setView,info:()=>({...ren.info.render,chunks:chunks.size,up:R.up,len:R.len,lo:R.lo,hi:R.hi}),slope,land,bendAhead,get R(){return R}};
 setTimeout(async()=>{try{const s=store.get('state')||{},own=store.get('route');if(own&&own.pts)ownOption(own.name);if(S[s.season])$('season').value=s.season;watts(s.w??180);setView(s.view||0);
   await APP.begin(s);
   say('');size();requestAnimationFrame(t=>{frame(t);$('view').style.visibility=''})}catch(e){console.error(e);say('This device could not build the 3D world.')}},60);

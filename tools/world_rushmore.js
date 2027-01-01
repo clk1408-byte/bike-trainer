@@ -21,7 +21,8 @@ const CARVE=(()=>{
   function put(k){clear();shown=k;for(const m of k.l)scene.add(m);swap()}
   /* the lens: so many metres of mountain from the top of the picture to the bottom, and never less than the four faces side by side */
   let zoomed=false;const usual=()=>cam.aspect<1?74:60;
-  function lens(){const z=st.view>1?0:lift;if(!z&&!zoomed)return;zoomed=z>0;let f=usual();if(z&&shown){const a=shown.K.look,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]),deg=m=>Math.min(f,114.6*Math.atan(Math.max(m[0],m[1]/cam.aspect)/2/d));f=Math.exp(mix(Math.log(f),mix(Math.log(deg([WHOLE,WHOLE])),Math.log(deg(FACES)),close),z))}cam.fov=f;cam.updateProjectionMatrix()}
+  function fov(){const z=st.view>1?0:lift;let f=usual();if(z&&shown){const a=shown.K.look,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]),deg=m=>Math.min(f,114.6*Math.atan(Math.max(m[0],m[1]/cam.aspect)/2/d));f=Math.exp(mix(Math.log(f),mix(Math.log(deg([WHOLE,WHOLE])),Math.log(deg(FACES)),close),z))}return f}
+  function lens(){const z=st.view>1?0:lift;if(!z&&!zoomed)return;zoomed=z>0;cam.fov=fov();cam.updateProjectionMatrix()}
   const mix=(a,b,t)=>a+(b-a)*t;
   function swap(){lens();if(!shown)return;U.sunC.value.copy(sun.color).multiplyScalar(sun.intensity);U.skyC.value.copy(hemi.color).multiplyScalar(hemi.intensity);U.gndC.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);{const c=U.gndC.value,g=.3*c.r+.6*c.g+.1*c.b;c.lerp(new T.Color(g*1.04,g,g*.93),.75)}const a=shown.K.at,d=Math.hypot(cam.position.x-a[0],cam.position.z-a[2]);shown.l[0].visible=d<NEAR||close>.05;shown.l[1].visible=!shown.l[0].visible&&d<SEEN}
   /* how far the camera turns at this place: only while the heads can be seen, and never all the way round */
@@ -30,5 +31,5 @@ const CARVE=(()=>{
   function aim(eye,look){if(!lift||!shown)return;const a=shown.K.look,up=Math.atan2(a[1]-eye.y,Math.hypot(a[0]-eye.x,a[2]-eye.z))-mix(.0032,.0016,close)*cam.fov,y=eye.y+Math.hypot(look.x-eye.x,look.z-eye.z)*Math.tan(up);look.y+=(y-look.y)*lift}
   /* on the way to such a place, or at it: nothing else should ask for attention */
   const near=d=>on()&&(MAP.carving.view||[]).some(([a,b])=>d>a-400&&d<b+50);
-  return{near,show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
+  return{near,fov,show,step:swap,pan,aim,sun:()=>{const K=on()&&MAP.carving.sun;SUN.copy(K?V(...K).normalize():SKY)}};
 })();
