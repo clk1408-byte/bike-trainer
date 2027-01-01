@@ -60,7 +60,7 @@ const WILD=(()=>{
   /* once a ride in the mountains, at a place that nobody can know: a black bear runs across the road in front of the rider */
   let plan=null;
   function bear(me){const t=st.t||0;if(!plan||plan.R!==R||t<plan.t-5)plan={R,me,left:Math.min(rr(2000,16000),Math.max(300,(R.len-me)*rr(.15,.8))),done:false};
-    const go=me-plan.me;plan.me=me;plan.t=t;if(go>0&&go<200)plan.left-=go;if(!plan.done&&plan.left<0&&st.v>2&&!live.length&&!ROCKIES.near(me+150,90)&&start('bear'))plan.done=true}
+    const go=me-plan.me;plan.me=me;plan.t=t;if(go>0&&go<200)plan.left-=go;if(!plan.done&&plan.left<0&&st.v>2&&!live.length&&!ROCKIES.near(me+150,90)&&!TOUR.near(me)&&start('bear'))plan.done=true}
   function step(dt){if(pick!=='champlain'&&!R?.rocky||!R||!useMap){if(live.length)clear();return}if(!dt)return;dt=Math.min(dt,.1);const me=st.real??st.d;
     if(st.v>1&&!live.length&&(wait-=dt)<0){const x=rr(0,1),k=R.rocky?x<.28?'squirrel':x<.6?'elk':x<.84?'sheep':'deer':x<.4?'squirrel':x<.62?'fox':x<.9?'deer':'wolf';wait=k!==last&&start(k)?R.rocky?rr(240,540):rr(330,780):6}
     if(R.rocky&&!PRACTICE)bear(me);

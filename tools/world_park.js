@@ -7,7 +7,7 @@ const PARK=(()=>{
   const TAU=6.28318,rr=(a,b)=>a+Math.random()*(b-a),any=l=>l[Math.random()*l.length|0],W=WEEKEND.kit;
   const KEEP=330; // how far round the camera a piece of the roadside is shown
   const on=()=>!!(R&&R.park&&R.scan);
-  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,life=null,sinceHoof=0,cycleCabs=[],flock=null;
+  let group=null,made=null,pieces=[],buggies=[],walkers=[],cabs=[],squirrels=[],leaves=null,hawk=null,balloons=null,clock=0,last=null,life=null,cycleCabs=[],flock=null;
   const at=(d,o,y=0)=>{const a=clamp(d-3,0,R.len),b=clamp(d+3,0,R.len),x=samp(R.x,b)-samp(R.x,a),z=samp(R.z,b)-samp(R.z,a),l=Math.hypot(x,z)||1,q=clamp(d,0,R.len);return[samp(R.x,q)-z/l*o,samp(R.y,q)+y,samp(R.z,q)+x/l*o]};
   const half=d=>SCAN.half(clamp(d,0,R.len));
   /* on the ground beside the road, not on the road's own level */
@@ -115,11 +115,9 @@ const PARK=(()=>{
   function carriages(){const places=[];for(let d=150;d<R.len-60;d+=40)if(south(d))places.push(d);const n=Math.min(6,places.length/6|0);for(let i=0;i<n;i++){const b=buggy();b.d=places[(places.length*(i+.3+Math.random()*.4)/n)|0];b.v=rr(2.2,3);b.ph=rr(0,TAU);group.add(b.G);buggies.push(b)}}
   /* where a carriage is, for whoever must go round it */
   const lane=d=>{for(const b of [...buggies,...cycleCabs])if(b.G.visible&&d-b.d>-14&&d-b.d<6)return{d:b.d,o:b.o};return null};
-  function roll(dt,me){let nearest_=1e9;for(const b of buggies){b.d+=b.v*dt;if(b.d>R.len-30||!south(b.d)){let q=b.d;for(let i=0;i<R.len;i+=60){q=(q+60)%R.len;if(south(q)&&q>40&&q<R.len-60&&Math.abs(q-me)>200)break}b.d=q}
+  function roll(dt,me){for(const b of buggies){b.d+=b.v*dt;if(b.d>R.len-30||!south(b.d)){let q=b.d;for(let i=0;i<R.len;i+=60){q=(q+60)%R.len;if(south(q)&&q>40&&q<R.len-60&&Math.abs(q-me)>200)break}b.d=q}
       const e=b.d-me;b.G.visible=e>-50&&e<230;if(!b.G.visible)continue;b.o=spot(b.d);const p=at(b.d,b.o),q=at(b.d+3,spot(b.d+3));b.G.position.set(p[0],p[1]+.02,p[2]);b.G.rotation.set(-Math.atan(slope(b.d)),Math.atan2(q[0]-p[0],q[2]-p[2]),0,'YXZ');
-      b.ph+=b.v*dt*3.4;for(const{l,p}of b.legs)l.rotation.x=Math.sin(b.ph+p)*.42;for(const{m,r}of b.wheels)m.rotation.x+=b.v*dt/r;nearest_=Math.min(nearest_,Math.abs(e))}
-    // hooves, quiet, only close by
-    if(nearest_<28&&(sinceHoof-=dt)<=0){sinceHoof=sinceHoof<-.05?.2:(Math.random()<.5?.2:.34);clop(.09*(1-nearest_/30))}}
+      b.ph+=b.v*dt*3.4;for(const{l,p}of b.legs)l.rotation.x=Math.sin(b.ph+p)*.42;for(const{m,r}of b.wheels)m.rotation.x+=b.v*dt/r}}
 
   /* ---- pedicabs: a driver pedalling two passengers under a hood ---- */
   function pedicab(){const G=new T.Group(),g=new Geo(),paint=any(['#b3262c','#1f5f9e','#1f7a55','#d59a18']),dark='#22262a';
@@ -172,11 +170,10 @@ const PARK=(()=>{
       // the leaves keep their own places in the world while the ride moves through them
       const x=c[0]+((q.x-c[0])%50+75)%50-25,z=c[2]+((q.z-c[2])%50+75)%50-25;p[i*3]=x+Math.sin(q.t*1.7+i)*.5;p[i*3+1]=c[1]+q.y;p[i*3+2]=z+Math.cos(q.t*1.3+i)*.5});m.geometry.attributes.position.needsUpdate=true}
 
-  /* ---- sounds, made here: hooves, and what the surprises say. Quiet, and only with Extra sounds on ---- */
+  /* ---- sounds, made here: what the surprises say. Quiet, and only with Extra sounds on ---- */
   let ac=null;
   const speaker=()=>{if(!SURPRISE.loud()||document.hidden)return null;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();return ac}catch(e){return null}};
   function tone(f0,f1,len,vol,type='sine',delay=0){const c=speaker();if(!c)return;const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.02,len/4));g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+len+.05)}
-  const clop=v=>{const f=rr(380,520);tone(f*1.9,f,.05,v,'triangle')};
 
   /* ---------- surprises ---------- */
   function raptor(){const G=new T.Group(),g=new Geo(),br='#6e4527';ball(g,[0,0,0],[.2,.18,.55],br);ball(g,[0,.02,.2],[.17,.14,.3],'#e8dcc3');ball(g,[0,.1,.55],[.12,.12,.15],br);rod(g,[0,.08,.66],[0,.02,.78],.035,'#e8b923',4,.005);quad(g,[-.16,0,-.45],[.16,0,-.45],[.3,0,-.95],[-.3,0,-.95],'#b0532a',1);G.add(solid(g,false));
