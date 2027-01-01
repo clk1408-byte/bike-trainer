@@ -4,10 +4,11 @@
 // (or just {"here":true} from those riding unseen, or running: they are counted and nothing else)
 // and each message is answered: {"riders":[the nearest 10 on this route], "dots":[metres, ...], "go"?: seconds, "ghost"?: {...}}
 // GET /online answers {"online": n}, how many are riding or running now: a number and nothing else.
+// One address may ask only so often (LIMIT in wrangler.jsonc), and a socket that keeps sending too fast is closed.
 // One object holds every route: incoming messages count 20 to 1 on the free plan, and one object stays well inside its daily hours.
 import { DurableObject } from 'cloudflare:workers';
 
-const KEEP = 12e3, NEAR = 10, DOTS = 100, SOCKETS = 300, PER_ADDRESS = 12, SIZE = 600, GAP = 500, START = 50, COUNT = 10e3, GHOST = 500;
+const KEEP = 12e3, NEAR = 10, DOTS = 100, SOCKETS = 300, PER_ADDRESS = 12, SIZE = 600, GAP = 500, HASTY = 30, START = 50, COUNT = 10e3, GHOST = 500;
 const off = env => env.LIVE === 'off';
 const OPEN = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }; // the website asks from another address
 
@@ -18,9 +19,15 @@ export default {
     const count = path === '/online' && request.method === 'GET';
     if (!count && (path !== '/live' || request.headers.get('Upgrade') !== 'websocket')) return new Response('not found', { status: 404 });
     if (count && off(env)) return Response.json({ online: 0 }, { headers: OPEN });
+    if (await tooOften(request, env)) return new Response('too many requests', { status: 429, headers: OPEN });
     return env.ROADS.get(env.ROADS.idFromName('all')).fetch(request);
   }
 };
+
+/* new sockets and counts per address, roughly: Cloudflare counts at each of its sites. Without the counter everyone gets in */
+async function tooOften(request, env) {
+  try { return !(await env.LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || '-' })).success; } catch (e) { return false; }
+}
 
 const number = (v, lo, hi) => { if (typeof v !== 'number' || !Number.isFinite(v)) throw Error('number'); return Math.min(hi, Math.max(lo, v)); };
 const text = (v, n) => Array.from(String(v ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')).slice(0, n).join('');
@@ -34,6 +41,7 @@ const ghostOf = g => g && [1, 2, 3].includes(g.state) ? { state: g.state, left: 
 export class Roads extends DurableObject {
   riders = new Map(); // socket -> {at, rider, ghost}
   starts = new Map(); // route -> {at, d}: a "Start together" countdown
+  hasty = new WeakMap(); // socket -> {at, n}: messages in a row sent too soon after the one before
 
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') {
@@ -49,7 +57,9 @@ export class Roads extends DurableObject {
 
   webSocketMessage(ws, message) {
     if (off(this.env)) { ws.send('{"off":true}'); ws.close(1000, 'off'); this.riders.delete(ws); return; }
-    const now = Date.now(), old = this.riders.get(ws);
+    const now = Date.now(), old = this.riders.get(ws), last = this.hasty.get(ws), n = last && now - last.at < GAP ? last.n + 1 : 0;
+    this.hasty.set(ws, { at: now, n });
+    if (n >= HASTY) { this.riders.delete(ws); ws.close(1008, 'too fast'); return; }
     let me, ghost, go;
     try {
       if (typeof message !== 'string' || message.length > SIZE) throw Error('size');
