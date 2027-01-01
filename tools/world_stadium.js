@@ -177,5 +177,5 @@ const STADIUM=(()=>{
     if(on){h='Lap '+(run.laps+1);t=(run.from===null?'':'This lap '+clock(Math.max(0,a.time-run.from))+'\n')+(run.last?'Last '+clock(run.last)+', best '+clock(run.best)+'\n':'')+km(run.m)+' on the track'}
     else{const v=visits().slice(0,3);h='400 m track';t=v.length?v.map(q=>new Date(q.at).toLocaleDateString([],{day:'numeric',month:'short'})+': '+q.laps+' laps, '+km(q.m)).join('\n'):'Your laps are counted here'}
     if(b.textContent!==h)b.textContent=h;if(s.textContent!==t)s.textContent=t}
-  return{src,at,step,update,but,len:LEN};
+  return{src,at,step,update,but,len:LEN,laps:()=>run&&run.laps||0};
 })();
