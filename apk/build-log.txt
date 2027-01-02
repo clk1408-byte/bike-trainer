@@ -18,7 +18,7 @@ Laps: checked
 Ride record: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 2.0 (build 419)
+version: 2.0 (build 432)
 Rides downloaded when chosen: 14 (66 MB). In the app: champlain
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
@@ -43,5 +43,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 419, "name": "2.0 (build 419)", "size": 6927550, "sha256": "a7316dead80144c478a6880989e0ecff30b937b990dc3c758dd5d4e557752647"}
--rw-r--r-- 1 runner runner 6927550 Jan  2 02:31 ../apk/BikeTrainer.apk
+{"code": 432, "name": "2.0 (build 432)", "size": 6927550, "sha256": "65efa4918e90d346fa3ba5c69c7ec9e39b5e1b243ac968135229ad1ef8613c78"}
+-rw-r--r-- 1 runner runner 6927550 Jan  2 06:11 ../apk/BikeTrainer.apk
