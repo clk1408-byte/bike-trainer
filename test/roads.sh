@@ -53,7 +53,7 @@ tap Set; adb shell input text 243; tap Save
 tap "Free ride"; tap Start; sleep 15; press finish; sleep 4; tap Done
 rides=$(adb shell "ls /data/data/$A/files/rides | wc -l" | tr -d '\r'); [ "$rides" -ge 1 ]; say $? "a ride is recorded in the old app"
 adb install -r -g "$W/small.apk" > /dev/null; say $? "the small app installs over it"
-open; has "243 W"; say $? "the settings are still there"
+open; tap Settings; has "243 W"; say $? "the settings are still there"; open
 [ "$(adb shell "ls /data/data/$A/files/rides | wc -l" | tr -d '\r')" = "$rides" ]; say $? "and so is the recorded ride"
 [ -z "$(roads)" ]; say $? "no ride downloaded yet"
 world; shot 40-ride-downloaded; roads | grep -q "^set-"; say $? "choosing a ride downloads it"

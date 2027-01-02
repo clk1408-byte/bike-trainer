@@ -36,7 +36,7 @@ for p in BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do adb shell pm gr
 [ "$(version)" = versionCode=1 ]; say $? "the old version is installed"
 adb shell am start -n $A/.MainActivity > /dev/null; sleep 6
 see | grep -q "A new version is ready"; say $? "the app asks about the new version when it opens"; shot 29-update-popup; tap Later
-tap Set; adb shell input text 243; tap Save; sleep 2; shot 30-update-home
+down; tap Settings; tap Change; adb shell input keyevent 123 67 67 67; adb shell input text 243; tap Save; sleep 2; shot 30-update-home; adb shell input keyevent BACK; sleep 2
 # a download that is not what was promised is refused
 mv "$W/web/BikeTrainer.apk" "$W/good"; head -c 1000000 "$W/good" > "$W/web/BikeTrainer.apk"
 tap 'Update [(][^"]*'; shot 31-update-allow; tap Continue; sleep 3; what; shot 32-update-android; tap 'Allow from this source'; sleep 1; adb shell input keyevent BACK; sleep 5
@@ -46,8 +46,8 @@ mv "$W/good" "$W/web/BikeTrainer.apk"; tap "Try again"; tap 'Update [(][^"]*'; s
 tap Cancel; sleep 2; tap 'Update [(][^"]*'; sleep 4; tap Update; sleep 15
 [ "$(version)" = versionCode=2 ]; say $? "the new version is installed"
 adb shell cmd statusbar expand-notifications; sleep 2; shot 35-update-done; tap 'GPX Ride World is updated[^"]*'; sleep 5; shot 36-update-opened
-see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
-down; tap Settings; sleep 1; down; tap 'Check for updates|Looking…'; sleep 4
+down; tap Settings; sleep 1; see | grep -q "243 W"; say $? "the settings are still there, and the notification opens the app"
+down; tap 'Check for updates|Looking…'; sleep 4
 see | grep -q "You have the newest version, $(cat android/version.txt) (build 2)"; say $? "nothing newer: it says so"; shot 37-update-newest
 # and the version after that, again with the button: the app is now on the new key
 offer 3; tap 'Check for updates'; sleep 4; tap 'Update [(][^"]*'; sleep 4; what; tap Update; sleep 15
