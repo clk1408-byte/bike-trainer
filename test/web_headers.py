@@ -37,7 +37,8 @@ try:
         else: check("asked again every time: " + path, "max-age=0" in cache and "must-revalidate" in cache, cache)
 
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-proxy-server", "--autoplay-policy=no-user-gesture-required"])
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-proxy-server", "--autoplay-policy=no-user-gesture-required",
+            "--host-resolver-rules=MAP gpxrideworld.com ~NOTFOUND, MAP *.gpxrideworld.com ~NOTFOUND"])   # the real site is never asked: everything comes from here
         errors, refused, asked, sockets, signed = [], [], [], [], []
         def serve(route):   # the real names, answered by wrangler with its own headers
             u = urllib.parse.urlsplit(route.request.url); path = u.path.replace("/bike-trainer/docs", "") or "/"
@@ -54,7 +55,8 @@ try:
             route.fulfill(status=200, body=json.dumps(answer), content_type="application/json", headers={"Access-Control-Allow-Origin": "*"})
         def strava(route):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(route.request.url).query)); asked.append("strava " + q["redirect_uri"])
-            route.fulfill(status=302, headers={"Location": q["redirect_uri"] + "?" + urllib.parse.urlencode({"state": q["state"], "code": "abc", "scope": "read,activity:write"})})
+            back = q["redirect_uri"] + "?" + urllib.parse.urlencode({"state": q["state"], "code": "abc", "scope": "read,activity:write"})
+            route.fulfill(status=200, content_type="text/html", body="<script>location.replace(%s)</script>" % json.dumps(back))   # a 302 here would be followed to the real site
         def roads(ws):
             sockets.append(ws.url)
             ws.on_message(lambda m: ws.send(json.dumps({"riders": [{"id": "abcdef0123", "name": "Bo", "kit": "grey", "key": json.loads(m).get("key", ""), "d": 3010, "v": 5, "lap": 0, "w": 1, "riding": True, "age": 0}], "dots": []} if "key" in m else {})))

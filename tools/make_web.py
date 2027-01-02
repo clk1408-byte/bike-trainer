@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds docs/, the laptop version that GitHub Pages serves: the app's 3D page plus web/ (Bluetooth, ride, setup screen)."""
 import hashlib, json, os, shutil
+import make_pages
 R = os.path.dirname(os.path.abspath(__file__)) + "/../"; OUT = R + "docs/"
 rd = lambda p: open(R + p, encoding="utf-8").read()
 os.makedirs(OUT, exist_ok=True); W = "android/assets/world/"
@@ -76,6 +77,7 @@ open(OUT + ".nojekyll", "w").close()
 # for search engines (not part of the offline copy). Cloudflare serves about.html as /about.
 shutil.copyfile(R + "tools/share.jpg", OUT + "share.jpg")
 open(OUT + "robots.txt", "w").write("User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n" % SITE)
+pages = make_pages.make(R, OUT, SITE, head)   # a page for each route, and "What you need"
 open(OUT + "sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                                     + "".join("<url><loc>%s</loc></url>\n" % (SITE + p) for p in ("", "about")) + "</urlset>\n")
+                                     + "".join("<url><loc>%s</loc></url>\n" % (SITE + p) for p in ["", "about"] + pages) + "</urlset>\n")
 print("docs: %d KB, version %s" % (sum(os.path.getsize(OUT + f) for f in files) // 1024, v))
