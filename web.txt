@@ -1,0 +1,16 @@
+01-02 06:24:09.440  6047  6047 I chromium: [INFO:CONSOLE(482)] "Detail 3 of 7: 12 frames a second was too few", source: https://ride.invalid/index.html (482)
+01-02 06:24:09.441  6047  6047 I chromium: [INFO:CONSOLE(484)] "Frame 84 ms, detail 3 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:24:16.602  6047  6047 I chromium: [INFO:CONSOLE(482)] "Detail 2 of 7: 12 frames a second was too few", source: https://ride.invalid/index.html (482)
+01-02 06:24:27.505  6047  6047 I chromium: [INFO:CONSOLE(482)] "Detail 1 of 7: 12 frames a second was too few", source: https://ride.invalid/index.html (482)
+01-02 06:27:31.501  6047  6047 I chromium: [INFO:CONSOLE(484)] "Frame 74 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:27:33.065  6047  6047 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (7142) crash detected (code -1).
+01-02 06:28:19.862  6047  6047 I chromium: [INFO:CONSOLE(484)] "Frame 78 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:28:50.895  6047  6047 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (7708) crash detected (code -1).
+01-02 06:29:52.887  6047  6047 I chromium: [INFO:CONSOLE(484)] "Frame 77 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:32:17.912  7870  7870 I chromium: [INFO:CONSOLE(484)] "Frame 76 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:33:09.104  7938  7985 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 06:33:09.111  7938  7985 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 06:33:09.129  7870  7870 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (7938) crash detected (code -1).
+01-02 06:34:43.681  8160  8160 I chromium: [INFO:CONSOLE(484)] "Frame 70 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:37:20.720  8160  8160 I chromium: [INFO:CONSOLE(484)] "Frame 74 ms, detail 1 of 7", source: https://ride.invalid/index.html (484)
+01-02 06:38:41.365  8160  8160 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (8240) crash detected (code -1).
