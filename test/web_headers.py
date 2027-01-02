@@ -84,7 +84,8 @@ try:
         until(g, "(e=>e&&!e.hidden&&e.textContent==='Athletes online: 3')(document.getElementById('s-online'))", "athletes online")
         g.click("#s-tb"); until(g, "JSON.parse(App.state()).ready", "Bluetooth trainer connects"); g.click("#s-hb"); until(g, "JSON.parse(App.state()).hr===131", "heart strap"); g.click("#s-close")
         g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", "champlain"); until(g, "document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('champlain')", "a ride's files arrive")
-        g.click("[data-p=start]"); until(g, "JSON.parse(App.state()).tell===true", "says who can see you"); g.click("#tellme [data-p=seen]")
+        g.click("[data-p=start]"); g.click("#you-go")   # a first ride asks about the rider
+        until(g, "JSON.parse(App.state()).tell===true", "says who can see you"); g.click("#tellme [data-p=seen]")
         until(g, "(s=>s.d>12&&s.pals&&s.pals.length===1)(JSON.parse(App.state()))", "rides, with another rider on the road")
         check("open roads socket allowed", sockets == ["wss://live.gpxrideworld.com/live"], sockets)
         g.evaluate("()=>{for(let i=0;i<10;i++)rideWorld.place(.05);rideWorld.render()}"); g.screenshot(path=out + "/headers-ride.png")
@@ -94,7 +95,8 @@ try:
         check("the Pi is reached", any(u.startswith(PI + "/trainer") for u in asked), asked)
         check("the boards answer", g.evaluate("fetch('%s/world',{method:'POST',body:'{}',headers:{'Content-Type':'text/plain'}}).then(r=>r.ok)" % PI))
         g.evaluate("fetch('central-park-music.json').then(r=>r.json())")
-        g.click("#s-sc"); until(g, "location.search===''&&document.getElementById('s-sv')&&document.getElementById('s-sv').textContent==='Connected'", "Strava sign-in there and back")
+        g.click("#s-sc"); g.click("#rq-yes")   # the ride record is asked about first
+        until(g, "location.search===''&&document.getElementById('s-sv')&&document.getElementById('s-sv').textContent==='Connected'", "Strava sign-in there and back")
         check("Strava is told the new address", "strava " + SITE + "/" in asked and any(u.startswith(PI + "/strava") for u in asked), asked)
         g.close()
         # the move: the old address opens the new one and hands everything over, which needs the two windows to talk
