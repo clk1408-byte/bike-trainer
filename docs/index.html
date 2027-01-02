@@ -172,6 +172,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #you .acts,#recq .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}#workout .tick{display:flex;gap:10px;align-items:center}
 @media(max-width:900px){#setup .cols.two{grid-template-columns:minmax(0,1fr)}}
 #setup.running label.run{display:grid}#setup.running .cols.two .ride,#setup.running label.ride{display:none}#setup label.run{display:none}#setup.running #s-prefs label.run{display:grid}
+#view.resting{cursor:none}
 </style></head><body class="app">
 <div id="opening" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><path fill="#1a407e" d="M0 0h1600v900H0z"/><path fill="#24497f" d="M0 330 170 262 905 545 1600 368V900H0z"/><path fill="#183562" d="M0 672 800 505 1600 655V900H0z"/><path fill="#10213c" d="M0 742 775 716 1600 742V900H0z"/><path fill="#e1e8f1" d="M776 716h54C780 721 757 727 757 734c0 10 110 16 230 32 150 20 280 68 340 134H180c170-40 420-58 610-68 90-5 134-14 134-27 0-28-282-34-282-66 0-12 60-19 134-23z"/></svg><img src="splash-name.webp" alt=""></div>
 <script>(()=>{const s=document.getElementById("opening"),t=Date.now();if(/[?&](state|code)=/.test(location.search)){s.remove();return}const q=setInterval(()=>{const ready=window.rideWorld&&document.getElementById('msg').hidden||Date.now()-t>20000;if(ready&&Date.now()-t>1500){clearInterval(q);s.classList.add('off');setTimeout(()=>s.remove(),500)}},80)})()</script>
@@ -204,7 +205,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='7c839c';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='27cbb7';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
@@ -1436,6 +1437,17 @@ const App = (() => {
     log: () => log
   };
 })();
+
+/* The mouse pointer leaves the 3D view after 2 seconds of rest and is back as soon as it moves. Only the view itself hides
+   it, so it stays over buttons, menus and windows. */
+{
+  const view = document.getElementById('view'); let timer = 0, at = '';
+  const wake = e => {
+    const now = e.clientX + ',' + e.clientY; if (e.type === 'pointermove' && now === at) return; at = now;   // a "move" that went nowhere is not one
+    view.classList.remove('resting'); clearTimeout(timer); timer = setTimeout(() => view.classList.add('resting'), 2000);
+  };
+  addEventListener('pointermove', wake, true); addEventListener('pointerdown', wake, true);
+}
 /* The move to gpxrideworld.com. A browser keeps rides and settings per address, so they have to be handed over: this page opens
    move.html on the new one and passes everything across. It stays quiet until the new address really serves the app (moved.json),
    and the old address goes on working, so anyone can move whenever they like and nothing is deleted. */

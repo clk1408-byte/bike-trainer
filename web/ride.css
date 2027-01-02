@@ -72,3 +72,4 @@
 #you .acts,#recq .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}#workout .tick{display:flex;gap:10px;align-items:center}
 @media(max-width:900px){#setup .cols.two{grid-template-columns:minmax(0,1fr)}}
 #setup.running label.run{display:grid}#setup.running .cols.two .ride,#setup.running label.ride{display:none}#setup label.run{display:none}#setup.running #s-prefs label.run{display:grid}
+#view.resting{cursor:none}
