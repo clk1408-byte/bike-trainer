@@ -33,6 +33,8 @@ import ride_history
 BODY, RIDERS = 4_000_000, 100  # devices; Strava counts the people
 AGAIN = 600  # seconds between tries to confirm a notice about one rider, so made-up notices cost Strava little
 TRIES = 30  # sign-ins in 15 minutes, so nobody can use up Strava's allowance with made-up ones
+PASSES, PASS = 200, 300  # one-time passes waiting for the shared history, and the seconds each is good for
+CLOUD = os.environ.get("CLOUD", "https://live.gpxrideworld.com")  # the shared history (live/account.js); changed only by the tests
 SITE = os.environ.get("STRAVA_SITE", "https://www.strava.com")  # changed only by the tests
 
 
@@ -48,6 +50,13 @@ class Strava:
             with open(self.waiting) as f: self.notices = set(json.load(f))
         except (OSError, ValueError, TypeError): self.notices = set()
         self.history = ride_history.History(state)
+        # The shared history in Cloudflare (live/account.js): who has one, and whose must still be erased there
+        self.shared, self.passes = os.path.join(state, "cloud.json"), {}
+        try:
+            with open(self.shared) as f: c = json.load(f)
+        except FileNotFoundError: c = {}
+        self.cloud, self.gone = set(c.get("has", [])), set(c.get("gone", []))
+        self.history.removed = self.erase
         try:
             with open(self.path) as f: self.riders = json.load(f)
         except FileNotFoundError: self.riders = {}
@@ -92,6 +101,32 @@ class Strava:
         if who is not None: who["name"], who["id"] = str((j.get("athlete") or {}).get("firstname", ""))[:40], str((j.get("athlete") or {}).get("id") or "")
         return {"access": str(j["access_token"]), "refresh": str(j["refresh_token"]), "expires": int(j.get("expires_at", 0)), "checked": int(time.time())}
 
+    def keep_cloud(self):
+        with open(os.open(self.shared + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump({"has": sorted(self.cloud), "gone": sorted(self.gone)}, f)
+        os.replace(self.shared + ".new", self.shared)
+
+    def holds(self, a):
+        """Is anything kept about rider a, here or in the shared history? Then a sign-in is kept, so that their record can be deleted."""
+        return a in self.cloud or self.history.has(a)
+
+    def erase(self, a):
+        """Whatever deletes a rider's record here deletes the shared one too: noted, and passed on by process()."""
+        with self.lock:
+            if a not in self.cloud: return
+            self.cloud.discard(a); self.gone.add(a); self.keep_cloud(); self.asked.pop("gone " + a, None)  # told at once
+        self.wake.set()
+
+    def tell(self, a):
+        """Asks the shared history to erase rider a. It checks back with "cloud_gone" before it does."""
+        r = urllib.request.Request(CLOUD + "/account/gone", json.dumps({"athlete": a}).encode(), {"Content-Type": "text/plain", "User-Agent": "ride-server"})
+        try:
+            with urllib.request.urlopen(r, timeout=40) as f: done = json.load(f).get("erased") is True
+        except (OSError, ValueError, AttributeError): return False
+        if done:
+            with self.lock: self.gone.discard(a); self.keep_cloud()
+        return done
+
     def token(self, key):
         with self.lock:
             r = self.riders.get(key)
@@ -127,7 +162,7 @@ class Strava:
         with self.lock:
             r = self.riders.get(key)
             if r is None: return
-            if "athlete" in r and self.history.has(r["athlete"]): r["off"] = True
+            if "athlete" in r and self.holds(r["athlete"]): r["off"] = True
             else: del self.riders[key]
             self.save()
 
@@ -180,6 +215,10 @@ class Strava:
             if "athlete" not in self.riders.get(key, {"athlete": 0}):
                 try: self.athlete(key)
                 except Problem as e: print("Strava ID not noted yet:", e, flush=True)
+        for a in list(self.gone):
+            if now - self.asked.get("gone " + a, -AGAIN) < AGAIN: continue
+            self.asked["gone " + a] = now
+            self.tell(a)
         for a in list(self.notices):
             if now - self.asked.get(a, -AGAIN) < AGAIN: continue
             held = [r.get("athlete") for r in self.riders.values()]
@@ -188,11 +227,22 @@ class Strava:
             if self.confirm(a):
                 with self.lock: self.notices.discard(a); self.keep_notices()
 
+    def cloud_asks(self, j):
+        """What the shared history asks: whose one-time pass this is, and whether a record really is to be erased."""
+        with self.lock:
+            if j.get("do") == "cloud_gone": return {"gone": str(j.get("athlete")) in self.gone}
+            a, until = self.passes.pop(str(j.get("pass")), (None, 0))
+            if not a or until < time.monotonic(): raise Problem("That pass has run out.")
+            erase = a in self.gone  # deleted since, and not yet erased there: it is erased first
+            self.gone.discard(a); self.cloud.add(a); self.keep_cloud()
+            return {"athlete": a, "erase": erase, "rides": self.history.read().get(a, [])}
+
     def handle(self, j):
+        if isinstance(j, dict) and j.get("do") in ("cloud_who", "cloud_gone"): return self.cloud_asks(j)  # from the shared history, not a device
         if not isinstance(j, dict) or not re.fullmatch(r"[0-9a-f]{32}", str(j.get("rider"))): raise ValueError("rider")
         key, do = hashlib.sha256(j["rider"].encode()).hexdigest(), j.get("do")
         off = self.riders.get(key, {}).get("off", False)
-        if off and do in ("upload", "check", "history", "history_off"): raise Problem("Connect Strava first.")
+        if off and do in ("upload", "check", "history", "history_off", "cloud_pass"): raise Problem("Connect Strava first.")
         if do == "info": return {"client": self.config["id"], "connected": key in self.riders and not off, "name": "", "history": True}
         if do == "connect":
             with self.lock:
@@ -208,7 +258,7 @@ class Strava:
                 if a: g["athlete"] = a
                 old = self.riders.get(key, {})
                 was = old.get("athlete")
-                if was not in (None, a) and self.history.has(was) and not any(r.get("athlete") == was for k, r in self.riders.items() if k != key):
+                if was not in (None, a) and self.holds(was) and not any(r.get("athlete") == was for k, r in self.riders.items() if k != key):
                     self.riders["kept-" + was] = dict(old, off=True)  # this device moved to another account: the old record waits too
                 self.riders.pop("kept-" + a, None) if a else None
                 self.riders[key] = g; self.save()
@@ -231,6 +281,14 @@ class Strava:
             self.disconnect(key)
             return {"connected": False}
         if do == "history": return {"saved": self.history.add(self.athlete(key), j.get("rides"))}
+        if do == "cloud_pass":  # proof for the shared history that this device is signed in to this Strava account
+            a = self.athlete(key)
+            with self.lock:
+                now = time.monotonic()
+                self.passes = {k: v for k, v in self.passes.items() if v[1] > now}
+                if len(self.passes) >= PASSES: raise Problem("The Pi is busy. Try again in a few minutes.")
+                p = os.urandom(16).hex(); self.passes[p] = (a, now + PASS)
+            return {"pass": p}
         if do == "history_off":
             with self.lock:
                 a = self.athlete(key)
