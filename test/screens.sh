@@ -59,9 +59,8 @@ for i in 1 2 3 4 5 6 7 8; do dump | grep -q 'content-desc="Connect with Strava"'
 dump | grep -q 'content-desc="Connect with Strava"' || echo "MISSING: Connect with Strava (Settings)" | tee -a shots/result.txt
 shot 9b-settings-strava
 tap Back; tap History; shot 10-history
-tap Back; tap Join; shot 18-group
-# Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
+# Virtual ride. The emulator draws 3D in software, so give it time.
 press world; for i in 1 2 3; do shot 11-world-first-$i; done   # right after "Choose a route": the route list, never a second title
 sleep 30; shot 11-world
 adb shell input tap 540 1440; sleep 85; shot 11-world-chosen   # the first world in the list: nothing loads before this
