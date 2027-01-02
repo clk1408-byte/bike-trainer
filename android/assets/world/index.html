@@ -6699,9 +6699,9 @@ $('ac').textContent=A.cadence<0?'–':A.cadence;$('ah').textContent=A.hr>0?A.hr:
   async function begin(s){
     try{for(const p of await tx('readonly',o=>o.getAll()))addPack(p)}catch(e){console.warn('Saved rides: '+e)}
     if(App.before)await App.before;poll();track.disabled=false; // so a saved or running track can be opened
-    const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),k=have(at)?at:have(s.pick)?s.pick:'champlain';
+    const have=k=>[...$('pick').options].some(o=>o.value===k),at=have(A.key)?A.key:String(A.key||'').replace(/\.\d+$/,''),asked=!A.key&&!A.riding&&have(App.asked)?App.asked:'' /* from a route's page */,k=asked||(have(at)?at:have(s.pick)?s.pick:'champlain');
     /* nothing to carry on with: no world is loaded until one is chosen (the browser tests, which hold the drawing, load at once unless they ask) */
-    if(!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
+    if(!asked&&!A.key&&!A.riding&&(!window.__hold||window.__defer)){const o=k==='athens'&&!A.run?'champlain':k;pick=o;$('pick').value=o;wait=true}
     else try{say('Building the road…');await choose(k,src=>A.key===rkey(src)?A.d:undefined);say('')}catch(e){console.warn(e);await choose('champlain',0);if(e.download)noRide(k,e.download)}
     setInterval(poll,250);
   }
