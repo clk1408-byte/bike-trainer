@@ -772,3 +772,14 @@ const App = (() => {
     log: () => log
   };
 })();
+
+/* The mouse pointer leaves the 3D view after 2 seconds of rest and is back as soon as it moves. Only the view itself hides
+   it, so it stays over buttons, menus and windows. */
+{
+  const view = document.getElementById('view'); let timer = 0, at = '';
+  const wake = e => {
+    const now = e.clientX + ',' + e.clientY; if (e.type === 'pointermove' && now === at) return; at = now;   // a "move" that went nowhere is not one
+    view.classList.remove('resting'); clearTimeout(timer); timer = setTimeout(() => view.classList.add('resting'), 2000);
+  };
+  addEventListener('pointermove', wake, true); addEventListener('pointerdown', wake, true);
+}
