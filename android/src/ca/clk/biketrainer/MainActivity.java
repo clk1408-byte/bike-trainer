@@ -436,6 +436,10 @@ public final class MainActivity extends Activity {
         devices.addView(deviceRow("Heart-rate strap", strap, p.contains("strap_addr") ? "Change" : "Find", v -> pickDevice(false)));
         devices.addView(button("Trouble connecting?", GREY, v -> connectHelp()), matchWrap(dp(8)));
 
+        LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
+        virtual.addView(text(run ? "Run a real route in 3D. Your treadmill sets the speed." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
+        virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
+
         // Strava: connected or not, and the button. What is sent is chosen in Settings
         LinearLayout sc = card(col, "Strava");
         boolean linked = Strava.connected(this);
@@ -445,10 +449,6 @@ public final class MainActivity extends Activity {
             sc.addView(connectButton(v -> connectStrava()), connectSize());
             sc.addView(button("Privacy", GREY, v -> showAbout()), matchWrap(dp(4)));
         }
-
-        LinearLayout virtual = card(col, run ? "Virtual run" : "Virtual ride");
-        virtual.addView(text(run ? "Run a real route in 3D. Your treadmill sets the speed." : "Ride a real route in 3D. The trainer follows the hills.", 15, DIM, false));
-        virtual.addView(button("Choose a route", GREEN, v -> { showWorld(); world.chooseWorld(); }), matchWrap(dp(10)));
 
         TextView h = text("WORKOUTS", 13, DIM, true);
         h.setPadding(0, dp(20), 0, 0);

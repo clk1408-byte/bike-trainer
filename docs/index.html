@@ -84,7 +84,7 @@ body.app{-webkit-user-select:none;user-select:none}
 #worlds .in{max-width:1180px;margin:auto;display:flex;flex-direction:column;gap:12px}#worlds header{display:flex;justify-content:space-between;align-items:center;gap:12px}#worlds h2{margin:0;font-size:28px;font-weight:800}
 #worlds p{margin:0;font-size:14px;color:#b4c0cc}#worlds button{background:transparent;color:#f2f5f8;border:1px solid #44566a}
 #worlds .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#worlds .chips[hidden]{display:none}#worlds .chips>span{width:46px;font-size:14px;color:#b4c0cc}#worlds .chips button{border-radius:22px;font-size:14px;padding:0 11px}#worlds .chips button[aria-pressed=true]{background:#8cc4ff;color:#0f1720}
-#worlds .top{display:flex;gap:8px}#worlds #w-badges{display:flex;align-items:center;gap:7px}#worlds .card{position:relative}#worlds .card>.badge{position:absolute;right:10px;top:10px}
+#worlds .top{display:flex;gap:8px;flex:none}#worlds header h2{min-width:0}#worlds #w-badges{display:flex;align-items:center;gap:7px}#worlds .card{position:relative}#worlds .card>.badge{position:absolute;right:10px;top:10px}
 #worlds .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
 #worlds .card{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#1a2533;border:2px solid #2a3a4d}#worlds .card[aria-current=true]{border-color:#8cc4ff}
 #worlds .card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}#worlds .card .b{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;width:100%;box-sizing:border-box;flex:1}
@@ -204,7 +204,7 @@ body.app{-webkit-user-select:none;user-select:none}
  </div>
  <div id="prof"><canvas></canvas><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Position on the route"><i></i></div>
 </div>
-<script>window.LAPTOP=1;window.BUILD='2cbada';window.VERSION='2.0';
+<script>window.LAPTOP=1;window.BUILD='d04196';window.VERSION='2.0';
 /* The ride itself, without screen or Bluetooth: the same rules as the Android app's Fec, Smart, Plan, Erg, World,
    Ride and FitWriter classes, so both feel the same. test/web_core.js compares them with the Java versions. */
 'use strict';
