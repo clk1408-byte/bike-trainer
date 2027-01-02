@@ -1,20 +1,25 @@
+Note: android/src/ca/clk/biketrainer/Roads.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
 Trainer messages: 19 checks passed
 Other trainers: 38 checks passed
+Downloaded rides: 26 checks passed
 App core: 96 checks passed
 Strava file: all checks passed
 Virtual ride file: all checks passed
-Ride versions: amsterdam 1, bolivia 1, central-park 1, champlain 2, frank-kenny 1, moraine 1, parkway 2, pollenca 1, rushmore 1, tremblant 3, villeneuve 1
-Group ride server: 137 checks passed
+Ride versions: amsterdam 1, bolivia 1, central-park 1, champlain 2, dubai 1, frank-kenny 1, mexico-city 1, moraine 1, paris 1, parkway 2, pollenca 1, rushmore 1, tremblant 3, villeneuve 1
+Rides downloaded when chosen: 14 (66 MB). In the app: champlain
+Group ride server: 140 checks passed
 Strava notice put off: The Pi can't reach Strava right now.
 Strava on the Pi: 72 checks passed
-Laptop core: 62830 checks passed, same as the Android app
+Laptop core: 116834 checks passed, same as the Android app
 Ghost left far behind in a group: still beaten
 Lap summaries: checked
 Laps: checked
 Ride record: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 2.0 (build 370)
+version: 2.0 (build 414)
+Rides downloaded when chosen: 14 (66 MB). In the app: champlain
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 WARNING: A restricted method in java.lang.System has been called
@@ -38,5 +43,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 370, "name": "2.0 (build 370)", "size": 59603076, "sha256": "b1a7dd5599d507296f931e06ba7ab04455fbd236121232e55b572c01c86f1f3b"}
--rw-r--r-- 1 runner runner 59603076 Jan  1 01:01 ../apk/BikeTrainer.apk
+{"code": 414, "name": "2.0 (build 414)", "size": 6927550, "sha256": "4a337927ae12b26d8d4b221212297aa7f104492e1933994055837f0c2aa847bc"}
+-rw-r--r-- 1 runner runner 6927550 Jan  2 02:03 ../apk/BikeTrainer.apk
