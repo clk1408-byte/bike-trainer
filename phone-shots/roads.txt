@@ -1,0 +1,18 @@
+app with every ride: 59598980 bytes, app now: 6927550 bytes
+  ok    the app is under 8 MB
+  https://gpxrideworld.com/ has 34 of 43 files as listed
+  https://raw.githubusercontent.com/clk1408-byte/bike-trainer/794cd5c52d5e58164608a875b248059b4bef00b4/android/assets/world/ has 43 of 43 files as listed
+  ok    GitHub has every file of this build
+  ok    a ride is recorded in the old app
+  ok    the small app installs over it
+  ok    the settings are still there
+  ok    and so is the recorded ride
+  ok    no ride downloaded yet
+  ok    choosing a ride downloads it
+  downloaded: set-dubai
+  ok    without internet the downloaded ride opens
+  ok    and can be ridden
+  ok    without internet a ride that isn't there says so
+  ok    try again downloads it
+  ok    download all rides
+  ok    every ride is noted as complete
