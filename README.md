@@ -26,6 +26,7 @@ https://gpxrideworld.com/ in Chrome or Edge on a computer with Bluetooth (Safari
 - `Erg.java`: eases the load in after a start or pause, and backs off if cadence collapses.
 - `RideService.java`: connections, workout clock and recording, one line per second.
 - `World.java`: speed and position on a virtual route, from watts and hills. It runs in the service, so a ride goes on with the screen off.
+- `Roads.java`: the app carries one ride; the others are downloaded when first chosen, checked against the list `android/pack_rides.py` writes at build time, and kept in `files/roads`.
 - `WorldView.java` + `assets/world/`: the 3D view (three.js, no internet). It draws; the service decides. `tools/make_world.py` puts the page together from `tools/world_page.html` and the parts it names (`tools/world_*.js`), without changing them; `tools/world_look.js` holds the textures (all drawn in code), trees, roadside and the lookout.
 - `tools/world_airfield.js`: the aviation museum, the airfield and biplanes past the far turning place of the parkway.
 - `tools/world_places.js`: the lookouts, rock cut, railway crossing and the riders' outfits.
@@ -91,13 +92,13 @@ An older Pi needs the newer server: run the first two commands above again. Stra
 To take it off the internet: `sudo tailscale funnel --https=8443 off`. To remove it: `sudo systemctl disable --now ride-server`.
 
 ### Strava uploads
-A web page or a public app can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`gpxrideworld.com`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. After that, anyone with the app connects by signing in to Strava: on the phone Settings, Connect Strava; on the laptop Setup, Strava, Connect. No group and no key to type. The Pi has to be on when someone connects or uploads. It keeps each rider's permission and first name; rides are not kept. Strava limits how many people can connect. A phone can use its own Strava app instead ("Use my own Strava key instead").
+A web page or a public app can't keep a Strava app's secret, so the Pi keeps it and passes each ride on (`server/ride_strava.py`). On strava.com/settings/api, set the Authorization Callback Domain to the site's domain (`gpxrideworld.com`). Then, on the Pi: `sudo bash install.sh strava` and answer three questions. After that, anyone with the app connects by signing in to Strava: on the phone Settings, Connect with Strava; on the laptop Setup, Strava, Connect with Strava. No group and no key to type. The Pi has to be on when someone connects or uploads. It keeps each rider's permission and first name; rides are not kept. Strava limits how many people can connect. A phone can use its own Strava app instead ("Use my own Strava key instead").
 
 ## Trainer list
 When a ride ends, finished or not, the app sends one anonymous line to the Pi: trainer model (serial number and owner's name removed), what it sent (watts, cadence, speed), whether it took resistance, minutes, dropouts, kind of device and app version. A connection that fails is reported too, with the step that failed. No names, and riders can turn it off in Settings. It works without joining a group. Read it on the Pi with `sudo cat /var/lib/private/ride-server/trainers.log`.
 
 ## Licence
-The code is under the [GNU AGPL 3.0](LICENSE): use it and change it, and keep any version you share or run as a service open in the same way. It covers the code only. Sounds, map and height data, pictures and the likenesses of real people keep their own terms (see `credits/`).
+The code is under the [GNU AGPL 3.0](LICENSE): use it and change it, and keep any version you share or run as a service open in the same way. It covers the code only. Sounds, map and height data, pictures and the likenesses of real people keep their own terms (see `credits/`). The "Connect with Strava" button is Strava's own artwork and trademark, used under its [brand guidelines](https://developers.strava.com/guidelines/).
 
 ## Credits
 - Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright) (`assets/world/*-map.json`).

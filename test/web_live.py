@@ -27,6 +27,29 @@ def until(g, js, t=90000):
     try: g.wait_for_function("(a=>%s)(JSON.parse(App.state()))" % js, timeout=t)
     except Exception: raise AssertionError("never %s: %s" % (js, {k: v for k, v in state(g).items() if k in ("riding", "d", "v", "message", "pals", "group", "together", "count", "tell", "ghost")})) from None
 PAGE_CLOCK = "window.Worker=function(){throw Error('the page keeps the time')}"   # as in web_together.py
+def hook(method, q="", body=None):
+    try:
+        with local.open(urllib.request.Request("http://127.0.0.1:%d/strava-hook%s" % (PORT, q), body, method=method), timeout=5) as r: return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e: return e.code, None
+def strava_notices():
+    """Strava's notices come to the Worker, which passes those about an athlete on to the real ride server."""
+    T = tempfile.mkdtemp(); os.makedirs(T + "/c"); os.makedirs(T + "/s"); json.dump({"id": "1", "secret": "s3cret" * 5, "group": "G"}, open(T + "/c/strava", "w"))
+    json.dump({"k": {"access": "a", "refresh": "r", "expires": 0, "athlete": "42"}}, open(T + "/s/strava.json", "w"))
+    sys.path.insert(0, here + "/../server"); import ride_strava
+    pi = subprocess.Popen([sys.executable, here + "/../server/ride_server.py", "18788"], stdout=subprocess.PIPE, env=dict(os.environ, CREDENTIALS_DIRECTORY=T + "/c", STATE_DIRECTORY=T + "/s", STRAVA_SITE="http://127.0.0.1:1"))
+    pi.stdout.readline(); w = worker("--var", "HOOK:http://127.0.0.1:18788/strava-hook", "--var", "LIVE:off")
+    try:
+        q = "?hub.mode=subscribe&hub.challenge=abc&hub.verify_token="
+        check("Strava's proof is passed on, riding off or not", hook("GET", q + ride_strava.hook_token("s3cret" * 5)) == (200, {"hub.challenge": "abc"}))
+        check("a wrong proof is refused", hook("GET", q + "guess")[0] == 403)
+        gone = {"object_type": "athlete", "updates": {"authorized": "false"}, "owner_id": 42}
+        check("news of activities is dropped", hook("POST", body=json.dumps(dict(gone, object_type="activity")).encode()) == (200, {}) and not os.path.exists(T + "/s/notices.json"))
+        check("a notice reaches the ride server", hook("POST", body=json.dumps(gone).encode()) == (200, {}) and json.load(open(T + "/s/notices.json")) == ["42"])
+        check("nonsense is refused", hook("POST", body=b"{")[0] == 400)
+        pi.kill(); pi.wait(); check("ride server off: Strava is told to try again", hook("POST", body=json.dumps(gone).encode())[0] == 502)
+    finally: pi.kill(); stop(w)
+
+strava_notices()
 w = worker()
 try:
     if shutil.which("javac"):   # the phone's own WebSocket, against the same Worker
@@ -36,14 +59,14 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-proxy-server"]); bad = []
         def rider(name, query="", watts=0, choose=True):
-            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=%d;window.__live='%s'" % (watts, WS)); c.add_init_script(PAGE_CLOCK)
+            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script("try{if(!localStorage['biketrainer.settings'])localStorage['biketrainer.settings']='{\"mine\":true}'}catch(e){}"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=%d;window.__live='%s'" % (watts, WS)); c.add_init_script(PAGE_CLOCK)
             g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/%s" % (srv.server_port, query)); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
-            g.fill("#s-name", name); g.press("#s-name", "Tab")
+            g.click("#s-set"); g.fill("#s-name", name); g.press("#s-name", "Tab"); g.click("#s-back2")
             if choose:
                 g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
                 g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", "parkway"); g.wait_for_function("document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('parkway')", timeout=180000); g.wait_for_timeout(500); g.evaluate("rideWorld.seek(3000)")
             return g
-        eye = rider("Eye", choose=False); check("home page: the group is gone", eye.is_visible("#s-open") and not eye.is_visible("#s-grp")); check("nobody on, nothing said", not eye.is_visible("#s-online") and online() == 0)
+        eye = rider("Eye", choose=False); eye.click("#s-set"); check("home page: the group is gone", eye.is_visible("#s-open") and not eye.is_visible("#s-grp")); eye.click("#s-back2"); check("nobody on, nothing said", not eye.is_visible("#s-online") and online() == 0)
         ann, bob = rider("Ann", "?ghost"), rider("Bob")
         for g in (ann, bob): g.click("[data-p=start]")
         for g in (ann, bob): until(g, "a.tell===true", 20000)

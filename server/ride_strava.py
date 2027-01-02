@@ -10,7 +10,8 @@ and when Strava lets us know the app was removed there. Disconnecting keeps the 
 marked "off", which no upload or record request can use. It stays so "Delete my data" still works.
 
 Strava lets us know in two ways, and the Pi doesn't ask it otherwise:
-- its notice (a webhook) to /strava-hook, registered by install.sh: python3 ride_strava.py register https://<this Pi>:8443/strava-hook
+- its notice (a webhook), registered by install.sh: python3 ride_strava.py register <config> https://live.gpxrideworld.com/strava-hook
+  Strava refuses an address on port 8443 ("PushSubscription, bad, request"), so the Worker there passes it on to /strava-hook here.
   The notice isn't signed, so one renewal of the rider's pass confirms it before anything is deleted (confirm);
 - a refusal of the rider's pass during normal use, such as an upload."""
 import base64
@@ -270,15 +271,19 @@ def register(config, url):
     """Asks Strava to send its notices to url. An app has one address, so another one is replaced. Returns what happened."""
     s = Strava.__new__(Strava)  # only for talking to Strava: no files are touched
     key = {"client_id": config["id"], "client_secret": config["secret"]}
+    token = hook_token(config["secret"])
+    def refused(what, status, said):  # all of Strava's answer, with our secrets taken out in case it repeats them
+        return Problem("%s (%d): %s" % (what, status, json.dumps(said, ensure_ascii=False).replace(config["secret"], "<secret>").replace(token, "<token>")[:2000]))
     status, got = s.call("/api/v3/push_subscriptions?" + urllib.parse.urlencode(key))
-    if status != 200: raise Problem("Strava didn't show the notice address (%d)." % status)
+    if status != 200: raise refused("Strava didn't show the notice address", status, got)
     for old in got if isinstance(got, list) else []:
         if old.get("callback_url") == url: return "Strava already sends its notices here."
         r = urllib.request.Request(SITE + "/api/v3/push_subscriptions/%d?%s" % (int(old["id"]), urllib.parse.urlencode(key)), method="DELETE")
         try: urllib.request.urlopen(r, timeout=40).close()
+        except urllib.error.HTTPError as e: raise refused("The old notice address couldn't be removed", e.code, e.read(5000).decode("utf-8", "replace"))
         except OSError: raise Problem("The old notice address couldn't be removed.")
-    status, got = s.call("/api/v3/push_subscriptions", urllib.parse.urlencode(dict(key, callback_url=url, verify_token=hook_token(config["secret"]))).encode())
-    if status not in (200, 201): raise Problem("Strava didn't accept the notice address (%d): %s" % (status, json.dumps(got)[:300]))
+    status, got = s.call("/api/v3/push_subscriptions", urllib.parse.urlencode(dict(key, callback_url=url, verify_token=token)).encode())
+    if status not in (200, 201): raise refused("Strava didn't accept the notice address", status, got)
     return "Strava will send its notices to " + url
 
 

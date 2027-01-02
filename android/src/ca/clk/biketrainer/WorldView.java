@@ -3,6 +3,7 @@ package ca.clk.biketrainer;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -21,12 +22,18 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The 3D world: a page stored in the app (assets/world), with no internet access.
@@ -35,12 +42,13 @@ import java.util.Locale;
 @SuppressLint({"SetJavaScriptEnabled", "ViewConstructor"})
 final class WorldView extends WebView {
     static final int PICK_FILE = 7;
-    private static final String HOST = "ride.invalid"; // never leaves the phone: every request is answered below
+    static final String HOST = "ride.invalid"; // never leaves the phone: every request is answered below
 
     private final MainActivity activity;
     World route;                          // the route shown, ready for Start
     private volatile String state = "{}";
     private int asked;                    // how often the world picker was asked for
+    private int badges;                   // and the badge page, over it
     private ValueCallback<Uri[]> picking;
     private boolean dead;
 
@@ -62,7 +70,13 @@ final class WorldView extends WebView {
                 String name = u.getLastPathSegment();
                 if (HOST.equals(u.getHost()) && name != null) {
                     try {
-                        InputStream in = activity.getAssets().open("world/" + name);
+                        InputStream in;
+                        Roads roads = roads(activity);
+                        if (roads.listed(name)) { // a downloaded ride
+                            File f = roads.file(name);
+                            if (f == null) throw new IOException("not downloaded");
+                            in = new FileInputStream(f);
+                        } else in = activity.getAssets().open("world/" + name);
                         String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : name.endsWith(".jpg") ? "image/jpeg" : "application/json";
                         return new WebResourceResponse(type, "utf-8", in);
                     } catch (IOException ignored) { }
@@ -119,12 +133,18 @@ final class WorldView extends WebView {
     }
 
     private boolean trying, tryNext; // "Try it": waiting for a world to be picked, and then for its road
+    private World before;            // the route that was on the screen when it was picked
 
     /** "Choose a route": the page opens its picker of worlds. */
     void chooseWorld() { asked++; refresh(); }
 
+    /** "See all badges": the picker, with the badge page open over it. */
+    void showBadges() { badges++; chooseWorld(); }
+
     /** "Try it": the same picker, and the ride starts on the world picked. */
-    void tryOut() { trying = true; tryNext = false; chooseWorld(); }
+    void tryOut() { tryNextPick(); chooseWorld(); }
+    /** The next world picked is for a practice ride. */
+    void tryNextPick() { trying = true; tryNext = false; }
 
     void forgetTry() { trying = tryNext = false; }
 
@@ -136,9 +156,10 @@ final class WorldView extends WebView {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             boolean run = riding ? s.run : Store.running(getContext());
             j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
-            j.put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
+            j.put("badges", badges).put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext()))
+                    .put("easy", Store.easy5k(getContext())).put("easySet", Store.prefs(getContext()).contains("easy5k") || Store.prefs(getContext()).contains("run5k")));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
-                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("board", Board.now);
+                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("practice", RideService.practice).put("runner", Store.prefs(getContext()).getString("runner", "")).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("pacers", Store.prefs(getContext()).getBoolean("pacer", true)).put("board", Board.now);
             if (s != null && s.untold()) j.put("tell", true);
             if (s != null && s.group != null && (s.group.live || !s.group.link.isEmpty())) {
                 if (s.group.live) {
@@ -198,6 +219,12 @@ final class WorldView extends WebView {
                             .put("title", t[0]).put("text", t[1]).put("field", field));
                 }
                 if (s.world != null && s.race()) j.put("finish", s.finishAt);
+                if (s.world != null && s.run && s.chaser.state != Chaser.REST) {
+                    Chaser c = s.chaser;
+                    String[] t = c.text();
+                    j.put("ghost", new JSONObject().put("runner", true).put("state", c.state).put("d", c.d(s.world)).put("lap", c.laps(s.world)).put("v", moving ? c.v : 0).put("w", 1)
+                            .put("left", c.left).put("won", c.won).put("title", t[0]).put("text", t[1]));
+                }
                 if (s.world != null && s.ghost.state != Ghost.REST) {
                     String[] t = s.ghost.text(s.world);
                     j.put("ghost", new JSONObject().put("state", s.ghost.state).put("d", s.ghost.d()).put("v", s.ghost.v()).put("w", s.ghost.watts)
@@ -214,13 +241,36 @@ final class WorldView extends WebView {
     private final class Bridge {
         @JavascriptInterface public String state() { return state; }
 
+        @JavascriptInterface public String rides() { return RideRecord.forBadges(getContext(), null); }
+
         @JavascriptInterface public void press(String what) { ui(() -> activity.worldPress(what)); }
+
+        /** The page wants to open a ride: see Roads.need. */
+        @JavascriptInterface public String need(String ride, boolean start) { return roads(activity).need(ride, start); }
+
+        @JavascriptInterface public void stopDownload() { roads(activity).cancel(); }
+
+        /** For the picker: the megabytes each ride not yet on the phone needs. */
+        @JavascriptInterface public String toDownload() {
+            JSONObject j = new JSONObject();
+            try {
+                for (Map.Entry<String, Long> r : roads(activity).wanted().entrySet()) j.put(r.getKey(), Math.max(1, Math.round(r.getValue() / 1e6)));
+            } catch (Exception e) {
+                DiagLog.add("Rides: " + e);
+            }
+            return j.toString();
+        }
+
+        /** The world picked for "Try it" could not be downloaded: the next one picked is tried instead. */
+        @JavascriptInterface public void missed() { ui(() -> {
+            if (tryNext) { tryNext = false; trying = true; route = before; }
+        }); }
 
         /** A world was picked; "same" when it is the one already on the screen. */
         @JavascriptInterface public void chosen(boolean same) { ui(() -> {
             if (!trying) return;
             trying = false;
-            if (same && route != null) activity.startPractice(); else { route = null; tryNext = true; }
+            if (same && route != null) activity.startPractice(); else { before = route; route = null; tryNext = true; }
         }); }
 
         @JavascriptInterface public void seek(double d) { ui(() -> {
@@ -252,7 +302,7 @@ final class WorldView extends WebView {
         }
 
         /** A choice made in the road view's own menu. */
-        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what) || "race".equals(what) || "ghost".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
+        @JavascriptInterface public void option(String what, boolean on) { if ("draft".equals(what) || "photos".equals(what) || "race".equals(what) || "ghost".equals(what) || "pacer".equals(what)) Store.prefs(getContext()).edit().putBoolean(what, on).apply(); }
 
         @JavascriptInterface public void board(String key) { ui(() -> { if (route != null && route.key.equals(key)) Board.look(getContext(), route); }); }
 
@@ -274,6 +324,29 @@ final class WorldView extends WebView {
         }
 
         private void ui(Runnable r) { post(() -> { if (!dead) r.run(); }); }
+    }
+
+    private static Roads roads;
+
+    /** The downloaded rides, in files/roads. One for the whole app, so a download goes on when the screen changes. */
+    static synchronized Roads roads(Context any) {
+        if (roads == null) {
+            Context c = any.getApplicationContext();
+            File dir = new File(c.getFilesDir(), "roads");
+            try {
+                try (Reader list = new InputStreamReader(c.getAssets().open("world/rides.txt"), StandardCharsets.UTF_8)) {
+                    roads = new Roads(dir, list);
+                }
+                roads.riding = () -> {
+                    RideService s = RideService.instance;
+                    return s != null && s.phase != RideService.Phase.IDLE;
+                };
+            } catch (IOException e) {
+                DiagLog.add("Rides: " + e);
+                try { roads = new Roads(dir, null); } catch (IOException x) { throw new IllegalStateException(x); }
+            }
+        }
+        return roads;
     }
 
     private static float[] floats(JSONArray a) throws Exception {

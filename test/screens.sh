@@ -43,8 +43,8 @@ adb install -r -g apk/BikeTrainer.apk
 adb logcat -c
 adb shell am start -n $A/.MainActivity --ez demo true; sleep 5
 shot 1-home
-adb shell input swipe 500 1700 500 700 600; sleep 2; shot 1b-home-lower; adb shell input swipe 500 700 500 2100 150; sleep 2   # "Try it" sits under "Choose a route"
-tap Set; adb shell input text 250; tap Save
+adb shell input swipe 500 1700 500 700 600; sleep 2; shot 1b-home-lower; adb shell input swipe 500 700 500 2100 150; sleep 2   # the rest of the home screen
+tap Settings; tap Change; adb shell input keyevent 123 67 67 67; adb shell input text 250; tap Save; tap Back
 tap "Tempo 4 x 8 min"; shot 2-workout
 tap Start; sleep 12; shot 3-warmup
 press skip; sleep 14; press harder; sleep 3; shot 4-interval
@@ -54,10 +54,13 @@ tap Done; tap "FTP test 20 min"; shot 7-ftp
 tap Start; for i in 1 2 3 4 5 6 7 8; do press skip; done; sleep 8; shot 8-free
 press finish; sleep 3
 tap Done; tap Settings; shot 9-settings
+# Strava's own "Connect with Strava" button: scrolls until it is on the screen
+for i in 1 2 3 4 5 6 7 8; do dump | grep -q 'content-desc="Connect with Strava"' && break; adb shell input swipe 500 1700 500 1100 400; sleep 1; done
+dump | grep -q 'content-desc="Connect with Strava"' || echo "MISSING: Connect with Strava (Settings)" | tee -a shots/result.txt
+shot 9b-settings-strava
 tap Back; tap History; shot 10-history
-tap Back; tap Join; shot 18-group
-# Virtual ride. The emulator draws 3D in software, so give it time.
 tap Back
+# Virtual ride. The emulator draws 3D in software, so give it time.
 press world; for i in 1 2 3; do shot 11-world-first-$i; done   # right after "Choose a route": the route list, never a second title
 sleep 30; shot 11-world
 adb shell input tap 540 1440; sleep 85; shot 11-world-chosen   # the first world in the list: nothing loads before this
@@ -84,7 +87,7 @@ tap Continue; sleep 75; shot 21-continued
 press finish; sleep 4; tap Done; tap Settings
 # "Try it", with the app opened normally: a world to choose, a practice ride on it, and nothing saved
 adb shell am force-stop $A; sleep 2; adb shell am start -n $A/.MainActivity; sleep 6
-tap "Try it"; sleep 30; shot 22-try-choose
+tap "Choose a route"; sleep 30; choose "Try it without a trainer"; shot 22-try-choose
 adb shell input tap 540 1440; sleep 100; shot 23-try-riding
 back; shot 24-try-leave; expect "Leave the ride?" "Try it"; choose "Keep riding"
 # "Try it" has its own Back button on the road: it asks too, and Leave goes to the worlds

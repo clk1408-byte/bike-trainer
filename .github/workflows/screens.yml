@@ -3,7 +3,7 @@ name: Check screens
 on:
   workflow_dispatch:
   push:
-    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh', 'test/update.sh', 'test/throwaway_key.sh', 'android/build.sh', 'android/res/**', 'android/AndroidManifest.xml']
+    paths: ['android/src/**', 'android/assets/**', '.github/workflows/screens.yml', 'test/screens.sh', 'test/update.sh', 'test/roads.sh', 'android/pack_rides.py', 'test/throwaway_key.sh', 'android/build.sh', 'android/res/**', 'android/AndroidManifest.xml']
 permissions:
   contents: write
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: . test/throwaway_key.sh && bash android/build.sh
@@ -35,6 +35,9 @@ jobs:
       - name: Ride with the simulated trainer
         if: ${{ !cancelled() }}
         run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/screens.sh
+      - name: Rides downloaded when chosen, and the upgrade from the app that carried them
+        if: ${{ !cancelled() }}
+        run: PATH=$PATH:$ANDROID_HOME/platform-tools bash test/roads.sh
       - name: Keep the pictures with this run
         if: always() && github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v4

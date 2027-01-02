@@ -10,7 +10,7 @@ const WEEKEND=(()=>{
   const HEX=['#20242a','#3a3f46','#8d9296','#d9dcdc','#f3f2ec','#b8242c','#1f5fa0','#2f8f8b','#e2683c','#e7b93c','#4f9a58','#6a4c93','#e88fb0','#c8e022','#ff7a1a','#17305c', // 0 to 15: clothes
     '#d9a47e','#8a5a3c','#f0c8a4','#b07a52', // 16 to 19: skin
     '#2a1d16','#5b3a22','#a87f42','#8d8d8a', // 20 to 23: hair
-    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8']; // 24 on: tyres, metal, the chair, the trailer, dogs
+    '#141517','#5d6266','#c9ced1','#1d6b62','#2b2f35','#f6d21f','#6b4a34','#d8cfbf','#1f4f4a','#cfd6d8','#1e9be8','#8d6a59']; // 24 on: tyres, metal, the chair, the trailer, dogs
   const TOPS=[4,5,6,7,8,9,10,11,12,3,0,15],JERSEY=[5,6,8,9,13,14,7,4,0,11,12],LEGS=[0,1,15,2,30,31],HATS=[4,0,5,6,9,3,13];
   const pal={value:HEX.map(h=>{const c=C(h);return new T.Vector3(c.r,c.g,c.b)})};
   /* ---- shapes. A part has a colour slot (0 shirt, 1 trousers, 2 skin, 3 hat or hair, 10 and up: fixed) and may hang from two joints, hip and knee, that turn as the person moves ---- */
@@ -83,9 +83,11 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
   /* the two turning places: the one by the barrier near the start (east), and the far one. The ride starts just past the east one, so east to west runs on over the end of the lap */
   const EW=()=>{const[a,b]=R.fine;return a[0]>b[0]?[a,b]:[b,a]},wrap=d=>((d%R.len)+R.len)%R.len;
   const H=()=>{const[E,W]=EW();return wrap(W[0]-E[1])},rnd=(a,b)=>a+Math.random()*(b-a),pick=l=>l[Math.random()*l.length|0];
-  function fill(){people=[];const me=mine(),n=mode==='busy'?.65:.3,L=H(),put=(k,s,dir,o,v,x={})=>{const bike='road city kid tow'.includes(k),p={k,s:clamp(s,2,L-2),dir,o,o0:o,v,top:v,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,turn:0,k1:1,size:k==='dog'?rnd(.75,1.15):k==='kid'?rnd(.88,1.12):rnd(.94,1.05),
+  function fill(){people=[];const me=mine(),n=(mode==='busy'?.65:.3)*(R.mex?1.6:R.paris?1.25:1),L=H(),put=(k,s,dir,o,v,x={})=>{const bike='road city kid tow'.includes(k),p={k,s:clamp(s,2,L-2),dir,o,o0:o,v,top:v,run:rnd(0,TAU),spin:rnd(0,TAU),yaw:null,turn:0,k1:1,size:k==='dog'?rnd(.75,1.15):k==='kid'?rnd(.88,1.12):rnd(.94,1.05),
         pal:[pick(k==='road'||k==='run'?JERSEY:TOPS),k==='dog'?pick([30,31,20,4]):pick(k==='road'?[0,0,15,1]:LEGS),pick([16,17,18,18,19]),bike||k==='skate'?pick(HATS):pick([20,21,22,23,20,4,5])],ph:rnd(0,TAU),...x};if(p.s-me[0]<16&&p.s-me[0]>-16)p.s=clamp(p.s+36*Math.sign(p.s-me[0]||1),2,L-2);people.push(p);return p},
       each=(per,f)=>{for(let i=Math.round(per*L/1000*n);i>0;i--)f(rnd(0,L),Math.random()<.5?1:-1)};
+    if(R.palm){ // the boardwalk early on a hot morning: a few runners and walkers, each on their own side of the deck
+      each(4,(s,d)=>put('run',s,d,rnd(1.6,2.4),rnd(2.4,3.4)));each(.8,(s,d)=>{const v=rnd(2.4,3);put('run',s,d,1.7,v);put('run',s-d*.3,d,2.5,v)});each(2,(s,d)=>put(Math.random()<.5?'walk':'walk2',s,d,rnd(2,2.6),rnd(1.15,1.45)));return}
     each(9,(s,d)=>put('city',s,d,rnd(1.9,3),rnd(4.4,6.2)));
     each(6,(s,d)=>put('road',s,d,rnd(1,1.9),rnd(7.2,9.6)));
     each(1.2,(s,d)=>{const v=rnd(7.5,9),n=3+Math.random()*3|0,c=pick(JERSEY);for(let i=0;i<n;i++){const p=put('road',s-d*(i>>1)*2.7,d,i%2?1:1.9,v);if(Math.random()<.6)p.pal[0]=c}});
@@ -106,7 +108,7 @@ void limb(inout vec3 p,float w){if(jp.z>1.5){spin(p,ja.xy,iRun.x,w);return;}if(j
     for(const p of people){if(Math.abs(p.s-ms)<70)close.push(p);else p.fine=false}
     /* only who the camera can see is drawn. Full detail for the nearest of them; who has it keeps it a little longer, so nobody flickers */
     cam.getWorldDirection(look0);
-    {let left=FINE;for(const[,p]of close.map(p=>[(p.seen===false?500:0)+Math.abs(p.s-ms)-(p.fine?3:0),p]).sort((a,b)=>a[0]-b[0])){const c=kinds[p.k][0].userData.cost;p.fine=p.seen!==false&&left>=c;if(p.fine)left-=c}}
+    {let left=R.mex?1800:FINE;for(const[,p]of close.map(p=>[(p.seen===false?500:0)+Math.abs(p.s-ms)-(p.fine?3:0),p]).sort((a,b)=>a[0]-b[0])){const c=kinds[p.k][0].userData.cost;p.fine=p.seen!==false&&left>=c;if(p.fine)left-=c}}
     for(const p of people){const e=p.s-ms,near=Math.abs(e)<70;let o=p.o0,v=p.top;
       if(!p.turn){const left=p.dir>0?L-p.s:p.s;if(near){
           /* the rider comes up from behind: they keep right, and the rider swings out a little */

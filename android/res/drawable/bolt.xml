@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the yellow bolt after the app's name -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="18dp" android:height="24dp" android:viewportWidth="18" android:viewportHeight="24">
+    <path android:fillColor="#FFD21F" android:pathData="M11.5,0L0,14h7.2L5.5,24L18,9h-7.6z"/>
+</vector>

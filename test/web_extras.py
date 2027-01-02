@@ -17,17 +17,17 @@ state = lambda g: json.loads(g.evaluate("App.state()"))
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        c = b.new_context(viewport={"width": 1280, "height": 720}, accept_downloads=True); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__world='https://ride.example.ts.net/world'"); bad = []
+        c = b.new_context(viewport={"width": 1280, "height": 720}, accept_downloads=True); c.add_init_script("try{if(!localStorage['biketrainer.settings'])localStorage['biketrainer.settings']='{\"mine\":true}'}catch(e){}"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__world='https://ride.example.ts.net/world'"); bad = []
         def pi(r):
             try: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18094")))
             except Exception: r.abort()
         c.route("https://ride.example.ts.net/**", pi)
         g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.add_init_script("window.__hold=1;window.__watts=650")
-        g.goto("http://127.0.0.1:%d/" % srv.server_port, wait_until="commit"); g.wait_for_selector("#opening", timeout=60000); check("title", g.get_attribute("#opening img", "src") == "splash-name.webp" and g.title() == "GPX Ride World"); g.screenshot(path=out + "/x-title.png")
+        g.goto("http://127.0.0.1:%d/" % srv.server_port, wait_until="commit"); g.wait_for_selector("#opening", timeout=60000); check("title", g.get_attribute("#opening img", "src") == "splash-name.webp" and g.title().startswith("GPX Ride World") and g.get_attribute("link[rel=canonical]", "href") == "https://gpxrideworld.com/"); g.screenshot(path=out + "/x-title.png")
         g.wait_for_function("window.rideWorld&&rideWorld.R&&!document.getElementById('opening')", timeout=180000); draw = "()=>{for(let i=0;i<20;i++)rideWorld.place(.05);rideWorld.render()}"
         g.click("#s-close"); g.click("#lb"); g.wait_for_function("document.getElementById('board').innerText.includes('first place is free')", timeout=10000)
         check("on by default, under a made-up name", re.search(r"Your laps show as Rider \d{3}\.", g.inner_text("#board")) and g.locator("#board .join").count() == 0, g.inner_text("#board")); g.screenshot(path=out + "/x-empty.png"); g.keyboard.press("Escape"); check("board closes", not g.is_visible("#board"))
-        g.click("[data-p=numbers].pre"); g.fill("#s-name", "Ann"); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/TESTGROUP2"); g.click("#s-join"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close")
+        g.click("[data-p=numbers].pre"); g.click("#s-set"); g.fill("#s-name", "Ann"); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/TESTGROUP2"); g.click("#s-join"); g.click("#s-back2"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close")
         # a short road in place of the lookout climb, so a whole lap takes a minute and a half
         key = g.evaluate("rideWorld.app.key()"); check("the course has a version", key == "champlain.2", key); g.evaluate("k=>App.route(JSON.stringify({key:k,name:'Champlain Lookout climb',y:Array(241).fill(100),vmax:Array(241).fill(30),d:0}))", key); g.click("[data-p=start]"); g.wait_for_function("JSON.parse(App.state()).d>20", timeout=30000); g.evaluate(draw)
         g.click("#kp"); g.wait_for_timeout(12000); g.click("#kp")
@@ -50,16 +50,16 @@ try:
         for k, on in [(o, True) for o in g.evaluate("[...document.querySelectorAll('#pick option')].map(o=>o.value)")] + [("a-new-ride.2", True), ("own", False), ("pack-mine", False)]:
             g.evaluate("k=>App.board(k)", k); g.wait_for_function("k=>{const b=JSON.parse(App.state()).board;return b.key===k&&b.note!=='Loading…'}", arg=k, timeout=10000); check("shared leaderboard: " + k, bool(state(g)["board"].get("shared")) == on, state(g)["board"])
         rows = lambda: [x["name"] for x in json.loads(post("/world", {"key": key}))["top"]]
-        check("on everybody's board", "Ann" in rows(), rows()); g.keyboard.press("Escape"); g.click("[data-p=numbers].pre"); g.uncheck("#s-world")
+        check("on everybody's board", "Ann" in rows(), rows()); g.keyboard.press("Escape"); g.click("[data-p=numbers].pre"); g.click("#s-set"); g.uncheck("#s-world"); g.click("#s-back2")
         for i in range(50):
             if "Ann" not in rows(): break
             g.wait_for_timeout(200)
-        check("turning it off takes you off", "Ann" not in rows(), rows()); g.check("#s-world"); g.wait_for_timeout(1500); check("and back on, the saved lap returns", "Ann" in rows(), rows()); g.click("#s-close")
+        check("turning it off takes you off", "Ann" not in rows(), rows()); g.click("#s-set"); g.check("#s-world"); g.click("#s-back2"); g.wait_for_timeout(1500); check("and back on, the saved lap returns", "Ann" in rows(), rows()); g.click("#s-close")
         gs.kill(); g.click("#lb"); g.wait_for_function("document.getElementById('board').innerText.includes('Your own best laps')", timeout=15000); check("without the Pi", g.locator("#board tbody tr").count() == 1)
         g.keyboard.press("Escape"); g.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('biketrainer.settings'));s.world='no';localStorage.setItem('biketrainer.settings',JSON.stringify(s))})()")
         # a ride cut short on the old course: it can be saved, but not continued on the new line
         g.evaluate("""()=>new Promise((ok,no)=>{const q=indexedDB.open('biketrainer',1);q.onsuccess=()=>{const d=q.result,t=d.transaction(['rides','active'],'readwrite'),r=t.objectStore('rides').getAll();r.onsuccess=()=>{const a=t.objectStore('active'),x=r.result[0];a.clear();a.add({name:x.name,plan:x.plan||[0,0]});a.add(x.samples.slice(0,30));a.add({place:[5000,600,90000,0,0,1,'champlain']})};t.oncomplete=ok;t.onerror=no}})""")
-        c.route("https://ride.example.ts.net/**", lambda r: r.abort()); g.set_viewport_size({"width": 1280, "height": 720}); g.reload(); g.wait_for_selector("#s-world", timeout=90000); check("turned off stays off", not g.is_checked("#s-world")); g.wait_for_selector("text=cut short", timeout=90000); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
+        c.route("https://ride.example.ts.net/**", lambda r: r.abort()); g.set_viewport_size({"width": 1280, "height": 720}); g.reload(); g.wait_for_selector("#s-set", timeout=90000); g.click("#s-set"); check("turned off stays off", not g.is_checked("#s-world")); g.click("#s-back2"); g.wait_for_selector("text=cut short", timeout=90000); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
         check("opens at the start of the new course", g.evaluate("rideWorld.st.d") == 0 and g.input_value("#pick") == "champlain", (g.evaluate("[rideWorld.st.d,rideWorld.app.key(),App.state()]"), g.input_value("#pick"))); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-bc"); g.wait_for_selector("text=That route has changed", timeout=15000)
         check("no page errors", not bad, bad); b.close()
 finally: gs.kill()

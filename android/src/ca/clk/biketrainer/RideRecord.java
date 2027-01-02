@@ -91,12 +91,27 @@ final class RideRecord {
             p.edit().remove("record_off").apply();
         }
         if (!"yes".equals(choice(c))) return;
-        JSONArray rides = rides(c);
+        JSONArray rides = rides(c, null);
         if (rides.length() > 0 && "yes".equals(choice(c))) Strava.record(c, new JSONObject().put("do", "history").put("rides", rides));
     }
 
+    /**
+     * The saved rides as the badges count them (tools/world_badges.js), the same lines as the ride record; nothing
+     * is sent. {@code fresh}: the file of the ride just finished, marked so its new badges can be shown.
+     */
+    static String forBadges(Context c, String fresh) {
+        try { return rides(c, fresh).toString(); }
+        catch (JSONException e) { DiagLog.add("Badges: " + e); return "[]"; }
+    }
+
     /** Every saved ride as the server takes it. Each is read once and then remembered in record.json. */
-    private static JSONArray rides(Context c) throws JSONException {
+    private static final Object READING = new Object(); // one reader at a time, without holding up sync()
+
+    private static JSONArray rides(Context c, String fresh) throws JSONException {
+        synchronized (READING) { return read(c, fresh); }
+    }
+
+    private static JSONArray read(Context c, String fresh) throws JSONException {
         File file = new File(c.getFilesDir(), "record.json");
         JSONObject seen = new JSONObject(), keep = new JSONObject();
         try { if (file.exists()) seen = new JSONObject(read(file)); }
@@ -117,6 +132,7 @@ final class RideRecord {
                 else if (r.route != null) one.put("name", r.route); // saved before rides noted the world's id
             }
             keep.put(f.getName(), one);
+            if (f.getName().equals(fresh)) one = new JSONObject(one.toString()).put("fresh", true);
             all.put(one);
         }
         try (FileOutputStream o = new FileOutputStream(file)) { o.write(keep.toString().getBytes(StandardCharsets.UTF_8)); }

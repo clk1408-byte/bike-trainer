@@ -1,0 +1,29 @@
+{
+ "ride": "dubai",
+ "name": "The Palm, Dubai",
+ "version": 1,
+ "length_km": 11.2,
+ "traffic": "right",
+ "keep": "right",
+ "theme": "a seaside boardwalk in the early morning",
+ "season": "summer",
+ "line": {
+  "place_by": "map"
+ },
+ "sources": {
+  "country": "United Arab Emirates",
+  "ground": "flat, from the coastline; the two bridges from a recorded run",
+  "map": "OpenStreetMap",
+  "houses": "Overture Maps (OpenStreetMap); heights of the Crescent's hotels estimated",
+  "trees": "date palms placed by rule along the road and in the gardens",
+  "satellite": "none",
+  "photos": "looked at only, none in the app",
+  "height_datum": "sea level"
+ },
+ "turnarounds": [],
+ "against_traffic": [],
+ "stretches": [],
+ "pins": [],
+ "accepted": [],
+ "limits": {}
+}
