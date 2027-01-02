@@ -16,5 +16,6 @@ echo "== web_together"; python3 test/web_together.py "$out"
 echo "== web_live"; python3 test/web_live.py "$out"
 echo "== account"; python3 test/account_test.py
 echo "== web_account"; python3 test/web_account.py "$out"
+echo "== phone_record"; python3 test/phone_record.py
 echo "== web_headers"; python3 test/web_headers.py "$out"
 echo "All browser tests passed"
