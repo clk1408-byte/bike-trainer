@@ -4,10 +4,13 @@
 // (or just {"here":true} from those riding unseen, or running: they are counted and nothing else)
 // and each message is answered: {"riders":[the nearest 10 on this route], "dots":[metres, ...], "go"?: seconds, "ghost"?: {...}}
 // GET /online answers {"online": n}, how many are riding or running now: a number and nothing else.
-// Apart from that it passes Strava's notices on to the ride server (hook below).
+// Apart from that it passes Strava's notices on to the ride server (hook below), and keeps the shared history (account.js):
+// that one is stored, for riders who said yes, and is not switched off by LIVE.
 // One address may ask only so often (LIMIT in wrangler.jsonc), and a socket that keeps sending too fast is closed.
 // One object holds every route: incoming messages count 20 to 1 on the free plan, and one object stays well inside its daily hours.
 import { DurableObject } from 'cloudflare:workers';
+import { account } from './account.js';
+export { Account } from './account.js';
 
 const KEEP = 12e3, NEAR = 10, DOTS = 100, SOCKETS = 300, PER_ADDRESS = 12, SIZE = 600, GAP = 500, HASTY = 30, START = 50, COUNT = 10e3, GHOST = 500;
 const off = env => env.LIVE === 'off';
@@ -35,6 +38,7 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path === '/strava-hook') return hook(request, env);
+    if (path.startsWith('/account/')) return await tooOften(request, env) ? new Response('too many requests', { status: 429, headers: { 'Access-Control-Allow-Origin': '*' } }) : account(request, env);
     if (path === '/') return Response.json({ live: off(env) ? 'off' : 'running' });
     const count = path === '/online' && request.method === 'GET';
     if (!count && (path !== '/live' || request.headers.get('Upgrade') !== 'websocket')) return new Response('not found', { status: 404 });

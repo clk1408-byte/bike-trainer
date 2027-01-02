@@ -14,5 +14,8 @@ echo "== web_update"; python3 test/web_update.py docs same
 for t in web_group web_scan web_offline web_page web_look web_extras web_strava web_bolivia web_dutch web_mallorca web_joints web_cards web_sound web_drafting web_places web_credits web_surprise web_rockies web_hills web_rival web_chaser web_signs web_company web_airfield web_circuit web_picker web_velodrome web_park web_move web_phone_rides web_limits web_settings web_pointer web_routes; do echo "== $t"; python3 test/$t.py "$out"; done
 echo "== web_together"; python3 test/web_together.py "$out"
 echo "== web_live"; python3 test/web_live.py "$out"
+echo "== account"; python3 test/account_test.py
+echo "== web_account"; python3 test/web_account.py "$out"
+echo "== phone_record"; python3 test/phone_record.py
 echo "== web_headers"; python3 test/web_headers.py "$out"
 echo "All browser tests passed"

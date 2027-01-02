@@ -1,4 +1,4 @@
-// Open roads: its own Worker, apart from the website's ("bike-trainer"). Deploy from this folder: npx wrangler deploy
+// Open roads and the shared history: their own Worker, apart from the website's ("bike-trainer"). Deploy from this folder: npx wrangler deploy
 {
   "name": "gpxrideworld-live",
   "main": "worker.js",
@@ -10,6 +10,6 @@
   "routes": [{ "pattern": "live.gpxrideworld.com", "custom_domain": true }],
   // new sockets and counts from one address, a minute
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1408001", "simple": { "limit": 120, "period": 60 } }],
-  "durable_objects": { "bindings": [{ "name": "ROADS", "class_name": "Roads" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Roads"] }]
+  "durable_objects": { "bindings": [{ "name": "ROADS", "class_name": "Roads" }, { "name": "ACCOUNTS", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Roads"] }, { "tag": "v2", "new_sqlite_classes": ["Account"] }]
 }

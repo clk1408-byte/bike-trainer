@@ -449,9 +449,19 @@ const CORE = (() => {
     for (let i = 0; i < s.length; i++) { const h = s[i][8]; if (h === null || h === undefined) continue; const b = i && s[i - 1][8] !== null ? s[i - 1][8] : h; if (h > b && h - b <= 3 + .4 * (s[i][4] - s[i - 1][4])) up += h - b; }
     const o = { date: d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()), done: laps.some(at => at >= from && at <= to), m: Math.round(s[s.length - 1][4]), up: Math.round(up), secs: s.length, run: !!r.run };
     if (r.course) o.course = /^(own|pack)/.test(r.course) ? 'own' : r.course; // a route you added is never named
-    else if (r.course === undefined && r.name !== r.plan[0]) o.name = r.name; // saved before rides noted the world's id
+    else if (r.course === undefined && r.name !== (r.plan || [])[0]) o.name = r.name; // saved before rides noted the world's id
     return o;
   }
-  return { record, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, chaser, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
+  /* The shared history (live/account.js) seen from one device. mine: record() of each ride saved here, oldest first, null allowed.
+     cloud: {rides, removed}, lines of [day, world, finished, m, climbed, seconds, run].
+     others: rides only other devices have, shaped like record(); gone: which of mine were removed somewhere (true in that place) */
+  function shared(mine, cloud) {
+    const day = d => Date.parse(d + 'T00:00:00Z') / 864e5;
+    const take = (list, o) => { const i = list.findIndex(l => l[3] === o.m && l[5] === o.secs && (l[6] === 1) === o.run && Math.abs(day(l[0]) - day(o.date)) <= 1); return i < 0 ? false : !!list.splice(i, 1); };
+    const rides = (cloud.rides || []).slice(), removed = (cloud.removed || []).slice();
+    const gone = mine.map(o => !!o && !take(rides, o) && take(removed, o));
+    return { gone, others: rides.map(l => ({ date: l[0], course: l[1] === 'other' ? 'own' : l[1], done: l[2] === 1, m: l[3], up: l[4], secs: l[5], run: l[6] === 1 })) };
+  }
+  return { record, shared, MAX_WATTS, TACX, FTMS, WAHOO, FEC, SMART, heartRate, plan, LIBRARY, FREE_RUN, runPlans, runSpeed, coach, beltSpeed, podSpeed, pace, erg, world, WIND, air, race, onTrack, track, bend, ghost, chaser, shelter, stats, summary, lapFigures, testWatts, fit, invite, hms, clamp };
 })();
 if (typeof module !== 'undefined') module.exports = CORE;

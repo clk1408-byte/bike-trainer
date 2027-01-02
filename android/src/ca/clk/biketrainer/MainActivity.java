@@ -1,5 +1,7 @@
 package ca.clk.biketrainer;
 
+import java.util.Set;
+import org.json.JSONException;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -1153,7 +1155,7 @@ public final class MainActivity extends Activity {
         more.addView(button("Save FIT file to Downloads", GREY, v -> saveFit(r)));
         more.addView(button("Delete this ride", GREY, v -> new AlertDialog.Builder(this)
                 .setMessage("Delete this ride from the phone?" + (id != 0 ? " It stays on Strava." : ""))
-                .setPositiveButton("Delete", (d, x) -> { Store.delete(f); showHistory(); })
+                .setPositiveButton("Delete", (d, x) -> { RideRecord.deleted(this, f.getName(), null); Store.delete(f); syncRecord(); showHistory(); })
                 .setNegativeButton("Cancel", null).show()), matchWrap(dp(8)));
         col.addView(button("Done", GREEN, v -> { uploadStatus = ""; showHome(); }), matchWrap(dp(16)));
         updater = () -> { if (uploading && f.equals(uploadFile)) st.setText(uploadStatus); };
@@ -1192,7 +1194,7 @@ public final class MainActivity extends Activity {
         RideRecord.sync(this, () -> runOnUiThread(() -> { if (screen == Screen.HOME && !riding() && RideRecord.ask(this)) showHome(); }));
     }
 
-    private static final String RECORD = "Our server keeps, under your Strava ID, one line for each ride or run saved on this phone, earlier ones too: "
+    private static final String RECORD = "Our server and Cloudflare, the service that runs our website, keep under your Strava ID one line for each ride or run saved on your devices, earlier ones too, so that every device shows them all: "
             + "day, world, finished or not, distance, climbing, riding time, ride or run. Never heart rate, weight, power, location or time of day. "
             + "Nobody else sees it. Disconnecting Strava keeps it for when you connect again. Switching this off while connected, or Delete my data, removes it.";
 
@@ -1249,11 +1251,20 @@ public final class MainActivity extends Activity {
         LinearLayout col = page(Screen.HISTORY);
         uploadStatus = "";
         col.addView(text("History", 28, TEXT, true));
-        List<File> list = Store.rides(this);
-        if (list.isEmpty()) col.addView(text("No rides yet.", 16, DIM, false), matchWrap(dp(16)));
+        RideRecord.Combined shared = null;
+        try { shared = RideRecord.combined(this, null); } catch (JSONException e) { DiagLog.add("Shared history: " + e); }
+        List<File> list = new ArrayList<>(Store.rides(this));
+        List<JSONObject> others = shared == null ? new ArrayList<>() : new ArrayList<>(shared.others);
+        if (shared != null) { final Set<String> gone = shared.gone; list.removeIf(f -> gone.contains(f.getName())); }
+        others.sort((a, b) -> b.optString("date").compareTo(a.optString("date")));
+        if (list.isEmpty() && others.isEmpty()) col.addView(text("No rides yet.", 16, DIM, false), matchWrap(dp(16)));
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        int next = 0; // of the rides from other devices, which go in by their day
         for (File f : list) {
             JSONObject m = Store.meta(f);
             if (m.optLong("start", 0) == 0) try { cache(f, Ride.load(f), m); } catch (Exception e) { continue; }
+            String on = day.format(new Date(m.optLong("start")));
+            while (next < others.size() && others.get(next).optString("date").compareTo(on) > 0) otherRide(col, others.get(next++));
             LinearLayout row = vbox();
             row.setBackground(rounded(CARD));
             row.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -1264,7 +1275,22 @@ public final class MainActivity extends Activity {
             row.setOnClickListener(v -> showSummary(f, false));
             col.addView(row, matchWrap(dp(8)));
         }
+        while (next < others.size()) otherRide(col, others.get(next++));
         col.addView(button("Back", GREY, v -> showHome()), matchWrap(dp(16)));
+    }
+
+    /** A ride from another device: only its line is known. */
+    private void otherRide(LinearLayout col, JSONObject o) {
+        LinearLayout row = vbox();
+        row.setBackground(rounded(CARD));
+        row.setPadding(dp(14), dp(12), dp(14), dp(12));
+        row.addView(text(RideRecord.worldName(o.optString("course"), o.optBoolean("run")), 17, TEXT, true));
+        row.addView(text(o.optString("date"), 14, DIM, false));
+        row.addView(text(String.format(Locale.US, "%.1f km", o.optInt("m") / 1000.0) + " · " + Ride.hms(o.optInt("secs")) + " · from another device", 14, DIM, false));
+        row.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Delete this ride from your history, on all your devices?")
+                .setPositiveButton("Delete", (d, x) -> { RideRecord.deleted(this, null, o); syncRecord(); showHistory(); })
+                .setNegativeButton("Cancel", null).show());
+        col.addView(row, matchWrap(dp(8)));
     }
 
     // ---- SETTINGS ----
@@ -1490,7 +1516,7 @@ public final class MainActivity extends Activity {
 
     private void stravaCard(LinearLayout col, SharedPreferences p) {
         if (RideRecord.ask(this) && !riding()) { // connected before there was a record: nothing is sent until they answer
-            LinearLayout record = card(col, "New: keep a record of your rides?");
+            LinearLayout record = card(col, "New: one ride history on all your devices?");
             record.addView(text(RECORD, 14, DIM, false));
             LinearLayout answer = hbox();
             for (boolean yes : new boolean[]{true, false}) answer.addView(button(yes ? "Yes, keep it" : "No thanks", yes ? GREEN : GREY, v -> {
@@ -1515,7 +1541,7 @@ public final class MainActivity extends Activity {
         strava.addView(auto, matchWrap(dp(8)));
         if (on ? byServer : !RideRecord.choice(this).isEmpty()) { // the record needs the sign-in through the ride server, which is how it knows who you are
             Switch record = new Switch(this);
-            record.setText("Keep a record of my rides under my Strava ID");
+            record.setText("Keep one ride history for all my devices");
             record.setTextColor(TEXT);
             record.setTextSize(16);
             record.setChecked(on ? "yes".equals(RideRecord.choice(this)) : !"no".equals(RideRecord.choice(this)));
@@ -1564,6 +1590,7 @@ public final class MainActivity extends Activity {
             String failed = "";
             try { Strava.disconnect(getApplicationContext()); }
             catch (Exception e) { failed = e.getMessage(); }
+            if (failed.isEmpty()) RideRecord.tell(getApplicationContext(), "leave");
             if (failed.isEmpty() && "yes".equals(RideRecord.choice(this)))
                 failed = "Strava is disconnected. Your ride record is kept for when you connect again. Delete my data removes it.";
             final String msg = failed;
@@ -1574,7 +1601,7 @@ public final class MainActivity extends Activity {
     /** Whether the ride record is wanted is asked once, before the first sign-in; an earlier answer stays as it was. */
     private void connectStrava() {
         if (!RideRecord.choice(this).isEmpty()) { signIn(); return; }
-        new AlertDialog.Builder(this).setTitle("Keep a record of your rides?").setMessage(RECORD + " You can change your answer in Settings.")
+        new AlertDialog.Builder(this).setTitle("One ride history on all your devices?").setMessage(RECORD + " You can change your answer in Settings.")
                 .setPositiveButton("Yes, keep it", (d, x) -> { RideRecord.choose(this, true); signIn(); })
                 .setNegativeButton("No thanks", (d, x) -> { RideRecord.choose(this, false); signIn(); })
                 .show();

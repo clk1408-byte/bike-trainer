@@ -60,6 +60,7 @@ def merge(kept, new):
 class History:
     def __init__(self, state, known=lambda key: False):
         self.path, self.lock, self.known = os.path.join(state, "history.json"), threading.Lock(), known
+        self.removed = lambda athlete: None  # told of every record deleted, so that it goes elsewhere too
 
     def read(self):
         try:
@@ -91,3 +92,4 @@ class History:
         with self.lock:
             data = self.read()
             if data.pop(athlete, None) is not None: self.write(data)
+        self.removed(athlete)
