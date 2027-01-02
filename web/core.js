@@ -449,7 +449,7 @@ const CORE = (() => {
     for (let i = 0; i < s.length; i++) { const h = s[i][8]; if (h === null || h === undefined) continue; const b = i && s[i - 1][8] !== null ? s[i - 1][8] : h; if (h > b && h - b <= 3 + .4 * (s[i][4] - s[i - 1][4])) up += h - b; }
     const o = { date: d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()), done: laps.some(at => at >= from && at <= to), m: Math.round(s[s.length - 1][4]), up: Math.round(up), secs: s.length, run: !!r.run };
     if (r.course) o.course = /^(own|pack)/.test(r.course) ? 'own' : r.course; // a route you added is never named
-    else if (r.course === undefined && r.name !== r.plan[0]) o.name = r.name; // saved before rides noted the world's id
+    else if (r.course === undefined && r.name !== (r.plan || [])[0]) o.name = r.name; // saved before rides noted the world's id
     return o;
   }
   /* The shared history (live/account.js) seen from one device. mine: record() of each ride saved here, oldest first, null allowed.
