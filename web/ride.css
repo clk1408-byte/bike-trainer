@@ -61,3 +61,14 @@
 #join{font-family:system-ui,sans-serif}#join .dev{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;margin:14px 0}#join .dev span{grid-column:1;color:#9aa3ab}#join .dev span.ok{color:#2bb673}#join .dev button{grid-column:2;grid-row:1/3;min-width:120px;min-height:46px}#join .t{color:#9aa3ab;margin:10px 0 4px}#join .warn{margin:8px 0}#join .acts{display:flex;margin:8px 0}#join .acts button{flex:1;min-height:52px;font-size:19px}#join button{border:0;border-radius:8px;font:inherit;padding:6px 14px;cursor:pointer}#join button:disabled{opacity:.45;cursor:default}#join button.txt{background:none;text-decoration:underline;color:#8dbdf5;padding:0}
 #s-online{margin:0 0 6px;font-weight:700}
 #s-online[hidden]{display:none}
+
+#setup header .top{display:flex;gap:8px}.bolt{width:.85em;height:.85em;margin-left:.2em;vertical-align:-.08em;fill:#ffd21f}
+#setup [hidden]#s-home,#setup [hidden]#s-prefs{display:none}#setup .cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}#setup.running .cols.two .ride,#setup.running section.ride{display:none}
+#s-rides{max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+#you,#help,#recq{background:#18222f;color:#f2f4f5;border:1px solid #4a5a70;border-radius:14px;padding:18px 20px;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);color-scheme:dark}#you::backdrop,#help::backdrop,#recq::backdrop{background:rgba(0,0,0,.6)}
+#you header,#help header,#recq header{display:flex;justify-content:space-between;align-items:center;gap:12px}#you h2,#help h2,#recq h2{margin:0;font-size:21px}
+#you button,#help button,#recq button{background:#2b394b;color:#fff;font-weight:600}#you button.main,#recq button.main{background:#2f7de1;font-weight:800}
+#you label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:8px 0}#you input{font:inherit;color:inherit;min-width:0;min-height:44px;border:1px solid #4a5a70;border-radius:8px;padding:4px 10px;background:#0d1420}
+#you .acts,#recq .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}#workout .tick{display:flex;gap:10px;align-items:center}
+@media(max-width:900px){#setup .cols.two{grid-template-columns:minmax(0,1fr)}}
+#setup.running label.run{display:grid}#setup.running .cols.two .ride,#setup.running label.ride{display:none}#setup label.run{display:none}#setup.running #s-prefs label.run{display:grid}

@@ -69,7 +69,7 @@ with sync_playwright() as p:
     check("nothing is removed at the old address", g.evaluate(HAVE)["rides"] == [1000, 2000])
     m.click("#go"); m.wait_for_selector("#s-worlds"); check("the app there has them", m.input_value("#s-name") == "Kay" and "Ride 2000" in m.inner_text("#s-rides")); check("no way-back line once moved", m.locator("#s-old").count() == 0)
     # again, after a change on each side: the new settings stay, a new ride comes over
-    m.fill("#s-name", "New name"); m.press("#s-name", "Tab")
+    m.click("#s-set"); m.fill("#s-name", "New name"); m.press("#s-name", "Tab"); m.click("#s-back2")
     g.evaluate("""async () => { const d = await new Promise(ok => { const q = indexedDB.open('biketrainer'); q.onsuccess = () => ok(q.result); }); const t = d.transaction('rides', 'readwrite'); t.objectStore('rides').put({ start: 3000, name: 'Later', samples: Array.from({ length: 20 }, (_, i) => [3000 + i * 1000, 200, 90, 30, i, 140, 0, i, null]), photos: [] }); await new Promise(ok => t.oncomplete = ok); d.close(); }""")
     with g.expect_popup() as w: g.click("#s-move button.txt")
     w.value.wait_for_selector("#go:not([hidden])"); time.sleep(3); m.wait_for_selector("#s-worlds"); got = m.evaluate(HAVE)   # the open tab starts itself again

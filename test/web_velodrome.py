@@ -14,7 +14,7 @@ draw = "async(n)=>{for(let i=0;i<n;i++){rideWorld.app.step(.05);rideWorld.place(
 def choose(g, k): g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", k); g.wait_for_function("k=>document.getElementById('msg').hidden&&rideWorld.app.key().startsWith(k)", arg=k, timeout=180000); g.wait_for_timeout(500)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME", "/usr/bin/google-chrome"), args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-    c = b.new_context(viewport={"width": 1280, "height": 720}, service_workers="block"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=190"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
+    c = b.new_context(viewport={"width": 1280, "height": 720}, service_workers="block"); c.add_init_script("try{if(!localStorage['biketrainer.settings'])localStorage['biketrainer.settings']='{\"mine\":true,\"easy5k\":2100}'}catch(e){}"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=190"); g = c.new_page(); bad = []; g.on("pageerror", lambda e: bad.append(str(e)))
     g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
     g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=30000); g.click("#s-close"); choose(g, "velodrome")
     check("30 laps of 250 m", g.evaluate("rideWorld.R.len") == 7500); g.evaluate(draw, 5); g.screenshot(path=out + "/velo-start.png")

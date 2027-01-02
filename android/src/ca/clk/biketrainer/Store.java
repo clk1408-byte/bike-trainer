@@ -114,6 +114,15 @@ final class Store {
 
     static final float BIKE_KG = 8.165f; // 18 lb
 
+    static final int EASY_5K = 2100; // 35 minutes
+
+    /** A comfortable 5 km, in seconds: said in Settings, or what follows from the pace for the guided runs, or 35 minutes. */
+    static int easy5k(Context c) {
+        int s = prefs(c).getInt("easy5k", 0);
+        float v = prefs(c).getFloat("run5k", 0);
+        return s > 0 ? s : v > 0 ? (int) Math.round(18000 / (v * .79)) : EASY_5K;
+    }
+
     static float bikeKg(Context c) { return prefs(c).getFloat("bike_kg", BIKE_KG); }
 
     static double totalKg(Context c) { return riderKg(c) + bikeKg(c); }

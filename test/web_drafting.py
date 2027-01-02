@@ -22,9 +22,9 @@ try:
             try: r.fulfill(response=r.fetch(url=r.request.url.replace("https://ride.example.ts.net", "http://127.0.0.1:18096")))
             except Exception: r.abort()
         def rider(name):
-            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.add_init_script(PAGE_CLOCK); c.add_init_script(SLOW); c.route("https://ride.example.ts.net/**", pi)
+            c = b.new_context(viewport={"width": 1280, "height": 720}); c.add_init_script("try{if(!localStorage['biketrainer.settings'])localStorage['biketrainer.settings']='{\"mine\":true}'}catch(e){}"); c.add_init_script(BLE.replace("%s", '"tacx"', 1)); c.add_init_script("window.__hold=1;window.__watts=200"); c.add_init_script(PAGE_CLOCK); c.add_init_script(SLOW); c.route("https://ride.example.ts.net/**", pi)
             g = c.new_page(); g.on("pageerror", lambda e: bad.append(str(e))); g.goto("http://127.0.0.1:%d/" % srv.server_port); g.wait_for_function("window.rideWorld&&rideWorld.R&&document.getElementById('msg').hidden", timeout=180000)
-            g.fill("#s-name", name); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/DRAFTING22"); g.click("#s-join"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
+            g.click("#s-set"); g.fill("#s-name", name); g.press("#s-name", "Tab"); g.fill("#s-link", "https://ride.example.ts.net/r/DRAFTING22"); g.click("#s-join"); g.click("#s-back2"); g.click("#s-tb"); g.wait_for_function("JSON.parse(App.state()).ready", timeout=60000); g.click("#s-close")
             g.eval_on_selector("#pick", "(s,k)=>{s.value=k;s.dispatchEvent(new Event('change'))}", "parkway"); g.wait_for_function("document.getElementById('msg').hidden&&rideWorld.app.key().startsWith('parkway')", timeout=180000); g.wait_for_timeout(500); return g
         ann, bob = rider("Ann"), rider("Bob")
         ann.evaluate("rideWorld.seek(3012)"); bob.evaluate("rideWorld.seek(3000)")

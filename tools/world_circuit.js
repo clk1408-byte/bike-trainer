@@ -296,7 +296,7 @@ const CIRCUIT=(()=>{
     return{k,set(vol,side){g.gain.setTargetAtTime(vol/SAMPLES.rms[k],c.currentTime,.05);if(pan.pan)pan.pan.setTargetAtTime(clamp(side,-.8,.8),c.currentTime,.1)},end(){g.gain.setTargetAtTime(0,c.currentTime,.3);try{s.stop(c.currentTime+1.5)}catch(e){}}}}
   function drive(dt,me,v){if(!plan)return;if(!car){
       /* once a ride, at a moment nobody can know, somewhere in laps two to four (so never at the race finish) */
-      if(!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3,heard:null};car.g.visible=false;group.add(car.g)}return}
+      if(!PRACTICE&&!plan.done&&me>=plan.at&&me<R.len-LAP()&&v>1.5&&!SURPRISE.busy()&&!document.hidden){plan.done=true;car={g:racer(),d:me-420,v:58,t:0,o:-3.3,heard:null};car.g.visible=false;group.add(car.g)}return}
     car.t+=dt;const gap=car.d-me,want=gap<-30?Math.max(48,v+25):pace(car.d);car.v+=clamp(want-car.v,-22*dt,13*dt);car.d+=car.v*dt;
     const mine=APP.where().o,side=mine>0?-3.3:3.3;car.o+=clamp(side-car.o,-3*dt,3*dt);
     car.g.visible=car.d>0&&gap>-60;if(car.g.visible){const q=wrap(car.d),p=at(q,car.o),h=head(q);car.g.position.set(p[0],p[1]+.02,p[2]);car.g.rotation.set(-Math.atan(slope(q)),h,0,'YXZ');for(const w of car.g.userData.wheels)w.rotation.x+=car.v*dt/.35}

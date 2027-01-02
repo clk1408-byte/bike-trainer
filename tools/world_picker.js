@@ -11,9 +11,9 @@ const PICKER=(()=>{
     ['bolivia-up','Death Road, uphill','Bolivia',5,'The same road, climbing all the way.'],['athens','Panathenaic Stadium','Athens, Greece',0,'A flat 400 m track. Running only.']];
   const ON_FOOT=['parkway','frank-kenny','villeneuve','tremblant','amsterdam','bolivia','bolivia-up']; // pictures with a rider up close have a second one with a runner
   const box=document.createElement('div');box.id='worlds';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Choose a world');
-  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><span class="top"><button id="w-badges">Badges</button><button id="w-back">Back</button></span></header><p id="w-note"></p><div class="chips" id="w-sort"><span>Sort</span></div><div class="g"></div></div>';
+  box.innerHTML='<div class="in"><header><h2>Choose a world</h2><span class="top"><button id="w-badges">Badges</button><button id="w-back">Back</button></span></header><p id="w-note"></p><div class="bar"><div class="chips" id="w-sort"><span>Sort</span></div><button id="w-try" aria-pressed="false"></button></div><div class="g"></div></div>';
   document.body.append(box);
-  const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false; // left: the phone went back from the picker to its home screen
+  const q=s=>box.querySelector(s);let sort='level',me={},run=false,left=false,tryOne=false,tapped=0; // tryOne: the next ride is a practice one; left: the phone went back from the picker to its home screen
   /* every sound the page makes, so the picker can stop them all. Each part wakes its own again with the next picture */
   const sounds=[],Sound=window.AudioContext||window.webkitAudioContext;if(Sound)window.AudioContext=class extends Sound{constructor(...a){super(...a);sounds.push(this)}};
   /* a steady share of FTP that can be held for as long as the ride lasts: [minutes, share] */
@@ -25,13 +25,18 @@ const PICKER=(()=>{
   const clock=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
   const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
   const chips=(at,list,now,pick)=>{const p=q(at);for(const b of[...p.querySelectorAll('button')])b.remove();for(const[v,label]of list){const b=el('button','',label);b.dataset.v=v;b.setAttribute('aria-pressed',v===now);b.onclick=()=>{pick(v);draw();q(at+' [data-v="'+v+'"]').focus({preventScroll:true})};p.append(b)}};
+  const paintTry=()=>{const b=q('#w-try');b.textContent=tryOne?'✓ Trying without a '+(run?'treadmill':'trainer'):'Try it without a '+(run?'treadmill':'trainer');b.setAttribute('aria-pressed',tryOne);q('h2').textContent=tryOne?'Try it: choose a world':'Choose a world'};
+  q('#w-try').onclick=()=>{tryOne=!tryOne;tapped=Date.now();App.press(tryOne?'try':'real');paintTry()};
+  /* the phone may not be able to (no permission, a ride of your own unfinished): the button follows what it says */
+  const sync=on=>{if(Date.now()-tapped>1500&&on!==tryOne){tryOne=on;paintTry()}};
   function draw(){
+    paintTry();
     const unset=!(me.ftp>0)||window.LAPTOP&&me.ftp===200;
-    q('#w-note').textContent=run?'':'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
+    const easy=me.easy>0?me.easy:2100;q('#w-note').textContent=run?'Times are for a comfortable 5 km of '+Math.floor(easy/60)+':'+String(easy%60).padStart(2,'0')+'.'+(me.easySet?'':' Set yours in Settings to make them fit.'):'Times are for your weight, bike and an FTP of '+ftp()+' W.'+(unset?' Set your own FTP to make them fit.':'');
     chips('#w-sort',[['level','Easiest'],['time','Shortest'],['climb','Flattest']],sort,v=>sort=v);
     const g=q('.g');g.textContent='';
     const need=JSON.parse(App.toDownload&&App.toDownload()||'{}'); // the phone app: what isn't on it yet
-    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:r?time(r):1e6}});
+    const rows=LIST.filter(l=>l[0]!==(run?'velodrome':'athens')).map(([k,name,place,level,line])=>{const r=PICKER_DATA.rides[k];return{k,name,place,level,line,r,t:!r?1e6:run?Math.round((r.km+r.up*.008)*easy/300):time(r)}});
     const key={level:x=>(x.r?x.level:9)*1e7+x.t,time:x=>x.t,climb:x=>x.r?x.r.up:1e6};
     const top=x=>x.k==='athens'?0:1; // the track is listed only for running, and then first, however the rest are sorted
     for(const x of rows.sort((a,b)=>top(a)-top(b)||key[sort](a)-key[sort](b))){
@@ -42,7 +47,7 @@ const PICKER=(()=>{
       b.append(el('span','l',x.line));
       if(need[x.k])b.append(el('span','l get','Download once: '+need[x.k]+' MB'));
       if(x.r){const s=el('span');s.innerHTML='<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+x.r.pts+'"/></svg>';b.append(s)}
-      const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r&&!run?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
+      const n=el('span','n');for(const[v,l]of[[x.r?x.r.km+' km':'400 m','distance'],[(x.r?x.r.up:0)+' m','climbing'],[x.r?clock(x.t):'your pace','about']]){const s=el('span');s.append(el('b','',v),el('small','',l));n.append(s)}
       b.append(n);c.append(img,b);
       c.onclick=()=>go(x.k);
       g.append(c)}
@@ -52,10 +57,10 @@ const PICKER=(()=>{
   q('#w-badges').onclick=()=>BADGES.open(run,draw);
   q('#w-badges').insertAdjacentHTML('afterbegin',BADGES.medal('shine','★','gold',22));
   function go(k){close();const s=$('pick'),same=s.value===k&&!!R;if(App.chosen)App.chosen(same);if(!same){s.value=k;s.dispatchEvent(new Event('change'))}}
-  function open(who,running){BADGES.close();me=who||{};run=!!running;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
+  function open(who,running,trying){BADGES.close();me=who||{};run=!!running;tryOne=!!trying;tapped=0;SURPRISE.clear();for(const a of sounds)if(a.state==='running')a.suspend().catch(()=>{});draw();box.hidden=false;box.scrollTo(0,0);q('#w-back').focus({preventScroll:true})}
   function close(){box.hidden=true;left=false;BADGES.close()}
   q('#w-back').onclick=()=>{close();left=!window.LAPTOP;App.press('numbers')};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden&&!BADGES.up()){close();e.stopImmediatePropagation()}},true);
   window.worlds={open,close,sounds};
-  return{open,close,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
+  return{open,close,sync,up:()=>left||!box.hidden}; // while it is up, no world is loaded, drawn or heard
 })();

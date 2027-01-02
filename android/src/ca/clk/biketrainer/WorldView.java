@@ -142,7 +142,9 @@ final class WorldView extends WebView {
     void showBadges() { badges++; chooseWorld(); }
 
     /** "Try it": the same picker, and the ride starts on the world picked. */
-    void tryOut() { trying = true; tryNext = false; chooseWorld(); }
+    void tryOut() { tryNextPick(); chooseWorld(); }
+    /** The next world picked is for a practice ride. */
+    void tryNextPick() { trying = true; tryNext = false; }
 
     void forgetTry() { trying = tryNext = false; }
 
@@ -154,9 +156,10 @@ final class WorldView extends WebView {
             boolean riding = s != null && s.phase != RideService.Phase.IDLE;
             boolean run = riding ? s.run : Store.running(getContext());
             j.put("riding", riding).put("ready", s != null && s.ready()).put("run", run);
-            j.put("badges", badges).put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext())));
+            j.put("badges", badges).put("choose", asked).put("me", new JSONObject().put("kg", Store.riderKg(getContext())).put("bike", Store.bikeKg(getContext())).put("ftp", Store.ftp(getContext()))
+                    .put("easy", Store.easy5k(getContext())).put("easySet", Store.prefs(getContext()).contains("easy5k") || Store.prefs(getContext()).contains("run5k")));
             j.put("name", Store.prefs(getContext()).getString("rider_name", "")).put("kit", Store.kit(getContext())).put("draft", Store.prefs(getContext()).getBoolean("draft", true))
-                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("pacers", Store.prefs(getContext()).getBoolean("pacer", true)).put("board", Board.now);
+                    .put("photos", Store.prefs(getContext()).getBoolean("photos", true)).put("demo", RideService.demo).put("practice", RideService.practice).put("runner", Store.prefs(getContext()).getString("runner", "")).put("race", Store.prefs(getContext()).getBoolean("race", false)).put("ghosts", Store.prefs(getContext()).getBoolean("ghost", true)).put("pacers", Store.prefs(getContext()).getBoolean("pacer", true)).put("board", Board.now);
             if (s != null && s.untold()) j.put("tell", true);
             if (s != null && s.group != null && (s.group.live || !s.group.link.isEmpty())) {
                 if (s.group.live) {
