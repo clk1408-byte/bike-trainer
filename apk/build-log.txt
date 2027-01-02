@@ -10,6 +10,7 @@ Ride versions: amsterdam 1, bolivia 1, central-park 1, champlain 2, dubai 1, fra
 Rides downloaded when chosen: 14 (66 MB). In the app: champlain
 Group ride server: 140 checks passed
 Strava notice put off: The Pi can't reach Strava right now.
+----------------------------------------
 Strava on the Pi: 72 checks passed
 Laptop core: 116834 checks passed, same as the Android app
 Ghost left far behind in a group: still beaten
@@ -18,7 +19,7 @@ Laps: checked
 Ride record: checked
 build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
 platform: /usr/local/lib/android/sdk/platforms/android-36/android.jar
-version: 2.0 (build 432)
+version: 2.0 (build 433)
 Rides downloaded when chosen: 14 (66 MB). In the app: champlain
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
@@ -43,5 +44,5 @@ WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers i
 WARNING: Restricted methods will be blocked in a future release unless native access is enabled
 
 signer: c721449e096e0e89b2c50cb7eff672e381b955ff81da23d17053275b65f78a51
-{"code": 432, "name": "2.0 (build 432)", "size": 6927550, "sha256": "65efa4918e90d346fa3ba5c69c7ec9e39b5e1b243ac968135229ad1ef8613c78"}
--rw-r--r-- 1 runner runner 6927550 Jan  2 06:11 ../apk/BikeTrainer.apk
+{"code": 433, "name": "2.0 (build 433)", "size": 6931646, "sha256": "8b7ea3d63c44b9665c338a2c42cfd6bca9472bf6c13140fb5cf2d55b7afa8474"}
+-rw-r--r-- 1 runner runner 6931646 Jan  2 06:13 ../apk/BikeTrainer.apk
